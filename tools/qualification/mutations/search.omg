@@ -1,0 +1,63 @@
+// No allocation. A missing occurrence is represented by the input length.
+public machine matches(bytes: @[u8], start: u64, part: @[u8]) -> bool {
+    transition { _ -> compare(bytes, start, part, 0) }
+
+    machine compare(bytes: @[u8], i: u64, part: @[u8], j: u64) -> bool {
+        transition {
+            j == part.length -> true,
+            i < bytes.length && j < part.length -> byte(bytes, i, part, j),
+            _ -> false
+        }
+    }
+    machine byte(bytes: @[u8], i: u64, part: @[u8], j: u64) -> bool
+    requires i < bytes.length && j < part.length {
+        transition bytes[i] == part[j] {
+            true -> compare(bytes, i + 1, part, j + 1),
+            _ -> false
+        }
+    }
+}
+
+public machine find(bytes: @[u8], i: u64, part: @[u8]) -> u64 {
+    transition {
+        i < bytes.length && part.length > 0 -> probe(bytes, i, part),
+        _ -> bytes.length
+    }
+
+    machine probe(bytes: @[u8], i: u64, part: @[u8]) -> u64
+    requires i < bytes.length && part.length > 0 {
+        transition {
+            bytes[i] != part[0] -> find(bytes, i + 1, part),
+            _ -> candidate(bytes, i, part)
+        }
+    }
+    machine candidate(bytes: @[u8], i: u64, part: @[u8]) -> u64
+    requires i < bytes.length {
+        let hit: bool = matches(bytes, i, part);
+        transition hit {
+            true -> i,
+            _ -> find(bytes, i + 1, part)
+        }
+    }
+}
+
+// Return the name offset of the next top-level definition.
+public machine declaration(src: @[u8], cursor: u64) -> u64 {
+    let lf: u64 = find(src, cursor, "\n");
+    transition {
+        lf < src.length && lf < 16384 -> line(src, lf + 1),
+        _ -> src.length
+    }
+    machine line(src: @[u8], i: u64) -> u64
+    requires i <= 16384 {
+        let private_name: bool = matches(src, i, "let ");
+        let public_name: bool = matches(src, i, "public let ");
+        let a: u64 = i + 4;
+        let b: u64 = i + 11;
+        transition {
+            private_name -> a,
+            public_name -> b,
+            _ -> declaration(src, i)
+        }
+    }
+}

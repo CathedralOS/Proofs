@@ -48,17 +48,33 @@ revision. A future pin change needs fresh checks on the selected build.
 
 ## Exercise the mathematical library
 
-[proof_terms.py](proof_terms.py) checks 24 complete Omega files. It requires
-a separate negative control for every declaration, including private
-helpers. It adapts the bundled foundation import for the selected
-checkout and changes one proof step in a fresh copy. A passing negative
-control requires a type mismatch in the expected declaration. A parser error
-or missing library fails qualification.
+The [Omega mutation generator](mutations/) changes one proof step at a
+time in 24 modules. Each of the 53 declarations, including private helpers,
+has a [separate control](cases.tsv). The generator checks declaration
+order, matches each step exactly once and confines the change to the
+expected body. The candidate compiler must accept each original and
+report a type mismatch in the named declaration for every mutation.
+A parser error or missing library fails qualification.
+
+Prepare the [pinned debug compiler and Lean](../../mathematics/README.md#run-the-checks).
+Run from the Proofs root. The first command exercises just the generator.
+Each of the other commands includes generation and checks a compiler.
 
 ```sh
-python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug/omega
-python -B tools/qualification/proof_terms.py ../Omega
+lean --run tools/qualification/ProofTerms.lean --generate
+lean --run tools/qualification/ProofTerms.lean .omega --binary .omega/target/debug/omega
+lean --run tools/qualification/ProofTerms.lean ../Omega
 ```
+
+The [Lean host](ProofTerms.lean) batches the input files for one
+`omega run` invocation. It checks the generator's termination statuses
+and the [digest](mutations/output.sha256) of the entire output before
+launching any compiler probes. It adapts the foundation import for newer
+checkouts and invokes each `--check` in a fresh directory with a 120-second
+limit using GNU `timeout` (`gtimeout` on macOS). The default candidate
+executable is `target/release/omega` in the selected checkout. The generator
+always uses the Proofs pin. Inspect the printed evidence directory for
+each input, output and termination record.
 
 The Proofs pin and the optimized build of `0e9bb2af` both accepted the 24
 originals and refused all 53 mutations. This result covers the listed

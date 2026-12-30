@@ -1,0 +1,53 @@
+mathematics/arithmetic/divisibility/remainder.omg	common_divides_remainder	multiply(m, a, right)	multiply(m, a, left)
+mathematics/logic/diagonal/cantor.omg	refute	forward(p, p)	p
+mathematics/logic/diagonal/cantor.omg	diagonal	backward(refute::<v>(rows(a, a), F, forward))	forward
+mathematics/logic/diagonal/cantor.omg	missing	forward(a), backward(a)	backward(a), forward(a)
+landmarks/riemann/from_strip.omg	exclude	classify(on_boundary)	on_boundary
+landmarks/riemann/from_strip.omg	from_strip	specialize(s, zero));	zero);
+landmarks/riemann/from_strip.omg	right_of_half	boundary(c, s, away, zero)	positive(s, above)
+landmarks/riemann/from_strip.omg	primitive_strip	lower, upper, zero	upper, lower, zero
+landmarks/riemann/reflection/primitive.omg	reflect_zero	direct(descend(zero))	direct(zero)
+landmarks/riemann/estimate/estimate.omg	interpolate	scale(floor_power, mul(two, power), rounding)	rounding
+landmarks/riemann/estimate/floor.omg	floor_loss	upper, positive), unit(cap)	lower, positive), unit(cap)
+landmarks/riemann/estimate/integer.omg	weighted_sum	left(correction, U, weight, third, positive)	third
+landmarks/riemann/reflection/factors/product.omg	separate	move(b, a, equality, bounded)	bounded
+landmarks/riemann/reflection/factors/product.omg	cancel	right_unit(a)	left_unit(a)
+landmarks/riemann/reflection/factors/product.omg	impossible	grows, bottom)	grows, bounded)
+landmarks/riemann/reflection/factors/product.omg	factor	sub(one, mul(coeff(i), inv(power(i))));	i;
+landmarks/riemann/reflection/factors/product.omg	at_index	growth(i, chosen)	bound(i, chosen)
+landmarks/riemann/reflection/factors/product.omg	product_nonzero	nz, closed, unit_nz,	nz, closed, bottom,
+landmarks/riemann/tauberian/clipped.omg	clipped_shift	difference(a, b, ordered)	difference(b, a, ordered)
+landmarks/poincare/sums/radial_unique.omg	match_radius	change(r, s, y, radius)	change(s, r, y, radius)
+landmarks/poincare/sums/radial_unique.omg	radial_unique	measure(scale(r, x), scale(s, y), point)	measure(scale(s, y), scale(r, x), point)
+landmarks/poincare/action_descends.omg	quotient_one	map(g, h)	map(h, g)
+landmarks/poincare/action_descends.omg	action_descends	fixed(quotient(g, h), act(h, x)	fixed(quotient(h, g), act(h, x)
+landmarks/riemann/criterion/characters/twist.omg	negative_value	positive, negative)	negative, positive)
+landmarks/riemann/criterion/characters/twist.omg	exclude_fixed	fixed, value)	value, fixed)
+landmarks/riemann/criterion/characters/twist.omg	contrast	swap(a, m, b)	swap(a, b, m)
+landmarks/riemann/criterion/characters/twist.omg	weight	mul(a(i), m);	i;
+landmarks/riemann/criterion/characters/twist.omg	difference	sub(mul(a(i), m), mul(t(i), m));	i;
+landmarks/riemann/criterion/characters/twist.omg	term	point(b, m, a(i)	point(m, b, a(i)
+landmarks/riemann/criterion/characters/twist.omg	weighted_contrast	a, t, b, m, twist)	t, a, b, m, twist)
+landmarks/riemann/construction/record/principal.omg	principal	law(i, k)	law(k, i)
+landmarks/riemann/construction/windows.omg	advance	successor(d, i)	successor(i, d)
+landmarks/riemann/construction/windows.omg	separate_windows	increasing(add(i, one), j, apart)	increasing(i, j, apart)
+landmarks/riemann/inequality/spread/contract.omg	contract	tangent, active)	tangent, positive)
+landmarks/riemann/inequality/cancel.omg	cancel_average	divide(r, limit, n, count,	divide(r, limit, n, dim,
+landmarks/riemann/criterion/zeros/residue.omg	restore	b, vanish), absorb(b)	b, valid), absorb(b)
+landmarks/riemann/criterion/zeros/residue.omg	count_zero	positive, regular), residue	regular, positive), residue
+landmarks/riemann/criterion/zeros/residue.omg	order_zero	bound, vanish), lower(order)	bound, vanish), lower(total)
+landmarks/riemann/criterion/zeros/residue.omg	detect	sum(order), bound(i)	order(i), bound(i)
+landmarks/poincare/transport/rank_one.omg	rank_one	observe(D(x), D(y), point)	observe(D(y), D(x), point)
+landmarks/poincare/atlas/seam_sign.omg	frame_scale	reciprocal(r, radius)),	reciprocal(gap, radius)),
+landmarks/poincare/atlas/seam_sign.omg	seam_sign	cancel(det, source, forward,	cancel(det, target, forward,
+landmarks/riemann/criterion/criterion.omg	change_exponent	transport(bound(d), estimate(d, congruent))	estimate(d, congruent)
+landmarks/riemann/criterion/criterion.omg	exclude_zero	lift(off_pole(below), zero)	zero
+landmarks/poincare/avoid.omg	avoid	same(piece(index), inside)	inside
+landmarks/poincare/retract_unique.omg	precompose	test(f(a))	test(a)
+landmarks/poincare/retract_unique.omg	retract_unique	lift(x, test, initial)	initial
+landmarks/poincare/inverse_bound.omg	distance_lt_double	triangle(x, y, z), add_lt	short, add_lt
+landmarks/poincare/inverse_bound.omg	inverse_bound	clearance, d(x, z), moved, outside	clearance, d(x, z), moved, moved
+landmarks/poincare/composition.omg	pullback	test(f(x));	test(x);
+landmarks/poincare/composition.omg	compose_left	inner(f(x), pullback::<B, A, Y>(p, test), initial)	initial
+landmarks/poincare/composition.omg	compose_right	(q, g, p, f, holds, outer, inner,	(q, g, p, f, holds, inner, outer,
+landmarks/poincare/composition.omg	continuous_comp	cg(t, opened)	opened

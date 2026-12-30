@@ -1,0 +1,105 @@
+use search.omg;
+use rules.omg;
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Read one complete rules table, a blank line, then the unmodified module.
+// The host accepts output only for a normal return from the whole case.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable raw: [u8; 16384];
+    let size: u64 = block read(@mutable raw[..], 0);
+    transition {
+        size == 16386 -> |exit|::ProcessExit::exit_process(74),
+        size > 16384 -> |exit|::ProcessExit::exit_process(65),
+        _ -> process(@raw[..], size)
+    }
+
+    machine read(bytes: @mutable [u8], used: u64) -> u64 {
+        let input: |io|::ByteRead = block |io|::Console::read_byte();
+        transition input {
+            |io|::ByteRead::Eof -> used,
+            |io|::ByteRead::Error -> 16386,
+            |io|::ByteRead::Byte { value } -> block append(bytes, used, value)
+        }
+    }
+
+    machine append(bytes: @mutable [u8], used: u64, value: i32) -> u64 {
+        transition {
+            value < 1 || value > 255 || value == 13 || used >= bytes.length -> 16385,
+            _ -> block store(bytes, used, value)
+        }
+    }
+
+    machine store(bytes: @mutable [u8], used: u64, value: i32) -> u64
+    requires used < bytes.length && value >= 1 && value <= 255 {
+        bytes[used] = value as u8;
+        transition { _ -> block read(bytes, used + 1) }
+    }
+
+    machine process(bytes: @[u8], size: u64)
+    requires size <= bytes.length {
+        let separator: u64 = |search|::find(@bytes[..size], 0, "\n\n");
+        transition {
+            separator > 0 && separator <= 16384 ->
+                split(bytes, size, separator + 1, separator + 2),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine split(bytes: @[u8], size: u64, rows_end: u64, source_start: u64)
+    requires size <= bytes.length {
+        transition {
+            rows_end < source_start && source_start < size ->
+                original(@bytes[..rows_end], @bytes[source_start..size]),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine original(rows: @[u8], src: @[u8]) {
+        let header: bool = |search|::matches(src, 0, "use {omega}/language/core/foundation.omg as proof;\n");
+        let first: u64 = |search|::declaration(src, 0);
+        transition {
+            header && first < src.length -> begin(rows, src, first),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine begin(rows: @[u8], src: @[u8], first: u64) {
+        |io|::Console::write(src);
+        |io|::Console::write_byte(0);
+        transition { _ -> scan(rows, src, 0, first) }
+    }
+
+    machine scan(rows: @[u8], src: @[u8], cursor: u64, name: u64) {
+        let rule: |rules|::Change = |rules|::next(rows, src, cursor, name);
+        transition rule {
+            |rules|::Change::Invalid -> |exit|::ProcessExit::exit_process(65),
+            |rules|::Change::End -> done(),
+            |rules|::Change::Replace { start, stop, replacement, line_end, next_name } ->
+                bounds(rows, src, start, stop, replacement, line_end, next_name)
+        }
+    }
+
+    machine bounds(rows: @[u8], src: @[u8], start: u64, stop: u64,
+        replacement: u64, line_end: u64, next_name: u64) {
+        transition {
+            start < stop && stop <= src.length && replacement < line_end && line_end < rows.length ->
+                apply(rows, src, start, stop, replacement, line_end, next_name),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine apply(rows: @[u8], src: @[u8], start: u64, stop: u64,
+        replacement: u64, line_end: u64, next_name: u64)
+    requires start < stop && stop <= src.length && replacement < line_end && line_end < rows.length {
+        |io|::Console::write(@src[..start]);
+        |io|::Console::write(@rows[replacement..line_end]);
+        |io|::Console::write(@src[stop..]);
+        |io|::Console::write_byte(0);
+        transition { _ -> scan(rows, src, line_end + 1, next_name) }
+    }
+
+    machine done() {}
+}
