@@ -8,7 +8,7 @@ statement and dependency checks and do not enter these totals.
 ## Results at the pinned versions
 
 Two runs covered 1,624 registrations in 188 Omega source files. The first
-ran the entire 1,622-entry registry at `45fc726` and included cross-artifact
+ran the entire 1,622-entry registry subsequently committed as `45fc726` and included cross-artifact
 checks. The second covered the new local references for
 [odd squares](../lean/OddSquare.lean) and
 [divisibility of a remainder](../lean/CommonDivisor.lean). The original
