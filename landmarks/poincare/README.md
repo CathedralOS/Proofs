@@ -258,7 +258,9 @@ For k ≥ 1 the graph has a leaf on each side of every tube. Lean proves
 that gluing the punctured leaf to a connected remainder along the
 attaching sphere recovers the source up to homeomorphism. [Recapping
 the remainder](recap/) removes one tube topologically and preserves
-the surviving caps. Smooth recapping and iteration remain open. The
+the surviving caps. [Iterating the topological step](prune/) yields
+exactly k replacements ending at one original capped component.
+Smooth recapping and orientation remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting

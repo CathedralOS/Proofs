@@ -1,0 +1,71 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// One legal cut removes one edge. Use the same count equation to justify
+// the recursive call and to recover the exact length after adjoining the cut.
+let prepend<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    S: |proof|::Type<u>, A: |proof|::Type<v>, N: |proof|::Type<v>>(
+    rank: S -> N, succ: N -> N, eq: N -> N -> |proof|::Strict<p>, lt: N -> N -> |proof|::Strict<p>,
+    good: S -> |proof|::Strict<p>, leaf: S -> A -> |proof|::Strict<p>, next: S -> A -> S,
+    split: S -> A -> |proof|::Strict<p>, trace: S -> N -> |proof|::Strict<p>,
+    smaller: (r: N) -> (s: N) -> eq(succ(r), s) -> lt(r, s),
+    lengths: (x: S) -> (m: N) -> (n: N) -> eq(m, n) -> trace(x, m) -> trace(x, n),
+    count: (x: S) -> (a: A) -> leaf(x, a) -> eq(succ(rank(next(x, a))), rank(x)),
+    preserve: (x: S) -> (a: A) -> good(x) -> leaf(x, a) -> good(next(x, a)),
+    realize: (x: S) -> (a: A) -> good(x) -> leaf(x, a) -> split(x, a),
+    join: (x: S) -> (a: A) -> (n: N) -> split(x, a) -> trace(next(x, a), n) -> trace(x, succ(n)),
+    x: S, valid: good(x), ih: (y: S) -> lt(rank(y), rank(x)) -> good(y) -> trace(y, rank(y)),
+    a: A, active: leaf(x, a)
+): trace(x, rank(x)) =
+    lengths(x, succ(rank(next(x, a))), rank(x), count(x, a, active),
+        join(x, a, rank(next(x, a)), realize(x, a, valid, active),
+            ih(next(x, a), smaller(rank(next(x, a)), rank(x), count(x, a, active)),
+                preserve(x, a, valid, active))));
+
+// Either the last capped component remains, or choose a terminal end.
+let choose_cut<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    S: |proof|::Type<u>, A: |proof|::Type<v>, N: |proof|::Type<v>>(
+    rank: S -> N, succ: N -> N, eq: N -> N -> |proof|::Strict<p>, lt: N -> N -> |proof|::Strict<p>,
+    good: S -> |proof|::Strict<p>, leaf: S -> A -> |proof|::Strict<p>, next: S -> A -> S,
+    split: S -> A -> |proof|::Strict<p>, trace: S -> N -> |proof|::Strict<p>,
+    smaller: (r: N) -> (s: N) -> eq(succ(r), s) -> lt(r, s),
+    lengths: (x: S) -> (m: N) -> (n: N) -> eq(m, n) -> trace(x, m) -> trace(x, n),
+    count: (x: S) -> (a: A) -> leaf(x, a) -> eq(succ(rank(next(x, a))), rank(x)),
+    preserve: (x: S) -> (a: A) -> good(x) -> leaf(x, a) -> good(next(x, a)),
+    realize: (x: S) -> (a: A) -> good(x) -> leaf(x, a) -> split(x, a),
+    join: (x: S) -> (a: A) -> (n: N) -> split(x, a) -> trace(next(x, a), n) -> trace(x, succ(n)),
+    done: S -> |proof|::Strict<p>,
+    stop: (x: S) -> good(x) -> done(x) -> trace(x, rank(x)),
+    pick: (x: S) -> good(x) -> (P: |proof|::Strict<p>) ->
+        (done(x) -> P) -> ((a: A) -> leaf(x, a) -> P) -> P,
+    x: S, valid: good(x), ih: (y: S) -> lt(rank(y), rank(x)) -> good(y) -> trace(y, rank(y))
+): trace(x, rank(x)) =
+    pick(x, valid, trace(x, rank(x)), stop(x, valid),
+        prepend::<u, v, p, S, A, N>(rank, succ, eq, lt, good, leaf, next, split, trace,
+            smaller, lengths, count, preserve, realize, join, x, valid, ih));
+
+public let prune<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    S: |proof|::Type<u>, A: |proof|::Type<v>, N: |proof|::Type<v>>(
+    rank: S -> N, succ: N -> N, eq: N -> N -> |proof|::Strict<p>, lt: N -> N -> |proof|::Strict<p>,
+    good: S -> |proof|::Strict<p>, leaf: S -> A -> |proof|::Strict<p>, next: S -> A -> S,
+    split: S -> A -> |proof|::Strict<p>, trace: S -> N -> |proof|::Strict<p>,
+    smaller: (r: N) -> (s: N) -> eq(succ(r), s) -> lt(r, s),
+    lengths: (x: S) -> (m: N) -> (n: N) -> eq(m, n) -> trace(x, m) -> trace(x, n),
+    count: (x: S) -> (a: A) -> leaf(x, a) -> eq(succ(rank(next(x, a))), rank(x)),
+    preserve: (x: S) -> (a: A) -> good(x) -> leaf(x, a) -> good(next(x, a)),
+    realize: (x: S) -> (a: A) -> good(x) -> leaf(x, a) -> split(x, a),
+    join: (x: S) -> (a: A) -> (n: N) -> split(x, a) -> trace(next(x, a), n) -> trace(x, succ(n)),
+    done: S -> |proof|::Strict<p>,
+    stop: (x: S) -> good(x) -> done(x) -> trace(x, rank(x)),
+    pick: (x: S) -> good(x) -> (P: |proof|::Strict<p>) ->
+        (done(x) -> P) -> ((a: A) -> leaf(x, a) -> P) -> P,
+    induction: (P: S -> N -> |proof|::Strict<p>) ->
+        ((x: S) -> good(x) -> ((y: S) -> lt(rank(y), rank(x)) -> good(y) -> P(y, rank(y))) ->
+            P(x, rank(x))) -> (s: S) -> good(s) -> P(s, rank(s)),
+    root: S, valid: good(root)
+): trace(root, rank(root)) =
+    induction(trace, choose_cut::<u, v, p, S, A, N>(rank, succ, eq, lt, good, leaf, next, split, trace,
+        smaller, lengths, count, preserve, realize, join, done, stop, pick), root, valid);
+
+data Stamp { case Start; case Next(value: Stamp); }
+data ProofEnvelope { marker: Stamp; }
+machine envelope(x: ProofEnvelope) ensures |proof|::Identity::<ProofEnvelope>(x, x) { }
