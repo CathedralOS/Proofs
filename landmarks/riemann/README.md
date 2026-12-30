@@ -1,12 +1,12 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromWeighted](inequality/weighted/Weighted.lean)
-derives all five pinned conclusions from a single remaining premise.
-For some fixed cutoff, every admissible record with $\log b ≥ 45$ must
-have a system of forms with the specified estimates. The
-[compiled argument](criterion/reports/chain.json) reaches 47 saved
-Omega definitions among 1,487 local Lean declarations. Lean supplies
-the surrounding number theory and analysis.
+**Conditional result.** [Criterion.fromPoints](inequality/ramification/points/FromPoints.lean)
+derives the five pinned conclusions from one remaining premise. Some
+fixed cutoff must work for every admissible record with $\log b ≥ 45$.
+Each record needs a system of forms with free translations on evaluation
+points and the specified arithmetic estimates. Its [compiled proof](criterion/reports/routes.json)
+reaches 51 saved Omega definitions among 1,808 local Lean declarations.
+Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the
 integer rings, conjugations, class group, prime splitting and discriminant
@@ -51,7 +51,8 @@ again to 3.00001. Constructing those objects, realizing the
 group action and proving the local and height estimates remain open.
 Start with the [covolume replay](inequality/covolume/#reproduce), then
 [check the seven routes](inequality/short/#replay) and compare their
-[local proof costs](inequality/short/#local-proof-costs).
+[local proof costs](inequality/short/#local-proof-costs). Continue with the
+[six operator and translation routes](inequality/ramification/points/#dependency-inventory).
 
 ```mermaid
 flowchart TD
