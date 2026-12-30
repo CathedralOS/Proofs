@@ -1,11 +1,34 @@
 # Three-dimensional Poincaré
 
-[Reductions.lean](Reductions.lean) checks two conditional implications against
-the [Proofs mathlib revision](../../mathlib-revision). Both report
-`propext`, `Classical.choice` and `Quot.sound`. Smoothing, smooth Poincaré,
-compactness of a homotopy sphere and simple connectivity of the standard
-sphere remain explicit inputs. The full geometric proofs and correspondence
-between the upstream Lean versions and the local statements remain open.
+[Reductions.lean](Reductions.lean) checks the smooth-to-topological and
+topological-to-MathDB implications with the [Proofs mathlib revision](../../mathlib-revision).
+[The sphere check](sphere.py) supplies simple connectivity of the standard
+three-sphere in Lean. Smoothing, smooth Poincaré and compactness of a
+homotopy sphere remain inputs. Both reductions and the sphere proof report
+`propext`, `Classical.choice` and `Quot.sound`.
+
+## A transported step in the proof for S³
+
+The [MathDB sphere argument](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Sphere/SphereSimplyConnected.lean#L343)
+deforms a loop into pieces contained in finitely many linear spans.
+Choose a point outside every span. If the new loop reached this point,
+equality would transport membership in one span to the excluded point.
+The loop therefore lies in a punctured sphere, where it contracts.
+
+[avoid.omg](avoid.omg) proves the membership step for arbitrary paths and
+indexed families. The [runner](sphere.py) translates the proof to Lean,
+translates it back with the same signature, checks both Omega forms and
+requires Omega to refuse a version that drops equality transport. It then
+replaces that step in a temporary copy of the pinned sphere proof and updates
+one deprecated Mathlib name. Lean checks the combined argument and its
+application to the MathDB reduction. The translated lemma reports no axioms.
+The surrounding geometry still comes from the upstream Lean project.
+
+Compactness needs a separate argument. The adapter's
+[positive-dimension proof](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
+compares vanishing top homology of noncompact manifolds with nonvanishing
+top homology of the sphere. Its source imports reach 36 project modules,
+including seven upstream Mathlib compatibility modules.
 
 ## Composition at the smooth endpoint
 
@@ -32,9 +55,11 @@ Lean builds a homeomorphism using these laws in both directions. Its
 `finish` theorem checks definitional equality with
 `(f.trans lift.symm).toHomeomorph`. The three Lean map laws report no
 axioms, `assemble` reports `Quot.sound`, and `finish` reports the same
-three axioms as the reductions. The matching statements are hand-written.
-These source checks do not certify a cross-language translation, replay
-Psi artifacts or establish existence of the input diffeomorphisms.
+three axioms as the reductions. The [automatic correspondence check](../../tools/correspondence/landmarks.py)
+also replaces the three hand-written Lean map proofs with their translated
+Omega terms and repeats the assembly and equality checks. These checks
+cover a restricted translation and source elaboration. Independent Psi
+replay and existence of the input diffeomorphisms remain open.
 
 ## Three distinct targets
 
@@ -63,6 +88,8 @@ Run from the repository root using the [Proofs toolchain](../../lean-toolchain).
 
 ```sh
 python -B landmarks/poincare/check.py
+python -B tools/correspondence/landmarks.py poincare
+python -B landmarks/poincare/sphere.py
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -71,7 +98,8 @@ python -B landmarks/poincare/inventory.py --fetch
 [verify.py](../../verify.py). It requires Omega to reject a different
 endpoint, swapped inverse evidence and a missing pullback step. Lean must
 reject replacing the composite with an arbitrary homeomorphism of the same
-type. Neither check builds the DifferentialGeometry project.
+type. The sphere check obtains the pinned MathDB checkout if missing and
+uses a single source file. No full DifferentialGeometry build is required.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source
