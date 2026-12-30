@@ -1,0 +1,25 @@
+use {omega}/language/core/foundation.omg as proof;
+
+let keep<v: |proof|::Level>(P: |proof|::Strict<v>, p: P): P = p;
+
+let subtract_pair<v: |proof|::Level>(
+    Left: |proof|::Strict<v>, Right: |proof|::Strict<v>, Gap: |proof|::Strict<v>,
+    forward: Left -> Right, subtract: Left -> Right -> Gap, left: Left
+): Gap = subtract(left, forward(left));
+
+// A prime divisor fixed by conjugation divides both factors of a
+// divisible norm, hence also the difference of the factors.
+public let conjugate_difference<u: |proof|::Level, v: |proof|::Level,
+    Ring: |proof|::Type<u>>(
+    divides: Ring -> |proof|::Strict<v>, conjugate: Ring -> Ring,
+    product: Ring -> Ring -> Ring, difference: Ring -> Ring -> Ring,
+    prime: (x: Ring) -> (y: Ring) -> (goal: |proof|::Strict<v>) ->
+        divides(product(x, y)) -> (divides(x) -> goal) -> (divides(y) -> goal) -> goal,
+    forward: (x: Ring) -> divides(x) -> divides(conjugate(x)),
+    backward: (x: Ring) -> divides(conjugate(x)) -> divides(x),
+    subtract: (x: Ring) -> (y: Ring) -> divides(x) -> divides(y) -> divides(difference(x, y)),
+    a: Ring, norm: divides(product(a, conjugate(a)))
+): divides(difference(a, conjugate(a))) =
+    subtract_pair::<v>(divides(a), divides(conjugate(a)), divides(difference(a, conjugate(a))),
+        forward(a), subtract(a, conjugate(a)),
+        prime(a, conjugate(a), divides(a), norm, keep::<v>(divides(a)), backward(a)));

@@ -1,6 +1,9 @@
 # From the prime remainder to nonvanishing
 
-**Conditional result.** [Systems.lean](Systems.lean) reaches all five pinned
+**Conditional result.** The [number-field proof](../construction/quadratic/)
+specializes the joint argument to the rings of integers of the pinned fields.
+It leaves the construction and estimates for forms as a single hypothesis.
+[Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes
 the [weighted prime number theorem](../tauberian/PNT.md), the
 [zero criterion](zeros/) and the [scale construction](../construction/Construction.lean).
@@ -188,6 +191,8 @@ python -B landmarks/riemann/criterion/saved.py --systems --check
 python -B landmarks/riemann/criterion/saved.py --places --check
 python -B landmarks/riemann/criterion/saved.py --moments --check
 python -B landmarks/riemann/criterion/saved.py --stabilizers --check
+# Also prepare the dependencies listed in construction/quadratic/.
+python -B landmarks/riemann/criterion/saved.py --quadratic --check
 ```
 
 | Endpoint | Omega modules | Definitions | Report |
@@ -197,6 +202,7 @@ python -B landmarks/riemann/criterion/saved.py --stabilizers --check
 | `Criterion.fromRealizedSystems` | 14 | 33 | [Projection extension](reports/places.json) |
 | `Criterion.fromMoments` | 15 | 34 | [Moment argument](reports/moments.json) |
 | `Criterion.fromStabilizers` | 16 | 35 | [Local estimates](reports/stabilizers.json) |
+| `Criterion.fromQuadratic` | 17 | 38 | [Number fields](reports/quadratic.json) |
 
 The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
@@ -256,6 +262,15 @@ including the saved Omega proof of [absorption](../inequality/stabilizers/absorb
 The remaining inputs are `Construction.Fields` and `Projection.LocalEstimates`.
 These include construction of the actual systems, local mass bounds,
 near-isometry, short forms, the index bound and the long-form estimate.
+
+### Specialize to the number fields
+
+[The construction](../construction/quadratic/) discharges
+`Construction.Fields`. A [separate type check](../construction/quadratic/Challenge.lean)
+fixes the remaining premise and the order of all five conclusions.
+The dependency check reaches the saved [conjugation argument](../construction/quadratic/conjugate.omg)
+through the splitting of level primes. It also requires every definition
+reached at the stabilizer stage.
 
 ## How much does inlining save?
 

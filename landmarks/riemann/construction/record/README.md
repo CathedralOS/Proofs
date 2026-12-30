@@ -1,5 +1,8 @@
 # Projecting the full record
 
+The [quadratic and cyclotomic construction](../quadratic/) supplies the
+field inputs to this projection. The checks below work for any instance.
+
 With the [construction prerequisites](../#reproduce) run
 `python -B landmarks/riemann/construction/check_projection.py`.
 This includes the preceding check. [projection.py](../projection.py) retains

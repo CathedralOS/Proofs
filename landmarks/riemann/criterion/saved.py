@@ -81,12 +81,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="require the recorded file hashes")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--quadratic", action="store_true", help="construct the quadratic and cyclotomic fields")
     mode.add_argument("--stabilizers", action="store_true", help="derive the second moment from local estimates")
     mode.add_argument("--moments", action="store_true", help="derive selection from a moment witness")
     mode.add_argument("--places", action="store_true", help="also recover the place-sum projection")
     mode.add_argument("--systems", action="store_true", help="include the scale and system reductions")
     args = parser.parse_args()
-    use_moments = args.moments or args.stabilizers
+    use_stabilizers = args.stabilizers or args.quadratic
+    use_moments = args.moments or use_stabilizers
     use_projection = args.places or use_moments
     depth = check.Depth.SYSTEMS if args.systems or use_projection else check.Depth.ANALYTIC
     directory = evidence("analytic-")
@@ -103,9 +105,12 @@ if __name__ == "__main__":
     if use_moments:
         from criterion import moments
         extensions.append(("moments", moments.replay))
-    if args.stabilizers:
+    if use_stabilizers:
         from criterion import stabilizers
         extensions.append(("stabilizers", stabilizers.replay))
+    if args.quadratic:
+        from construction.quadratic import check as quadratic
+        extensions.append(("quadratic", quadratic.replay))
     for index, (name, replay) in enumerate(extensions):
         report = replay(directory, report)
         (directory / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
