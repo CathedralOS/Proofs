@@ -1,0 +1,191 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+data Source {
+    row: [u8; 128];
+    header: [[u8; 128]; 25];
+}
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable source: Source;
+    block extract(@mutable source);
+}
+
+machine extract(s: @mutable Source)
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    transition { _ -> block read(s, 1 as +Saturating) }
+
+    machine read(s: @mutable Source, line: i32 in Saturating) {
+        let input: |io|::LineReadResult = block |io|::Console::read_line(@mutable s.row[..]);
+        transition input {
+            |io|::LineReadResult::LineComplete { count } -> block length(s, line, count),
+            |io|::LineReadResult::EndOfInput { count } -> done(s, line, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine length(s: @mutable Source, line: i32 in Saturating, count: u64) {
+        transition {
+            count > 128 || count == 0 || line > 1655 -> |exit|::ProcessExit::exit_process(65),
+            _ -> block select(s, line, count)
+        }
+    }
+
+    // The first two blobs only supply statements. Replay the last three
+    // modules in sections, discarding just their first-line imports.
+    machine select(s: @mutable Source, line: i32 in Saturating, count: u64)
+    requires count <= 128 {
+        capture(s, line, count);
+        transition {
+            line <= 684 -> block read(s, line + 1),
+            line == 685 -> block first(s, line),
+            line == 1063 -> block growth(s, line),
+            line == 1451 -> block region(s, line),
+            _ -> block body(s, line, count)
+        }
+    }
+
+    machine first(s: @mutable Source, line: i32 in Saturating) {
+        |io|::Console::write_line("section");
+        transition { _ -> block read(s, line + 1) }
+    }
+
+    machine growth(s: @mutable Source, line: i32 in Saturating) {
+        |io|::Console::write_line("end\nsection");
+        transition { _ -> block read(s, line + 1) }
+    }
+
+    machine region(s: @mutable Source, line: i32 in Saturating) {
+        |io|::Console::write_line("end\nsection\nopen scoped Classical");
+        transition { _ -> block read(s, line + 1) }
+    }
+
+    machine body(s: @mutable Source, line: i32 in Saturating, count: u64)
+    requires count <= 128 {
+        |io|::Console::write(@s.row[0..count]);
+        transition { _ -> block read(s, line + 1) }
+    }
+
+    machine done(s: @mutable Source, line: i32 in Saturating, count: u64) {
+        transition {
+            count == 0 && line == 1656 -> headers(s),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+}
+
+// Record only the original header lines, including their LF. A moved or
+// resized header must be reviewed before its byte slices can be reused.
+machine capture(s: @mutable Source, line: i32 in Saturating, count: u64)
+reaches |exit|::ProcessExit {
+    transition {
+        // PrimeNumberTheorem.lean
+        line == 36 -> save(s, count, 0, 55),
+        line == 116 -> save(s, count, 1, 77),
+        line == 117 -> save(s, count, 2, 79),
+        line == 137 -> save(s, count, 3, 101),
+        line == 138 -> save(s, count, 4, 87),
+        line == 178 -> save(s, count, 5, 82),
+        line == 179 -> save(s, count, 6, 55),
+        line == 180 -> save(s, count, 7, 74),
+        line == 181 -> save(s, count, 8, 54),
+        // PrimeError.lean, offset 239
+        line == 532 -> save(s, count, 9, 95),
+        line == 533 -> save(s, count, 10, 92),
+        line == 534 -> save(s, count, 11, 73),
+        line == 574 -> save(s, count, 12, 72),
+        line == 575 -> save(s, count, 13, 63),
+        // Tauberian.lean, offset 684
+        line == 1003 -> save(s, count, 14, 67),
+        line == 1004 -> save(s, count, 15, 97),
+        line == 1005 -> save(s, count, 16, 45),
+        line == 1006 -> save(s, count, 17, 90),
+        line == 1007 -> save(s, count, 18, 98),
+        line == 1008 -> save(s, count, 19, 68),
+        line == 1009 -> save(s, count, 20, 55),
+        // ZeroFreeRegion.lean, offset 1450
+        line == 1477 -> save(s, count, 21, 30),
+        line == 1646 -> save(s, count, 22, 78),
+        line == 1647 -> save(s, count, 23, 93),
+        line == 1648 -> save(s, count, 24, 80),
+        _ -> skip()
+    }
+
+    machine skip() {}
+
+    machine save(s: @mutable Source, count: u64, slot: u64, expected: u64)
+    requires slot < 25 {
+        s.header[slot] = s.row;
+        transition {
+            count == expected -> skip(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+}
+
+// Retain the telescope and conclusion of each declaration. Change the
+// colon after the binders to a comma and omit the proof marker.
+machine headers(s: @Source) reaches |streams|::StandardOutput {
+    |io|::Console::write_line("end\n-- regularity");
+    |io|::Console::write_line("namespace Remainder\nopen New\nset_option linter.unusedVariables false");
+    |io|::Console::write("def Relative : Prop := ∀ ");
+    |io|::Console::write(@s.header[0][9..54]);
+    |io|::Console::write(",\n    ∀ ");
+    |io|::Console::write(@s.header[1][32..74]);
+    |io|::Console::write_line(",");
+    |io|::Console::write_line(@s.header[2][0..72]);
+    |io|::Console::write("def Local : Prop := ∀ ");
+    |io|::Console::write(@s.header[0][9..54]);
+    |io|::Console::write(",\n    ∀ ");
+    |io|::Console::write(@s.header[3][36..98]);
+    |io|::Console::write_line(",");
+    // Qualify both occurrences of rexp outside the upstream namespace.
+    |io|::Console::write(@s.header[4][0..25]);
+    |io|::Console::write("Real.exp");
+    |io|::Console::write(@s.header[4][29..55]);
+    |io|::Console::write("Real.exp");
+    |io|::Console::write_line(@s.header[4][59..80]);
+    |io|::Console::write_line("end Remainder\n\n-- analytic");
+    |io|::Console::write_line("namespace Remainder\nopen Complex New Set Filter MeasureTheory\nopen scoped Real Nat\n");
+    |io|::Console::write_line("set_option linter.unusedVariables false\n");
+    |io|::Console::write("def CharacterRegion : Prop := ∀ ");
+    |io|::Console::write(@s.header[21][9..29]);
+    |io|::Console::write(",\n    ∀ ");
+    |io|::Console::write(@s.header[22][44..75]);
+    |io|::Console::write_line(",");
+    |io|::Console::write(@s.header[23][0..93]);
+    |io|::Console::write_line(@s.header[24][0..73]);
+    |io|::Console::write("\ndef Transform : Prop := ∀ ");
+    |io|::Console::write(@s.header[0][9..54]);
+    |io|::Console::write(",\n    ∀ ");
+    |io|::Console::write(@s.header[9][30..92]);
+    |io|::Console::write_line(",");
+    |io|::Console::write(@s.header[10][0..92]);
+    |io|::Console::write_line(@s.header[11][0..66]);
+    |io|::Console::write("\ndef RealAtOne : Prop := ∀ ");
+    |io|::Console::write(@s.header[0][9..54]);
+    |io|::Console::write(",\n    ∀ ");
+    |io|::Console::write(@s.header[12][33..69]);
+    |io|::Console::write_line(",");
+    |io|::Console::write_line(@s.header[13][0..56]);
+    |io|::Console::write("\ndef MeanRegion : Prop := ∀ ");
+    |io|::Console::write(@s.header[0][9..54]);
+    |io|::Console::write(",\n    ");
+    |io|::Console::write(@s.header[5][44..82]);
+    |io|::Console::write(@s.header[6][0..55]);
+    |io|::Console::write(@s.header[7][0..74]);
+    |io|::Console::write_line(@s.header[8][0..47]);
+    |io|::Console::write("\ndef Tauberian : Prop := ∀ {R : ℝ → ℝ} {F : ℂ → ℂ} {L : ℝ},\n    ∀ ");
+    |io|::Console::write(@s.header[14][47..67]);
+    |io|::Console::write(@s.header[15][0..97]);
+    |io|::Console::write(@s.header[16][0..45]);
+    |io|::Console::write(@s.header[17][0..90]);
+    |io|::Console::write(@s.header[18][0..98]);
+    |io|::Console::write(@s.header[19][0..65]);
+    |io|::Console::write_line(",");
+    |io|::Console::write_line(@s.header[20][0..48]);
+    |io|::Console::write_line("\nend Remainder\n");
+}

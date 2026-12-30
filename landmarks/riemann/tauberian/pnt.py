@@ -4,11 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 if __package__:
-    from .analytic import analytic, replay
-    from .boundary import HERE, ROOT, MATHLIB, inputs, premises, regularity
+    from .boundary import HERE, ROOT, MATHLIB, inputs, premises, sources
 else:
-    from analytic import analytic, replay
-    from boundary import HERE, ROOT, MATHLIB, inputs, premises, regularity
+    from boundary import HERE, ROOT, MATHLIB, inputs, premises, sources
 
 from estimate.scales import scales
 from characters.comparison import integral
@@ -33,21 +31,23 @@ def background(work):
     twist = translated((characters / "twist.omg").read_text(), work)
     clip = translated((HERE / "clipped.omg").read_text(), work)
     floor = translated((estimate / "floor.omg").read_text(), work)
+    # The Omega extractor streams all three fragments together.
+    replay, regularity, targets = sources()
     # Retain the other two pinned goals required by criterion/check.py.
     head = "namespace New\nopen Filter Nat\nset_option linter.unusedVariables false"
     _, goals = inputs().split(head)
     return "\n".join([
         imports(), integral(twist), head + goals, premises(), scales(),
-        floor, (estimate / "Floor.lean").read_text(), regularity(),
-        clip, (HERE / "Lipschitz.lean").read_text(), analytic(), (HERE / "Weighted.lean").read_text(),
-        replay(),
+        floor, (estimate / "Floor.lean").read_text(), regularity,
+        clip, (HERE / "Lipschitz.lean").read_text(), targets, (HERE / "Weighted.lean").read_text(),
+        replay,
         (HERE / "Assemble.lean").read_text(),
     ])
 
 
 def wrong_goals():
     # Keep the same proof bodies and mutate only independent extracted targets.
-    headers = analytic()
+    _, _, headers = sources()
     transform = headers.split("def Transform", 1)[1].split("def RealAtOne", 1)[0]
     region = headers.split("def MeanRegion", 1)[1].split("def Tauberian", 1)[0]
     if transform.count("logDerivMean d q s / s") != 1 or region.count("^ 26") != 2:

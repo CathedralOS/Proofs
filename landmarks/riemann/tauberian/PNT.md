@@ -14,7 +14,7 @@ character modulo $d$.
 
 [Weighted.lean](Weighted.lean) first proves a conditional theorem
 `Remainder.weighted`. It uses the [local regularity proof](README.md)
-and four statements extracted by [analytic.py](analytic.py).
+and four statements extracted by [Omega](sources/).
 [Assemble.lean](Assemble.lean) supplies all four proofs to
 `Remainder.primeNumber`.
 
@@ -33,8 +33,8 @@ and four statements extracted by [analytic.py](analytic.py).
   [Tauberian argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/Analytic/PrimeNumberTheorem/Tauberian.lean).
   Apply it to the measurable function $v↦R_q(e^v)$, then take $v=\log y$.
 
-The three analytic source files are replayed as Lean proof bodies with
-local dependencies in place of their imports. The Omega contributions
+The [Omega extractor](sources/) selects three analytic proof bodies with
+local dependencies in place of their imports. The mathematical Omega contributions
 are the transported character algebra and the clipped-sum inequality.
 The analysis remains in Lean. This result alone does not imply GRH.
 
@@ -50,7 +50,6 @@ Use the [criterion prerequisites](../criterion/README.md#reproduce) and the
   Mathlib.MeasureTheory.Integral.IntegralEqImproper Mathlib.Analysis.Complex.Hadamard \
   Mathlib.Analysis.Complex.Liouville Mathlib.Analysis.Complex.RemovableSingularity \
   Mathlib.Tactic.GRewrite.Elab)
-python -B landmarks/riemann/tauberian/analytic.py
 python -B landmarks/riemann/tauberian/pnt.py
 ```
 
