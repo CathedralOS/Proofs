@@ -1,0 +1,6 @@
+{"type_nodes": 9911346,
+ "total_nodes": 37624099,
+ "root": "Criterion.fromForms",
+ "declarations": 97165,
+ "body_nodes": 27712753,
+ "axioms": ["Classical.choice", "Quot.sound", "propext"]}

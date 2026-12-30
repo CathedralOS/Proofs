@@ -78,3 +78,47 @@ The [inventory](../../../criterion/reports/forms.json) reaches 65 saved
 Omega definitions among 2,608 local declarations, with 470,235 type
 nodes and 1,953,684 body nodes. The conditional proof uses `propext`,
 `Classical.choice` and `Quot.sound`.
+
+## Full dependency counts
+
+The [compiled dependency walker](../../../../../tools/dependencies/#measure-one-theorem)
+includes imported declarations, types, opaque values and recursor rules.
+It counts shared nodes once within each type, body or rule. Both roots
+reach exactly `propext`, `Classical.choice` and `Quot.sound`.
+
+| Root | Declarations | Type nodes | Body nodes | Total nodes |
+| --- | ---: | ---: | ---: | ---: |
+| [Grid.class_number](../../../criterion/reports/class-number-full.json) | 73,041 | 6,858,026 | 17,396,674 | 24,254,700 |
+| [Criterion.fromForms](../../../criterion/reports/forms-full.json) | 97,165 | 9,911,346 | 27,712,753 | 37,624,099 |
+
+The two statements differ and share dependencies. The rows should
+be read independently. The first theorem bounds the class number.
+The second proves the five conclusions under `Projection.FormEstimates`.
+
+In a detached checkout at `5a4556e`, the `--forms` replay above took
+291.6 seconds elapsed, 183.8 seconds of user CPU and 41.1 seconds of
+system CPU. It started from previously checked prerequisites and included
+the controls and report check. Separate walks of the compiled modules
+took 64.5 seconds for the class bound and 87.4 seconds for the criterion.
+These are single observations on a shared Linux worker with a four-CPU
+quota. They exclude prerequisite builds and compilation of the walker.
+Only the JSON reports are checked for equality.
+
+Set `forms` to the absolute directory printed by `--forms`. Preserve
+the preceding `LEAN_PATH` and run from the repository root with
+the pinned Lean toolchain and `leanc`.
+
+```sh
+set -e
+build=$(mktemp -d "$PWD/.out/full.XXXXXXXX")
+reports=landmarks/riemann/criterion/reports
+src=tools/dependencies
+lean -j1 -DwarningAsError=true -R "$src" -c "$build/Closure.c" "$src/Closure.lean"
+leanc -O2 -o "$build/closure" "$build/Closure.c"
+time "$build/closure" "${forms:?forms evidence directory}" FromForms \
+  --summary Criterion.fromForms > "$build/forms-full.json"
+cmp "$reports/forms-full.json" "$build/forms-full.json"
+time "$build/closure" "$forms" FiniteClassSet \
+  --summary Inequality.Ramification.Grid.class_number > "$build/class-number-full.json"
+cmp "$reports/class-number-full.json" "$build/class-number-full.json"
+```

@@ -1,0 +1,6 @@
+{"type_nodes": 6858026,
+ "total_nodes": 24254700,
+ "root": "Inequality.Ramification.Grid.class_number",
+ "declarations": 73041,
+ "body_nodes": 17396674,
+ "axioms": ["Classical.choice", "Quot.sound", "propext"]}

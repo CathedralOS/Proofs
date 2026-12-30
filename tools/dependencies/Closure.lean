@@ -118,6 +118,11 @@ def main (args : List String) : IO Unit := do
     return
   initSearchPath (← findSysroot) [dir]
   let env ← importModules #[{ module := mod.toName }] {} (level := .private)
+  if let "--summary" :: rest := roots then
+    let [root] := rest | throw <| IO.userError "expected one theorem name"
+    let some (.thmInfo _) := env.find? root.toName | throw <| IO.userError s!"expected theorem {root}"
+    let (_, result) ← summary env root.toName
+    return ← IO.println result.pretty
   if let "--compare" :: rest := roots then
     let [a, b] := rest | throw <| IO.userError "expected two theorem names"
     return ← compareRoots env a.toName b.toName
