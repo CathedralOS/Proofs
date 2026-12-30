@@ -34,8 +34,9 @@ the ball exterior property at the next step. Its conditional proof
 reaches 28 saved Omega declarations. The remaining assumptions on this
 route are controlled extinction, PL approximation and compact PL smoothing.
 
-[Event propagation](events/) gives the finite step of a width comparison
-for the controlled extinction input.
+[The width comparison](width/) derives controlled extinction from finite
+observations with uniform estimates. [Omega](events/) carries the bound
+through every event and the final interval.
 
 ## A transported step in the proof for S³
 
