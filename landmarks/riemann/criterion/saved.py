@@ -77,44 +77,54 @@ def places(work, report):
             "projection": {path.relative_to(ROOT).as_posix(): record}}
 
 
+# Each extension takes the checked report produced by its predecessor.
+STAGES = {
+    "systems": "include the scale and system reductions",
+    "places": "also recover the place-sum projection",
+    "moments": "derive selection from a moment witness",
+    "stabilizers": "derive the second moment from local estimates",
+    "quadratic": "construct the quadratic and cyclotomic fields",
+    "projectors": "derive near-isometry from the two local factors",
+}
+
+
+def extensions_through(last):
+    if last is None:
+        return ()
+    names = tuple(STAGES)
+    return names[1:names.index(last) + 1]
+
+
+def extend(name, directory, report):
+    if name == "places":
+        return places(directory, report)
+    if name == "quadratic":
+        from construction.quadratic import check as quadratic
+        return quadratic.replay(directory, report)
+    from criterion import moments, projectors, stabilizers
+    return {"moments": moments, "stabilizers": stabilizers, "projectors": projectors}[name].replay(
+        directory, report)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="require the recorded file hashes")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--quadratic", action="store_true", help="construct the quadratic and cyclotomic fields")
-    mode.add_argument("--stabilizers", action="store_true", help="derive the second moment from local estimates")
-    mode.add_argument("--moments", action="store_true", help="derive selection from a moment witness")
-    mode.add_argument("--places", action="store_true", help="also recover the place-sum projection")
-    mode.add_argument("--systems", action="store_true", help="include the scale and system reductions")
+    for name, description in STAGES.items():
+        mode.add_argument(f"--{name}", action="store_const", dest="stage", const=name, help=description)
     args = parser.parse_args()
-    use_stabilizers = args.stabilizers or args.quadratic
-    use_moments = args.moments or use_stabilizers
-    use_projection = args.places or use_moments
-    depth = check.Depth.SYSTEMS if args.systems or use_projection else check.Depth.ANALYTIC
+    extensions = extensions_through(args.stage)
+    depth = check.Depth.SYSTEMS if args.stage else check.Depth.ANALYTIC
     directory = evidence("analytic-")
     report = run(directory, depth)
     (directory / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    if (args.check or use_projection) and report != json.loads((HERE / depth.replay_report).read_text()):
+    if (args.check or extensions) and report != json.loads((HERE / depth.replay_report).read_text()):
         raise SystemExit("Saved proof hashes changed")
 
-    # Each stage consumes the previous stage's checked report. An unrecorded
-    # revision is allowed only for the final stage when generating its report.
-    extensions = []
-    if use_projection:
-        extensions.append(("places", places))
-    if use_moments:
-        from criterion import moments
-        extensions.append(("moments", moments.replay))
-    if use_stabilizers:
-        from criterion import stabilizers
-        extensions.append(("stabilizers", stabilizers.replay))
-    if args.quadratic:
-        from construction.quadratic import check as quadratic
-        extensions.append(("quadratic", quadratic.replay))
-    for index, (name, replay) in enumerate(extensions):
-        report = replay(directory, report)
+    for name in extensions:
+        report = extend(name, directory, report)
         (directory / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
-        if args.check or index + 1 < len(extensions):
+        if args.check or name != args.stage:
             if report != json.loads((HERE / "reports" / f"{name}.json").read_text()):
                 raise SystemExit(f"Changed {name} replay")
     print("Every translated definition was replaced and reached through the compiled proof bodies.")

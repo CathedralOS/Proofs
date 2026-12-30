@@ -18,6 +18,12 @@ $m\,\mathrm{rem} ≤ 20faL^4$ for the same rank threshold. Both proofs
 need the short, index and long-form bounds. Realizing the action and its
 estimates for the number-field data remains open.
 
+[Stabilizers](stabilizers/) reduce the second moment to local mass
+estimates. [Near-isometry](isometry/) constructs the commuting projection
+used there and derives its error bound from two local factors. The
+[combined theorem](../criterion/Projectors.lean) applies both steps
+to the same system of forms.
+
 ## Assumptions and interpretation
 
 For the **same** projected data $D$ and admissibility predicate $A$ used

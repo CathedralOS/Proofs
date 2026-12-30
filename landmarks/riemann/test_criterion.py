@@ -7,7 +7,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent / "criterion"
 sys.path.insert(0, str(HERE))
-from saved import ROOT, SOURCES, check
+from saved import ROOT, SOURCES, check, extensions_through
 from dependent import parse_omega
 
 
@@ -62,12 +62,24 @@ class CriterionTest(unittest.TestCase):
             self.assertEqual(set(previous), {str(path.relative_to(ROOT)) for module in source["source_sha256"]
                                              for path in SOURCES[module]})
 
+    def test_replay_runs_each_required_stage_in_order(self):
+        stages = ("places", "moments", "stabilizers", "quadratic", "projectors")
+        self.assertEqual(extensions_through(None), ())
+        self.assertEqual(extensions_through("systems"), ())
+        for index, stage in enumerate(stages):
+            self.assertEqual(extensions_through(stage), stages[:index + 1])
+
     def test_each_extension_uses_the_saved_predecessors(self):
         systems = json.loads((HERE / check.Depth.SYSTEMS.replay_report).read_text())
         places = json.loads((HERE / "reports/places.json").read_text())
         moments = json.loads((HERE / "reports/moments.json").read_text())
         stabilizers = json.loads((HERE / "reports/stabilizers.json").read_text())
         quadratic = json.loads((HERE / "reports/quadratic.json").read_text())
+        projectors = json.loads((HERE / "reports/projectors.json").read_text())
+        self.assertEqual(projectors["root"], "Criterion.fromProjectors")
+        self.assertIn(quadratic["root"], projectors["milestones"])
+        self.assertEqual(projectors["quadratic_sha256"], quadratic["generated_sha256"])
+        self.assertEqual(projectors["omega_translations"], quadratic["omega_translations"])
         self.assertEqual(stabilizers["averaging_sha256"], moments["averaging_sha256"])
         self.assertEqual(quadratic["stabilizers_sha256"], stabilizers["stabilizers_sha256"])
         self.assertEqual(places["system_modules_sha256"], systems["generated_sha256"])
