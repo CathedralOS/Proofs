@@ -15,7 +15,17 @@ python -B verify.py --port Function.cantor_surjective
 python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 ```
 
-The second command also exercises saved proof replay for Boolean commutativity. For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
+The second command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
+
+## Check the translation
+
+```sh
+python -B tools/correspondence/landmarks.py cantor
+python -B tools/correspondence/landmarks.py strip
+python -B tools/correspondence/landmarks.py poincare
+```
+
+Each command translates an Omega proof to Lean, substitutes it into a separately written statement and translates the term back to Omega. The reverse direction needs the original signatures to recover universe information. The [translation guide](tools/correspondence/) includes a Lean-first example and the supported syntax.
 
 ## Research targets
 

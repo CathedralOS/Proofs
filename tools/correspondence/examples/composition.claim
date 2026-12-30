@@ -1,0 +1,2 @@
+composition (P : Prop) (Q : Prop) (R : Prop)
+  (pq : P -> Q) (qr : Q -> R) (p : P) : R
