@@ -5,20 +5,24 @@
   "reference_sha256": "64852d071905bca6d31d446a80c22b8af874c1689f958c50317644873a103153",
   "product_sha256": "2d2a53c39bc29aca2468faedbaa5ca5f31eea26987fb0a7c70a47b50dc8c21f0",
   "module": {
-    "definitions": [
-      "separate",
-      "impossible",
-      "factor",
-      "at_index",
-      "product_nonzero"
-    ],
-    "independent_targets": [
-      "impossible"
-    ],
+    "terms_sha256": "09c0ca71650d89e938de9143ea050f342bc204e18be2b82db69439510ff90a20",
+    "target": "impossible",
     "source_sha256": "5761164e042e07aa05bc814f70b7573d1ba7401f9960061bba3fda9541dedb13",
     "psi_sha256": "2d744da50295dca5fdabfab5d7be25e1fa01f62b9fa269e7cf5e93f464b2ff48",
     "psi_bytes": 6991,
-    "lean_sha256": "0f3e7a1f93a615f05a421cbbbc441263cae6ae9047cf524a0b5ce10f40edc809"
+    "definitions": 5,
+    "certificate_sha256": "ad29b5a97d900fb655184620150ebc3bab21b3c6b98d3eb06e7e4541ea4da0d0",
+    "certificate_bytes": 2869
   },
-  "caller_sha256": "0a3f22eb75d3e4b094006c5a8d447dd8a0fdc13d45f28bd41650fa63f301a962"
+  "reflection": {
+    "terms_sha256": "491bfd040baf856b61621758872e8568e91015cf3d6a2161ceda5289d6a7d9bd",
+    "target": "reflect_zero",
+    "source_sha256": "8cf4ad456a87b63ff20e972f740dcd40ea79cbcd7cca2a431aed673aedf74809",
+    "psi_sha256": "1356e500602c04d1ee42b3d69bc37a2e255dbe3f7e1123e136a5dd851091953f",
+    "psi_bytes": 1977,
+    "definitions": 1,
+    "certificate_sha256": "b140ac18da39a54c7f4b7da3b02a14ace66480443a5fee3bed081d23558ffb68",
+    "certificate_bytes": 735
+  },
+  "caller_sha256": "fa70be33ea74001fd07723561406557999d833b03c7f4af7518cefd8396eb720"
 }

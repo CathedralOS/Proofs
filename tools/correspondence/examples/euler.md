@@ -12,13 +12,14 @@ and the [reflection imports](../../../landmarks/riemann/reflection/factors/), ru
 ```sh
 python -B -m unittest discover -s tools/correspondence -p test_euler.py
 nice -n 10 python -B tools/correspondence/euler.py --check
-nice -n 10 python -B tools/correspondence/euler.py --product --check
+nice -n 10 lean --run tools/correspondence/Roundtrip.lean --product --check
 ```
 
-The runner writes the source, Psi, certificate, returned Lean and report
-to the printed directory. The default run compares three routes to
-[the recorded sizes and hashes](euler.json). The second run checks the
-[whole product proof](product.json).
+Both runners print their evidence directory. [euler.py](../euler.py) compares
+three routes to [the recorded sizes and hashes](euler.json).
+[Roundtrip.lean](../Roundtrip.lean) checks the [whole product proof](product.json)
+with Lean and Omega. Each run keeps the Omega source, Psi and certificate.
+The Lean runner also keeps the receiver's exported terms and concrete caller.
 
 | Proof of `impossible` | Definitions | Canonical Omega bytes | Certificate bytes |
 | --- | ---: | ---: | ---: |
@@ -52,38 +53,43 @@ under multiplication. The [concrete caller](../../../landmarks/riemann/reflectio
 supplies this rule from Mathlib's `Finset.prod_induction`. It works for
 the empty set as well.
 
-With `--product`, the runner joins the two handwritten Lean sources,
-erases all Omega proof bodies before translation and extracts five
-declarations in dependency order. The factor itself is a transparent,
+With `--product`, [ExportProduct.lean](ExportProduct.lean) reads the two
+handwritten Lean modules and a file containing only Omega signatures.
+[Lift.lean](../Lift.lean) extracts five declarations in dependency order.
+The factor itself is a transparent,
 data-valued definition whose applications occur in the types and proofs
 of later theorems. The translator retains both carrier types. Tests
-reject an opaque factor and a valid proof of just the nonzero unit.
+reject an opaque factor, a missing helper, a change to a carrier universe
+and a valid proof of just the nonzero unit.
 Omega rejects substituting the coefficient bound for the denominator
 growth estimate or using the smallness of zero as the induction base.
 
-The resulting Omega source and recovered Lean have the same hashes as
-the earlier route that used native Omega for the final three declarations.
+The resulting Omega source, Psi and single-factor certificate have the
+same hashes as the previous product run. The source and certificate also
+match the route that used native Omega for the final three declarations.
 The complete [Psi module](product.json) takes **6,991 bytes** including
 its publication envelope. The 2,869-byte certificate above covers the
 independent receiver judgment for `impossible` only. The other declarations
 are checked through the kernel's module signature and structural comparison
 in Lean.
 
-The checker compares all five recovered definitions directly to the
-handwritten ones. It compiles the same finite-set theorem twice, first
-from `Euler.productNonzero` and then from the saved proof. It checks that
-both compiled bodies use `Finset.prod_induction` and that the conditional
-strip proof uses the saved version.
+[ReceiveProduct.lean](ReceiveProduct.lean) checks all five returned definitions
+against the handwritten ones, then checks both compiled finite-set theorem
+types against an independent statement. Both proofs use `Finset.prod_induction`.
+The conditional strip proof must use the recovered finite-product theorem
+and the 735-byte `reflect_zero` certificate. [Counterexamples](../../../landmarks/riemann/reflection/factors/Controls.lean)
+show why the real part must be positive and the denominator must be inverted.
+The strip proof still assumes nonvanishing for primitive characters in the
+right half of the strip.
 
 ## Checks shared by both runs
 
-1. [euler.py](../euler.py) uses Lean to typecheck the source against the
-   interpreted interfaces. [Extract.lean](../Extract.lean) reads its
+1. Lean typechecks the source. [Extract.lean](../Extract.lean) reads its
    elaborated, axiom-free proof applications. The tests erase every Omega
    proof body before extraction and reject a placeholder or a stronger
    premise.
-2. [lower.py](../lower.py) supports earlier polymorphic
-   helpers whose explicit type arguments are bound carriers. It handles
+2. [Lift.lean](../Lift.lean) and [lower.py](../lower.py) support earlier polymorphic
+   helpers whose explicit type arguments are bound carriers. They handle
    both the partial call of `separate` passed to the nonzero rule and its
    final full application. The translation still uses interface metadata
    for Omega universe levels and interprets `Strict` as `Prop`.

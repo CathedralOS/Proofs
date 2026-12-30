@@ -8,6 +8,7 @@ to prove that no function from a type to its power set can be surjective.
 | Input | Tool | Output |
 | --- | --- | --- |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
+| Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -132,7 +133,7 @@ imports first.
 
 ```sh
 python -B tools/correspondence/euler.py --check
-python -B tools/correspondence/euler.py --product --check
+lean --run tools/correspondence/Roundtrip.lean --product --check
 python -B tools/correspondence/height.py --check
 ```
 
@@ -141,8 +142,9 @@ bodies directly with the handwritten Lean proof, then checks their use
 in the finite product and the conditional strip argument. The
 [`--product` run](examples/euler.md#finite-products-from-lean) starts from
 handwritten Lean for all five definitions, including the function inside
-the product. It replays the entire Omega module and checks both the
-source and the recovered body against the same finite-set theorem.
+the product. Lean checks the five returned types and bodies against the
+originals. Both proofs must have the same concrete finite-set theorem.
+The strip caller also uses a separate saved reflection certificate.
 
 The [determinant run](examples/height/) starts from a handwritten Lean
 height calculation. Its translation matches the native Omega proof term
@@ -197,6 +199,9 @@ and the [Poincaré replay](../../landmarks/poincare/atlas/#trace-the-saved-omega
   each application. The checks reparse both renderings.
 * [Extract.lean](Extract.lean) reads axiom-free elaborated theorems and
   safe, transparent value definitions such as the [Euler factor](examples/FiniteProduct.lean).
+  [Lift.lean](Lift.lean) reads earlier polymorphic helpers and their
+  bound carrier arguments, including partial applications. It uses the
+  redacted signatures of the [Euler module](../../landmarks/riemann/reflection/factors/product.omg).
   [lower.py](lower.py) substitutes local bindings, lifts unary lambdas and
   handles earlier helpers applied to bound carrier types. The supported
   projection unwraps Mathlib's `Set` for Cantor. Nested lambdas, arbitrary

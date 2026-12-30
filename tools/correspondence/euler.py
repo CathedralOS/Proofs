@@ -1,4 +1,4 @@
-"""Replay Euler-factor certificates or extract the whole product proof from Lean."""
+"""Replay Euler-factor certificates."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,6 @@ from dependent import parse_omega, render
 from inline import compact
 from landmarks import MATHLIB, pinned_mathlib
 from module_replay import evidence, extract, tools
-from translate import check_omega
 
 RIEMANN = ROOT / "landmarks/riemann"
 sys.path.insert(0, str(RIEMANN))
@@ -71,7 +70,7 @@ def route(work, lean, receiver, source):
     return stats, names, saved, record
 
 
-def caller(work, lean, names, saved, *, full=False):
+def caller(work, lean, names, saved):
     # Compile from the saved module, preserving the Mathlib proofs and their signatures.
     header, body = (FACTORS.parent / "Primitive.lean").read_text().split("\n", 1)
     primitive = translated((FACTORS.parent / "primitive.omg").read_text(), work)
@@ -79,8 +78,7 @@ def caller(work, lean, names, saved, *, full=False):
     concrete = replace_factors(body)
     if concrete.count("Transported.product_nonzero") != 1:
         raise ValueError("Expected a single product application")
-    compared = FULL if full else THEOREMS
-    pairs = ", ".join(f"(`{names[target]}, `{theorem})" for theorem, target in compared.items())
+    pairs = ", ".join(f"(`{names[target]}, `{theorem})" for theorem, target in THEOREMS.items())
     proof_edges = [
         ("Reflection.strip", "Reflection.factors"),
         ("Reflection.factors", "Reflection.finiteProduct"),
@@ -88,19 +86,7 @@ def caller(work, lean, names, saved, *, full=False):
         (product, names["impossible"]),
         (names["impossible"], names["separate"]),
     ]
-    source = product_source() if full else LEAN.read_text()
-    if full:
-        # Use the same ordinary Finset statement on the handwritten and restored sides.
-        finite, _ = (FACTORS / "Factors.lean").read_text().split("theorem factors ", 1)
-        direct = finite.replace("Transported.product_nonzero", "@Euler.productNonzero")
-        source += f"\nnamespace Authored\n{direct}\nend Authored\n#print axioms Authored.finiteProduct\n"
-        proof_edges.extend([
-            ("Authored.finiteProduct", "Euler.productNonzero"),
-            ("Authored.finiteProduct", "Finset.prod_induction"),
-            ("Reflection.finiteProduct", "Finset.prod_induction"),
-            (product, names["factor"]), (product, names["at_index"]),
-            (names["at_index"], names["factor"]),
-        ])
+    source = LEAN.read_text()
     edges = ", ".join(f"(``{a}, ``{b})" for a, b in proof_edges)
     path = work / "Euler.lean"
     path.write_text("\n".join([
@@ -119,47 +105,13 @@ run_cmd do
 """,
     ]))
     log = verify.run([lean.with_name("lake"), "env", lean, "-j1", path], cwd=MATHLIB)
-    expected = [f"matched {names[target]} with {theorem}" for theorem, target in compared.items()]
-    if full:
-        expected.append("'Authored.finiteProduct' depends on axioms: [propext, Classical.choice, Quot.sound]")
+    expected = [f"matched {names[target]} with {theorem}" for theorem, target in THEOREMS.items()]
     expected.extend(f"'Reflection.{name}' depends on axioms: [propext, Classical.choice, Quot.sound]"
                     for name in ("finiteProduct", "factors", "strip"))
     if not set(expected).issubset(log.splitlines()):
         raise RuntimeError(log)
     print(*expected, sep="\n", flush=True)
     return digest(path)
-
-
-def product(work):
-    lean, omega_pin, receiver = tools()
-    mathlib_pin = pinned_mathlib()
-    program = from_lean(lean, work, product_source(), interfaces_only(), theorems=FULL)
-    source = render(program, False)
-    if [d.signature.name for d in program] != list(FULL.values()):
-        raise ValueError("Expected exactly the five authored definitions")
-    for name, step, wrong in (("at_index", "growth(i, chosen)", "bound(i, chosen)"),
-                              ("product_nonzero", "closed, unit_nz,", "closed, bottom,")):
-        if source.count(step) != 1:
-            raise ValueError(f"Expected one use of {step}")
-        damaged = work / f"invalid_{name}"
-        damaged.mkdir()
-        try:
-            check_omega(source.replace(step, wrong), damaged)
-        except ValueError as exc:
-            if f"declaration `{name}`" in str(exc) and "TypeMismatch" in str(exc):
-                continue
-            raise
-        raise ValueError(f"Omega accepted changed {name} evidence")
-    print("Omega refused the wrong growth proof and the wrong induction base.", flush=True)
-    stats, names, saved, record = route(work / "from_lean", lean, receiver, source)
-    earlier = json.loads((HERE / "examples/euler.json").read_text())["routes"]["from_lean"]
-    if stats != earlier:
-        raise ValueError("The fully extracted module differs from the earlier mixed route")
-    return {
-        "omega": omega_pin, "lean": verify.LEAN_COMMIT, "mathlib": mathlib_pin,
-        "reference_sha256": digest(LEAN), "product_sha256": digest(PRODUCT),
-        "module": record, "caller_sha256": caller(work, lean, names, saved, full=True),
-    }
 
 
 def main(work):
@@ -200,14 +152,13 @@ def main(work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--product", action="store_true", help="extract all five definitions from Lean")
     parser.add_argument("--check", action="store_true", help="require the recorded sizes and hashes")
     args = parser.parse_args()
     work = evidence("euler-")
-    report = product(work) if args.product else main(work)
+    report = main(work)
     (work / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.check:
-        expected = HERE / ("examples/product.json" if args.product else "examples/euler.json")
+        expected = HERE / "examples/euler.json"
         if report != json.loads(expected.read_text()):
             raise ValueError(f"Round trip differs from {expected}. See {work / 'report.json'}")
         print("The recorded sizes and hashes match.")
