@@ -1,0 +1,63 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {system}/console.omg as io;
+
+// Each NUL-terminated frame is a complete source file. The two members
+// of a pair share every byte except the claimed result type.
+machine entry_start() reaches |streams|::StandardOutput {
+    pair(false, false);
+    pair(true, false);
+    pair(false, true);
+}
+
+machine pair(generic: bool, helper: bool) reaches |streams|::StandardOutput {
+    source(generic, helper, "P");
+    source(generic, helper, "Q");
+}
+
+machine source(generic: bool, helper: bool, result: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write("use {omega}/language/core/foundation.omg as proof;\n");
+    transition {
+        helper -> prefix(generic, result),
+        _ -> signature(generic, helper, result)
+    }
+
+    machine prefix(generic: bool, result: @[u8]) {
+        |io|::Console::write("let retain(T: |proof|::Strict<0>, x: T): T = x;\n");
+        transition { _ -> signature(generic, true, result) }
+    }
+
+    machine signature(generic: bool, helper: bool, result: @[u8]) {
+        transition {
+            generic -> variable_level(helper, result),
+            _ -> constant_level(helper, result)
+        }
+    }
+
+    machine variable_level(helper: bool, result: @[u8]) {
+        |io|::Console::write("public let give<v: |proof|::Level>(P: |proof|::Strict<v>, Q: |proof|::Strict<v>, p: P): ");
+        transition { _ -> claim(helper, result) }
+    }
+
+    machine constant_level(helper: bool, result: @[u8]) {
+        |io|::Console::write("public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): ");
+        transition { _ -> claim(helper, result) }
+    }
+
+    machine claim(helper: bool, result: @[u8]) {
+        |io|::Console::write(result);
+        transition {
+            helper -> application(),
+            _ -> direct()
+        }
+    }
+
+    machine direct() {
+        |io|::Console::write(" = p;\n");
+        |io|::Console::write_byte(0);
+    }
+
+    machine application() {
+        |io|::Console::write(" = retain(P, p);\n");
+        |io|::Console::write_byte(0);
+    }
+}
