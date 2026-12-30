@@ -123,7 +123,9 @@ Swapping the two final witnesses preserves the type and fails the body
 check. Each returned proof then supplies `Missing` to `fromMissing` to
 derive non-surjectivity without axioms. The [recorded hashes](examples/cantor.json)
 cover the two Omega sources with their carriers, Psi files, certificates
-and exported terms.
+and exported terms. With `--check`, the runner also compares the two
+resulting theorem statements and [full proof costs](../dependencies/#cantor-comparison)
+against Mathlib’s `Function.cantor_surjective`.
 
 For the Euler and determinant checks, prepare the corresponding Mathlib
 imports first.
