@@ -41,7 +41,8 @@ inputs, all explicit in the statement.
    by any two ball charts and any smooth diffeomorphism of their
    boundary 2-spheres is diffeomorphic to a 3-sphere. The
    [canonical sphere laws](../transport/) alone do not establish this
-   version with arbitrary attaching maps.
+   version with arbitrary attaching maps. The [fixed-pole proof](../binary/)
+   reduces this to changing the angle on one hemisphere.
 2. `Isotopy.Controlled` provides a finite controlled extinct trace
    starting at each compact connected simply connected smooth input.
    Its definition requires no splitting law.
