@@ -279,8 +279,11 @@ independent speeds in $(0,4/3]$, including unit speed, and gives a
 global diffeomorphism when both ports admit the matching charts.
 [The seam criterion](germ/) proves this chart condition is equivalent
 to smoothness of an explicit cap and core map at height zero. At most
-one constant speed works at each end. Existence, orientation and
-identification with the canonical connected sum remain open. The
+one constant speed works at each end. [Changing cap coordinates](reparametrize/)
+preserves the transition and cap orientation. Given independent core
+and cap charts and a sphere-germ extension, it makes both seams smooth
+at unit speed. The chart and extension inputs, and identification with
+the canonical oriented sum, remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting
