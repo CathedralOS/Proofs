@@ -1,13 +1,13 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromAdeles](inequality/ramification/adelic/FromAdeles.lean)
+**Conditional result.** [Criterion.fromUnitary](inequality/ramification/unitary/FromUnitary.lean)
 derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
-The [finite adelic argument](inequality/ramification/adelic/) constructs
-both congruence subgroups and the [supported scalar action](construction/scalars/)
-used in the [double-coset proof](inequality/ramification/classes/).
-Its [compiled proof](criterion/reports/adelic.json) reaches 59 saved
-Omega definitions among 2,211 local Lean declarations.
+The [standard unitary group](inequality/ramification/unitary/) supplies
+the rational and finite adelic matrices. [The class norm](inequality/ramification/hilbert/)
+gives a concrete Hilbert space whenever the double-coset set is finite.
+The [compiled proof](criterion/reports/unitary.json) reaches 60 saved
+Omega definitions among 2,319 local Lean declarations.
 Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the

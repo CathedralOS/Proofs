@@ -1,0 +1,23 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A multiplicative map preserving adjoints carries x x* = 1
+// to the same equation in its target. No commutativity is used.
+public let norm_image<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<v>>(
+    mul: A -> A -> A, adj: A -> A, one: A,
+    times: B -> B -> B, dagger: B -> B, unit: B,
+    image: A -> B, eq: A -> A -> |proof|::Strict<p>, same: B -> B -> |proof|::Strict<p>,
+    chain: (a: B) -> (b: B) -> (c: B) -> same(a,b) -> same(b,c) -> same(a,c),
+    left: (a: B) -> (b: B) -> (c: B) -> same(b,c) -> same(times(a,b),times(a,c)),
+    convert: (a: A) -> (b: A) -> eq(a,b) -> same(image(a),image(b)),
+    product: (a: A) -> (b: A) -> same(times(image(a),image(b)),image(mul(a,b))),
+    star: (a: A) -> same(dagger(image(a)),image(adj(a))),
+    identity: same(image(one),unit),
+    x: A, norm: eq(mul(x,adj(x)),one)
+): same(times(image(x),dagger(image(x))),unit) =
+    chain(times(image(x),dagger(image(x))), times(image(x),image(adj(x))), unit,
+        left(image(x),dagger(image(x)),image(adj(x)),star(x)),
+        chain(times(image(x),image(adj(x))), image(mul(x,adj(x))), unit,
+            product(x,adj(x)),
+            chain(image(mul(x,adj(x))),image(one),unit,
+                convert(mul(x,adj(x)),one,norm),identity)));
