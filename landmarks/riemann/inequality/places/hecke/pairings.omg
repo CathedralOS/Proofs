@@ -1,0 +1,25 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// For a nonzero product p of test pairings and secondary ratio square s,
+// (p n) (s⁻¹ (s p⁻¹)) = (p n) p⁻¹ = (p⁻¹ p) n = n.
+public let recover_norm<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    mul: X -> X -> X, inv: X -> X, one: X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    chain: (a: X) -> (b: X) -> (c: X) -> same(a, b) -> same(b, c) -> same(a, c),
+    left: (a: X) -> (b: X) -> (c: X) -> same(b, c) -> same(mul(a, b), mul(a, c)),
+    right: (a: X) -> (b: X) -> (c: X) -> same(a, b) -> same(mul(a, c), mul(b, c)),
+    group: (a: X) -> (b: X) -> (c: X) -> same(mul(a, mul(b, c)), mul(mul(a, b), c)),
+    rotate: (a: X) -> (b: X) -> (c: X) -> same(mul(mul(a, b), c), mul(mul(c, a), b)),
+    inverse: (a: X) -> nz(a) -> same(mul(inv(a), a), one),
+    unit: (a: X) -> same(mul(one, a), a),
+    p: X, n: X, s: X, hp: nz(p), hs: nz(s)
+): same(mul(mul(p, n), mul(inv(s), mul(s, inv(p)))), n) =
+    chain(mul(mul(p, n), mul(inv(s), mul(s, inv(p)))), mul(mul(p, n), inv(p)), n,
+      left(mul(p, n), mul(inv(s), mul(s, inv(p))), inv(p),
+        chain(mul(inv(s), mul(s, inv(p))), mul(mul(inv(s), s), inv(p)), inv(p),
+          group(inv(s), s, inv(p)),
+          chain(mul(mul(inv(s), s), inv(p)), mul(one, inv(p)), inv(p),
+            right(mul(inv(s), s), one, inv(p), inverse(s, hs)), unit(inv(p))))),
+      chain(mul(mul(p, n), inv(p)), mul(mul(inv(p), p), n), n, rotate(p, n, inv(p)),
+        chain(mul(mul(inv(p), p), n), mul(one, n), n,
+          right(mul(inv(p), p), one, n, inverse(p, hp)), unit(n))));
