@@ -1,0 +1,174 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+use {proof_lines}/lines.omg as text;
+
+// Byte-for-byte source checks at the fields and proofs we change.
+// The launcher additionally pins all input and output bytes.
+machine replace(rows: @[|text|::Row], at: u64, original: @[u8], projected: @[u8])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |text|::expect(rows, at, original);
+    |io|::Console::write_line(projected);
+}
+
+// AdmissibleData and Magnitudes. Keep every field of New.Data.
+machine model(rows: @[|text|::Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("noncomputable section\nopen Set Real New\n");
+    |text|::lines(rows, 342, 402);
+    |io|::Console::write_line("\n");
+    replace(rows, 1,
+        "structure New.Data (P : Parameters) where\n",
+        "structure New.Data (P : Parameters) [F : Construction.Fields] where");
+    |text|::lines(rows, 2, 19);
+    replace(rows, 20,
+        "  /-- `log log b ≥ 10¹² c`, where `c = P.constantBound` bounds the constants that depend on `P`\n",
+        "  /-- `log log b ≥ 10¹² c`, where `c = F.context.bound P` bounds the constants that depend on `P`");
+    |text|::lines(rows, 21, 21);
+    replace(rows, 22,
+        "  constantBound_le : 1e12 * P.constantBound ≤ log logB\n",
+        "  constantBound_le : 1e12 * F.context.bound P ≤ log logB");
+    |text|::lines(rows, 23, 73);
+    replace(rows, 74,
+        "  piMBar : 𝓞 P.K\n",
+        "  piMBar : F.base P");
+    |text|::lines(rows, 75, 83);
+    replace(rows, 84,
+        "  log_N_mem : log N ∈ Icc (P.logLevelMin towerExp m weight (levelPrime 0 * levelPrime 1) logB)\n",
+        "  log_N_mem : log N ∈ Icc (P.logLevelMin (F.discr P towerExp) towerExp m weight (levelPrime 0 * levelPrime 1) logB)");
+    replace(rows, 85,
+        "    (P.logLevelMin towerExp m weight (levelPrime 0 * levelPrime 1) logB + √logB)\n",
+        "    (P.logLevelMin (F.discr P towerExp) towerExp m weight (levelPrime 0 * levelPrime 1) logB + √logB)");
+    |text|::lines(rows, 86, 86);
+    replace(rows, 87,
+        "  piN : 𝓞 (P.E towerExp)\n",
+        "  piN : F.extension P towerExp");
+    |text|::lines(rows, 88, 89);
+    |io|::Console::write_line("\nnamespace New.Data\nvariable [Construction.Fields] {P : Parameters} (D : Data P)\n");
+    |text|::lines(rows, 90, 97);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 98, 98);
+    |io|::Console::write_line("\nprotected abbrev Φ := P.Φ D.towerExp\nabbrev f := Fintype.card D.Φ\n");
+    |text|::lines(rows, 99, 106);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 107, 108);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 109, 110);
+    |io|::Console::write_line("\nopen Nat in");
+    |text|::lines(rows, 111, 112);
+    |io|::Console::write_line("\nopen Nat\n");
+    |text|::lines(rows, 113, 137);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 403, 413);
+    |io|::Console::write_line("\n\nend New.Data\nend\n");
+}
+
+// FieldsAndPlaces. Count the kernel of the surjective place map.
+machine counts(rows: @[|text|::Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("noncomputable section\nopen ZMod Finset\n");
+    |text|::lines(rows, 414, 429);
+    |io|::Console::write_line("\n\nnamespace New.Parameters\nvariable {P : Parameters} {s : ℕ}\n");
+    |text|::lines(rows, 138, 143);
+    |io|::Console::write_line("\n  apply Nat.eq_of_mul_eq_mul_right (Nat.totient_pos.2 (NeZero.pos P.q₀))\n");
+    |io|::Console::write_line("  rw [← P.numInfPlaces_E s]\n");
+    |io|::Console::write_line("  simpa [h_index, Fintype.card_subtype] using (P.placeClass h_dvd).ker.card_mul_index\n");
+    |io|::Console::write_line("variable (P) in");
+    |text|::lines(rows, 144, 147);
+    |io|::Console::write_line("\nvariable (P) in");
+    |text|::lines(rows, 148, 163);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 164, 173);
+    replace(rows, 174,
+        "  · have h_cop : IsCoprime ν P.q₀ := ((coe_int_isUnit_iff_isCoprime ..).1 (by simp [h])).symm\n",
+        "  · have h_cop : IsCoprime ν P.q₀ := ((isUnit_intCast_iff_isCoprime ..).1 (by simp [h])).symm");
+    |text|::lines(rows, 175, 175);
+    |io|::Console::write_line("\nend New.Parameters\nend\n");
+}
+
+// PrimeError and PrimeSums. Discharge the two cutoffs separately.
+machine sums(rows: @[|text|::Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("noncomputable section\nopen Finset Complex Nat\nnamespace New\n");
+    |io|::Console::write_line("variable {d : ℕ} [Fact d.Prime] {q : ℕ} [NeZero q]\n");
+    |text|::lines(rows, 176, 201);
+    |io|::Console::write_line("\nend New\nend\n");
+    |text|::lines(rows, 202, 230);
+    |io|::Console::write_line("\nvariable [Construction.Fields]\n");
+    |text|::lines(rows, 231, 231);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 232, 237);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 238, 243);
+    replace(rows, 244,
+        "  exact numInfPlaces_E D.towerExp\n",
+        "  exact P.numInfPlaces_E D.towerExp");
+    |text|::lines(rows, 245, 302);
+    replace(rows, 303,
+        "  rw [sum_lambdaKResidueClass_mul_posPart (q := 1) D.a (exp_pos D.logX₁) D.le_of_hasLogBound,\n",
+        "  rw [sum_lambdaKResidueClass_mul_posPart (q := 1) D.a (exp_pos D.logX₁) D.x₁_le_a,");
+    replace(rows, 304,
+        "    sum_lambdaKResidueClass_mul_posPart (q := P.q₀) D.a (exp_pos D.logX) D.le_of_hasLogBound,\n",
+        "    sum_lambdaKResidueClass_mul_posPart (q := P.q₀) D.a (exp_pos D.logX) D.x_le_a,");
+    replace(rows, 305,
+        "    sum_lambdaKResidueClass_mul_posPart (q := P.q₀) D.a (exp_pos D.logX₁) D.le_of_hasLogBound,\n",
+        "    sum_lambdaKResidueClass_mul_posPart (q := P.q₀) D.a (exp_pos D.logX₁) D.x₁_le_a,");
+    |text|::lines(rows, 306, 316);
+    replace(rows, 317,
+        "    split_ifs <;> simp [log_div, (HasLogBound.pos D).ne']\n",
+        "    split_ifs <;> simp [log_div, D.a_pos.ne', exp_ne_zero]");
+    |text|::lines(rows, 318, 329);
+    replace(rows, 330,
+        "    exact (HasLogBound.pos D).ne'\n",
+        "    exact_mod_cast Fintype.card_pos.ne_zero");
+    |text|::lines(rows, 331, 341);
+    |io|::Console::write_line("\nend Data\nend New\nend\n");
+}
+
+
+// The model and the upstream build receive identical propositions.
+machine adapter(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |text|::lines(rows, 701, 712);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 430, 485);
+    |io|::Console::write_line("\n\nend\n");
+}
+
+machine native(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("import New.Reduction.Data.Existence\nimport New.Reduction.MainInequality\n");
+    |io|::Console::write_line("noncomputable section\nopen Real Filter Set New");
+    // Upstream already defines towerDeg and q₁.
+    |text|::lines(rows, 588, 700);
+    |io|::Console::write_line("\nsection\nopen New Filter Real\nset_option linter.unusedVariables false\n\n\n");
+    adapter(rows);
+    |io|::Console::write_line("theorem Projection.joint : Estimate.Existence Projection.Realized ∧ Estimate.Star Projection.Realized :=");
+    |io|::Console::write_line("  ⟨Projection.available @New.eventually_exists_data, Projection.starBound @New.star_inequality⟩");
+    |io|::Console::write_line("#print axioms Projection.joint");
+}
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable rows: [|text|::Row; 713];
+    block |text|::read(@mutable rows[..], 712);
+    block |text|::finish();
+    |text|::expect(@rows[..], 238, "lemma card_aPlaces : #D.aPlaces = towerDeg D.towerExp :=\n");
+    |text|::expect(@rows[..], 431, "open New Estimate Filter\n");
+    |text|::expect(@rows[..], 487, "open New Estimate Construction\n");
+    |text|::expect(@rows[..], 551, "def Projection.Systems [Construction.Fields] : Prop :=\n");
+    |text|::expect(@rows[..], 588, "namespace Estimate\n");
+    |text|::expect(@rows[..], 711, "def Projection.Main : Prop := ∀ {P : Parameters} (D : Data P),\n");
+
+    |io|::Console::write_line("set_option linter.concreteInstances false\n");
+    model(@rows[..]);
+    counts(@rows[..]);
+    sums(@rows[..]);
+    |io|::Console::write_line("section\nopen New Filter Real\nset_option linter.unusedVariables false\n");
+    |io|::Console::write_line("variable [Construction.Fields]\n");
+    adapter(@rows[..]);
+    |text|::lines(@rows[..], 486, 549);
+    |io|::Console::write_line("\n");
+    |io|::Console::write_byte(0);
+    |text|::lines(@rows[..], 550, 574);
+    |io|::Console::write_byte(0);
+    native(@rows[..]);
+}
