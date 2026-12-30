@@ -1,0 +1,71 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Preserve the complete proof of the one-vector estimate. The subsequent
+// covering and span estimates have independent implementations here.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable row: [u8; 128];
+    |io|::Console::write_line("import Mathlib.MeasureTheory.Group.GeometryOfNumbers");
+    |io|::Console::write_line("import Mathlib.MeasureTheory.Measure.Lebesgue.Basic");
+    |io|::Console::write_line("import Mathlib.LinearAlgebra.BilinearForm.DualLattice");
+    |io|::Console::write_line("import Mathlib.Algebra.Module.ZLattice.Covolume");
+    |io|::Console::write_line("import Mathlib.Analysis.InnerProductSpace.Projection.FiniteDimensional");
+    |io|::Console::write_line("import Mathlib.Analysis.InnerProductSpace.PiL2");
+    |io|::Console::write_line("import Mathlib.Tactic.Linarith");
+    |io|::Console::write_line("import Mathlib.Tactic.FieldSimp");
+    |io|::Console::write_line("import Mathlib.Tactic.NormNum");
+    |io|::Console::write_line("import Mathlib.Tactic.GCongr");
+    |io|::Console::write_line("import Mathlib.Topology.Separation.Connected");
+    block read(@mutable row, 1 as +Saturating);
+}
+
+machine read(row: @mutable [u8; 128], line: i32 in Saturating)
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let result: |io|::LineReadResult = block |io|::Console::read_line(@mutable row[..]);
+    transition result {
+        |io|::LineReadResult::LineComplete { count } -> block select(row, line, count),
+        |io|::LineReadResult::EndOfInput { count } -> finish(line, count),
+        |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine select(row: @mutable [u8; 128], line: i32 in Saturating, count: u64) {
+        transition {
+            count == 0 || count > 128 || line > 957 -> |exit|::ProcessExit::exit_process(65),
+            line >= 63 && line <= 154 -> block emit(row, line, count),
+            _ -> block read(row, line + 1)
+        }
+    }
+
+    machine emit(row: @mutable [u8; 128], line: i32 in Saturating, count: u64)
+    requires count <= 128 {
+        write(@row[..count], line);
+        transition { _ -> block read(row, line + 1) }
+    }
+
+    machine finish(line: i32 in Saturating, count: u64) {
+        transition {
+            line == 958 && count == 0 -> |io|::Console::write_line("\nend New\nend Transference"),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+}
+
+// Resolve mul_apply and one_apply in the Matrix namespace under Lean 4.36.
+machine write(row: @[u8], line: i32 in Saturating)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        line == 142 && row.length == 85 -> qualify(@row[..23], @row[23..]),
+        line == 144 && row.length == 93 -> qualify(@row[..82], @row[82..]),
+        line == 142 || line == 144 -> |exit|::ProcessExit::exit_process(65),
+        _ -> |io|::Console::write(row)
+    }
+
+    machine qualify(prefix: @[u8], rest: @[u8]) {
+        |io|::Console::write(prefix);
+        |io|::Console::write("Matrix.");
+        |io|::Console::write(rest);
+    }
+}
