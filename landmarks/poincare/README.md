@@ -268,8 +268,12 @@ smoothly with its original parametrization, including at the boundary.
 cut prefix. The punctured cap charts meet exactly as prescribed in the quotient.
 [Cylinder reconstruction](cylinder/) gives a homeomorphism from the connected
 sum quotient onto each stage and a local diffeomorphism on the entire central
-collar. Global smoothness at the outer joins, orientation and the canonical
-connected sum identification remain open. The
+collar. [The two flanks](flanks/) extend smoothness to the open annuli
+and both complements. For this affine map, smooth gluing is equivalent
+to matching at the two original ports. A [derivative test](flanks/Speed.lean)
+constrains the speeds of a transverse crossing if one exists with the
+specified coordinates. Matching, orientation and the canonical connected
+sum identification remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting

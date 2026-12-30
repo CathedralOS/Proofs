@@ -13,6 +13,16 @@ definitions among 2,724 local Lean declarations. Lean supplies the surrounding
 number theory and analysis. Including imports, the [full graph](criterion/reports/source-full.json)
 contains 97,526 declarations and 37,776,448 expression nodes.
 
+[Criterion.fromColumns](inequality/ramification/columns/) gives a
+second sufficient condition. It tests each projected map on a signed
+basis, charging the restricted dimension. The lift, inclusion of the
+Gaussian lattice, column inequalities and Hecke estimates remain open.
+The [local report](criterion/reports/columns.json) reaches 67 saved
+Omega definitions among 2,880 declarations. The [full graph](criterion/reports/columns-full.json)
+has 97,687 declarations and 37,969,238 nodes. The two criteria assume
+different inputs, so these numbers do not compare proof lengths for
+the same theorem.
+
 The [number-field construction](construction/quadratic/) supplies the
 integer rings, conjugations, class group, prime splitting and discriminant
 bounds. Three reductions narrow the remaining work on the systems.
