@@ -103,7 +103,7 @@ lean --run tools/qualification/Definitions.lean --checkout .omega --profile debu
 ## Exercise the mathematical library
 
 The [Omega mutation generator](mutations/) changes one proof step at a
-time in 29 modules. Each of the 62 declarations, including private helpers,
+time in 67 modules. Each of the 133 declarations, including private helpers,
 has a [separate control](cases.tsv). The generator checks declaration
 order, matches each step exactly once and confines the change to the
 expected body. The candidate compiler must accept each original and
@@ -114,10 +114,11 @@ contributes nine controls. They test cancellation, factor order,
 conjugate bounds and the placement of the adjoint.
 
 Prepare the [pinned debug compiler and Lean](../../mathematics/README.md#run-the-checks).
-Run from the Proofs root. The first command exercises just the generator.
-Each of the other commands includes generation and checks a compiler.
+Run from the Proofs root. The first command checks the inventories only.
+The second runs the generator. The last two also check a compiler.
 
 ```sh
+lean --run tools/qualification/ProofTerms.lean --coverage
 lean --run tools/qualification/ProofTerms.lean --generate
 lean --run tools/qualification/ProofTerms.lean .omega --binary .omega/target/debug/omega
 lean --run tools/qualification/ProofTerms.lean ../Omega
@@ -133,13 +134,29 @@ executable is `target/release/omega` in the selected checkout. The generator
 always uses the Proofs pin. Inspect the printed evidence directory for
 each input, output and termination record.
 
-The previous 24-module batch covered 53 mutations on the Proofs pin and
-the optimized build of `0e9bb2af`. To compare the extended batch, run
-both compiler probes above. Each run checks 244,934 bytes of framed
-sources and 12 invalid generator inputs before the compiler checks.
-This covers the listed proof fragment. The [compiler pin](../../omega-revision)
-stays unchanged. Use the [landmark checkers](../../landmarks/) for
-the interpretations in Lean.
+The inventory check matches each of the 79 names reached from
+[`Criterion.fromWitnesses`](../../landmarks/riemann/criterion/reports/witnesses-paths.json)
+and each of the 37 reached from the
+[compact overlap argument](../../landmarks/poincare/approximation/target.json)
+against a unique rule for the same landmark or the shared library.
+Both arguments use a declaration called `advance`. Deleting either rule
+fails this check. It tests the recorded names and path endpoints.
+Rebuild the inventories to verify the actual proof dependencies.
+
+Each generation checks 495,945 bytes across 200 source frames, a small
+worked example and 12 invalid inputs. To compare another compiler without
+running the generator twice, set `batch` to the evidence directory printed
+by the first run. The first command below checks the saved batch against
+the current sources, rules, example, statuses and digest. The second also
+runs all 200 compiler probes. Neither command rewrites the batch.
+
+```sh
+lean --run tools/qualification/ProofTerms.lean --recheck "$batch"
+lean --run tools/qualification/ProofTerms.lean --recheck "$batch" ../Omega
+```
+
+The [compiler pin](../../omega-revision) stays unchanged. Use the
+[landmark checkers](../../landmarks/) for the interpretations in Lean.
 
 ## Diagnosing a refusal
 

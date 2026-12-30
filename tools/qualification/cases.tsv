@@ -60,3 +60,74 @@ landmarks/riemann/inequality/ramification/unitary/isometry.omg	norm_image	produc
 landmarks/riemann/inequality/ramification/denominators/clear.omg	clear_product	cancel(y,m(s,m(r,q))	cancel(y,m(s,m(x,q))
 landmarks/riemann/inequality/ramification/frames/frame.omg	gram_right	flip(a,c)	flip(c,a)
 landmarks/riemann/inequality/ramification/frames/frame.omg	replace_frame	right(mul(adj(a),a),mul(adj(b),b),c,same)	right(mul(adj(b),b),mul(adj(a),a),c,same)
+landmarks/poincare/collars/restrict.omg	redirect	flip(a, c, left)	flip(c, a, left)
+landmarks/poincare/collars/restrict.omg	restricted_rank	cancel(j(x), j(y),	cancel(j(y), j(y),
+landmarks/poincare/cone/rays.omg	retract_ray	inward(turn(a))	outward(a)
+landmarks/poincare/cuts/diagram_injective.omg	diagram_injective	mapW(g(x), g(y), point)	mapW(g(y), g(x), point)
+landmarks/poincare/descent/descent.omg	no_return	chain(x, prefix, back)	chain(c, prefix, back)
+landmarks/poincare/descent/descent.omg	convert_step	append(x, y, prior)	append(y, x, prior)
+landmarks/poincare/descent/descent.omg	convert_walk	append(c, d, start, cross)	append(d, c, start, cross)
+landmarks/poincare/descent/descent.omg	not_reverse	rev(c, start)	rev(d, start)
+landmarks/poincare/descent/descent.omg	strict_descent	classify, append, start, cross, walk)	classify, append, cross, start, walk)
+landmarks/poincare/events/events.omg	event_gap	split(i,j,absurd	split(j,i,absurd
+landmarks/poincare/events/events.omg	event_step	ordered(i),upper(i)	upper(i),ordered(i)
+landmarks/poincare/events/events.omg	final_gap	after,latest(j)	latest(j),after
+landmarks/poincare/events/events.omg	event_bound	last,horizon,left,right,refl	last,horizon,refl,right,left
+landmarks/poincare/germ/transfer.omg	chain_at_lift	map(j(lift(x)), x, section(x))	map(x, j(lift(x)), section(x))
+landmarks/poincare/germ/transfer.omg	transfer_rank	cancel(lift(x), lift(y),	cancel(lift(y), lift(y),
+landmarks/poincare/minimum/minimum.omg	minimum_growth	reverse_right(x,b,b,below,negative)	reverse_right(x,b,x,below,negative)
+landmarks/poincare/minmax/minmax.omg	slice_bound	mono(before(source,k),budget,near(k))	mono(budget,before(source,k),near(k))
+landmarks/poincare/minmax/minmax.omg	family_bound	near(e),deform(e,choose(e))	near(e),deform(e,replace(e,choose(e)))
+landmarks/poincare/minmax/minmax.omg	minmax_bound	deform,upper,fits	deform,fits,upper
+landmarks/poincare/prune/prune.omg	prepend	ih(next(x, a),	ih(x,
+landmarks/poincare/prune/prune.omg	choose_cut	stop(x, valid)	stop(x, ih)
+landmarks/poincare/prune/prune.omg	prune	root, valid)	root, done)
+landmarks/poincare/secants/mean.omg	return_from_secant	action(s,t,z)	action(t,s,z)
+landmarks/poincare/secants/mean.omg	average_nonzero	vanishes(t,mean,stopped)	vanishes(s,mean,stopped)
+landmarks/poincare/separation/bridge.omg	advance	keep(a, b, step)	keep(b, a, step)
+landmarks/poincare/separation/bridge.omg	path_constant	walk(same(x), start,	walk(same(y), start,
+landmarks/riemann/construction/fractions/cross.omg	cross_fraction	rotate(r, b, y)	rotate(r, y, b)
+landmarks/riemann/construction/quadratic/conjugate.omg	keep	 p;	 P;
+landmarks/riemann/construction/quadratic/conjugate.omg	subtract_pair	forward(left)	left
+landmarks/riemann/construction/quadratic/conjugate.omg	conjugate_difference	backward(a)	forward(a)
+landmarks/riemann/construction/scalars/valuation.omg	unit_value	morph(z,b)	morph(b,z)
+landmarks/riemann/construction/units/coordinate.omg	norm_coordinate	right(first(x), first(y), second(y), h)	right(first(y), first(x), second(y), h)
+landmarks/riemann/inequality/covolume/height.omg	recover_height	undo(inverse, scale, one, cancels, twisted)	undo(scale, inverse, one, cancels, twisted)
+landmarks/riemann/inequality/dimension/cost.omg	joint_cost	count_sign, compatible	compatible, count_sign
+landmarks/riemann/inequality/divisibility/divisor.omg	divisor_bound	sign, small	small, sign
+landmarks/riemann/inequality/divisibility/divisor.omg	index_budget	exchange(two, source, unit)	exchange(source, two, unit)
+landmarks/riemann/inequality/isometry/product.omg	product_idempotent	right(mul(p, p), p, q, square_p)	right(mul(p, p), p, q, square_q)
+landmarks/riemann/inequality/isometry/product.omg	product_symmetric	fixed_q, fixed_p	fixed_p, fixed_q
+landmarks/riemann/inequality/places/hecke/pairings.omg	recover_norm	inverse(p, hp)	inverse(n, hp)
+landmarks/riemann/inequality/places/metrics/traces/triangular.omg	trace_constant	trace(k,inside)	inside
+landmarks/riemann/inequality/places/metrics/traces/triangular.omg	trace_shifted	previous(succ(k),shift(n,k,inside))	previous(k,shift(n,k,inside))
+landmarks/riemann/inequality/places/metrics/traces/triangular.omg	trace_pack	columns(leading)	leading
+landmarks/riemann/inequality/places/metrics/traces/triangular.omg	trace_advance	column_one(n,ok)	column_one(succ(n),ok)
+landmarks/riemann/inequality/places/metrics/traces/triangular.omg	triangular	degree,within)	one,within)
+landmarks/riemann/inequality/ramification/colength/eliminate.omg	shear_row	scale_map(coeff,pivot)	scale_map(coeff,row)
+landmarks/riemann/inequality/ramification/contrast/pivot.omg	pivot	reverse(add(y,sum(g)),zero,hy)	reverse(add(y,sum(f)),zero,hy)
+landmarks/riemann/inequality/ramification/exchange/exchange.omg	exchange_entry	scale(mul(pivot,entry),replaced,cramer)	scale(mul(entry,pivot),replaced,cramer)
+landmarks/riemann/inequality/ramification/exchange/exchange.omg	exchange_budget	fee,pivot),weight,budget	fee,pivot),cost,budget
+landmarks/riemann/inequality/ramification/images/cancel.omg	observe	push(u,y)	push(y,u)
+landmarks/riemann/inequality/ramification/images/cancel.omg	recover_image	apply_f(add(u,y),add(v,z),same)	apply_f(add(v,z),add(u,y),same)
+landmarks/riemann/inequality/ramification/minors/maximal.omg	entry_bound	maximum(i),unit(det)	maximum(i),unit(one)
+landmarks/riemann/inequality/ramification/minors/maximal.omg	maximal_inverse	budget,inverse	inverse,budget
+landmarks/riemann/inequality/ramification/orbit.omg	next_slot	reverse(y(next(i)), y(i), sy(i))	reverse(y(i), y(next(i)), sy(i))
+landmarks/riemann/inequality/ramification/orbit.omg	orbit_unique	chain, sx, sy	chain, sy, sx
+landmarks/riemann/inequality/ramification/orbit.omg	joint_preimage	congruent(U, B(y), x, prior)	congruent(U, x, B(y), prior)
+landmarks/riemann/inequality/ramification/prices/charge.omg	pool_costs	raise(y,j,n,high_y,count_y)	raise(y,j,n,high_y,count_x)
+landmarks/riemann/inequality/ramification/probes/span.omg	row_term	small(j),tests(j)	tests(j),small(j)
+landmarks/riemann/inequality/ramification/probes/span.omg	row_span	expansion,	product,
+landmarks/riemann/inequality/ramification/profile/balanced.omg	balanced	first,second,safe,upper	second,first,safe,upper
+landmarks/riemann/inequality/ramification/selection/selected.omg	opposite_test	second(opposite(v),x,h)	second(v,x,h)
+landmarks/riemann/inequality/ramification/selection/selected.omg	largest_family	right(v,x,h)	right(opposite(v),x,h)
+landmarks/riemann/inequality/ramification/sweep/preserve.omg	preserve_entry	assoc(pivot,correction,fee)	assoc(pivot,fee,correction)
+landmarks/riemann/inequality/ramification/symmetric/restrict.omg	intertwine	pull(y,left(a,l),right(l,x),ha)	pull(x,left(a,l),right(l,x),ha)
+landmarks/riemann/inequality/remainder/saving.omg	deduct	retained, sign	sign, retained
+landmarks/riemann/inequality/short/normalize.omg	multiply_bound	factor, positive(cost)	factor, positive(price)
+landmarks/riemann/inequality/short/normalize.omg	normalize_square	raw, cost, sign, factor, bound	raw, cost, sign, bound, factor
+landmarks/riemann/inequality/stabilizers/absorb.omg	absorb	first, second	second, first
+landmarks/riemann/inequality/weighted/reach.omg	advance_gap	cover(n)	cover(next(n))
+landmarks/riemann/inequality/weighted/reach.omg	reach	induction(empty,	induction(steps,
+landmarks/riemann/reflection/factors/induction/insert.omg	insert_step	insert_product(f, i, s, absent)	insert_product(f, i, s, chosen)
+landmarks/riemann/reflection/factors/induction/insert.omg	product_induction	empty_product(f), unit	empty_product(f), each
