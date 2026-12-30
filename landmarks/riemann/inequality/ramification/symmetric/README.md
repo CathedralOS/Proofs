@@ -38,3 +38,55 @@ The runner checks the three [artifact digests](artifacts.sha256), changes
 the ambient factor in the mixed associativity step to require an Omega
 type error, and inserts a valid identity application in the independent
 Lean term to require a proof-body mismatch.
+
+## Fixing the source action
+
+The [source weights](../weights/) specify one degree per label. At each
+label [SourceAction](SourceAction.lean) applies the symmetric power to
+the entrywise conjugate of the embedded matrix. Take their tensor product
+and relabel the basis using the explicit monomial equivalences. If
+$h$ is the class number, $k$ the source rank and $f$ the number of active
+places, the resulting space of forms has dimension
+
+$$h\binom{k+a-1}{a}^{f}.$$
+
+Lean proves positivity and an upper bound using a common denominator.
+[Criterion.fromSource](FromSource.lean) now asks for a cutoff and
+[estimates](../classes/FromClasses.lean) on this concrete space. Those
+still include constructing the lift, comparison data and Hecke system.
+Fixing the action narrows the search for the estimates. It does not
+prove existence of the estimates, RH or Dirichlet GRH.
+
+## Dependency counts
+
+[SourceChecks](SourceChecks.lean) verifies the previous conclusions,
+the new premise, proof dependencies and the allowed axiom set.
+[The local report](../../../criterion/reports/source.json) counts
+66 saved Omega definitions among 2,724 local declarations. The
+[full graph](../../../criterion/reports/source-full.json) contains
+97,526 declarations and 37,776,448 nodes. The additional definition
+is `Transported.intertwine`. The full graph has 152,349 more nodes
+relative to [the earlier conditional theorem](../grid/#full-dependency-counts),
+which allowed the representation to be chosen along with the estimates.
+The two theorems have different premises. This is no evidence of
+compression against the pinned reference.
+
+## Replay with the source action
+
+Complete the [weight replay](../weights/#replay) and retain its exported
+`LEAN_PATH`. The following also runs every symmetric power check above.
+
+```sh
+(cd .out/upstream/mathlib4 && lake build Mathlib.Data.Sym.Card Mathlib.Data.Fin.Tuple.Sort)
+lean --run landmarks/riemann/inequality/ramification/Replay.lean --source
+```
+
+Set `sourceDir` to the absolute evidence directory printed by the runner.
+With the [compiled walker](../grid/#full-dependency-counts) in `build`,
+reproduce the full graph from the repository root.
+
+```sh
+"$build/closure" "${sourceDir:?source evidence directory}" FromSource \
+  --summary Criterion.fromSource > "$build/source-full.json"
+cmp landmarks/riemann/criterion/reports/source-full.json "$build/source-full.json"
+```

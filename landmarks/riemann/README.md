@@ -1,17 +1,17 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromForms](inequality/ramification/grid/FromForms.lean)
+**Conditional result.** [Criterion.fromSource](inequality/ramification/symmetric/FromSource.lean)
 derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
 The [standard unitary group](inequality/ramification/unitary/) supplies
 the rational and finite adelic matrices. [Counting integral vectors](inequality/ramification/grid/)
 proves the class set finite, giving a finite-dimensional [space of forms](inequality/ramification/hilbert/).
-The [conditional proof](criterion/reports/forms.json) reaches 65 saved Omega
-definitions among 2,608 local Lean declarations. We still need a [coefficient representation](inequality/ramification/coefficients/)
-satisfying the analytic and Hecke estimates.
-Lean supplies the surrounding number theory and analysis.
-Including imports, the [full graph](inequality/ramification/grid/#full-dependency-counts)
-contains 97,165 declarations and 37,624,099 expression nodes.
+[Symmetric powers](inequality/ramification/symmetric/) at the chosen complex embeddings
+give the unitary action. The analytic and Hecke estimates for this action remain open.
+The [conditional proof](criterion/reports/source.json) reaches 66 saved Omega
+definitions among 2,724 local Lean declarations. Lean supplies the surrounding
+number theory and analysis. Including imports, the [full graph](criterion/reports/source-full.json)
+contains 97,526 declarations and 37,776,448 expression nodes.
 
 The [number-field construction](construction/quadratic/) supplies the
 integer rings, conjugations, class group, prime splitting and discriminant

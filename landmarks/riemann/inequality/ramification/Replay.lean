@@ -102,13 +102,15 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         "AdelicScaling", "FromAdeles", "AdelicChecks"])]
       baseline := "principal.json", report := some "adelic.json"
       detour := some ⟨"UnitValue", "morph _ _", "Quadratic.Level.Reference.unit_value"⟩ }
-  | ["--symmetric"] =>
+  | ["--symmetric"] | ["--source"] =>
+    let full := args == ["--source"]
+    let extra := if full then ["SourceAction", "FromSource", "SourceChecks"] else []
     return {
-      name := "symmetric", source := src / "symmetric", terms := "restrict.json"
+      name := (if full then "source" else "symmetric"), source := src / "symmetric", terms := "restrict.json"
       proof := ⟨"restrict.omg", "mixed(a,l,y)", "mixed(b,l,y)", "intertwine"⟩
       files := [(src / "symmetric", ["ReceiveRestrict", "TensorAction", "OrbitColumns",
-        "WordOrbits", "SymmetricPower", "PurePowers", "ReindexAction"])]
-      baseline := "forms.json"
+        "WordOrbits", "SymmetricPower", "PurePowers", "ReindexAction"] ++ extra)]
+      baseline := "forms.json", report := if full then some "source.json" else none
       detour := some ⟨"ReceiveRestrict", "mixed a l y", "Inequality.Ramification.Reference.intertwine"⟩ }
   | ["--forms"] =>
     return {
@@ -147,7 +149,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir
