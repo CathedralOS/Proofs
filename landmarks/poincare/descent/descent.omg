@@ -1,0 +1,68 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Deleting b disconnects d from c. A walk from d therefore cannot
+// visit any vertex x from which c is still reachable.
+let no_return<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    reach: V -> V -> |proof|::Strict<p>, c: V, d: V,
+    chain: (x: V) -> reach(d, x) -> reach(x, c) -> reach(d, c),
+    bridge: (P: |proof|::Strict<p>) -> reach(d, c) -> P,
+    x: V, prefix: reach(d, x), P: |proof|::Strict<p>, back: reach(x, c)
+): P = bridge(P, chain(x, prefix, back));
+
+// Convert one step of a walk avoiding b into a step avoiding a.
+// The only lost edge is a, incident to c. Either endpoint can reach c.
+let convert_step<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    keepA: V -> V -> |proof|::Strict<p>, keepB: V -> V -> |proof|::Strict<p>,
+    side: V -> |proof|::Strict<p>, reach: V -> V -> |proof|::Strict<p>, c: V, d: V,
+    chain: (x: V) -> reach(d, x) -> reach(x, c) -> reach(d, c),
+    bridge: (P: |proof|::Strict<p>) -> reach(d, c) -> P,
+    classify: (x: V) -> (y: V) -> keepB(x, y) -> (P: |proof|::Strict<p>) ->
+        (keepA(x, y) -> P) -> (reach(x, c) -> P) -> P,
+    append: (x: V) -> (y: V) -> side(x) -> keepA(x, y) -> side(y),
+    x: V, y: V, step: keepB(x, y), prefix: reach(d, x), prior: side(x)
+): side(y) = classify(x, y, step, side(y), append(x, y, prior),
+    no_return::<u, p, V>(reach, c, d, chain, bridge, x, prefix, side(y)));
+
+// Start with the single retained edge b = (c,d), then induct on
+// the walk from d to x in the graph with b deleted.
+let convert_walk<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    keepA: V -> V -> |proof|::Strict<p>, keepB: V -> V -> |proof|::Strict<p>,
+    side: V -> |proof|::Strict<p>, reach: V -> V -> |proof|::Strict<p>, c: V, d: V,
+    chain: (x: V) -> reach(d, x) -> reach(x, c) -> reach(d, c),
+    bridge: (P: |proof|::Strict<p>) -> reach(d, c) -> P,
+    classify: (x: V) -> (y: V) -> keepB(x, y) -> (P: |proof|::Strict<p>) ->
+        (keepA(x, y) -> P) -> (reach(x, c) -> P) -> P,
+    append: (x: V) -> (y: V) -> side(x) -> keepA(x, y) -> side(y),
+    start: side(c), cross: keepA(c, d),
+    walk: (v: V) -> reach(d, v) -> (P: V -> |proof|::Strict<p>) -> P(d) ->
+        ((x: V) -> (y: V) -> keepB(x, y) -> reach(d, x) -> P(x) -> P(y)) -> P(v),
+    v: V, path: reach(d, v)
+): side(v) = walk(v, path, side, append(c, d, start, cross),
+    convert_step::<u, p, V>(keepA, keepB, side, reach, c, d, chain, bridge, classify, append));
+
+// The inclusion is strict. c witnesses failure of the reverse inclusion.
+let not_reverse<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    side: V -> |proof|::Strict<p>, reach: V -> V -> |proof|::Strict<p>, c: V, d: V,
+    bridge: (P: |proof|::Strict<p>) -> reach(d, c) -> P,
+    start: side(c), bottom: |proof|::Strict<p>,
+    rev: (v: V) -> side(v) -> reach(d, v)
+): bottom = bridge(bottom, rev(c, start));
+
+public let strict_descent<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    keepA: V -> V -> |proof|::Strict<p>, keepB: V -> V -> |proof|::Strict<p>,
+    side: V -> |proof|::Strict<p>, reach: V -> V -> |proof|::Strict<p>, c: V, d: V,
+    chain: (x: V) -> reach(d, x) -> reach(x, c) -> reach(d, c),
+    bridge: (P: |proof|::Strict<p>) -> reach(d, c) -> P,
+    classify: (x: V) -> (y: V) -> keepB(x, y) -> (P: |proof|::Strict<p>) ->
+        (keepA(x, y) -> P) -> (reach(x, c) -> P) -> P,
+    append: (x: V) -> (y: V) -> side(x) -> keepA(x, y) -> side(y),
+    start: side(c), cross: keepA(c, d),
+    walk: (v: V) -> reach(d, v) -> (P: V -> |proof|::Strict<p>) -> P(d) ->
+        ((x: V) -> (y: V) -> keepB(x, y) -> reach(d, x) -> P(x) -> P(y)) -> P(v),
+    bottom: |proof|::Strict<p>, Q: |proof|::Strict<p>,
+    strict: ((v: V) -> reach(d, v) -> side(v)) ->
+        (((v: V) -> side(v) -> reach(d, v)) -> bottom) -> Q
+): Q = strict(
+    convert_walk::<u, p, V>(keepA, keepB, side, reach, c, d, chain, bridge,
+        classify, append, start, cross, walk),
+    not_reverse::<u, p, V>(side, reach, c, d, bridge, start, bottom));

@@ -1,0 +1,7 @@
+Transported.advance
+Transported.convert_step
+Transported.convert_walk
+Transported.no_return
+Transported.not_reverse
+Transported.path_constant
+Transported.strict_descent
