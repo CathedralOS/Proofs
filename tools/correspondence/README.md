@@ -7,13 +7,14 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
-| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for five proof modules |
+| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for six proof modules |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
 | Handwritten determinant height proof | [Roundtrip.lean](Roundtrip.lean) `--height` | Identical native and translated kernel terms, with the two-loss Gram determinant bound proved in Lean |
 | Dependent conjugate argument | [Roundtrip.lean](Roundtrip.lean) `--gap` | A local Lean proof becomes an Omega helper, then returns to Lean to prove a unitary matrix is the identity |
 | Repeated local proofs | [Roundtrip.lean](Roundtrip.lean) `--helpers` | Two handwritten Lean proofs return through Omega to bound finite matrix images and compare equal Gram matrices |
+| Intertwining products | [Roundtrip.lean](Roundtrip.lean) `--symmetric` | Three carriers share one universe. The returned law supplies multiplication for unitary symmetric powers. |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -135,7 +136,7 @@ against Mathlib’s `Function.cantor_surjective`.
 
 The following checks use the [Omega interface
 extractor](interfaces/) to remove the native proof bodies before lifting
-the handwritten Lean terms. The first run checks all five modules in one
+the handwritten Lean terms. The first run checks all six modules in one
 batch. Later runs recheck the cached inputs, statuses, controls and header
 hashes. Use `lean --run tools/correspondence/Roundtrip.lean --interfaces`
 to force a fresh batch independently of Mathlib.
@@ -147,6 +148,7 @@ lean --run tools/correspondence/Roundtrip.lean --euler --check
 lean --run tools/correspondence/Roundtrip.lean --height --check
 lean --run tools/correspondence/Roundtrip.lean --gap --check
 lean --run tools/correspondence/Roundtrip.lean --helpers --check
+lean --run tools/correspondence/Roundtrip.lean --symmetric --check
 ```
 
 The [Euler run](examples/euler.md) re-exports Omega's checked terms
@@ -168,7 +170,12 @@ recover the original Lean body.
 The [local helper run](examples/helpers/) recovers a shared function
 from each proof and keeps both uses. The returned proofs bound the image
 of a matrix over a finite ring and show that two bases with the same Gram
-matrix differ by a unitary matrix. These are whole-module checks.
+matrix differ by a unitary matrix.
+
+The [symmetric power run](examples/symmetric/) follows the restored
+intertwining proof into the compressed unitary action. Its degree-one
+entries recover the input matrix, so switching the product order fails
+for noncommuting inputs. These are whole-module checks.
 The table below covers standalone certificates.
 
 | Saved target | Native Omega | Native after inlining | Translated from Lean |
@@ -219,8 +226,9 @@ and the [Poincaré replay](../../landmarks/poincare/atlas/#trace-the-saved-omega
 * [Extract.lean](Extract.lean) reads axiom-free elaborated theorems and
   safe, transparent value definitions such as the [Euler factor](examples/FiniteProduct.lean).
   [Lift.lean](Lift.lean) reads earlier polymorphic helpers and their
-  bound carrier arguments, including partial applications. Level names
-  follow the redacted interface. [Callback.lean](Callback.lean) handles
+  bound carrier arguments, including partial applications. Carrier
+  levels may be shared. The exporter checks the pattern against Lean and
+  supplies each formal level once. [Callback.lean](Callback.lean) handles
   a final consumer applied directly to a local function with dependent
   parameters. It also extracts one leading local proof function, keeping
   the parameters needed by its type and body, including indirect
