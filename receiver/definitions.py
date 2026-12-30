@@ -79,11 +79,7 @@ EXAMPLES = {
 
 # The recursive field makes the record mathematical. Its carrier in the
 # saved artifact retains the definitions preceding it in the signature.
-CARRIER = """
-data Stamp { case Start; case Next(value: Stamp); }
-data ProofEnvelope { marker: Stamp; }
-machine envelope(x: ProofEnvelope) ensures |proof|::Identity::<ProofEnvelope>(x, x) { }
-"""
+CARRIER = (HERE / "envelope.omg").read_text()
 
 
 def receive(receiver, name, *args, expected=(0,)):

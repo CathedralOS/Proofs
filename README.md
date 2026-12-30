@@ -71,6 +71,13 @@ On the upstream Lean 4.35 toolchain this saves **13.12%** including
 transitive dependencies for that one statement. Its local caller module
 is larger. Counting the imported proof reverses the comparison.
 
+### Prime remainder estimate
+
+Keeping the actual completion costs lowers the [coefficient from 20 to 18](landmarks/riemann/inequality/remainder/) under the same arithmetic
+hypotheses. The sharpened proof reaches 44 saved Omega definitions.
+This measures the numerical bound. The storage comparison below uses
+the earlier 43-definition route.
+
 ### Saved Omega proofs
 
 Across the 20 modules of the [determinant argument](landmarks/riemann/criterion/batch.md#the-determinant-argument-with-20-modules),

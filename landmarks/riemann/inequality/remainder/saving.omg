@@ -1,0 +1,26 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A saving in the error term can be deducted in full from the final
+// allowance. Only its retained fraction has to be paid back.
+public let deduct<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, add: R -> R -> R, mul: R -> R -> R,
+    zero: R, one: R,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    plus: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(add(c, a), add(c, b)),
+    cancel: (a: R) -> (b: R) -> (c: R) -> le(add(a, c), add(b, c)) -> le(a, b),
+    scale: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    identity: (a: R) -> le(mul(one, a), a),
+    split: (a: R) -> (b: R) -> (c: R) -> le(mul(a, add(b, c)), add(mul(a, b), mul(a, c))),
+    share: R, error: R, envelope: R, limit: R, saving: R,
+    retained: le(share, one), sign: le(zero, saving),
+    saved: le(add(error, saving), envelope), paid: le(envelope, mul(share, add(limit, saving)))
+): le(error, mul(share, limit)) =
+    cancel(error, mul(share, limit), mul(share, saving),
+        chain(add(error, mul(share, saving)), add(error, saving),
+            add(mul(share, limit), mul(share, saving)),
+            plus(mul(share, saving), saving, error,
+                chain(mul(share, saving), mul(one, saving), saving,
+                    scale(share, one, saving, retained, sign), identity(saving))),
+            chain(add(error, saving), envelope, add(mul(share, limit), mul(share, saving)), saved,
+                chain(envelope, mul(share, add(limit, saving)), add(mul(share, limit), mul(share, saving)),
+                    paid, split(share, limit, saving)))));

@@ -13,7 +13,9 @@ The pinned estimate has `3E` here. The [scale proof](Costs.lean) pays the
 two charges of size `tb` together using `2b ≤ E`. The
 [caller](../../criterion/Covolume.lean) weakens the result to the bound
 required by the earlier stages. This improves the intermediate inequality.
-It leaves the final bound on the prime remainder unchanged.
+That caller leaves the prime remainder bound unchanged. A [separate
+route](../remainder/) retains the exact charges and improves the
+coefficient from 20 to 18 on the same systems.
 
 ## Where to read the argument
 

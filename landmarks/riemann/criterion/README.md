@@ -315,6 +315,11 @@ from three to two. The [statement check](CovolumeChallenge.lean) rejects
 both a cutoff of 44 and a bound with only one loss term. The proof
 retains all five conclusions and uses 1,346 local declarations.
 
+The [alternative comparison](../inequality/remainder/) retains the exact
+completion charges, reuses the slack from the rounded translate count and
+reduces the coefficient of the prime remainder estimate from 20 to 18.
+Its 44th Omega definition enters Lean directly from the receiver.
+
 ## How much does inlining save?
 
 A helper applied to all of its arguments can sometimes be replaced by its
