@@ -4,6 +4,8 @@
 chosen factor of the level prime and constructs their quotient fields.
 [Norm-one reduction](units/) identifies the residue-unit product and
 constructs integral representatives modulo the level prime.
+[Global lifts](fractions/) realize each residue by a fraction of norm one
+with a denominator invertible modulo the level.
 
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.

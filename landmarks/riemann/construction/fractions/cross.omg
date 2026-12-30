@@ -1,0 +1,18 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Keep one chosen regular denominator y. Even if b is a zero divisor,
+// r y = x and x b = a y force r b = a.
+public let cross_fraction<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    regular: X -> |proof|::Strict<v>,
+    trans: (i: X) -> (j: X) -> (k: X) -> same(i, j) -> same(j, k) -> same(i, k),
+    rotate: (i: X) -> (j: X) -> (k: X) -> same(mul(mul(i, j), k), mul(mul(i, k), j)),
+    right: (i: X) -> (j: X) -> (k: X) -> same(i, j) -> same(mul(i, k), mul(j, k)),
+    cancel: (i: X) -> (j: X) -> (k: X) -> regular(k) ->
+      same(mul(i, k), mul(j, k)) -> same(i, j),
+    r: X, x: X, y: X, a: X, b: X, hy: regular(y),
+    eq: same(mul(r, y), x), cross: same(mul(x, b), mul(a, y))
+): same(mul(r, b), a) =
+  cancel(mul(r, b), a, y, hy,
+    trans(mul(mul(r, b), y), mul(mul(r, y), b), mul(a, y), rotate(r, b, y),
+      trans(mul(mul(r, y), b), mul(x, b), mul(a, y), right(mul(r, y), x, b, eq), cross)));
