@@ -69,3 +69,21 @@ lean -j1 -DwarningAsError=true -R "$out" "$out/GeneratorChecks.lean"
 [GeneratorChecks](GeneratorChecks.lean) audits axioms and checks that
 the short source uses the arithmetic action, the twisted norm theorem,
 the spanning argument and the saved difference proof.
+
+### Separate modules for downstream proofs
+
+The [frame budget](../prices/) and other consumers import individual
+units. With the same prerequisites as above, start a fresh Bash shell
+with those paths and compile the source files separately.
+
+```bash
+src=landmarks/riemann/inequality/ramification/generators
+out=$(mktemp -d "$PWD/.out/frame-modules.XXXXXXXX")
+units=(OrbitHeight GeneratorBudget TwistedMass TwistedNorm RawForms
+       GeneratorHeight ChartMass FormVectors ArithmeticSource GeneratorChecks)
+lean -j1 -DwarningAsError=true --run tools/dependencies/Fresh.lean "${units[@]}" || exit 1
+export LEAN_PATH="$out:$LEAN_PATH"
+for unit in "${units[@]}"; do
+  lean -j1 -DwarningAsError=true -R "$src" -o "$out/$unit.olean" "$src/$unit.lean" || exit 1
+done
+```
