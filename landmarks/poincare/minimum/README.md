@@ -30,6 +30,24 @@ identification with the Ricci tensor and the proof of the evolution
 equation are still required. A constant negative scalar shows that
 continuity and the initial estimate alone do not suffice.
 
+## Ordinary second derivatives
+
+[ClassicalEquationAt.equation](ScalarDerivatives.lean) constructs the fixed-time symmetric limits in
+`Poincare.Width.Scalar.EquationAt` from local C² scalar restrictions to three
+curves through the point. It assumes the trace identity and the evolution law
+
+    ∂ₜ R = ∑ᵢ (R ∘ γᵢ)″(0) + 2 ∑ᵢⱼ Ricᵢⱼ²
+
+with a left derivative in time. The curves and the identification of this sum
+with the geometric Laplacian remain inputs.
+
+For a scalar restriction f, put g(h) = f(h) + f(−h) − 2f(0). Both g(0)
+and g′(0) vanish. Cauchy’s mean value theorem gives g(h)/h² = g′(u)/(2u)
+at some 0 < u < h. The right side tends to g″(0)/2 = f″(0).
+`ClassicalEquationAt.minimum` then uses the existing trace bound.
+`right_derivative_insufficient` checks the function max(−h,0), whose right
+derivative is zero while its symmetric quotient is 1/h for h > 0.
+
 ## Replay
 
 Use the pinned compiler, receiver, Mathlib and `LEAN_PATH` from the
@@ -39,7 +57,7 @@ Use the pinned compiler, receiver, Mathlib and `LEAN_PATH` from the
 set -eu
 src=landmarks/poincare/minimum
 minimum=$(mktemp -d .out/poincare/minimum.XXXXXXXX)
-units=(ReceiveMinimum Minimum ScalarReaction)
+units=(ReceiveMinimum Minimum ScalarReaction ScalarDerivatives)
 lean -j1 -DwarningAsError=true --run tools/dependencies/Fresh.lean "${units[@]}"
 test "$(git -C .omega rev-parse HEAD)" = "$(cat omega-revision)"
 omega="$PWD/.omega/target/debug/omega"
