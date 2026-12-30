@@ -23,6 +23,9 @@ records used by the [extinction argument](../width/). The abstract
 presentation still needs an interpretation in terms of loops, area and
 essential homotopy classes.
 
+The [secant argument](../secants/) supplies planar isotopy in the smooth
+case. Its combined proof reaches 32 saved Omega declarations.
+
 ## Short loops
 
 After deformation, each loop is short or satisfies an affine area

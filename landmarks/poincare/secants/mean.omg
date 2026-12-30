@@ -1,0 +1,35 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A zero mean velocity forces a return at the original starting point.
+// Work with the action law and cancellation, without dividing by duration.
+let return_from_secant<u: |proof|::Level, p: |proof|::Level,
+    Time: |proof|::Type<u>, X: |proof|::Type<u>>(
+    add: Time -> Time -> Time, flow: Time -> X -> X, eq: X -> X -> |proof|::Strict<p>,
+    reverse: (x: X) -> (y: X) -> eq(x,y) -> eq(y,x),
+    chain: (x: X) -> (y: X) -> (z: X) -> eq(x,y) -> eq(y,z) -> eq(x,z),
+    action: (s: Time) -> (t: Time) -> (x: X) -> eq(flow(add(s,t),x),flow(s,flow(t,x))),
+    cancel: (s: Time) -> (x: X) -> (y: X) -> eq(flow(s,x),flow(s,y)) -> eq(x,y),
+    z: X, s: Time, t: Time, closed: eq(flow(add(s,t),z),flow(s,z))
+): eq(flow(t,z),z) =
+    cancel(s,flow(t,z),z,chain(flow(s,flow(t,z)),flow(add(s,t),z),flow(s,z),
+        reverse(flow(add(s,t),z),flow(s,flow(t,z)),action(s,t,z)),closed));
+
+public let average_nonzero<u: |proof|::Level, p: |proof|::Level,
+    Time: |proof|::Type<u>, X: |proof|::Type<u>>(
+    add: Time -> Time -> Time, flow: Time -> X -> X, eq: X -> X -> |proof|::Strict<p>,
+    reverse: (x: X) -> (y: X) -> eq(x,y) -> eq(y,x),
+    chain: (x: X) -> (y: X) -> (z: X) -> eq(x,y) -> eq(y,z) -> eq(x,z),
+    action: (s: Time) -> (t: Time) -> (x: X) -> eq(flow(add(s,t),x),flow(s,flow(t,x))),
+    cancel: (s: Time) -> (x: X) -> (y: X) -> eq(flow(s,x),flow(s,y)) -> eq(x,y),
+    zero: X, mul: Time -> X -> X, sub: X -> X -> X, absurd: |proof|::Strict<p>,
+    vanishes: (t: Time) -> (x: X) -> eq(x,zero) -> eq(mul(t,x),zero),
+    endpoints: (x: X) -> (y: X) -> eq(sub(x,y),zero) -> eq(x,y),
+    z: X, s: Time, t: Time, mean: X,
+    displacement: eq(mul(t,mean),sub(flow(add(s,t),z),flow(s,z))),
+    free: eq(flow(t,z),z) -> absurd, stopped: eq(mean,zero)
+): absurd =
+    free(return_from_secant::<u,p,Time,X>(add,flow,eq,reverse,chain,action,cancel,z,s,t,
+        endpoints(flow(add(s,t),z),flow(s,z),
+            chain(sub(flow(add(s,t),z),flow(s,z)),mul(t,mean),zero,
+                reverse(mul(t,mean),sub(flow(add(s,t),z),flow(s,z)),displacement),
+                vanishes(t,mean,stopped)))));
