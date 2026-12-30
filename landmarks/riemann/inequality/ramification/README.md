@@ -70,15 +70,15 @@ zero-sum equations on the constructed space.
 
 ## Remaining estimates
 
-[Criterion.fromIntegralFrames](arithmetic/) constructs a lattice
-invariant under translations and a small spanning set for [Criterion.fromSource](symmetric/FromSource.lean).
-It needs **one cutoff** that works for every admissible record with
-$\log b≥45$. [Arithmetic.Inputs](arithmetic/ArithmeticInputs.lean) asks for
-three parts of the same construction.
+[Criterion.fromPresentation](colength/) fixes the source lattice and
+the map from its two projection factors. It uses [short arithmetic frames](arithmetic/)
+and needs **one cutoff** that works for every admissible record with
+$\log b≥45$. The following estimates must hold for the same lift.
 
 | Obligation | What to construct or prove |
 | --- | --- |
-| [Lift](columns/ColumnModel.lean) | The two projection factors with moment and range bounds, normalized maps, local divisibility chains and prime budget. The system must admit every restricted vector whose image belongs to the gauge lattice. |
+| [Lift](colength/GaugePresentation.lean) | Supply the projection factors, moment estimates and prime budget. |
+| [Local matrices](colength/LatticeProbes.lean) | At every finite place, detect integrality by linear probes and give one matrix on the pullback basis satisfying all row bounds within budget. |
 | [Column estimates](columns/) | Prove the weighted size bound on the signed basis for every translate and twist of this lift. |
 | [Hecke.SystemData](../places/hecke/HeckeSystem.lean) | The positive pairing, injective lift, short auxiliary vectors, Hecke chains and determinant comparisons for those same systems. |
 

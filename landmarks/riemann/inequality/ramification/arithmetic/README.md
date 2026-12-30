@@ -6,6 +6,10 @@ cutoff. It constructs the short arithmetic basis for every allowed
 record. No choice of a good frame, global denominator or covering
 constant is part of the hypothesis.
 
+[One matrix per place](../colength/) specializes this criterion to a
+factorized map on the pullback lattice and derives the local chains
+from simultaneous tests on a fixed integral basis.
+
 ## Construction
 
 Write $x=fk$ for the product of the half-degree and the width and
