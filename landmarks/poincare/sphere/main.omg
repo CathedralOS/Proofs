@@ -1,0 +1,162 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// One-based lines 1–369 come from SphereSimplyConnected.lean.
+// The remaining 53 come from Reductions.lean.
+data Row {
+    bytes: [u8; 128];
+    count: u64;
+}
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable rows: [Row; 423];
+    block read(@mutable rows[..], 1);
+    check(@rows[..]);
+    standalone(@rows[..]);
+    |io|::Console::write_line("-- compactness");
+    |io|::Console::write_line("theorem sphereViaOmega {k : ℕ} (hk : 2 ≤ k) :");
+    loop_proof(@rows[..]);
+}
+
+machine read(rows: @mutable [Row], line: u64)
+reaches |streams|::StandardInput + |exit|::ProcessExit {
+    let mutable bytes: [u8; 128];
+    let result: |io|::LineReadResult = block |io|::Console::read_line(@mutable bytes[..]);
+    transition result {
+        |io|::LineReadResult::LineComplete { count } -> block keep(rows, line, @bytes, count),
+        |io|::LineReadResult::EndOfInput { count } -> finish(line, count),
+        |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine keep(rows: @mutable [Row], line: u64, bytes: @[u8; 128], count: u64) {
+        transition {
+            line < rows.length -> block put(rows, line, bytes, count),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine put(rows: @mutable [Row], line: u64, bytes: @[u8; 128], count: u64)
+    requires line < rows.length {
+        rows[line].bytes = bytes;
+        rows[line].count = count;
+        transition { _ -> block read(rows, line + 1) }
+    }
+
+    machine finish(line: u64, count: u64) {
+        transition {
+            line == 423 && count == 0 -> done(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine done() {}
+}
+
+machine equal(a: @[u8], b: @[u8], i: u64) -> bool {
+    transition {
+        i == a.length && i == b.length -> true,
+        i < a.length && i < b.length -> compare(a, b, i),
+        _ -> false
+    }
+    machine compare(a: @[u8], b: @[u8], i: u64) -> bool
+    requires i < a.length && i < b.length {
+        transition {
+            a[i] == b[i] -> equal(a, b, i + 1),
+            _ -> false
+        }
+    }
+}
+
+machine expect(rows: @[Row], line: u64, text: @[u8]) reaches |exit|::ProcessExit {
+    transition {
+        line < rows.length -> compare(rows, line, text),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine compare(rows: @[Row], line: u64, text: @[u8]) requires line < rows.length {
+        let bytes: [u8; 128] = rows[line].bytes;
+        let count: u64 = rows[line].count;
+        transition {
+            count <= 128 -> validate(@bytes[..count], text),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine validate(actual: @[u8], text: @[u8]) {
+        let valid: bool = equal(actual, text, 0);
+        transition {
+            valid -> done(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine done() {}
+}
+
+machine check(rows: @[Row]) reaches |exit|::ProcessExit {
+    let sphere: @[u8] = "import Mathlib.Geometry.Manifold.Instances.Sphere\n";
+    let loops: @[u8] = "import Mathlib.AlgebraicTopology.FundamentalGroupoid.SimplyConnected\n";
+    expect(rows, 1, loops);
+    expect(rows, 3, sphere);
+    expect(rows, 6, "namespace DifferentialGeometry.Topology\n");
+    expect(rows, 298, "      interior_union_isClosed_of_interior_empty (Submodule.closed_of_finiteDimensional _) ih]\n");
+    expect(rows, 344, "theorem simplyConnectedSpace_sphere_of_two_le {k : ℕ} (hk : 2 ≤ k) :\n");
+    expect(rows, 345, "    SimplyConnectedSpace (sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1) := by\n");
+    expect(rows, 360, "      rw [Set.mem_singleton_iff] at hs\n");
+    expect(rows, 361, "      rw [hs] at hmem\n");
+    expect(rows, 362, "      exact hq i hi hmem\n");
+    expect(rows, 369, "end DifferentialGeometry.Topology\n");
+    expect(rows, 370, sphere);
+    expect(rows, 371, loops);
+}
+
+machine lines(rows: @[Row], first: u64, last: u64)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        first <= last && last < rows.length -> emit(rows, first, last),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine emit(rows: @[Row], line: u64, last: u64) requires line < rows.length {
+        let count: u64 = rows[line].count;
+        transition {
+            count > 0 && count <= 128 -> write(rows, line, last, count),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine write(rows: @[Row], line: u64, last: u64, count: u64)
+    requires line < rows.length && count <= 128 {
+        let bytes: [u8; 128] = rows[line].bytes;
+        |io|::Console::write(@bytes[..count]);
+        transition {
+            line < last -> lines(rows, line + 1, last),
+            _ -> done()
+        }
+    }
+    machine done() {}
+}
+
+// Both consumers get the same proof body, including the Omega application
+// in place of the original transport of membership at lines 360–362.
+machine loop_proof(rows: @[Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    lines(rows, 345, 359);
+    |io|::Console::write_line("      exact Transported.avoid _ _ (Fin n) (fun t => δ t)");
+    |io|::Console::write_line("        (fun j y => (y : EuclideanSpace ℝ (Fin (k + 1))) ∈ Submodule.span ℝ {p j, p (j.val + 1)})");
+    |io|::Console::write_line("        q False (fun j => hq j j.isLt) s ⟨i, hi⟩ hmem");
+    |io|::Console::write_line("        (fun pred e => Set.mem_singleton_iff.mp hs ▸ e)");
+    lines(rows, 363, 365);
+}
+
+machine standalone(rows: @[Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    lines(rows, 1, 5);
+    |io|::Console::write_line("-- transported avoidance");
+    lines(rows, 6, 297);
+    |io|::Console::write_line("      interior_union_isClosed_of_interior_empty (Submodule.isClosed_of_finiteDimensional _) ih]");
+    lines(rows, 299, 344);
+    loop_proof(rows);
+    lines(rows, 366, 369);
+    |io|::Console::write_line("");
+    lines(rows, 372, 422);
+}

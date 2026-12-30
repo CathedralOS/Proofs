@@ -1,5 +1,7 @@
 """Use the transported Omega avoidance lemma inside the Lean proof for S³."""
+import hashlib
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -39,49 +41,35 @@ def transport(omega, name="avoid", mutation=("same(piece(index), inside)", "insi
     return lean
 
 
-def specialize(source, translated):
-    # Resolve one renamed mathlib API without disabling deprecation checks.
-    source = change(source, "Submodule.closed_of_finiteDimensional",
-                    "Submodule.isClosed_of_finiteDimensional")
-    source = change(source, "namespace DifferentialGeometry.Topology",
-                    translated + "\nnamespace DifferentialGeometry.Topology")
-    # Keep the upstream loop subdivision and contraction. Replace only the
-    # inference that the subdivided loop misses the chosen sphere point.
-    return change(source, """      rw [Set.mem_singleton_iff] at hs
-      rw [hs] at hmem
-      exact hq i hi hmem""", """      exact Transported.avoid _ _ (Fin n) (fun t => δ t)
-        (fun j y => (y : EuclideanSpace ℝ (Fin (k + 1))) ∈ Submodule.span ℝ {p j, p (j.val + 1)})
-        q False (fun j => hq j j.isLt) s ⟨i, hi⟩ hmem
-        (fun pred e => Set.mem_singleton_iff.mp hs ▸ e)""")
+def templates(omega, adapter):
+    folder = HERE / "sphere"
+    source = subprocess.check_output(["git", "show", f"{REVISIONS[ADAPTER]}:{REFERENCE}"], cwd=adapter)
+    data = source + (HERE / "Reductions.lean").read_bytes()
+    if hashlib.sha256(data).hexdigest() != (folder / "input.sha256").read_text().strip():
+        raise RuntimeError("Changed sphere source or reductions")
+    output = subprocess.check_output(
+        [omega, "run", "build.omg"], input=data, cwd=folder,
+        env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    if hashlib.sha256(output).hexdigest() != (folder / "output.sha256").read_text().strip():
+        raise RuntimeError("Changed sphere specialization")
+    standalone, inline = output.decode().removesuffix("\n").split("\n-- compactness\n")
+    return standalone, inline
+
+
+def standalone(template, translated):
+    goal = (HERE / "sphere/Goal.lean").read_text(encoding="utf-8")
+    return change(template, "-- transported avoidance", translated) + "\n" + goal
 
 
 def main():
     lean, _ = verify.lean_toolchain()
-    translated = transport(verify.prepare_compiler())
-    upstream = checkout(ADAPTER, REVISIONS[ADAPTER], fetch=True)
-    source = verify.run(["git", "show", f"{REVISIONS[ADAPTER]}:{REFERENCE}"], cwd=upstream)
-    modules = {line[7:] for line in source.splitlines() if line.startswith("import ")}
+    omega = verify.prepare_compiler()
+    translated = transport(omega)
+    adapter = checkout(ADAPTER, REVISIONS[ADAPTER], fetch=True)
+    template, _ = templates(omega, adapter)
+    modules = {line[7:] for line in template.splitlines() if line.startswith("import ")}
     project, lake, env = verify.prepare_mathlib(lean, modules)
-    reductions = (HERE / "Reductions.lean").read_text(encoding="utf-8")
-    reductions = "\n".join(line for line in reductions.splitlines() if not line.startswith("import ")
-                           or line[7:] not in modules)
-    script = specialize(source, translated) + "\n" + reductions + """
-namespace Poincare
-open scoped ContinuousMap
-
-theorem sphere : SimplyConnectedSpace Sphere :=
-  DifferentialGeometry.Topology.simplyConnectedSpace_sphere_of_two_le (k := 3) (by decide)
-
-theorem mathDB_of_compactness (topological : Topological.{0})
-    (compact : ∀ (M : Type) [TopologicalSpace M] [T2Space M] [ChartedSpace Model M],
-      M ≃ₕ Sphere → CompactSpace M) : MathDB :=
-  mathDB_of_topological topological compact sphere
-
-#print axioms Transported.avoid
-#print axioms sphere
-#print axioms mathDB_of_compactness
-end Poincare
-"""
+    script = standalone(template, translated)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "Sphere.lean")
         path.write_text(script, encoding="utf-8")

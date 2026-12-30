@@ -66,16 +66,13 @@ def homology(adapter, release):
     return change(proof, "hM).of_iso", "hM)")
 
 
-def assemble(adapter, release, avoid, retract):
-    source = (adapter / sphere.REFERENCE).read_text(encoding="utf-8")
-    name = "simplyConnectedSpace_sphere_of_two_le"
-    geometric = theorem(sphere.specialize(source, ""), name)
+def assemble(adapter, release, avoid, retract, geometric):
     reductions = (HERE / "Reductions.lean").read_text(encoding="utf-8")
     inputs = "\n".join(line for line in (avoid + retract + reductions).splitlines()
                        if not line.startswith("import "))
     check = (HERE / "Compactness.lean").read_text(encoding="utf-8")
     check = change(check, "-- INSERT INPUTS", inputs + "\n" + frozen_target())
-    check = change(check, "-- INSERT SPHERE", change(geometric, name, "sphereViaOmega"))
+    check = change(check, "-- INSERT SPHERE", geometric)
     return change(check, "-- INSERT COMPACTNESS", homology(adapter, release))
 
 
@@ -158,7 +155,8 @@ def reduction():
     omega = verify.prepare_compiler()
     avoid = sphere.transport(omega)
     retract = sphere.transport(omega, "retract_unique", ("lift(x, test, initial)", "initial"))
-    return lean, release, omega, assemble(adapter, release, avoid, retract)
+    _, geometric = sphere.templates(omega, adapter)
+    return lean, release, omega, assemble(adapter, release, avoid, retract, geometric)
 
 
 def main():
