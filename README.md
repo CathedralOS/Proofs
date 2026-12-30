@@ -65,6 +65,12 @@ For the [five pinned conclusions together](landmarks/riemann/reflection/shared.m
 
 The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
 
+The [level-prime splitting proof](landmarks/riemann/construction/quadratic/#measuring-the-splitting-proof)
+uses divisibility and conjugation to bypass a residue-degree calculation.
+On the upstream Lean 4.35 toolchain this saves **13.12%** including
+transitive dependencies for that one statement. Its local caller module
+is larger. Counting the imported proof reverses the comparison.
+
 ### Saved Omega proofs
 
 Across the 17 modules of the [number-field argument](landmarks/riemann/criterion/batch.md#the-quadratic-field-argument-with-17-modules),

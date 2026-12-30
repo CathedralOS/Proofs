@@ -74,3 +74,49 @@ proof and substitutes the recovered Psi bodies into the Lean argument.
 Lean also rejects removing the factor $d$ from the discriminant bound
 and claiming that conjugation fixes $i$. See the generated modules in
 the printed evidence directory.
+
+## Measuring the splitting proof
+
+On the upstream Lean 4.35 toolchain, the [two callers](Comparison.lean)
+have the same hypotheses and conclusion. For a prime $d ≡ 7$ modulo 8
+and a prime $p$ congruent to 1 modulo 4 and modulo $d$, produce two ideals
+of norm $p$ whose product is $(p)$. Both use the upstream `New.QuadField`
+and the same norm and conjugation lemmas.
+
+The [finite-place route](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/Existence.lean#L336-L346)
+chooses a place over $p$, computes its norm by the quadratic character
+and rules out inertia. That route needs only the congruence modulo $d$.
+We keep the congruence modulo 4 in both signatures because the direct
+argument uses it and the level primes satisfy it.
+
+| Compiled type and body nodes | Via finite places | Direct divisibility |
+| --- | ---: | ---: |
+| Comparison module alone | 4,758 | 13,460 |
+| Also count the imported imaginary quadratic field module | 58,670 | 26,882 |
+| All transitive dependencies | 20,456,977 | 17,773,276 |
+
+Counting just the comparison module favors the first proof because it
+imports most of its argument. The direct proof saves **13.12%** across
+the full dependency graph of this splitting lemma. Both graphs use
+`propext`, `Classical.choice` and `Quot.sound`. A larger argument might
+already need the same residue-degree lemmas elsewhere, so this figure
+does not predict the saving across GRH.
+
+[The comparison](compare.py) reuses the [compiled dependency visitor](../../../../tools/dependencies/).
+It checks the Omega source and its round trip, then compiles both
+callers in the same Lean module and counts each reached declaration once
+per root. See the [recorded counts and input hashes](comparison.json).
+
+With [the pinned grh-lean checkout](../../README.md#reproduce) and
+the pinned Omega compiler built, use the upstream **Lean 4.35.0** toolchain
+for this experiment. Its Mathlib pin is `56a00585`. From the Proofs root
+with the matching `lean`, `leanc` and `lake` executables on PATH, run
+
+```sh
+(cd .out/upstream/grh-lean/grh && lake exe cache get && \
+  lake build Lib.General.NumberTheory.ImaginaryQuadraticField)
+python -B landmarks/riemann/construction/quadratic/compare.py --check
+```
+
+This only needs the indicated upstream module and its imports.
+The joint conditional proof above continues to use Lean 4.36.0.
