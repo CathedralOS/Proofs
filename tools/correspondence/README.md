@@ -7,6 +7,7 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
+| Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -98,15 +99,42 @@ lean --run tools/correspondence/CheckReceiver.lean \
 
 ## Compare saved bodies with source
 
+After [preparing the pinned compiler and Cantor imports](../../mathematics/README.md#run-the-checks),
+run the Cantor comparison from the Proofs root. The Lean runner builds
+the definition receiver with `mbx`. Both directions use direct Lean
+expressions for the returning proof.
+
 ```sh
-python -B tools/correspondence/roundtrip.py --check
+lean --run tools/correspondence/Roundtrip.lean --check
+```
+
+[ExportCantor.lean](examples/ExportCantor.lean) supplies the Omega interface
+and checks its interpretation against [the handwritten proof](../../lean/Cantor.lean).
+[Lift.lean](Lift.lean) lifts the local function `refute` into a helper,
+capturing the telescope through the last binder used by its type or body.
+An alternate Lean proof must change the generated Omega applications.
+This path handles one carrier, one `Strict` parameter, local bindings,
+applications and unary lambdas. It refuses nested lambdas and globals.
+
+The receiver checks each saved proof against the same independently
+written `missing` statement. [ReceiveCantor.lean](examples/ReceiveCantor.lean)
+checks all five returned types and bodies against explicit Lean witnesses.
+Swapping the two final witnesses preserves the type and fails the body
+check. Each returned proof then supplies `Missing` to `fromMissing` to
+derive non-surjectivity without axioms. The [recorded hashes](examples/cantor.json)
+cover the two Omega sources with their carriers, Psi files, certificates
+and exported terms.
+
+For the Euler and determinant checks, prepare the corresponding Mathlib
+imports first.
+
+```sh
 python -B tools/correspondence/euler.py --check
 python -B tools/correspondence/euler.py --product --check
 python -B tools/correspondence/height.py --check
 ```
 
-The [Cantor run](roundtrip.py) checks both routes through the power-set
-theorem. The [Euler run](examples/euler.md) also compares the returned
+The [Euler run](examples/euler.md) compares the returned
 bodies directly with the handwritten Lean proof, then checks their use
 in the finite product and the conditional strip argument. The
 [`--product` run](examples/euler.md#finite-products-from-lean) starts from

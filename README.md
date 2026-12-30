@@ -35,7 +35,7 @@ the recovered body to prove non-surjectivity.
 
 ```sh
 python -B verify.py --port Function.cantor_surjective
-python -B tools/correspondence/roundtrip.py --check
+lean --run tools/correspondence/Roundtrip.lean --check
 ```
 
 For a proof with a mathematical application inside the Riemann argument,

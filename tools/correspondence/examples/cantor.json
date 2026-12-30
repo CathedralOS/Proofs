@@ -3,6 +3,7 @@
   "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
   "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
   "reference_sha256": "63954aaebb8378e771cd36a126880a1b7a66461613155b98d3dd50aebbc4bd10",
+  "challenge_sha256": "1394cfa8c6ce53ec699e58b7a18b7b2e79fa47bc801f9fca9491d10a122a9c99",
   "routes": {
     "native": {
       "source_bytes": 1050,
@@ -12,8 +13,7 @@
       "files": {
         "proof.omg": "3e9bf434906969ffd8601363054385bbdf543c026b578c2cdef64ffaaa1bafff",
         "proof.psi": "2ae328fd23eb2398967bf853115635b3765308018cdea4fd5d90ff057b27f63c",
-        "Saved.lean": "d0a7845afb7a6143d769c98e75da2d2a3cb21c7cdd62d77a331fea01e2411f89",
-        "Cantor.lean": "c30d2ecb0c7a3e362cd91bdadb4ae8601e5303dc3e7440701493a71832de6580"
+        "terms.json": "9dca5c07351f2e883c4232b68740adcf26fc5c1301ef936ac0fd5706bc42ba7b"
       }
     },
     "from_lean": {
@@ -24,8 +24,7 @@
       "files": {
         "proof.omg": "0dbf1b2d1dd628d2566f0ae07a795cc8fb72982636efc12b3bfd6ea60a2252be",
         "proof.psi": "af5a7caf6a8dae1b4bf78435f825009f2355469cbae94a79813d2c577d747b44",
-        "Saved.lean": "010bfc8c2151a1cf1332e8fba64a6c5ea69ae045bde436cfeb5e031a96b5c86e",
-        "Cantor.lean": "897d8c752cf1693fd326766796a5f9adce90c0bf3f429e6ca5ca19b87a4874bd"
+        "terms.json": "428248a83ebccafccb082d539cfb0b6833639d0cad01b4381a936e615100b23e"
       }
     }
   }
