@@ -1,14 +1,14 @@
-"""Replay the Omega modules of the moment or quadratic-field argument as one Psi."""
+"""Replay the Omega modules reached from a conditional theorem in one Psi file."""
 import argparse
 import hashlib
 import json
 
 from compress import names
-from saved import HERE, ROOT, evidence, tools, verify
+from saved import HERE, ROOT, evidence, extensions_through, tools, verify
 from certificate import definitions, saved_module
 from dependent import FOUNDATION, parse_omega, render
 from inline import compact
-from module_replay import emit_psi, extract
+from module_replay import emit_psi, extract, target_rows
 
 
 def digest(data):
@@ -26,7 +26,16 @@ def check_endpoint(modules, data, root):
         raise ValueError(f"Changed compiled dependencies for {root}")
 
 
-def inputs(pin, *, quadratic=False):
+# Each step records which input it compiled. These keys refer to the parent
+# and child reports respectively. The field step produces several modules.
+LINKS = {
+    "stabilizers": ("averaging_sha256", "averaging_sha256", "Criterion.fromStabilizers"),
+    "quadratic": ("stabilizers_sha256", "stabilizers_sha256", "Criterion.fromQuadratic"),
+    "projectors": ("generated_sha256", "quadratic_sha256", "Criterion.fromProjectors"),
+}
+
+
+def inputs(pin, endpoint):
     systems, places, moments = report("systems-saved"), report("places"), report("moments")
     smaller = report("compact")
     for data in (systems, smaller):
@@ -37,21 +46,20 @@ def inputs(pin, *, quadratic=False):
         raise ValueError("Inconsistent replay reports")
     modules = {**systems["proofs"], **places["projection"], **moments["selection"]}
     check_endpoint(modules, moments, "Criterion.fromMoments")
-    if quadratic:
-        previous = moments
-        for name, link, root in (
-            ("stabilizers", "averaging_sha256", "Criterion.fromStabilizers"),
-            ("quadratic", "stabilizers_sha256", "Criterion.fromQuadratic"),
-        ):
-            stage = report(name)
-            if previous[link] != stage[link] or modules.keys() & stage[name].keys():
-                raise ValueError(f"Inconsistent {name} extension")
-            modules.update(stage[name])
-            check_endpoint(modules, stage, root)
-            previous = stage
+    previous = moments
+    for name in extensions_through(endpoint):
+        if name in ("places", "moments"):
+            continue
+        parent_key, child_key, root = LINKS[name]
+        stage = report(name)
+        if previous[parent_key] != stage[child_key] or modules.keys() & stage[name].keys():
+            raise ValueError(f"Inconsistent {name} extension")
+        modules.update(stage[name])
+        check_endpoint(modules, stage, root)
+        previous = stage
     # Independent certificates retain all earlier declarations. Put their modules first.
     order = sorted(modules, key=lambda p: not modules[p]["independent_targets"])
-    return {p: modules[p] for p in order}, smaller["changes"]
+    return {p: modules[p] for p in order}, smaller["changes"], previous["root"]
 
 
 def standalone(receiver, work, source, record):
@@ -128,11 +136,11 @@ def check_targets(receiver, psi, modules, groups):
             definitions.receive(receiver, name, "extract", psi, cert)
             definitions.receive(receiver, name, "controls", cert)
             reached = json.loads(definitions.receive(receiver, name, "terms", cert))
-            end = data["definitions"].index(name) + 1
-            if reached != groups[path][:end]:
+            if reached != target_rows(groups[path], data["definitions"], name):
                 raise ValueError(f"Changed independent proof of {name}")
             sizes[name] = cert.stat().st_size
-    if set(sizes) != {"impossible", "reflect_zero"}:
+    expected = {name for name, example in definitions.EXAMPLES.items() if example.path in modules}
+    if set(sizes) != expected:
         raise ValueError("Missing independent targets")
     return sizes
 
@@ -195,9 +203,10 @@ def batch(lean, receiver, directory, programs, modules, references, removed):
             "extracted_certificate_bytes": sizes}
 
 
-def measure(work, *, quadratic=False):
+def measure(work, endpoint):
     lean, pin, receiver = tools()
-    modules, changes = inputs(pin, quadratic=quadratic)
+    modules, changes, root = inputs(pin, endpoint)
+    includes_fields = "quadratic" in extensions_through(endpoint)
     programs, references = {}, {}
     for path, data in modules.items():
         source = (ROOT / path).read_text()
@@ -218,7 +227,7 @@ def measure(work, *, quadratic=False):
         modules[path] = change["compact"]
         references[path] = standalone(receiver, work, render(smaller, False), modules[path])
 
-    if quadratic:
+    if includes_fields:
         # Isolate the marginal saving of the conjugation lemma on this same endpoint.
         prior = batch(lean, receiver, work / "three", programs, modules, references, removed.copy())
         path, = report("quadratic")["quadratic"]
@@ -233,10 +242,9 @@ def measure(work, *, quadratic=False):
         modules[path], references[path] = record, rows
 
     reduced = batch(lean, receiver, work / "compact", programs, modules, references, removed)
-    root = "Criterion.fromQuadratic" if quadratic else "Criterion.fromMoments"
     result = {"omega": pin, "lean": verify.LEAN_COMMIT, "root": root,
               "modules": len(programs), "original": original, "compact": reduced}
-    if quadratic:
+    if includes_fields:
         if prior["total_bytes"] <= reduced["total_bytes"]:
             raise ValueError("Conjugation inlining did not reduce the batch")
         result["three_inlined"] = prior
@@ -246,13 +254,19 @@ def measure(work, *, quadratic=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quadratic", action="store_true", help="include the stabilizer and field proofs")
+    mode = parser.add_mutually_exclusive_group()
+    parser.set_defaults(endpoint="moments")
+    mode.add_argument("--quadratic", action="store_const", dest="endpoint", const="quadratic",
+                      help="include the stabilizer and field proofs")
+    mode.add_argument("--projectors", action="store_const", dest="endpoint", const="projectors",
+                      help="also include the commuting projectors")
     parser.add_argument("--check", action="store_true", help="verify the recorded measurement")
     args = parser.parse_args()
     directory = evidence("batch-")
-    result = measure(directory, quadratic=args.quadratic)
+    result = measure(directory, args.endpoint)
     (directory / "report.json").write_text(json.dumps(result, indent=2) + "\n")
-    if args.check and result != report("quadratic-batch" if args.quadratic else "batch"):
+    name = "batch" if args.endpoint == "moments" else f"{args.endpoint}-batch"
+    if args.check and result != report(name):
         raise SystemExit("Changed batch measurement")
     print(f"{result['original']['standalone_psi_bytes']} standalone bytes, "
           f"{result['original']['total_bytes']} batched, {result['compact']['total_bytes']} with inlining.")

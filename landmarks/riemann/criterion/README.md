@@ -319,5 +319,6 @@ remaining types and bodies. Comparing without expansion must fail. The
 files and fresh compilations for the three changed files.
 
 The [batch experiment](batch.md) covers the 15 files used by
-`Criterion.fromMoments` and the 17 used by `Criterion.fromQuadratic`. It separates the benefit of sharing a single
-Psi file and its index from the additional benefit of inlining.
+`Criterion.fromMoments`, the 17 used by `Criterion.fromQuadratic` and
+the 18 used by `Criterion.fromProjectors`. It reports the savings from
+sharing a single Psi file and its index separately from those due to inlining.

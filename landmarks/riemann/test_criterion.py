@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent / "criterion"
 sys.path.insert(0, str(HERE))
 from saved import ROOT, SOURCES, check, extensions_through
 from dependent import parse_omega
+import batch
 
 
 class CriterionTest(unittest.TestCase):
@@ -98,18 +100,40 @@ class CriterionTest(unittest.TestCase):
                 expected.update(row["definitions"])
             self.assertEqual(sorted("Transported." + n for n in expected), report["omega_translations"])
 
+    def test_batch_refuses_an_unrelated_number_field_proof(self):
+        read_report = batch.report
+        pin = read_report("systems-saved")["omega"]
+
+        def unrelated(name):
+            data = read_report(name)
+            if name == "projectors":
+                data["quadratic_sha256"]["Realize"] = "0" * 64
+            return data
+
+        with patch.object(batch, "report", unrelated):
+            with self.assertRaisesRegex(ValueError, "Inconsistent projectors extension"):
+                batch.inputs(pin, "projectors")
+
     def test_batch_measurements_match_the_replayed_modules(self):
         def report(name):
             return json.loads((HERE / "reports" / (name + ".json")).read_text())
 
         systems = report("systems-saved")
         modules = {**systems["proofs"], **report("places")["projection"], **report("moments")["selection"]}
-        for name, stage in (("batch", "moments"), ("quadratic-batch", "quadratic")):
+        targets = {"reflect_zero", "impossible"}
+        for name, stage in (("batch", "moments"), ("quadratic-batch", "quadratic"),
+                            ("projectors-batch", "projectors")):
             if stage == "quadratic":
                 for extension in ("stabilizers", "quadratic"):
                     modules.update(report(extension)[extension])
+            if stage == "projectors":
+                modules.update(report(stage)[stage])
+                targets.update(("product_idempotent", "product_symmetric"))
             measurement = report(name)
             endpoint = report(stage)
+            selected, _, root = batch.inputs(measurement["omega"], stage)
+            self.assertEqual(selected, modules)
+            self.assertEqual(root, endpoint["root"])
             self.assertEqual(measurement["root"], endpoint["root"])
             self.assertEqual(measurement["modules"], len(modules))
             original = measurement["original"]
@@ -121,4 +145,4 @@ class CriterionTest(unittest.TestCase):
                 row = measurement[variant]
                 self.assertEqual(row["total_bytes"], row["psi_bytes"] + row["index_bytes"])
                 self.assertEqual(row["declarations"] + len(row["inlined"]), original["declarations"])
-                self.assertEqual(set(row["extracted_certificate_bytes"]), {"reflect_zero", "impossible"})
+                self.assertEqual(set(row["extracted_certificate_bytes"]), targets)

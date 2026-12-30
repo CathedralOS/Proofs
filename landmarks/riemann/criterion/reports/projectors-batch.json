@@ -1,0 +1,81 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "root": "Criterion.fromProjectors",
+  "modules": 18,
+  "original": {
+    "declarations": 40,
+    "inlined": [],
+    "standalone_psi_bytes": 67015,
+    "psi_bytes": 34294,
+    "psi_sha256": "a6220cb654ab3ba0b9b1f17ecd7f38672d1745fd8cff1e21ed5a6821685e9856",
+    "index_bytes": 1483,
+    "index_sha256": "a51a8cb0fb390db864e3bb6b16973c3cfc9fc8fdaf8b85a25808f54f5622e217",
+    "total_bytes": 35777,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 4363,
+      "product_idempotent": 8607,
+      "product_symmetric": 9350
+    }
+  },
+  "compact": {
+    "declarations": 36,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance",
+      "subtract_pair"
+    ],
+    "standalone_psi_bytes": 64565,
+    "psi_bytes": 32556,
+    "psi_sha256": "e0ccce1eb308d1ab2e7d996257801045620d75146b5ba0df882cf2a702a88461",
+    "index_bytes": 1435,
+    "index_sha256": "2493e171409621f55d5093f1a0c0794a3d8e72de3858b56d1e38f5b3fe568a3f",
+    "total_bytes": 33991,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322,
+      "product_idempotent": 7620,
+      "product_symmetric": 8354
+    }
+  },
+  "three_inlined": {
+    "declarations": 37,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance"
+    ],
+    "standalone_psi_bytes": 64782,
+    "psi_bytes": 32746,
+    "psi_sha256": "1e5bd2ca6521780134a8c99a8245da992c482e8c4088074fa55c90c49d240145",
+    "index_bytes": 1451,
+    "index_sha256": "dbe566f204e6d8b402d264ea8369761a232aba5a7d60c41ca5a8d4f5c75b8133",
+    "total_bytes": 34197,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322,
+      "product_idempotent": 7620,
+      "product_symmetric": 8354
+    }
+  },
+  "additional_inlining": {
+    "landmarks/riemann/construction/quadratic/conjugate.omg": {
+      "removed": [
+        "subtract_pair"
+      ],
+      "compact": {
+        "definitions": [
+          "keep",
+          "conjugate_difference"
+        ],
+        "independent_targets": [],
+        "source_sha256": "607ea60e103d2a3576a363329a388418218b1c537749c1d9e27e30a327ec5266",
+        "psi_sha256": "4e39bc0fe8cb397379e60da57a9342a198a75c238d7134aca0e16b377586f513",
+        "psi_bytes": 2345,
+        "lean_sha256": "8c7d85b36a9dbc5f558426d97c4e233a18b79ea22c656d21a8d52ad50ecda245"
+      }
+    }
+  }
+}
