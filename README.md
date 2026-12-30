@@ -84,7 +84,8 @@ assumption relating the source dimensions. With the [short-vector inputs](landma
 [stopping earlier](landmarks/riemann/inequality/threshold/) lowers 10 to 5.00001. That proof uses
 0.93% more local expression nodes. [Weighted projections](landmarks/riemann/inequality/weighted/)
 lower 5.00001 to 3.00001 and save 3,603 nodes including imports, under the
-same assumptions. These coefficients measure
+same assumptions. With [explicit comparison operators](landmarks/riemann/inequality/places/comparison/#nine-units-for-the-height)
+the bound drops to 2.00001. These coefficients measure
 the numerical bound. The storage comparison below uses
 the earlier 43-definition route.
 

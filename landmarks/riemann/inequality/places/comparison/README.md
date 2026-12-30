@@ -8,6 +8,11 @@ conclusions of [Criterion.fromThreshold](../../threshold/Tuned.lean) from
 single-lift height input to [the chain](../../short/FromChain.lean)
 with estimates on vectors and a bound on the cost of clearing a projection.
 
+[Keeping the smaller height cost](#nine-units-for-the-height) gives a
+coefficient of **2.00001** under these same operator assumptions. The
+[3.00001 route](../../weighted/) applies more generally when only the
+coarser lift height is known.
+
 ## The calculation
 
 For one lift write `L` for its injective map, `T` for the test map,
@@ -37,6 +42,38 @@ then supplies the required height. This follows the
 [pinned source](../../../baseline.py) in
 `New/OneLift/LiftVolumeHeight.lean`, lines 46–86 and 633–780.
 
+## Nine units for the height
+
+Let $L=\log b$, $e=faL^3$ and $k=r+1-m$. Each comparison bounds the
+single-lift height by $t$ times a sum of costs. Multiply this sum by $m$
+and add back the main term $mk\,\mathrm{direction}$. The [cost proof](../ratios/Allowance.lean)
+bounds the result by
+
+$$12faL^2 + faL^2 + 2e + 6e \le 9e.$$
+
+Here $r\le2k$ controls the projection cost and $13\le L$ pays for
+both lower-order terms. The previous route relaxed $9e$ to $Le$ to
+fit the general chain interface. [SystemData.tight](HeightCost.lean)
+keeps $9e$. With the [weighted projection](../../weighted/) the budget
+per target dimension, including a unit of reserve, becomes
+
+$$\big(16 + 2\cdot1.000002(2H+2)\big)e\le2.00001 Le.$$
+
+[Criterion.fromHeightCost](HeightCost.lean) and `Criterion.fromComparison`
+take **identical operator inputs**. The following [costs](transitive.json)
+include all compiled imports. Both routes use the same source for the
+arithmetic estimates, including the explicit weakening on the older path.
+
+| Conditional route | Declarations | Type nodes | Body nodes | Total nodes |
+| --- | ---: | ---: | ---: | ---: |
+| fromComparison | 87,126 | 8,357,493 | 23,393,163 | 31,750,656 |
+| fromHeightCost | 87,106 | 8,351,801 | 23,384,232 | 31,736,033 |
+
+The new proof saves 14,623 nodes across types and bodies. The two
+closures share 87,070 declarations. The numerical improvement is much
+larger than the reduction in Lean term size. Neither route supplies the
+operators or establishes an unconditional bound.
+
 ## Remaining inputs
 
 [Operators and SystemData](ComparisonBounds.lean) still require arithmetic
@@ -56,12 +93,13 @@ Run the [chain replay](../../short/#replay) and retain `work` and
 ```sh
 out=$(mktemp -d "$PWD/.out/comparison.XXXXXXXX")
 cp landmarks/riemann/inequality/places/comparison/*.lean "$out/"
+cp landmarks/riemann/criterion/reports/chain.json "$out/"
 export LEAN_PATH="$out:$(realpath "$work/run"):$(realpath "$evidence")"
-cd .out/upstream/mathlib4
-for module in IntegralEigen ComparisonMaps ComparisonBounds FromComparison ComparisonChecks; do
+(cd .out/upstream/mathlib4
+for module in IntegralEigen ComparisonMaps ComparisonBounds FromComparison ComparisonChecks HeightCost HeightChecks; do
   nice -n 14 lake env lean -DwarningAsError=true -j1 -R "$out" \
     -o "$out/$module.olean" "$out/$module.lean" || exit 1
-done
+done) || exit 1
 ```
 
 [ComparisonChecks](ComparisonChecks.lean) checks the endpoint type and
@@ -69,3 +107,17 @@ axioms, follows compiled proof bodies to the two determinant estimates
 and Omega cancellation, and tests dimension one. Division by the local
 prime cannot have clearing cost zero. Doubling cannot have energy cost
 zero, and it attains cost `log 2`.
+
+[HeightChecks](HeightChecks.lean) checks the common statement and its
+distinction from the general chain input. It verifies the 47 saved Omega
+dependencies, both determinant estimates and the weighted selection, and
+rules out a call to the weaker estimate. To reproduce the total counts,
+use the Lean walker compiled in the [threshold comparison](../../threshold/#full-dependency-cost)
+and the `out` directory above.
+
+```sh
+export LEAN_PATH="$LEAN_PATH:$(cd .out/upstream/mathlib4 && lake env printenv LEAN_PATH)"
+"$work/dependencies" "$out" HeightCost --compare \
+  Criterion.fromComparison Criterion.fromHeightCost > "$out/cost.json"
+cmp "$out/cost.json" landmarks/riemann/inequality/places/comparison/transitive.json
+```

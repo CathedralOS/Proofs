@@ -25,10 +25,10 @@ theorem scales (large : 45 ≤ D.logB) :
       _ ≤ (2 * exp (D.logX / 2)) ^ 2 := by gcongr; exact D.m_mem.2
       _ = 4 * D.x := by rw [mul_pow, sq (exp _), ← exp_add, add_halves]; norm_num [Data.x]
 
-theorem costs (large : 45 ≤ D.logB) (direction : ℝ) :
+theorem nineUnits (large : 45 ≤ D.logB) (direction : ℝ) :
     growth D + D.r * allowance D +
       (10 * D.m * D.x₁ + remaining D * (6 * allowance D - direction)) ≤
-    (D.f * D.a * D.logB ^ 4 - D.m * remaining D * direction) / (D.m : ℝ) := by
+    (9 * (D.f * D.a * D.logB ^ 3) - D.m * remaining D * direction) / (D.m : ℝ) := by
   obtain ⟨hx, hr, hsq⟩ := scales D large
   have hm : 0 < (D.m : ℝ) := (exp_pos _).trans_le D.m_mem.1
   have hk : 0 < (remaining D : ℝ) := by
@@ -66,10 +66,21 @@ theorem costs (large : 45 ≤ D.logB) (direction : ℝ) :
   have third : (D.r : ℝ) * allowance D * D.m ≤ 2 * (D.f * D.a * D.logB ^ 3) := by
     rw [← hcost]
     linarith only [mul_le_mul_of_nonneg_right hrk (show 0 ≤ allowance D * D.m by positivity)]
-  have polynomial : 13 + 8 * D.logB ≤ D.logB ^ 2 := by nlinarith
+  have polynomial : 13 + 8 * D.logB ≤ 9 * D.logB := by nlinarith
   rw [le_div_iff₀ hm]
   linarith only [first, second, third, hcost, mul_le_mul_of_nonneg_right polynomial
     (show 0 ≤ (D.f : ℝ) * D.a * D.logB ^ 2 by positivity)]
+
+theorem costs (large : 45 ≤ D.logB) (direction : ℝ) :
+    growth D + D.r * allowance D +
+      (10 * D.m * D.x₁ + remaining D * (6 * allowance D - direction)) ≤
+    (D.f * D.a * D.logB ^ 4 - D.m * remaining D * direction) / (D.m : ℝ) := by
+  refine (nineUnits D large direction).trans ?_
+  apply div_le_div_of_nonneg_right _ (Nat.cast_nonneg _)
+  refine sub_le_sub ?_ le_rfl
+  have hl : 0 ≤ D.logB := by linarith
+  exact (mul_le_mul_of_nonneg_right (show 9 ≤ D.logB by linarith)
+    (by positivity : 0 ≤ (D.f : ℝ) * D.a * D.logB ^ 3)).trans_eq (by ring)
 
 end Inequality.Adic.Ratios
 end
