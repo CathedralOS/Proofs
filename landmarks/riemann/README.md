@@ -1,6 +1,15 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromSelected](inequality/ramification/paired/)
+**Conditional result.** [Criterion.fromWitnesses](inequality/ramification/witnesses/)
+reaches all five conclusions from one tower of evaluations. At each
+place, a [single pivot](inequality/ramification/exchange/) suffices for
+the local determinant bounds. At each twist and stage, compare the
+[first $t$ power traces](inequality/places/metrics/traces/) in dimension
+$t$. The lift and the estimates remain open. The
+[compiled proof](criterion/reports/witnesses.json) reaches 74 saved
+Omega declarations.
+
+[Criterion.fromSelected](inequality/ramification/paired/)
 reduces all five conclusions to tower estimates with finite local tests.
 At each place, test the two twists chosen there and at the conjugate
 place. The same pair handles both sides of the determinant argument.

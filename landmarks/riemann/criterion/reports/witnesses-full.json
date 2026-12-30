@@ -1,0 +1,6 @@
+{"type_nodes": 10267712,
+ "total_nodes": 38915207,
+ "root": "Criterion.fromWitnesses",
+ "declarations": 98929,
+ "body_nodes": 28647495,
+ "axioms": ["Classical.choice", "Quot.sound", "propext"]}
