@@ -35,7 +35,7 @@ def transport(omega, name="avoid", mutation=("same(piece(index), inside)", "insi
                 raise RuntimeError(output)
         elif "compiled " not in output:
             raise RuntimeError(output)
-    print(f"Omega checked both forms of {name} and rejected omission of equality transport.")
+    print(f"Omega checked both forms of {name} and rejected its mutation.")
     return lean
 
 

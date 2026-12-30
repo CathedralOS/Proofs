@@ -15,7 +15,9 @@ python -B verify.py --port Function.cantor_surjective
 python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 ```
 
-The second command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
+To [replay the Cantor proof](receiver/README.md), run `python -B receiver/cantor.py`. The receiver extracts a 1,012-byte certificate for the Omega diagonal lemma from an augmented Psi file. A separate process checks its body against an independently written statement and refuses any axiom. This uses Omega's kernel. Lean separately connects the lemma to the power-set theorem.
+
+The second `verify.py` command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
 
 Each successful run writes `report.json` beside the compiler logs. The index distinguishes source checks, execution and independent replay. It records the revisions, refusals, hashes of declared inputs at the end of the run and hashes of saved artifacts. Keep the source tree fixed during verification.
 
@@ -36,7 +38,7 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from the one-sided prime remainder estimate and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove both analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | Derive the homotopy-sphere formulation from topological Poincaré. Lean uses translated Omega lemmas in both the compactness and simple connectivity arguments. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | [Reduce the homotopy-sphere statement](landmarks/poincare/Smoothing.lean) to piecewise-linear approximation, a smoothing model and smooth Poincaré. Lean uses Omega lemmas in chart gluing, compactness and simple connectivity. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
 
 ### How much shorter is the Riemann reduction?
 

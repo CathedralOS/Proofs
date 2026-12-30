@@ -87,9 +87,13 @@ def fingerprint(target):
     return digest.hexdigest()
 
 
-def build(lean, release, rebuild):
-    graph = imports(release, lean)
-    local, external = reachable(graph, NONCOMPACT)
+def build(lean, release, rebuild, *, roots=(NONCOMPACT,), mathlib=()):
+    graph = imports(release, lean, roots)
+    local, external = set(), set(mathlib)
+    for root in roots:
+        modules, leaves = reachable(graph, root)
+        local.update(modules)
+        external.update(leaves)
     deps = {m: sorted(local.intersection(ds)) for m, ds in graph.items() if m in local}
     project, lake, env = verify.prepare_mathlib(lean, external - {"Init"})
     out = OUT / "build"
@@ -115,13 +119,13 @@ def build(lean, release, rebuild):
     return project, env
 
 
-def check_reports(result):
+def check_reports(result, *, extra_pure=(), extra_classical=()):
     expected = {
         "does not depend on any axioms": ("Transported.avoid", "Transported.retract_unique",
-            "Poincare.unique_of_retract"),
+            "Poincare.unique_of_retract", *extra_pure),
         "depends on axioms: [propext, Quot.sound]": ("Poincare.zero_of_iso",),
         "depends on axioms: [propext, Classical.choice, Quot.sound]": ("Poincare.sphere", "Poincare.target",
-            "Poincare.compact", "Poincare.from_topological", "Poincare.from_smooth"),
+            "Poincare.compact", "Poincare.from_topological", "Poincare.from_smooth", *extra_classical),
     }
     for report, names in expected.items():
         for name in names:
@@ -145,10 +149,7 @@ def check_proof(lean, project, env, script):
     print("Lean detected substitution of Mathlib's zero-object proof.")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rebuild", action="store_true", help="recompile all local Lean dependencies")
-    args = parser.parse_args()
+def reduction():
     OUT.mkdir(parents=True, exist_ok=True)
     lean, _ = verify.lean_toolchain()
     adapter = checkout(ADAPTER, REVISIONS[ADAPTER], fetch=True)
@@ -157,8 +158,16 @@ def main():
     omega = verify.prepare_compiler()
     avoid = sphere.transport(omega)
     retract = sphere.transport(omega, "retract_unique", ("lift(x, test, initial)", "initial"))
+    return lean, release, omega, assemble(adapter, release, avoid, retract)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rebuild", action="store_true", help="recompile all local Lean dependencies")
+    args = parser.parse_args()
+    lean, release, _, source = reduction()
     script = OUT / "Compactness.lean"
-    script.write_text(assemble(adapter, release, avoid, retract), encoding="utf-8")
+    script.write_text(source, encoding="utf-8")
     project, env = build(lean, release, args.rebuild)
     check_proof(lean, project, env, script)
 

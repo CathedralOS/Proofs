@@ -46,9 +46,22 @@ def checkout(repo, revision, fetch, *, path=None, mathlib=MATHLIB, toolchain="le
     return path
 
 
-def imports(path, lean):
+def imports(path, lean, roots=None):
     # Lean reads the headers, including nested comments and implicit imports.
     files = git(path, "-c", "core.quotePath=false", "ls-files", "*.lean").splitlines()
+    if roots is None:
+        return read_headers(path, lean, files)
+    # For focused builds, scan only local imports of the requested roots.
+    tracked = {f[:-5].replace("/", "."): f for f in files}
+    graph, pending = {}, set(roots)
+    while pending:
+        batch = read_headers(path, lean, [tracked[m] for m in sorted(pending)])
+        graph.update(batch)
+        pending = {m for deps in batch.values() for m in deps if m in tracked and m not in graph}
+    return graph
+
+
+def read_headers(path, lean, files):
     graph = {}
     for start in range(0, len(files), 512):
         batch = files[start:start + 512]

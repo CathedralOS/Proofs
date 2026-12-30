@@ -1,0 +1,34 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Triangle inequality with a short first leg gives d(x,z) < 2 d(y,z).
+let distance_lt_double<u: |proof|::Level, v: |proof|::Level, r: |proof|::Level,
+    X: |proof|::Type<u>, R: |proof|::Type<v>>(
+    d: X -> X -> R, add: R -> R -> R,
+    le: R -> R -> |proof|::Strict<r>, lt: R -> R -> |proof|::Strict<r>,
+    le_lt: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> lt(b, c) -> lt(a, c),
+    add_lt: (a: R) -> (b: R) -> (c: R) -> lt(a, b) -> lt(add(a, c), add(b, c)),
+    triangle: (a: X) -> (b: X) -> (c: X) -> le(d(a, c), add(d(a, b), d(b, c))),
+    x: X, y: X, z: X, short: lt(d(x, y), d(y, z))
+): lt(d(x, z), add(d(y, z), d(y, z))) =
+    le_lt(d(x, z), add(d(x, y), d(y, z)), add(d(y, z), d(y, z)),
+        triangle(x, y, z), add_lt(d(x, y), d(y, z), d(y, z), short));
+
+// x is the inverse image of y. The bound on displacement is given at x.
+// Cancel d(x,y) from 2 d(x,y) < clearance <= d(x,z) <= d(x,y) + d(y,z).
+public let inverse_bound<u: |proof|::Level, v: |proof|::Level, r: |proof|::Level,
+    X: |proof|::Type<u>, R: |proof|::Type<v>>(
+    d: X -> X -> R, add: R -> R -> R,
+    le: R -> R -> |proof|::Strict<r>, lt: R -> R -> |proof|::Strict<r>,
+    le_lt: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> lt(b, c) -> lt(a, c),
+    lt_le: (a: R) -> (b: R) -> (c: R) -> lt(a, b) -> le(b, c) -> lt(a, c),
+    add_lt: (a: R) -> (b: R) -> (c: R) -> lt(a, b) -> lt(add(a, c), add(b, c)),
+    cancel: (a: R) -> (b: R) -> (c: R) -> lt(add(a, b), add(a, c)) -> lt(b, c),
+    triangle: (a: X) -> (b: X) -> (c: X) -> le(d(a, c), add(d(a, b), d(b, c))),
+    x: X, y: X, z: X, clearance: R,
+    moved: lt(add(d(x, y), d(x, y)), clearance), outside: le(clearance, d(x, z))
+): lt(d(x, z), add(d(y, z), d(y, z))) =
+    distance_lt_double::<u, v, r, X, R>(d, add, le, lt, le_lt, add_lt, triangle, x, y, z,
+        cancel(d(x, y), d(x, y), d(y, z),
+            lt_le(add(d(x, y), d(x, y)), d(x, z), add(d(x, y), d(y, z)),
+                lt_le(add(d(x, y), d(x, y)), clearance, d(x, z), moved, outside),
+                triangle(x, y, z))));

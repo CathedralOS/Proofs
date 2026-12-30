@@ -4,13 +4,15 @@
 from **topological Poincaré alone**. It supplies compactness and simple
 connectivity from the homotopy equivalence. [Reductions.lean](Reductions.lean)
 also gives a route from two remaining hypotheses, smoothing of topological
-three-manifolds and smooth Poincaré. The classification proof remains open here.
+three-manifolds and smooth Poincaré. [Smoothing.lean](Smoothing.lean) further
+reduces smoothing to two piecewise-linear (PL) results. The classification
+proof remains open here.
 
-Omega supplies two lemmas used in the Lean arguments below. Lean checks the
-assembled proof terms and verifies direct references along each path from
-`Poincare.from_topological` to the translated Omega lemmas. Both translated
-proofs are axiom-free. The combined reduction reports only `propext`,
-`Classical.choice` and `Quot.sound`.
+Omega supplies four lemmas used in the Lean arguments below. Lean checks
+direct proof-body references along the paths from `Poincare.from_PLManifold` to
+the translated Omega terms. The four translated proofs are axiom-free.
+The combined reduction reports only `propext`, `Classical.choice` and
+`Quot.sound`.
 
 ## A transported step in the proof for S³
 
@@ -58,6 +60,48 @@ The runner verifies SHA-256 hashes of the frozen problem and its Euclidean
 notation file. It replaces the umbrella import `MathDBUtil` with that notation
 and relies on the existing Mathlib imports. Lean checks `Problem.Target =
 Poincare.MathDB` by reflexivity and rejects a change to dimension two.
+
+## Gluing charts and smoothing
+
+The [gluing argument](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/ChartGluing.lean#L33)
+modifies one PL atlas so that its charts are compatible with another.
+When the overlap has nonempty complement, a homeomorphism of the overlap
+moves each point by less than half its distance to that complement.
+Extending by the identity requires continuity of both the map and its
+inverse at the boundary.
+
+[inverse_bound.omg](inverse_bound.omg) proves the needed estimates. Write
+`y = f(x)` and let `z` lie outside the overlap. The displacement bound and
+triangle inequality give
+
+```
+d(x,y) + d(x,y) < distance to complement ≤ d(x,z) ≤ d(x,y) + d(y,z).
+```
+
+Cancel the common summand to get `d(x,y) < d(y,z)`. Another application of
+the triangle inequality gives `d(x,z) < d(y,z) + d(y,z)`. This controls the
+inverse at the boundary. The forward direction uses the same short-leg
+lemma. Omega rejects replacing the clearance bound with the triangle
+inequality. Lean checks that the strict estimate fails with weak clearance
+at `x = 0`, `y = 1`, `z = 2` on the real line.
+
+[The runner](smoothing.py) checks the entire two-atlas gluing proof,
+finite-subcover induction and pullback of a smooth atlas from a model.
+It extracts the definitions and relevant proofs from the same v1.0.0
+release and replaces the two boundary estimates with the translated
+lemmas. [The open-set reduction](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/ApproximationManifold.lean#L118)
+turns the source and target of a partial homeomorphism into charted spaces.
+It applies approximation on these manifolds and checks compatibility in the
+original charts. This supplies the `PLApproximation 3` input to
+`Poincare.from_PL`. Three hypotheses of `Poincare.from_PLManifold` remain.
+
+- [PLApproximationManifold 3](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/Manifold.lean#L164)
+  approximates a homeomorphism between PL three-manifolds by a PL
+  homeomorphism within a prescribed positive continuous error.
+- [PLSmoothingModelCompact 3](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/PLSmoothingCompact.lean#L4634)
+  gives a homeomorphism to a smooth model for each compact PL three-manifold.
+- [Smooth](Reductions.lean) classifies compact simply connected smooth
+  three-manifolds up to diffeomorphism.
 
 ## Composition at the smooth endpoint
 
@@ -120,6 +164,7 @@ python -B landmarks/poincare/check.py
 python -B tools/correspondence/landmarks.py poincare
 python -B landmarks/poincare/sphere.py
 python -B landmarks/poincare/compactness.py
+python -B landmarks/poincare/smoothing.py
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -137,6 +182,10 @@ with `lean -j1`. Allow several minutes on a cold cache. Inspect the assembled
 proof at `.out/poincare/homology/Compactness.lean`. Cached local module
 outputs are checked against build fingerprints on later runs. Use
 `python -B landmarks/poincare/compactness.py --rebuild` to recompile them.
+
+The smoothing check runs independently. It reuses those 29 modules,
+adds five for PL charts and atlas transport, and writes the full argument
+to `.out/poincare/homology/Smoothing.lean`. Use `--rebuild` to recompile all 34.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source
