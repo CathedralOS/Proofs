@@ -1,5 +1,11 @@
 # Riemann and Dirichlet L-functions
 
+[See Omega inside the original number fields](construction/record/#use-both-arguments).
+The [sphere](construction/record/sphere/) and [prime-pair](construction/record/splitting/)
+proofs meet in the construction of admissible records. Lean rechecks
+the original existence theorem with all eight saved definitions. The
+main inequality is separate.
+
 **Conditional result.** [Criterion.fromWitnesses](inequality/ramification/witnesses/)
 reaches all five conclusions from one tower of evaluations. At each
 place, a [single pivot](inequality/ramification/exchange/) suffices for
