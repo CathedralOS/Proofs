@@ -142,3 +142,30 @@ done
 The scalar definitions in WidthBarrier are adapted under Apache 2.0
 from DifferentialGeometry, copyright 2026 The DifferentialGeometry
 contributors. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Full dependency graphs
+
+| Conditional theorem | Declarations | Expression nodes | Check |
+| --- | ---: | ---: | --- |
+| [Width.smooth](smooth.json) | 63,437 | 24,189,179 | Graph traversal |
+| [Width.target](target.json) | 73,508 | 28,101,202 | Graph traversal and fresh kernel replay |
+
+The target replay took 1,371.796 seconds in the kernel. The whole process
+used 1,042.188 seconds of user CPU and 44.092 seconds of system CPU
+in one run under concurrent load. Both graphs reach `propext`,
+`Classical.choice` and `Quot.sound`. The history and recognition
+hypotheses are arguments to the theorems and still need proofs.
+
+Keep `width` and the search path above. Compile the
+[dependency walker](../../../tools/dependencies/#recheck-the-dependency-graph)
+in `build`, then run these commands from the Proofs root.
+
+```sh
+set -eu
+for name in smooth target; do
+  "$build/closure" "$PWD/$width" WidthEndpoints --summary "Poincare.Width.$name" > "$width/$name.json"
+  cmp "landmarks/poincare/width/$name.json" "$width/$name.json"
+done
+time "$build/closure" "$PWD/$width" WidthEndpoints --replay Poincare.Width.target > "$width/replay.json"
+cmp "$width/target.json" "$width/replay.json"
+```

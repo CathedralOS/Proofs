@@ -1,0 +1,6 @@
+{"type_nodes": 7712465,
+ "total_nodes": 28101202,
+ "root": "Poincare.Width.target",
+ "declarations": 73508,
+ "body_nodes": 20388737,
+ "axioms": ["Classical.choice", "Quot.sound", "propext"]}
