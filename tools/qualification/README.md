@@ -33,20 +33,24 @@ qualification.
 | --- | --- | --- |
 | `c891eae498eab8d6ab3ee430391c3a6ff5e4a381` debug | accepted | refused with `TypeMismatch` |
 | `880393fcec1771ca45caa7750ebfd85cbb1ed369` release | accepted | **incorrectly accepted** |
-| Source of `0e9bb2af197da720d89ae7c130a885059f7696a9` with release optimizations disabled | accepted | refused with `TypeMismatch` |
+| `0e9bb2af197da720d89ae7c130a885059f7696a9` optimized release | accepted | refused with `TypeMismatch` |
 
 The [specification](https://github.com/CathedralOS/Omega/blob/880393fcec1771ca45caa7750ebfd85cbb1ed369/wiki/spec/proofs/mathematical_bindings.md#named-mathematical-definitions)
 requires a checked term definition. This probe concerns source acceptance.
 It does not establish that the kernel accepted invalid evidence.
 
-[Omega PR #30293](https://github.com/CathedralOS/Omega/pull/30293) tracks
-the source-checking defect. Re-run every pair on the built revision
-before considering a pin change.
+[Omega PR #30293](https://github.com/CathedralOS/Omega/pull/30293)
+fixed the source checker for this fragment. The tested [submitted
+revision](https://github.com/CathedralOS/Omega/commit/0e9bb2af197da720d89ae7c130a885059f7696a9)
+landed as [`923362846aae97bd7802e1f0f926b8bf9e5ad1ab`](https://github.com/CathedralOS/Omega/commit/923362846aae97bd7802e1f0f926b8bf9e5ad1ab).
+The published patch ID matches the tested patch. We tested the submitted
+revision. A future pin change needs fresh checks on the selected build.
 
 ## Exercise the mathematical library
 
-[proof_terms.py](proof_terms.py) checks 21 complete Omega files. It requires
-a separate negative control for every declaration, including private helpers. It adapts the bundled foundation import for the selected
+[proof_terms.py](proof_terms.py) checks 24 complete Omega files. It requires
+a separate negative control for every declaration, including private
+helpers. It adapts the bundled foundation import for the selected
 checkout and changes one proof step in a fresh copy. A passing negative
 control requires a type mismatch in the expected declaration. A parser error
 or missing library fails qualification.
@@ -56,9 +60,7 @@ python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug
 python -B tools/qualification/proof_terms.py ../Omega
 ```
 
-The Proofs pin and the PR candidate both accepted the 21 originals and
-refused all 50 mutations. The candidate build used the source
-at `0e9bb2af`, with `CARGO_PROFILE_RELEASE_OPT_LEVEL=0` and
-`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128` in a separate target directory.
-This result covers the listed proof fragment. The compiler pin stays unchanged.
-These are source checks. Use the landmark checkers for the interpretations in Lean.
+The Proofs pin and the optimized build of `0e9bb2af` both accepted the 24
+originals and refused all 53 mutations. This result covers the listed
+proof fragment. The [compiler pin](../../omega-revision) stays unchanged.
+Use the [landmark checkers](../../landmarks/) for the interpretations in Lean.
