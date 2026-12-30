@@ -1,0 +1,27 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Cancel one copy of r in r*y = r*(s*r)*q. Move the second
+// copy onto the coefficient x to exhibit s*((r*x)*q).
+public let clear_product<u: |proof|::Level, p: |proof|::Level, A: |proof|::Type<u>>(
+    m: A -> A -> A, eq: A -> A -> |proof|::Strict<p>,
+    chain: (a: A) -> (b: A) -> (c: A) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    left: (a: A) -> (b: A) -> (c: A) -> eq(b,c) -> eq(m(a,b),m(a,c)),
+    assoc: (a: A) -> (b: A) -> (c: A) -> eq(m(m(a,b),c),m(a,m(b,c))),
+    swap: (a: A) -> (b: A) -> (c: A) -> eq(m(a,m(b,c)),m(b,m(a,c))),
+    collect: (a: A) -> (b: A) -> (c: A) -> eq(m(a,m(b,c)),m(m(a,b),c)),
+    r: A, s: A, x: A, y: A, q: A,
+    cancel: (a: A) -> (b: A) -> eq(m(r,a),m(r,b)) -> eq(a,b),
+    divisible: eq(m(r,y),m(m(r,m(s,r)),q))
+): eq(m(x,y),m(s,m(m(r,x),q))) =
+    chain(m(x,y),m(x,m(s,m(r,q))),m(s,m(m(r,x),q)),
+        left(x,y,m(s,m(r,q)),
+            cancel(y,m(s,m(r,q)),
+                chain(m(r,y),m(m(r,m(s,r)),q),m(r,m(s,m(r,q))),divisible,
+                    chain(m(m(r,m(s,r)),q),m(r,m(m(s,r),q)),m(r,m(s,m(r,q))),
+                        assoc(r,m(s,r),q),
+                        left(r,m(m(s,r),q),m(s,m(r,q)),assoc(s,r,q)))))),
+        chain(m(x,m(s,m(r,q))),m(s,m(x,m(r,q))),m(s,m(m(r,x),q)),
+            swap(x,s,m(r,q)),
+            left(s,m(x,m(r,q)),m(m(r,x),q),
+                chain(m(x,m(r,q)),m(r,m(x,q)),m(m(r,x),q),
+                    swap(x,r,q),collect(r,x,q)))));

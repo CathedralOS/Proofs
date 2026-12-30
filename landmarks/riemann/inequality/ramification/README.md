@@ -16,6 +16,7 @@ congruence and scalar surjectivity from global norm-one fractions.
 and the supported scalar action.
 [The standard unitary group](unitary/) supplies those matrices and
 [the class norm](hilbert/) realizes the Hilbert space of forms.
+[Uniform denominators](denominators/) bound the number of double cosets.
 
 ## What the restriction costs
 
