@@ -49,6 +49,8 @@ an open embedding on the innermost ball, keep the outer annulus fixed
 and retain regularity on a prescribed compact set. The correction can
 change the values on that set.
 [Isolated radial singularities](singular/) can be repaired this way.
+[Seven saved Omega declarations](singular/repair/) combine the local
+repairs, including their displacement estimates.
 This covers every odd power starting with the radial cubic. The general
 embedding problem remains open.
 
