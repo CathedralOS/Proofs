@@ -2,6 +2,12 @@
 
 We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) and check their statements against pinned Lean references. Our first two long-term targets are the Riemann hypothesis and the three-dimensional Poincaré conjecture. **Both remain open in Omega.**
 
+| What to inspect | Evidence |
+| --- | --- |
+| [A complete proof](tools/correspondence/#compare-saved-bodies-with-source) | Start with Cantor in Lean or Omega. Replay the saved diagonal argument and prove the power-set theorem in Lean. |
+| [A long conditional proof](landmarks/riemann/criterion/) | Trace 29 translated Omega definitions through 443 local declarations to five Riemann and Dirichlet statements. Both remaining hypotheses are explicit. |
+| [Library coverage](verification/) | 1,624 registrations, 2,548 refused mutations and 30 saved-proof replays in the registered library. |
+
 ## Try Cantor’s diagonal argument
 
 Imagine a table whose rows claim to list every subset of an arbitrary type. Form a subset by reversing each diagonal entry. At column `a`, this subset disagrees with row `a`. No row can list it.
