@@ -10,6 +10,8 @@ with a denominator invertible modulo the level.
 at the chosen auxiliary primes.
 [Supported scalars](scalars/) insert the global fractions at precisely
 the places over the level prime.
+[Conjugation](conjugation/) acts on places and coordinates and preserves
+both the integral adeles and the supported norm-one scalars.
 
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.
