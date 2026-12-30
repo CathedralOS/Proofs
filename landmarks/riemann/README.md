@@ -52,8 +52,9 @@ small generators of the full lattice, stable translations and the lift
 and projection estimates. [Stopping the selection earlier](inequality/threshold/)
 lowers the conditional coefficient from 10 to 5.00001 with those same
 inputs. [Testing two projections together](inequality/weighted/) lowers it
-again to 3.00001. Constructing those objects, realizing the
-group action and proving the local and height estimates remain open.
+again to 3.00001. The scalar action is constructed. Building the lift,
+finding small lattice generators and proving the local and height estimates
+[remain open](inequality/ramification/#remaining-estimates).
 Start with the [covolume replay](inequality/covolume/#reproduce), then
 [check the seven routes](inequality/short/#replay) and compare their
 [local proof costs](inequality/short/#local-proof-costs). Continue with the

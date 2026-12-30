@@ -28,9 +28,11 @@ control shows why the positivity hypothesis matters.
 
 The [pinned vector kernel](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Determinant/Norms/VectorKernel.lean#L1-L25)
 uses a weight representation determined by column counts and determinant
-exponents. We have no proof that the standard action realizes those
-weights or satisfies the required estimates. [Criterion.fromForms](../grid/FromForms.lean)
-still asks for a representation together with those estimates.
+exponents. [WeightChecks](../weights/WeightChecks.lean) proves the source
+has strictly more coordinates than the standard action. [Symmetric powers](../symmetric/)
+realize the corresponding degrees and [Schur matrices](../schur/) give the
+change of basis. The [analytic and Hecke estimates](../#remaining-estimates)
+remain open.
 
 ## Replay
 

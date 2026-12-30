@@ -53,11 +53,27 @@ every cycle of each action.
 The [pinned argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L449-L516)
 uses invariant subspaces and
 [indices of free levels](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L820-L964).
-Here each action needs its own cyclic chart. Realizing the charts,
-commutation and zero-sum equations on the arithmetic source remains
-open, as do the lattice generators, local chains, lift estimates and
-[Hecke inputs](../places/hecke/). The new premise has different content
-from the previous one. No unconditional dimension or zeta claim follows.
+Here each action needs its own cyclic chart. The [scalar action](unitary/)
+and [residue construction](points/) supply the charts, commutation and
+zero-sum equations on the constructed space.
+
+## Remaining estimates
+
+[Criterion.fromSource](symmetric/FromSource.lean) fixes the space, the
+coefficient representation and the inclusion of the restricted subspace.
+It needs **one cutoff** that works for every admissible record with
+$\log b≥45$. Given the class bound, the isometric translations and
+the injectivity of that inclusion, [Estimates](classes/FromClasses.lean)
+asks for three parts of the same construction.
+
+| Obligation | What to construct or prove |
+| --- | --- |
+| [Model](RealizeCut.lean) | The lift and two projection factors with the moment and range bounds. A stable lattice with small spanning generators. The normalized maps, local divisibility chains and prime budget. |
+| [Short.Estimates](../short/Projection.lean) | Bound the evaluations of short vectors along the lift chain. Turn those bounds into size estimates for every projected translate. |
+| [Hecke.SystemData](../places/hecke/HeckeSystem.lean) | The positive pairing, injective lift, short auxiliary vectors, Hecke chains and determinant comparisons for those same systems. |
+
+The class set is finite and the full form space has [positive dimension](symmetric/SourceAction.lean).
+The remaining estimates are open.
 
 ## Replay
 

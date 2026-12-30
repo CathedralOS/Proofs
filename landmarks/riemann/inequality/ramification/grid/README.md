@@ -59,8 +59,9 @@ isometries and the injective restriction. Lean supplies the surrounding
 arithmetic and analysis. This does not prove RH or Dirichlet GRH.
 
 [The standard coefficient action](../coefficients/) gives a faithful
-example and a nonzero space of forms. Constructing a representation
-with the required estimates remains open.
+example and a nonzero space of forms. [Criterion.fromSource](../symmetric/)
+fixes a different action using the source weights. [Its estimates](../#remaining-estimates)
+remain open.
 
 ## Replay
 
