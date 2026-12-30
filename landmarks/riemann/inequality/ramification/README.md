@@ -20,6 +20,8 @@ and the supported scalar action.
 [Short rational bases](frames/) give these denominators via integral Gram matrices.
 [The lattice minimum](minimum/) bounds the number of vectors in each box.
 [Counting by rank](spanning/) shows that growth of full degree forces spanning.
+[An integral grid](grid/) supplies that lower bound via [image sizes](images/),
+proving finiteness of the standard unitary class set.
 
 ## What the restriction costs
 

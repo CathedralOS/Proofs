@@ -1,15 +1,14 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromFrames](inequality/ramification/frames/FromFrames.lean)
+**Conditional result.** [Criterion.fromForms](inequality/ramification/grid/FromForms.lean)
 derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
 The [standard unitary group](inequality/ramification/unitary/) supplies
-the rational and finite adelic matrices. [Short rational bases](inequality/ramification/frames/)
-would give a [class number bound](inequality/ramification/denominators/) and a
-finite-dimensional [space of forms](inequality/ramification/hilbert/). The
-[conditional proof](criterion/reports/frames.json) reaches 63 saved Omega
-definitions among 2,458 local Lean declarations. The [uniform lower count](inequality/ramification/spanning/), coefficient
-representation and analytic and Hecke estimates remain open.
+the rational and finite adelic matrices. [Counting integral vectors](inequality/ramification/grid/)
+proves the class set finite, giving a finite-dimensional [space of forms](inequality/ramification/hilbert/).
+The [conditional proof](criterion/reports/forms.json) reaches 65 saved Omega
+definitions among 2,608 local Lean declarations. The coefficient representation
+and analytic and Hecke estimates remain open.
 Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the

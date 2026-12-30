@@ -8,6 +8,9 @@ constructed here.
 
 ## The remaining premise
 
+[Criterion.fromForms](../grid/FromForms.lean) supplies the finiteness
+assumption in this earlier criterion.
+
 `Projection.UnitaryEstimates cutoff` requires the following for each
 admissible record with $\log b≥45$.
 

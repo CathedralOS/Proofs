@@ -39,9 +39,9 @@ counts do not establish a compression ratio.
 [The first minimum](../minimum/) shows that every bounded box is
 finite and gives a uniform upper bound on its size.
 [Counting by rank](../spanning/) gives a sufficient lower bound for spanning.
-The existence of short bases, the unitary coefficient representation
-and the [analytic and Hecke estimates](../classes/FromClasses.lean)
-remain open on this route.
+[The grid argument](../grid/) now supplies short bases. The coefficient
+representation and [analytic and Hecke estimates](../classes/FromClasses.lean)
+remain open.
 
 ## Replay
 
