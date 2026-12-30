@@ -179,7 +179,7 @@ intertwining proof into the compressed unitary action. Its degree-one
 entries recover the input matrix, so switching the product order fails
 for noncommuting inputs. These are whole-module checks.
 
-The [frame cost check](examples/prices/report.json) recovers the proof
+The [frame cost check](examples/prices/) recovers the proof
 from the handwritten [Lean argument](../../landmarks/riemann/inequality/ramification/prices/ReceiveCharge.lean)
 before the receiver installs any Omega declaration. Both exports must
 produce the same saved term. The restored proof must typecheck inside
