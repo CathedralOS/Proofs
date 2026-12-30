@@ -1,3 +1,4 @@
+import Weighted
 import Tuned
 import Lean.Util.CollectAxioms
 
@@ -21,7 +22,7 @@ private def localModules := #[`Background, `Positive, `Analytic, `Systems, `Mode
   `Stabilizers, `Field, `Tower, `Split, `Discriminant, `Realize, `Projectors, `Divisibility,
   `HeightBase, `Covolume, `Sharp, `Dimension, `Adic, `Models, `Realization, `Endpoint, `Products, `Charges,
   `Bounds, `FromRatios, `Normalize, `Scalar, `Scale, `Restriction, `Projection, `FromChain,
-  `Price, `Selection, `Tuned]
+  `Price, `Selection, `Tuned, `Preimage, `Energy, `Reach, `Deficit, `Family, `AllowanceWeighted, `Weighted]
 
 private def follow (root : Name) (full : Bool) : Elab.Command.CommandElabM (NameSet × Nat × Nat) := do
   let env ← getEnv
@@ -72,7 +73,8 @@ run_cmd do
   unless result.levelParams.isEmpty && previous.type != expectedType && result.type == expectedType do
     throwError "Changed field, premise or conclusions"
   let permitted := #[``propext, ``Classical.choice, ``Quot.sound]
-  for name in [``Criterion.fromThreshold, ``Projection.tuned, ``Criterion.fromChain, ``Inequality.Short.Estimates.spanning,
+  for name in [``Criterion.fromWeighted, ``Projection.weighted,
+      ``Criterion.fromThreshold, ``Projection.tuned, ``Criterion.fromChain, ``Inequality.Short.Estimates.spanning,
       ``Inequality.Short.support, ``Inequality.Short.Source.span] do
     let used ← collectAxioms name
     unless used.all permitted.contains do throwError "Unexpected axioms for {name} in {used}"
@@ -111,8 +113,26 @@ run_cmd do
   let inventory ← measure ``Criterion.fromThreshold
   unless inventory.getObjValD "saved_omega" == toJson (expected.qsortOrd) do
     throwError "Unexpected saved proofs at the lower threshold"
+  let weighted ← getConstInfo ``Criterion.fromWeighted
+  unless weighted.type == result.type && weighted.levelParams == result.levelParams do
+    throwError "Changed the arithmetic inputs or the five conclusions"
+  let (path, _, _) ← follow ``Criterion.fromWeighted false
+  for name in [``Projection.weighted, ``Inequality.Weighted.comparison,
+      ``Inequality.Weighted.joint, ``Inequality.Weighted.tangent, ``Inequality.Weighted.preimage,
+      ``Inequality.Weighted.step, ``Inequality.Weighted.family, ``Inequality.Weighted.budget,
+      ``Inequality.Threshold.completion, ``Inequality.Short.Estimates.spanning,
+      ``Transported.advance_gap, ``Transported.reach, ``Transported.contract] do
+    unless path.contains name do throwError "Weighted path skips {name}"
+  for name in [``Criterion.fromThreshold, ``Projection.tuned, ``Inequality.Spread.fullCount,
+      ``New.isSpread_of_second_moment, ``Inequality.Threshold.relax, ``Inequality.Threshold.compare] do
+    if path.contains name then throwError "Fell back to {name}"
+  let finalCost ← measure ``Criterion.fromWeighted
+  let required := expected ++ #["Transported.advance_gap", "Transported.reach"]
+  unless finalCost.getObjValD "saved_omega" == toJson required.qsortOrd do
+    throwError "Unexpected saved proofs on the weighted path"
+  logInfo m!"Checked {required.size} Omega definitions on the weighted path"
   let routes := #[baseline, ← measure ``Criterion.fromSharpRemainder, ← measure ``Criterion.fromMatchedDimension,
-    ratios, ← measure ``Criterion.fromChain, inventory]
+    ratios, ← measure ``Criterion.fromChain, inventory, finalCost]
   let some dir := (System.FilePath.mk (← getFileName)).parent | throwError "Missing report directory"
   IO.FS.writeFile (dir / "chain.json") ((toJson routes).pretty ++ "\n")
 
@@ -133,3 +153,15 @@ example {L H e : ℝ} (hl : 45 ≤ L) (half : L ≤ 2 * H) (he : 0 < e) :
   have pl : 0 < L := by linarith
   apply lt_of_le_of_lt (mul_le_of_le_one_left (by positivity) (sub_le_self _ (by positivity)))
   linarith only [mul_le_mul_of_nonneg_right half he.le, he, exp_pos L]
+
+open New in
+example (fields : Construction.Fields) (h : Projection.ChainEstimates fields)
+    {P : Parameters} (D : @Data P fields) (hl : 45 ≤ D.logB) :
+    D.m * D.totalRemainder ≤ 3.00001 * (D.f * D.a * D.logB ^ 4) := by
+  convert Projection.weighted fields h D hl using 1
+  norm_num
+
+-- The unweighted Cauchy–Schwarz estimate permits x = 1/2 at α = 1/4,
+-- even with no error. It cannot yield the new preimage bound alone.
+example : (1 / 2 : ℝ) ^ 2 ≤ 1 / 4 ∧
+    (1 + 999999 * (1 / 4 : ℝ)) / 1000000 < 1 / 2 := by norm_num

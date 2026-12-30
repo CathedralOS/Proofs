@@ -1,7 +1,7 @@
 import Lean.Data.Json
 
-/-! Replay the two coefficient estimates, finite places, determinant
-ratios and short vectors after the saved covolume check. -/
+/-! Replay the coefficient estimates, finite places, determinant ratios,
+short vectors and weighted projection after the saved covolume check. -/
 open Lean System
 
 private def run (args : IO.Process.SpawnArgs) : IO String := do
@@ -67,6 +67,14 @@ private def recover (root dir work : FilePath) (name proof : String) : IO FilePa
     unless out.exitCode == 1 && msg.contains "declaration `multiply_bound`" &&
         msg.contains "ArgumentTypeMismatch" do
       throw <| IO.userError "Expected rejection of the wrong scale proof"
+  if name == "reach" then
+    let damaged := source.replace "positive(n), prior" "positive(next(n)), prior"
+    IO.FS.writeFile (target / "Wrong.omg") damaged
+    let out ← IO.Process.output { compiler with args := #["--check", "Wrong.omg"] }
+    let msg := out.stdout ++ out.stderr
+    unless out.exitCode == 1 && msg.contains "declaration `advance_gap`" &&
+        msg.contains "ArgumentTypeMismatch" do
+      throw <| IO.userError "Expected rejection of the wrong step budget"
   IO.println s!"Checked {name} source, Psi and receiver export"
   return target
 
@@ -105,6 +113,7 @@ def main (args : List String) : IO Unit := do
   discard <| recover root (src / "remainder") work "deduct" "saving"
   discard <| recover root (src / "dimension") work "joint_cost" "cost"
   let short ← recover root (src / "short") work "normalize_square" "normalize"
+  let reach ← recover root (src / "weighted") work "reach" "reach"
   for name in ["Receive", "ReceiveChecks", "Compare"] do
     let source := root / "tools/correspondence" / (name ++ ".lean")
     IO.FS.writeFile (work / "deduct" / (name ++ ".lean")) (← IO.FS.readFile source)
@@ -122,9 +131,13 @@ def main (args : List String) : IO Unit := do
     compile short name
   for name in ["Price", "Selection", "Tuned"] do
     compile (src / "threshold") name
+  IO.FS.writeFile (reach / "Reach.lean") (← IO.FS.readFile (src / "weighted/Reach.lean"))
+  compile reach "Reach"
+  for name in ["Energy", "Preimage", "Deficit", "Family", "AllowanceWeighted", "Weighted"] do
+    compile (src / "weighted") name
   IO.FS.writeFile (short / "ChainChecks.lean") (← IO.FS.readFile (src / "short/ChainChecks.lean"))
   compile short "ChainChecks"
   let result := short / "chain.json"
   unless (← IO.FS.readBinFile result) == (← IO.FS.readBinFile (base / "criterion/reports/chain.json")) do
     throw <| IO.userError s!"Changed dependencies or expression counts in {result}"
-  IO.println s!"Matched the six dependency inventories in {result}"
+  IO.println s!"Matched the seven dependency inventories in {result}"

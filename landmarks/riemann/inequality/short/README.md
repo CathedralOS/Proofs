@@ -66,8 +66,8 @@ work=$(mktemp -d .out/chain.XXXXXXXX)
 lean -j1 --run landmarks/riemann/inequality/Replay.lean "$evidence" "$work/run"
 ```
 
-The driver builds the two sharper comparisons, finite places, individual
-ratio bounds and short-vector proof. It verifies all three additional
+The driver builds the coefficient comparisons, finite places, individual
+ratio bounds and short-vector proof. It verifies all four additional
 Psi modules and their exported terms, including the [3,422-byte
 normalization module](artifacts.sha256). Omega rejects a proof using
 positivity at the wrong exponent. [ChainChecks](ChainChecks.lean) also
@@ -92,14 +92,16 @@ The walk checks the earlier inventory of 1,346 local declarations and
 | fromRatios | 43 | 1,492 | 180,760 | 1,232,482 |
 | fromChain | 45 | 1,488 | 181,816 | 1,273,286 |
 | fromThreshold | 45 | 1,497 | 184,151 | 1,284,505 |
+| fromWeighted | 47 | 1,487 | 181,411 | 1,283,036 |
 
 The first two rows have identical hypotheses and conclusions. The second
 uses 14,548 fewer local nodes across types and bodies, a reduction of
-1.06%. The final two also have identical statements. Here the improved
-numerical estimate costs 13,554 extra local nodes, an increase of 0.93%.
+1.06%. The final three also have identical statements. The earlier stopping
+point costs 13,554 extra local nodes, an increase of 0.93%. The weighted
+projection then saves 4,209 local nodes relative to that stopping point.
 These measurements exclude Mathlib, the open arithmetic inputs and other
 external dependencies. A comparison with a complete proof would require
 those costs too.
 
-For the final pair, [the full count](../threshold/#full-dependency-cost)
-also measures all compiled imports.
+The [threshold](../threshold/#full-dependency-cost) and [weighted](../weighted/#proof-costs)
+comparisons include all compiled imports.
