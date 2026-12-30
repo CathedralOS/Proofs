@@ -54,6 +54,11 @@ the rational inequality used in the [product formula](Heights.lean).
 
 ## Open arithmetic inputs
 
+[The p-adic construction](../places/) supplies the family of normalized
+places, conjugation and divisibility in their valuation rings. It specializes
+the model by requiring integrality for every permitted twist. The arithmetic
+bounds in that model remain open.
+
 The argument uses the same local rings and source matrices as the
 [divisibility stage](../../criterion/Divisibility.lean). It requires a
 positive definite form fixed entrywise by the automorphisms, an injective
