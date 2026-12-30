@@ -27,14 +27,19 @@ def reports(result, full):
     sums.reports(result, full)
 
 
+def inputs(full):
+    lean, release, omega, roots, extra, previous = sums.inputs(full, construction=ROOT)
+    term = sphere.transport(omega, "seam_sign",
+                            ("cancel(det, source, forward,", "cancel(det, target, forward,"),
+                            directory=HERE)
+    return lean, release, omega, roots, extra, previous, term
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="include smoothing and the MathDB target")
     args = parser.parse_args()
-    lean, release, omega, roots, extra, previous = sums.inputs(args.full, construction=ROOT)
-    term = sphere.transport(omega, "seam_sign",
-                            ("cancel(det, source, forward,", "cancel(det, target, forward,"),
-                            directory=HERE)
+    lean, release, _, roots, extra, previous, term = inputs(args.full)
     project, env = atlas(lean, release, term, roots, extra)
     script = WORK / ("AtlasTarget.lean" if args.full else "Atlas.lean")
     script.write_text(combine(previous, args.full), encoding="utf-8")

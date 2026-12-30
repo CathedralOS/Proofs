@@ -17,10 +17,10 @@ namely standard presentations of the smooth manifolds, PL approximation
 and compact PL smoothing.
 
 Omega supplies eleven lemmas and one helper function in seven files.
-[The atlas replay](atlas/saved.py) follows Lean proof bodies from
-`Poincare.from_atlas` back to eleven saved Omega definitions. The
-[transport runner](transport/check.py) also traces the sphere filling
-to the translated `rank_one` proof. The translated terms are axiom-free.
+[The saved replay](transport/README.md#replay-the-saved-proofs) follows
+compiled Lean proof bodies from `Poincare.from_presentation` to all twelve
+recovered Omega definitions. The earlier theorem `from_atlas` still reaches
+only eleven because it assumes the sphere unit. The translated terms are axiom-free.
 The combined Lean reduction reports only `propext`, `Classical.choice`
 and `Quot.sound`.
 
@@ -290,6 +290,7 @@ python -B landmarks/poincare/atlas/saved.py --check
 python -B landmarks/poincare/transport/check.py --rank-only
 python -B landmarks/poincare/transport/check.py
 python -B landmarks/poincare/transport/check.py --full
+python -B landmarks/poincare/transport/saved.py --check
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
