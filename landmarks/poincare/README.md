@@ -27,7 +27,10 @@ and `Quot.sound`.
 A [second route through extinction](isotopy/) proves smoothness of the
 leaf gluings and uses reverse induction. It reaches 27 saved Omega
 declarations and needs binary sphere gluing, controlled extinction
-and the two PL results. Both routes remain conditional.
+and the two PL results. For the [topological conclusion](cone/),
+coning an attaching map reduces binary gluing to a ball exterior
+problem. That proof reaches 28 saved Omega declarations. The exterior
+problem, controlled extinction and both PL results remain open.
 
 ## A transported step in the proof for S³
 

@@ -1,0 +1,22 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Fix a radius. Both maps on the ambient spaces respect the same
+// pair of radial parametrizations. Cancel the direction maps there.
+public let retract_ray<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    E: |proof|::Type<u>, F: |proof|::Type<v>, A: |proof|::Type<u>, B: |proof|::Type<v>>(
+    draw: A -> E, place: B -> F, turn: A -> B, undo: B -> A,
+    forward: E -> F, back: F -> E,
+    same: A -> A -> |proof|::Strict<p>, left: E -> E -> |proof|::Strict<p>,
+    right: F -> F -> |proof|::Strict<p>,
+    chain: (x: E) -> (y: E) -> (z: E) -> left(x,y) -> left(y,z) -> left(x,z),
+    apply_back: (x: F) -> (y: F) -> right(x,y) -> left(back(x),back(y)),
+    apply_draw: (a: A) -> (c: A) -> same(a,c) -> left(draw(a),draw(c)),
+    cancel: (a: A) -> same(undo(turn(a)),a),
+    outward: (a: A) -> right(forward(draw(a)),place(turn(a))),
+    inward: (b: B) -> left(back(place(b)),draw(undo(b))),
+    a: A
+): left(back(forward(draw(a))),draw(a)) =
+    chain(back(forward(draw(a))),back(place(turn(a))),draw(a),
+        apply_back(forward(draw(a)),place(turn(a)),outward(a)),
+        chain(back(place(turn(a))),draw(undo(turn(a))),draw(a),
+            inward(turn(a)),apply_draw(undo(turn(a)),a,cancel(a))));
