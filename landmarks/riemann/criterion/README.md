@@ -194,6 +194,7 @@ python -B landmarks/riemann/criterion/saved.py --stabilizers --check
 # Also prepare the dependencies listed in construction/quadratic/.
 python -B landmarks/riemann/criterion/saved.py --quadratic --check
 python -B landmarks/riemann/criterion/saved.py --projectors --check
+python -B landmarks/riemann/criterion/saved.py --divisibility --check
 ```
 
 | Endpoint | Omega modules | Definitions | Report |
@@ -205,6 +206,7 @@ python -B landmarks/riemann/criterion/saved.py --projectors --check
 | `Criterion.fromStabilizers` | 16 | 35 | [Local estimates](reports/stabilizers.json) |
 | `Criterion.fromQuadratic` | 17 | 38 | [Number fields](reports/quadratic.json) |
 | `Criterion.fromProjectors` | 18 | 40 | [Local projectors](reports/projectors.json) |
+| `Criterion.fromDivisibility` | 19 | 42 | [Local matrices](reports/divisibility.json) |
 
 The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
@@ -286,6 +288,16 @@ The argument for the product of projections directly uses both
 [saved operator laws](../inequality/isometry/product.omg).
 The arithmetic action, local error bounds, stabilizer estimates and three
 bounds on forms still have to be supplied.
+
+### Supply matrices for the index bound
+
+[The divisibility reduction](Divisibility.lean) replaces the index bound
+for each translate by [source colength and gauge estimates](../inequality/divisibility/).
+A single matrix over the local ring handles every row of the chosen family.
+Two Omega proofs control its determinant and the sum over primes. The
+[statement check](DivisibilityChallenge.lean) fixes the data, scales and
+conclusions. The argument reaches 42 Omega definitions among 1,233 local
+declarations.
 
 ## How much does inlining save?
 

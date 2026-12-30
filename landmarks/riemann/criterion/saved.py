@@ -85,6 +85,7 @@ STAGES = {
     "stabilizers": "derive the second moment from local estimates",
     "quadratic": "construct the quadratic and cyclotomic fields",
     "projectors": "derive near-isometry from the two local factors",
+    "divisibility": "derive the index bound from source divisibility and local gauges",
 }
 
 
@@ -101,9 +102,10 @@ def extend(name, directory, report):
     if name == "quadratic":
         from construction.quadratic import check as quadratic
         return quadratic.replay(directory, report)
-    from criterion import moments, projectors, stabilizers
-    return {"moments": moments, "stabilizers": stabilizers, "projectors": projectors}[name].replay(
-        directory, report)
+    from criterion import divisibility, moments, projectors, stabilizers
+    stages = {"moments": moments, "stabilizers": stabilizers, "projectors": projectors,
+              "divisibility": divisibility}
+    return stages[name].replay(directory, report)
 
 
 if __name__ == "__main__":

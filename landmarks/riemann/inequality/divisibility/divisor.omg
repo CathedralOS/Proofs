@@ -1,0 +1,36 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The cofactor is integral. Hence the local size of a divisor is at
+// least the lower bound for the product, without dividing by the cofactor.
+public let divisor_bound<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, mul: R -> R -> R, zero: R, one: R,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    scale: (a: R) -> (b: R) -> (c: R) -> le(zero, a) -> le(b, c) -> le(mul(a, b), mul(a, c)),
+    unit: (a: R) -> le(mul(a, one), a),
+    lower: R, divisor: R, cofactor: R,
+    bound: le(lower, mul(divisor, cofactor)), sign: le(zero, divisor), small: le(cofactor, one)
+): le(lower, divisor) =
+    chain(lower, mul(divisor, cofactor), divisor, bound,
+        chain(mul(divisor, cofactor), mul(divisor, one), divisor,
+            scale(divisor, cofactor, one, sign, small), unit(divisor)));
+
+// At least half the full source survives. Charge the log sum to the
+// retained dimension using the original nonnegative unit of error.
+public let index_budget<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, mul: R -> R -> R, zero: R, half: R, two: R,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    left: (a: R) -> (b: R) -> (c: R) -> le(zero, a) -> le(b, c) -> le(mul(a, b), mul(a, c)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    double: (a: R) -> (b: R) -> le(mul(half, a), b) -> le(a, mul(two, b)),
+    exchange: (a: R) -> (b: R) -> (c: R) -> le(mul(mul(a, b), c), mul(b, mul(a, c))),
+    full: R, source: R, share: R, mass: R, unit: R,
+    dimension: le(mul(share, full), source), retained: le(half, share), count: le(zero, full),
+    budget: le(mass, unit), sign: le(zero, unit)
+): le(mul(full, mass), mul(source, mul(two, unit))) =
+    chain(mul(full, mass), mul(full, unit), mul(source, mul(two, unit)),
+        left(full, mass, unit, count, budget),
+    chain(mul(full, unit), mul(mul(two, source), unit), mul(source, mul(two, unit)),
+        right(full, mul(two, source), unit,
+            double(full, source, chain(mul(half, full), mul(share, full), source,
+                right(half, share, full, retained, count), dimension)), sign),
+        exchange(two, source, unit)));
