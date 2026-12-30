@@ -1,0 +1,51 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Each weighted defect vanishes. Cancel its positive weight, double the
+// result and use positive definiteness on the corresponding difference.
+let sphere_contacts<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    V: |proof|::Type<u>, R: |proof|::Type<w>>(
+    zero: R, add: R -> R -> R, mul: R -> R -> R,
+    same: V -> V -> |proof|::Strict<v>, eq: R -> R -> |proof|::Strict<v>, pos: R -> |proof|::Strict<v>,
+    defect: V -> V -> R, distance_sq: V -> V -> R,
+    cancel: (a: R) -> (d: R) -> pos(a) -> eq(mul(a, d), zero) -> eq(d, zero),
+    double_zero: (d: R) -> (r: R) -> eq(add(d, d), r) -> eq(d, zero) -> eq(r, zero),
+    definite: (x: V) -> (y: V) -> eq(distance_sq(x, y), zero) -> same(x, y),
+    x: V, y: V, z: V, a: R, b: R, ha: pos(a), hb: pos(b),
+    left: eq(add(defect(x, y), defect(x, y)), distance_sq(x, y)),
+    right: eq(add(defect(z, y), defect(z, y)), distance_sq(z, y)),
+    G: |proof|::Strict<v>, join: same(x, y) -> same(z, y) -> G,
+    first: eq(mul(a, defect(x, y)), zero), second: eq(mul(b, defect(z, y)), zero)
+): G =
+    join(definite(x, y, double_zero(defect(x, y), distance_sq(x, y), left, cancel(a, defect(x, y), ha, first))),
+         definite(z, y, double_zero(defect(z, y), distance_sq(z, y), right, cancel(b, defect(z, y), hb, second))));
+
+// On a common sphere, twice the projection defect is the squared
+// distance. Project the weighted coordinate equation onto y. The two
+// weighted defects have zero sum and neither is negative.
+public let strict_sphere<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    V: |proof|::Type<u>, R: |proof|::Type<w>>(
+    zero: R, add: R -> R -> R, mul: R -> R -> R,
+    same: V -> V -> |proof|::Strict<v>, eq: R -> R -> |proof|::Strict<v>, pos: R -> |proof|::Strict<v>,
+    nonneg: R -> |proof|::Strict<v>, radius: V -> R, defect: V -> V -> R, distance_sq: V -> V -> R,
+    mean: R -> R -> V -> V -> V -> |proof|::Strict<v>,
+    polarize: (x: V) -> (y: V) -> eq(radius(x), radius(y)) -> eq(add(defect(x, y), defect(x, y)), distance_sq(x, y)),
+    square: (x: V) -> (y: V) -> nonneg(distance_sq(x, y)),
+    halve: (d: R) -> (r: R) -> eq(add(d, d), r) -> nonneg(r) -> nonneg(d),
+    scale: (a: R) -> (d: R) -> pos(a) -> nonneg(d) -> nonneg(mul(a, d)),
+    project: (a: R) -> (b: R) -> (x: V) -> (y: V) -> (z: V) -> mean(a, b, x, y, z) ->
+        eq(add(mul(a, defect(x, y)), mul(b, defect(z, y))), zero),
+    split: (r: R) -> (s: R) -> nonneg(r) -> nonneg(s) -> eq(add(r, s), zero) ->
+        (G: |proof|::Strict<v>) -> (eq(r, zero) -> eq(s, zero) -> G) -> G,
+    cancel: (a: R) -> (d: R) -> pos(a) -> eq(mul(a, d), zero) -> eq(d, zero),
+    double_zero: (d: R) -> (r: R) -> eq(add(d, d), r) -> eq(d, zero) -> eq(r, zero),
+    definite: (x: V) -> (y: V) -> eq(distance_sq(x, y), zero) -> same(x, y),
+    x: V, y: V, z: V, a: R, b: R, ha: pos(a), hb: pos(b), relation: mean(a, b, x, y, z),
+    xy: eq(radius(x), radius(y)), zy: eq(radius(z), radius(y)),
+    G: |proof|::Strict<v>, join: same(x, y) -> same(z, y) -> G
+): G =
+    split(mul(a, defect(x, y)), mul(b, defect(z, y)),
+        scale(a, defect(x, y), ha, halve(defect(x, y), distance_sq(x, y), polarize(x, y, xy), square(x, y))),
+        scale(b, defect(z, y), hb, halve(defect(z, y), distance_sq(z, y), polarize(z, y, zy), square(z, y))),
+        project(a, b, x, y, z, relation), G,
+        sphere_contacts::<u, w, v, V, R>(zero, add, mul, same, eq, pos, defect, distance_sq, cancel, double_zero, definite,
+            x, y, z, a, b, ha, hb, polarize(x, y, xy), polarize(z, y, zy), G, join));
