@@ -1,5 +1,8 @@
 # Constructing the scales and level primes
 
+[Residue fields at the level](residues/) counts the primes dividing the
+chosen factor of the level prime and constructs their quotient fields.
+
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.
 It supplies the [pinned numerical projection](../estimate/scales.py)
