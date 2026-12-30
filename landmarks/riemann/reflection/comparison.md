@@ -116,6 +116,8 @@ and [single-implication data](measurements/strip.json).
 
 [resources.py](resources.py) builds each route in isolation with one Lean
 worker and cached imports on Linux, reversing the order on the second pass.
+The [Omega formatter](sources/) prepares the common theorem statements
+and proofs before each process starts timing Lean.
 Each run starts with a fresh module and checks the root's axiom report.
 Source bytes include generated code and comments. Module bytes exclude all
 imported files. Peak RSS is the larger of two readings. The [raw samples](measurements/resources.json)

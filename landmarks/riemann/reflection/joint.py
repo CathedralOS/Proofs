@@ -1,7 +1,10 @@
 """Compare the four routes to all five statements on a common half-plane premise."""
 import argparse
+from functools import cache
 import hashlib
 import json
+import os
+import subprocess
 
 from comparison import AXIOMS, HERE, PIN, ROOT, compile_graph, count, parse_omega, render, upstream, verify
 from landmarks import challenge_source
@@ -14,26 +17,12 @@ ROUTES = {
     "both": (True, True),
 }
 IMPORT = "import Mathlib.NumberTheory.LSeries.Nonvanishing"
-TARGET = """RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧
-    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine"""
+BASELINES = ["primitive", "both"]
+CANDIDATES = ("sharedStrip", "sharedReflection", "direct")
+SOURCES = HERE / "sources"
 
 
-def bundle(name):
-    primitive, shared = ROUTES[name]
-    strip = "Reflection.zeros_on_line h" if primitive else "New.zeros_on_line h"
-    zeta = "rhOfDirichletStrip strip" if shared else "New.zeta_zeros_on_line h"
-    return f"""
-theorem Joint.{name} (h : DirichletLNonvanishingRightOfHalf) :
-    {TARGET} := by
-  have strip : DirichletLZerosOnLine := {strip}
-  have zeta : RiemannHypothesis := {zeta}
-  exact ⟨zeta, zeta, h, strip, fun N _ χ _ => strip N χ⟩
-
-#print axioms Joint.{name}
-"""
-
-
-def source(routes):
+def prelude(routes):
     variants = [ROUTES[name] for name in routes]
     chunks = [IMPORT, "import Init.Prelude", upstream("Statements", "Mathlib")]
     if any(not primitive or not shared for primitive, shared in variants):
@@ -68,7 +57,31 @@ end Reflection
         if header != IMPORT:
             raise ValueError("Expected common import")
         chunks.append(body)
-    return "\n".join(chunks + [bundle(name) for name in routes]).encode()
+    return "\n".join(chunks).encode()
+
+
+def inputs():
+    return prelude(BASELINES) + (HERE / "Shared.lean").read_bytes() + (HERE / "Direct.lean").read_bytes()
+
+
+@cache
+def assemble(data):
+    """Run the formatter once per input, outside the timed Lean builds."""
+    if hashlib.sha256(data).hexdigest() != (SOURCES / "input.sha256").read_text().strip():
+        raise ValueError("Changed reflection prelude or adapter")
+    output = subprocess.check_output(
+        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], cwd=SOURCES, input=data,
+        env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    if hashlib.sha256(output).hexdigest() != (SOURCES / "output.sha256").read_text().strip():
+        raise ValueError("Changed reflection route assembly")
+    return dict(zip([*ROUTES, *CANDIDATES, "program"], output.split(b"\0"), strict=True))
+
+
+def source(routes):
+    names = tuple(routes)
+    prefix = prelude(names)
+    bundles = assemble(inputs())
+    return b"\n".join([prefix, *(bundles[name] for name in names)])
 
 
 def reports(routes):

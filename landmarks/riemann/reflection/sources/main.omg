@@ -1,0 +1,149 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+use lines.omg as text;
+
+// Read the joint primitive + both prelude, Shared.lean and Direct.lean.
+// Indices match their one-based line numbers.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable base: [|text|::Row; 250];
+    let mutable shared: [|text|::Row; 96];
+    let mutable direct: [|text|::Row; 74];
+    block |text|::read(@mutable base[..], 249);
+    block |text|::read(@mutable shared[..], 95);
+    block |text|::read(@mutable direct[..], 73);
+    block |text|::finish();
+    check_prelude(@base[..]);
+    check_adapters(@shared[..], @direct[..]);
+    baseline_bundles();
+    candidates(@base[..], @shared[..], @direct[..]);
+    comparison(@base[..], @shared[..], @direct[..]);
+}
+
+machine check_prelude(base: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(base, 1, "import Mathlib.NumberTheory.LSeries.Nonvanishing\n");
+    |text|::expect(base, 19, "section\n");
+    |text|::expect(base, 44, "lemma New.zeta_zeros_on_line : RiemannZetaZerosOnLine := by\n");
+    |text|::expect(base, 64, "end\n");
+    |text|::expect(base, 66, "namespace Transported\n");
+    |text|::expect(base, 90, "namespace Reflection\n");
+    |text|::expect(base, 105, "/-- Right-half-plane nonvanishing restricted to primitive characters in\n");
+    |text|::expect(base, 206, "namespace OmegaProofs.Riemann\n");
+    |text|::expect(base, 249, "#print axioms rhOfDirichletStrip\n");
+}
+
+machine check_adapters(shared: @[|text|::Row], direct: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(shared, 3, "namespace Shared\n");
+    |text|::expect(shared, 23, "/-- Use the common hypothesis only on Re z ≥ 1. Reflect a left-hand zero\n");
+    |text|::expect(shared, 47, "/-- Share the argument for a zero in the strip by weakening the geometric\n");
+    |text|::expect(shared, 95, "end Shared\n");
+    |text|::expect(direct, 3, "namespace Direct\n");
+    |text|::expect(direct, 73, "end Direct\n");
+}
+
+machine baseline_bundles() reaches |streams|::StandardOutput {
+    // First four frames are appended to any joint prelude in the requested order.
+    bundle("upstream", "New.zeros_on_line h", "New.zeta_zeros_on_line h");
+    |io|::Console::write_byte(0);
+    bundle("sharedZeta", "New.zeros_on_line h", "rhOfDirichletStrip strip");
+    |io|::Console::write_byte(0);
+    primitive();
+    |io|::Console::write_byte(0);
+    both();
+    |io|::Console::write_byte(0);
+}
+
+machine candidates(base: @[|text|::Row], shared: @[|text|::Row], direct: @[|text|::Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    // Each of the next three frames is a standalone measurement. Leave
+    // out New.zeta_zeros_on_line and all unused portions of the adapters.
+    prelude(base, 205);
+    |io|::Console::write_line("");
+    |text|::lines(shared, 1, 46);
+    |io|::Console::write_line("end Shared");
+    via_strip();
+    |io|::Console::write_byte(0);
+    prelude(base, 104);
+    |io|::Console::write_line("end Reflection\n");
+    |text|::lines(shared, 1, 22);
+    |text|::lines(shared, 47, 95);
+    via_reflection();
+    |io|::Console::write_byte(0);
+    prelude(base, 89);
+    |io|::Console::write_line("");
+    |text|::lines(direct, 1, 73);
+    via_direct();
+    |io|::Console::write_byte(0);
+}
+
+machine comparison(base: @[|text|::Row], shared: @[|text|::Row], direct: @[|text|::Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    // Last frame compares all five roots in the same Lean environment.
+    |text|::lines(base, 1, 249);
+    |io|::Console::write_line("");
+    primitive();
+    |io|::Console::write_line("");
+    both();
+    |io|::Console::write_line("");
+    |text|::lines(shared, 1, 95);
+    |io|::Console::write_line("");
+    |text|::lines(direct, 1, 73);
+    via_strip();
+    via_reflection();
+    via_direct();
+    challenge("primitive");
+    challenge("both");
+    challenge("sharedStrip");
+    challenge("sharedReflection");
+    challenge("direct");
+}
+
+machine prelude(base: @[|text|::Row], last: u64)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |text|::lines(base, 1, 18);
+    |text|::lines(base, 65, last);
+}
+
+machine primitive() reaches |streams|::StandardOutput {
+    bundle("primitive", "Reflection.zeros_on_line h", "New.zeta_zeros_on_line h");
+}
+
+machine both() reaches |streams|::StandardOutput {
+    bundle("both", "Reflection.zeros_on_line h", "rhOfDirichletStrip strip");
+}
+
+machine via_strip() reaches |streams|::StandardOutput {
+    bundle("sharedStrip", "Reflection.zeros_on_line h", "Shared.viaStrip h strip");
+}
+
+machine via_reflection() reaches |streams|::StandardOutput {
+    bundle("sharedReflection", "Shared.strip h", "Shared.zeta h");
+}
+
+machine via_direct() reaches |streams|::StandardOutput {
+    bundle("direct", "Direct.strip h", "Direct.zeta h");
+}
+
+machine bundle(name: @[u8], strip: @[u8], zeta: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write("\ntheorem Joint.");
+    |io|::Console::write(name);
+    |io|::Console::write_line(" (h : DirichletLNonvanishingRightOfHalf) :");
+    |io|::Console::write_line("    RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧");
+    |io|::Console::write_line("    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine := by");
+    |io|::Console::write("  have strip : DirichletLZerosOnLine := ");
+    |io|::Console::write_line(strip);
+    |io|::Console::write("  have zeta : RiemannHypothesis := ");
+    |io|::Console::write_line(zeta);
+    |io|::Console::write_line("  exact ⟨zeta, zeta, h, strip, fun N _ χ _ => strip N χ⟩\n");
+    |io|::Console::write("#print axioms Joint.");
+    |io|::Console::write_line(name);
+}
+
+// Deliberately state the implication independently of the bundle signature.
+machine challenge(name: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write_line("\nexample : DirichletLNonvanishingRightOfHalf →");
+    |io|::Console::write_line("    RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧");
+    |io|::Console::write("    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine := Joint.");
+    |io|::Console::write_line(name);
+}
