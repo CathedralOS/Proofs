@@ -7,12 +7,14 @@ also gives a route from two remaining hypotheses, smoothing of topological
 three-manifolds and smooth Poincaré. [Smoothing.lean](Smoothing.lean) further
 reduces smoothing to two piecewise-linear (PL) results.
 [Classification.lean](Classification.lean) reduces smooth Poincaré to
-three inputs about a labelled system of connected sums. Constructing
-the system and proving these five inputs remain open here.
+three inputs about a labelled system of connected sums.
+[Oriented.lean](sums/Oriented.lean) fixes the actual quotient, proves its
+fundamental-group formula given smooth gluing data and supplies the
+empty sum. The remaining geometric inputs are listed below.
 
-Omega supplies six lemmas used in the Lean arguments below. Lean checks
-direct proof-body references along the paths from `Poincare.from_reconstruction`
-to the translated Omega terms. The six translated proofs are axiom-free.
+Omega supplies eight lemmas used in the Lean arguments below. Lean checks
+direct proof-body references along the paths from `Poincare.from_gluing`
+to the translated Omega terms. The eight translated proofs are axiom-free.
 The combined reduction reports only `propext`, `Classical.choice` and
 `Quot.sound`.
 
@@ -115,7 +117,7 @@ connected Hausdorff space charted in ℝ³ and can retain extra information
 such as orientation. The system gives an empty sum and a binary operation.
 `Sums.smooth_of_binary` uses three hypotheses about that **same** system.
 
-| Input | What remains to prove for the intended connected sums |
+| Input | Inputs of the abstract classification theorem |
 | --- | --- |
 | `BinaryVanKampen` | The fundamental group of a binary sum is isomorphic to the free product of the two groups at arbitrary basepoints. |
 | `SphereLaws` | The empty sum is diffeomorphic to S³. Gluing two copies of S³ up to diffeomorphism again gives S³. |
@@ -146,9 +148,51 @@ order two.
 
 The [pinned factors](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/StandardFactors.lean#L561)
 carry orientation and quotient data. We use just the indicated local
-diffeomorphism or homeomorphism. The concrete oriented construction,
-controlled extinction and reconstruction of the sum have yet to be linked
-to these interfaces.
+diffeomorphism or homeomorphism.
+
+## The oriented quotient and its fundamental group
+
+[The construction](sums/Oriented.lean) uses the release's connected closed
+oriented three-manifolds as labels, the lifted standard S³ for the empty
+sum, and its actual quotient of two punctured manifolds for the binary
+sum. The [runner](sums/check.py) replays the upstream construction of
+[oriented ball charts](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/Construction.lean#L94)
+and the proof that the antipodal map on S² reverses orientation. It then
+proves `Gluing.binary` for **any** smooth gluing data on those quotients.
+
+1. [Removing the ball](sums/Annulus.lean) leaves the fundamental group
+   unchanged. Cover the manifold by the exterior of the closed unit ball
+   and the chart image of the open ball of radius two. Polar coordinates
+   identify their overlap with S² × (1, 2), which is simply connected.
+   Connectedness of that overlap also rules out a disconnected exterior.
+2. [The collar](sums/Collar.lean) is S² × (−½, ½). Its intersections with
+   the two exteriors correspond exactly to the positive and negative
+   halves. All three bands are simply connected. The seam at zero
+   belongs to neither exterior.
+3. [The quotient proof](sums/Quotient.lean) first adjoins the collar
+   to the left exterior, leaving its fundamental group unchanged. The
+   intersection with the right exterior is precisely the negative band.
+   [The open-cover argument](sums/OpenCover.lean) proves the whole
+   quotient is path connected and applies the pinned [two-set van Kampen
+   theorem](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/VanKampen/FreeProduct.lean#L186).
+   The resulting free product works at any requested basepoints.
+
+[radial_unique.omg](sums/radial_unique.omg) supplies injectivity in collar
+coordinates. Taking norms of two equal radial vectors identifies the
+radii. One can then cancel the common positive scale to identify the
+directions. Omega rejects applying norm congruence backwards to the same
+equality. Lean verifies that cancellation fails at zero using opposite
+unit vectors and that the seam is missed if the collar is omitted.
+
+The full reduction `from_gluing` still requires both PL inputs above and
+the following geometric data for the same connected sum.
+
+| Input | Remaining obligation |
+| --- | --- |
+| `Gluing.atlas` | Construct [smooth connected sum data](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/Construction.lean#L450) with a smooth oriented compact connected Hausdorff quotient and the prescribed local diffeomorphisms. |
+| `SphereTransport` | [Transport](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/PoincareStandardOriented.lean#L109) the sum of two manifolds diffeomorphic to S³ to the sum of two lifted standard spheres. |
+| `SphereUnit` | Show [S³ # S³ is diffeomorphic to S³](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/SphereCapFillingIsometry.lean#L964). |
+| `Reconstruction` | Produce the finite sum of standard factors for each input manifold. Controlled extinction and its reconstruction argument remain open here. |
 
 ## Composition at the smooth endpoint
 
@@ -214,6 +258,8 @@ python -B landmarks/poincare/compactness.py
 python -B landmarks/poincare/smoothing.py
 python -B landmarks/poincare/classification.py
 python -B landmarks/poincare/classification.py --full
+python -B landmarks/poincare/sums/check.py
+python -B landmarks/poincare/sums/check.py --full
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -242,6 +288,11 @@ all five hypotheses to the frozen target at
 `.out/poincare/homology/Reconstruction.lean` using 35 upstream modules.
 It rechecks the four Omega files on that path, their round trips and the
 negative mutations.
+
+The oriented quotient check builds 39 upstream modules for
+`.out/poincare/homology/Oriented.lean`. Its `--full` mode assembles the
+whole reduction in `.out/poincare/homology/OrientedTarget.lean` using
+72 upstream modules and five Omega files.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source

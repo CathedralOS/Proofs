@@ -1,0 +1,34 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Once the radii agree, change the radius on the right and cancel a nonzero scale.
+let match_radius<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, X: |proof|::Type<v>, V: |proof|::Type<w>>(
+    scale: R -> X -> V, same: R -> R -> |proof|::Strict<p>,
+    equal: V -> V -> |proof|::Strict<p>, direction: X -> X -> |proof|::Strict<p>,
+    join: (a: V) -> (b: V) -> (c: V) -> equal(a, b) -> equal(b, c) -> equal(a, c),
+    change: (r: R) -> (s: R) -> (y: X) -> same(r, s) -> equal(scale(s, y), scale(r, y)),
+    r: R, s: R, x: X, y: X, point: equal(scale(r, x), scale(s, y)),
+    cancel: (a: X) -> (b: X) -> equal(scale(r, a), scale(r, b)) -> direction(a, b),
+    P: |proof|::Strict<p>, both: same(r, s) -> direction(x, y) -> P, radius: same(r, s)
+): P =
+    both(radius, cancel(x, y, join(scale(r, x), scale(s, y), scale(r, y),
+        point, change(r, s, y, radius))));
+
+// Taking the norm of the common point recovers its radius.
+public let radial_unique<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, X: |proof|::Type<v>, V: |proof|::Type<w>>(
+    scale: R -> X -> V, norm: V -> R, same: R -> R -> |proof|::Strict<p>,
+    equal: V -> V -> |proof|::Strict<p>, direction: X -> X -> |proof|::Strict<p>,
+    join: (a: V) -> (b: V) -> (c: V) -> equal(a, b) -> equal(b, c) -> equal(a, c),
+    change: (r: R) -> (s: R) -> (y: X) -> same(r, s) -> equal(scale(s, y), scale(r, y)),
+    chain: (a: R) -> (b: R) -> (c: R) -> same(a, b) -> same(b, c) -> same(a, c),
+    measure: (a: V) -> (b: V) -> equal(a, b) -> same(norm(a), norm(b)),
+    r: R, s: R, x: X, y: X, point: equal(scale(r, x), scale(s, y)),
+    left: same(r, norm(scale(r, x))), right: same(norm(scale(s, y)), s),
+    cancel: (a: X) -> (b: X) -> equal(scale(r, a), scale(r, b)) -> direction(a, b),
+    P: |proof|::Strict<p>, both: same(r, s) -> direction(x, y) -> P
+): P =
+    match_radius::<u, v, w, p, R, X, V>(scale, same, equal, direction, join,
+        change, r, s, x, y, point, cancel, P, both,
+        chain(r, norm(scale(r, x)), s, left, chain(norm(scale(r, x)), norm(scale(s, y)), s,
+            measure(scale(r, x), scale(s, y), point), right)));
