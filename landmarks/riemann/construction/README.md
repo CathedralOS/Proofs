@@ -21,7 +21,7 @@ both the integral adeles and the supported norm-one scalars.
 
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.
-It supplies the [pinned numerical projection](../estimate/scales.py)
+It supplies the [pinned numerical projection](../estimate/sources/)
 for every fixed bound $c$ and positive number $h$ of classes, both allowed
 to depend on the parameters. There is no hypothesis of eventual availability.
 

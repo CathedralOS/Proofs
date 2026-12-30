@@ -2,8 +2,13 @@
 
 [Estimate.lean](Estimate.lean) proves the [one-sided estimate](../criterion/)
 from two bounds on the same prime remainder. The integer bound
-depends on [three inputs](#deriving-the-integer-bound). The [weighted prime number theorem](../tauberian/PNT.md) is proved. The [scale construction](../construction/) supplies projected data. The [main inequality](../inequality/) follows from four outstanding bounds on one system of forms for those data. [premises.py](premises.py)
-extracts both headers and the [parameter structure](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/FieldsAndPlaces.lean#L64-L80)
+depends on [three inputs](#deriving-the-integer-bound). The
+[weighted prime number theorem](../tauberian/PNT.md) is proved. The
+[scale construction](../construction/) supplies projected data. The
+[main inequality](../inequality/) follows from four outstanding bounds on
+one system of forms for those data.
+
+The [Omega extractor](sources/) recovers the following two headers and the [parameter structure](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/FieldsAndPlaces.lean#L64-L80)
 from the pinned upstream sources.
 
 1. [Integer estimate](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/OneSidedBound.lean#L125-L128).
@@ -52,7 +57,7 @@ bound alone at the scaled difference.
 
 ## Deriving the integer bound
 
-Run `python -B landmarks/riemann/estimate/scales.py` to inspect the premises
+Run `python -B landmarks/riemann/estimate/premises.py --scales` to inspect the premises
 and `python -B landmarks/riemann/estimate/integer.py` to check the proof.
 [Integer.lean](Integer.lean) derives `New.IntegerEstimate` from three inputs.
 
@@ -65,7 +70,7 @@ and `python -B landmarks/riemann/estimate/integer.py` to check the proof.
   bounds $m$ times the total remainder by $fa(\log b)^5$ on the same data.
 
 The first statement is extracted verbatim up to binders. The other two are
-numerical projections. [scales.py](scales.py) keeps the integer witnesses,
+numerical projections. [Omega](sources/main.omg) keeps the integer witnesses,
 rank conditions and scale inequalities. It replaces the sets of places by
 counts, uses $f=φ(q)\#Φ_a$ and defines the total remainder by
 [its expanded formula](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/PrimeSums.lean#L177-L180).

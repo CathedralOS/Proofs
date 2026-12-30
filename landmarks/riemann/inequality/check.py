@@ -10,8 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "criterion"))
 from inputs import ROOT, MATHLIB, inputs
 from baseline import PIN, REPO
-from estimate.premises import premises
-from estimate.scales import scales
+from estimate.premises import premises, scales
 from reflection.factors.check import translated
 from translate import check_omega, pinned_tools
 import verify

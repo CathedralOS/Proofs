@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scales import HERE, inputs, premises, scales
+from premises import HERE, inputs, premises, scales
 from inputs import ROOT, MATHLIB
 from criterion.check import change, translated
 from translate import check_omega, pinned_tools
