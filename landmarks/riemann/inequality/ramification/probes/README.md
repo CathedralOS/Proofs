@@ -10,7 +10,8 @@ the place.
 Write each functional as a column of coefficients. The family must
 separate points, so some $t$ columns are independent. The nonzero
 absolute determinants of all $t$-column selections must belong to a
-nonincreasing sequence indexed by the natural numbers. [RowSelection](RowSelection.lean)
+nonincreasing sequence indexed by the natural numbers. A [common denominator](levels/)
+over one ring of integers suffices for the size hypothesis. [RowSelection](RowSelection.lean)
 chooses the first attained level. No enumeration of twists is required.
 
 [MaximalTests](MaximalTests.lean) uses Cramer's rule to express every
