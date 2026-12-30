@@ -1,0 +1,82 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// One CRT witness has character value 1 and quadratic symbol -1. Evaluate the twist.
+public let negative_value<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    one: X, neg: X, mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    congr: (x: X) -> (y: X) -> (z: X) -> (w: X) ->
+        same(x, z) -> same(y, w) -> same(mul(x, y), mul(z, w)),
+    unit: (x: X) -> same(mul(one, x), x),
+    a: X, b: X, t: X, evaluate: same(t, mul(a, b)), positive: same(a, one), negative: same(b, neg)
+): same(t, neg) =
+    chain(t, mul(a, b), neg, evaluate,
+        chain(mul(a, b), mul(one, neg), neg, congr(a, b, one, neg, positive, negative), unit(neg)));
+
+// A fixed point of squaring cannot be -1 when (-1)^2 = 1 and 1 ≠ -1.
+public let exclude_fixed<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    one: X, neg: X, square: X -> X, same: X -> X -> |proof|::Strict<v>, F: |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    reverse: (x: X) -> (y: X) -> same(x, y) -> same(y, x),
+    image: (x: X) -> (y: X) -> same(x, y) -> same(square(x), square(y)),
+    sign: same(square(neg), one), apart: same(one, neg) -> F,
+    t: X, value: same(t, neg), fixed: same(square(t), t)
+): F = apart(
+    chain(one, square(neg), neg, reverse(square(neg), one, sign),
+    chain(square(neg), square(t), neg, image(neg, t, reverse(t, neg, value)),
+    chain(square(t), t, neg, fixed, value))));
+
+// Contrast at one index: (a * m) * (1 - b) = a * m - t * m, where t = a * b.
+let contrast<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    one: X, mul: X -> X -> X, sub: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    scale: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    subtract: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(sub(z, x), sub(z, y)),
+    distribute: (x: X) -> (y: X) -> same(mul(x, sub(one, y)), sub(x, mul(x, y))),
+    swap: (x: X) -> (y: X) -> (z: X) -> same(mul(mul(x, y), z), mul(mul(x, z), y)),
+    b: X, m: X, a: X, t: X, twist: same(mul(a, b), t)
+): same(mul(mul(a, m), sub(one, b)), sub(mul(a, m), mul(t, m))) =
+    chain(mul(mul(a, m), sub(one, b)), sub(mul(a, m), mul(mul(a, m), b)),
+        sub(mul(a, m), mul(t, m)), distribute(mul(a, m), b),
+        subtract(mul(mul(a, m), b), mul(t, m), mul(a, m),
+            chain(mul(mul(a, m), b), mul(mul(a, b), m), mul(t, m),
+                swap(a, m, b), scale(mul(a, b), t, m, twist))));
+
+let weight<u: |proof|::Level, w: |proof|::Level, X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    mul: X -> X -> X, a: I -> X, m: X, i: I
+): X = mul(a(i), m);
+
+let difference<u: |proof|::Level, w: |proof|::Level, X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    mul: X -> X -> X, sub: X -> X -> X, a: I -> X, t: I -> X, m: X, i: I
+): X = sub(mul(a(i), m), mul(t(i), m));
+
+let term<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    one: X, mul: X -> X -> X, sub: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    point: (x: X) -> (y: X) -> (a: X) -> (t: X) -> same(mul(a, x), t) ->
+        same(mul(mul(a, y), sub(one, x)), sub(mul(a, y), mul(t, y))),
+    a: I -> X, t: I -> X, b: X, m: X, twist: (j: I) -> same(mul(a(j), b), t(j)), i: I
+): same(mul(weight::<X, I>(mul, a, m, i), sub(one, b)), difference::<X, I>(mul, sub, a, t, m, i)) =
+    point(b, m, a(i), t(i), twist(i));
+
+// Apply the contrast across any right-linear sum, including a normalized character average.
+public let weighted_contrast<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    one: X, mul: X -> X -> X, sub: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    scale: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    subtract: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(sub(z, x), sub(z, y)),
+    distribute: (x: X) -> (y: X) -> same(mul(x, sub(one, y)), sub(x, mul(x, y))),
+    swap: (x: X) -> (y: X) -> (z: X) -> same(mul(mul(x, y), z), mul(mul(x, z), y)),
+    avg: (I -> X) -> X,
+    linear: (f: I -> X) -> (g: I -> X) -> (c: X) ->
+        ((i: I) -> same(mul(f(i), c), g(i))) -> same(mul(avg(f), c), avg(g)),
+    a: I -> X, t: I -> X, b: X, m: X, twist: (i: I) -> same(mul(a(i), b), t(i)),
+    residue: X, orthogonal: same(residue, avg(weight::<X, I>(mul, a, m)))
+): same(mul(residue, sub(one, b)), avg(difference::<X, I>(mul, sub, a, t, m))) =
+    chain(mul(residue, sub(one, b)), mul(avg(weight::<X, I>(mul, a, m)), sub(one, b)),
+        avg(difference::<X, I>(mul, sub, a, t, m)),
+        scale(residue, avg(weight::<X, I>(mul, a, m)), sub(one, b), orthogonal),
+        linear(weight::<X, I>(mul, a, m), difference::<X, I>(mul, sub, a, t, m), sub(one, b),
+            term::<u, w, v, X, I>(one, mul, sub, same,
+                contrast::<u, v, X>(one, mul, sub, same, chain, scale, subtract, distribute, swap),
+                a, t, b, m, twist)));

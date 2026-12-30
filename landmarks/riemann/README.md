@@ -25,6 +25,11 @@ weighted prime number theorem without extra analytic assumptions. The
 bounds improve from 13 to 6 on the original scale and from 26 to 12
 after the exponential change of variables.
 
+The [character argument](criterion/characters/) establishes the weighted
+L-series and its integral transform. A right limit gives a shorter proof
+that the regularized mean is real at 1. Counting the transform alongside
+both proofs saves [601 local body nodes](criterion/characters/#counting-both-conclusions).
+
 ## A smaller target for the proof
 
 The [reflection experiment](reflection/) derives the entire strip
