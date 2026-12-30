@@ -35,6 +35,6 @@ The [first comparison](riemann/reflection/comparison.md) stays at the conductor 
 | Goal | What would count as progress |
 | --- | --- |
 | [Riemann and GRH](riemann/) | Construct [systems of forms](riemann/inequality/) over the [concrete number fields](riemann/construction/quadratic/) and verify the [remaining estimates](riemann/criterion/Covolume.lean). |
-| [Poincaré](poincare/) | Construct [controlled extinct traces](poincare/extinction/) for the [regular patch induction](poincare/recognition/), then supply the [two PL hypotheses](poincare/Smoothing.lean). |
+| [Poincaré](poincare/) | Construct [finite surgery histories and uniform width estimates](poincare/width/) for the [regular patch induction](poincare/recognition/), then supply the [two PL hypotheses](poincare/Smoothing.lean). |
 | [Correspondence](../tools/correspondence/) | Derive the finite product induction rule from the empty and insertion cases. The [Lean-first Euler product](../tools/correspondence/examples/euler.md) currently takes induction as a parameter and supplies Mathlib's `Finset.prod_induction` in the concrete application. |
 | [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing, path avoidance and [two projection laws](riemann/inequality/isometry/). Add more independent targets for the [saved arithmetic proofs](riemann/criterion/#replay-every-translated-definition) and check how concrete arguments bind each hypothesis. |
