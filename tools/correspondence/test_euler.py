@@ -3,8 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dependent import FOUNDATION, declarations, parse_omega
-from euler import LEAN, NATIVE, from_lean
+from dependent import parse_omega
+from euler import FULL, LEAN, NATIVE, THEOREMS, from_lean, interfaces_only, product_source
+from inline import compact
 from lower import Lowering, var
 from translate import pinned_tools
 
@@ -37,12 +38,13 @@ class CarrierTest(unittest.TestCase):
 
 
 class AuthoredEulerTest(unittest.TestCase):
-    def extract(self, source):
+    def extract(self, source, theorems=THEOREMS):
         # These bodies cannot be parsed. The only usable proof is the one in Lean.
-        interfaces = FOUNDATION + "\n" + "\n".join(
-            f"{sig.omega} ?;" for sig, _ in declarations(NATIVE.read_text()))
+        interfaces = interfaces_only()
+        with self.assertRaises(ValueError):
+            parse_omega(interfaces)
         with tempfile.TemporaryDirectory() as directory:
-            return from_lean(pinned_tools(), Path(directory), source, interfaces)
+            return from_lean(pinned_tools(), Path(directory), source, interfaces, theorems=theorems)
 
     def test_lean_proof_and_partial_call_without_omega_bodies(self):
         helper, root = self.extract(LEAN.read_text())
@@ -64,6 +66,28 @@ class AuthoredEulerTest(unittest.TestCase):
         prefix, _ = LEAN.read_text().split("  have nonzero")
         with self.assertRaisesRegex(RuntimeError, "axiom-free"):
             self.extract(prefix + "  sorry\nend Euler\n")
+
+    def test_product_reconstructs_the_factor_and_induction(self):
+        program = self.extract(product_source(), FULL)
+        self.assertEqual([d.signature.name for d in program], list(FULL.values()))
+        reference = compact(parse_omega(NATIVE.read_text()), keep=("impossible",))
+        self.assertEqual(program[2:], reference[2:])
+        self.assertEqual(program[-1].body.head, "induction")
+        self.assertEqual(program[-1].body.args[0].types, ("X", "I"))
+        self.assertEqual(program[-1].body.args[-1].head, "at_index")
+
+    def test_nonzero_unit_does_not_prove_nonzero_product(self):
+        prefix, _ = product_source().split("    nz (product (factor")
+        changed = prefix + "    nz one := unitNZ\nend Euler\n"
+        with self.assertRaisesRegex(RuntimeError, "Type mismatch") as refused:
+            self.extract(changed, FULL)
+        self.assertIn("Euler.productNonzero", str(refused.exception))
+
+    def test_opaque_factor_is_refused(self):
+        prefix, _ = product_source().split("/-- Apply the single-factor")
+        changed = prefix.replace("def factor ", "opaque factor ") + "end Euler\n"
+        with self.assertRaisesRegex(RuntimeError, "expected definition Euler.factor"):
+            self.extract(changed, {"Euler.factor": "factor"})
 
 
 if __name__ == "__main__":
