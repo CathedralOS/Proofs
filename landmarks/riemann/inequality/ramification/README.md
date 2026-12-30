@@ -36,8 +36,11 @@ exact dimension of the full space of forms.
 [The trace dual](pairing/) supplies the lower bound needed by the
 [covering theorem](covering/). Together they give [short frames](short/).
 The [resulting generators](localize/) pass the [local integrality tests](gauges/)
-at every finite place. The [arithmetic criterion](arithmetic/) uses
-this lattice and reduces the remaining size estimates to signed columns.
+at every finite place. The [finite residue tests](residuetest/) describe
+the quotient of this lattice by integral combinations of the short
+columns. The [arithmetic criterion](arithmetic/) reduces the remaining
+size estimates to signed columns. [Clearing probe denominators](away/)
+would supply identity matrices outside the prime support.
 
 ## What the restriction costs
 
