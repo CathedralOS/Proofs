@@ -8,6 +8,8 @@ constructs integral representatives modulo the level prime.
 with a denominator invertible modulo the level.
 [Finite adeles](finite/) identify the principal congruence with reduction
 at the chosen auxiliary primes.
+[Integral quotients](quotients/) compute the size for every nonzero
+integral modulus, retaining prime powers.
 [Supported scalars](scalars/) insert the global fractions at precisely
 the places over the level prime.
 [Conjugation](conjugation/) acts on places and coordinates and preserves
