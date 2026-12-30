@@ -14,7 +14,9 @@
       "certificate_bytes": 3946,
       "certificate_sha256": "4773ca6b2133649aa51cdeafbe3b0258f98460fb9a21910db5380af72a0b9ecd",
       "module_sha256": "dce8593ed5dae858c25d21f148e8cade7b19e21c2ff012acf900c7d7b817df9c",
-      "saved_lean_sha256": "94124824af317a7c8bb50b31875152529aa05a2aba5acb0ed13b863180795fb8"
+      "psi_bytes": 8059,
+      "psi_sha256": "6966b425ca7c95ec6ecd2bac94f75129cbcacde0614b0b3a8ba428194ef86157",
+      "terms_sha256": "b34a1b6a7d23c1323341500d414f41122876e4a00162edf2dc70d71f735673a8"
     },
     "inlined": {
       "definitions": [
@@ -25,7 +27,9 @@
       "certificate_bytes": 2896,
       "certificate_sha256": "1ee833a000264180fac69d009f0d5e5691c57b0ea0f4a3bbcb8a9ffbe47af6cb",
       "module_sha256": "a4d6590fbed6a4f1180e6c7195fe350b6098732fe50782794cfa29abe22148a9",
-      "saved_lean_sha256": "fb0225f4ca4e8d0505b5f2dad21cafd099353a88833c97c2ab7a13f7519998d0"
+      "psi_bytes": 7018,
+      "psi_sha256": "77868026522a077ba5215b34daadff5cfd634c88aacfddaa1f8459643bc9636a",
+      "terms_sha256": "dfd19e2ddfb5a73fe53f3eb81c7b1aaf3d0fcc26602d28fb97e8d76ac7201aaf"
     },
     "from_lean": {
       "definitions": [
@@ -36,8 +40,12 @@
       "certificate_bytes": 2869,
       "certificate_sha256": "ad29b5a97d900fb655184620150ebc3bab21b3c6b98d3eb06e7e4541ea4da0d0",
       "module_sha256": "5761164e042e07aa05bc814f70b7573d1ba7401f9960061bba3fda9541dedb13",
-      "saved_lean_sha256": "0f3e7a1f93a615f05a421cbbbc441263cae6ae9047cf524a0b5ce10f40edc809"
+      "psi_bytes": 6991,
+      "psi_sha256": "2d744da50295dca5fdabfab5d7be25e1fa01f62b9fa269e7cf5e93f464b2ff48",
+      "terms_sha256": "09c0ca71650d89e938de9143ea050f342bc204e18be2b82db69439510ff90a20"
     }
   },
-  "caller_sha256": "ffae3ba3da8db8fa202811aac04d25d034e807ecf72d4f20429bf13320e63d7e"
+  "caller_sha256": "fa70be33ea74001fd07723561406557999d833b03c7f4af7518cefd8396eb720",
+  "reexport_sha256": "1fa49e6381816a3fa73c75f76e81d062c786fec5af21060212d8564f03f59320",
+  "comparison_sha256": "c8001d199c94710da16066b6c6c92a1d8ecc0f1461e59438ecb30d2830222091"
 }

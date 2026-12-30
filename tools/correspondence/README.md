@@ -9,6 +9,7 @@ to prove that no function from a type to its power set can be surjective.
 | --- | --- | --- |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
+| Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
 | Handwritten determinant height proof | [Roundtrip.lean](Roundtrip.lean) `--height` | Identical native and translated kernel terms, with the two-loss Gram determinant bound proved in Lean |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
@@ -89,10 +90,10 @@ no evidence of that check.
 * The [single-definition checks](ReceiveChecks.lean) retain the stricter
   `Receive.declare` interface used by the [remainder proof](../../landmarks/riemann/inequality/remainder/).
 
-To compare against an existing native rendering from `euler.py --check`,
-set `evidence` to its printed directory. This optional check uses
-`sha256sum` to require the [recorded digest](examples/euler.json) before
-compiling the file and comparing its six types and bodies.
+To compare against a previous run's native `Saved.lean`, set `evidence`
+to the archived directory. This optional check uses `sha256sum` to require
+the [recorded digest](CheckReceiver.lean) before compiling the file and
+comparing its six types and bodies. The current runs read kernel terms directly.
 
 ```sh
 lean --run tools/correspondence/CheckReceiver.lean \
@@ -133,15 +134,13 @@ For the Euler and determinant checks, prepare the corresponding Mathlib
 imports first.
 
 ```sh
-python -B tools/correspondence/euler.py --check
-lean --run tools/correspondence/Roundtrip.lean --product --check
+lean --run tools/correspondence/Roundtrip.lean --euler --check
 lean --run tools/correspondence/Roundtrip.lean --height --check
 ```
 
-The [Euler run](examples/euler.md) compares the returned
-bodies directly with the handwritten Lean proof, then checks their use
-in the finite product and the conditional strip argument. The
-[`--product` run](examples/euler.md#finite-products-from-lean) starts from
+The [Euler run](examples/euler.md) re-exports Omega's checked terms
+through Lean before and after expanding the cancellation lemma.
+It includes the [`--product` check](examples/euler.md#finite-products-from-lean), which starts from
 handwritten Lean for all five definitions, including the function inside
 the product. Lean checks the five returned types and bodies against the
 originals. Both proofs must have the same concrete finite-set theorem.

@@ -165,7 +165,8 @@ structure Binding where
   omega : String
   proof : Bool := true
 
-def moduleSource (bindings : List Binding) (interfaces : String) : MetaM String := do
+private def moduleWith (read : Binding → Nat → MetaM Json)
+    (bindings : List Binding) (interfaces : String) : MetaM String := do
   let mut earlier := []
   let mut lines := ["use {omega}/language/core/foundation.omg as proof;"]
   for b in bindings do
@@ -174,11 +175,17 @@ def moduleSource (bindings : List Binding) (interfaces : String) : MetaM String 
     let [header] := (interfaces.splitOn "\n\n").filter matchesName
       | throwError "expected one header for {b.omega}"
     let (carriers, scope) ← IO.ofExcept (binders header b.omega b.proof)
-    let read := if b.proof then ReadProof.theoremBody else ReadProof.valueBody
-    let body ← read b.lean scope.size
+    let body ← read b scope.size
     let (call, _) ← IO.ofExcept ((term { carriers, earlier } scope body).run #[])
     lines := lines ++ [header ++ "\n  " ++ call.render ++ ";"]
     earlier := (b.lean.toString, ⟨b.omega, carriers.length, b.proof⟩) :: earlier
   return String.intercalate "\n\n" lines ++ "\n"
+
+def moduleSource := moduleWith fun b =>
+  if b.proof then ReadProof.theoremBody b.lean else ReadProof.valueBody b.lean
+
+/-- Receive.declareModule installs both proofs and data as safe definitions.
+The proof flag still controls the Omega Strict universe at each use. -/
+def recoveredSource := moduleWith fun b => ReadProof.valueBody b.lean
 
 end Lift
