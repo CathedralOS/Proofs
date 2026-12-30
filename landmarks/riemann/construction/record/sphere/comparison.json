@@ -1,0 +1,15 @@
+{"shared_declarations": 12426,
+ "before":
+ {"type_nodes": 590368,
+  "total_nodes": 2043229,
+  "root": "New.eq_of_add_mul_eq_of_sum_sq_eq",
+  "declarations": 12872,
+  "body_nodes": 1452861,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 573820,
+  "total_nodes": 1964488,
+  "root": "New.sphereOmega",
+  "declarations": 12550,
+  "body_nodes": 1390668,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}

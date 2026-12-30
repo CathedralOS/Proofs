@@ -80,5 +80,9 @@ to its executable path and retain the environment above.
 "$walker" "$work" Sphere --compare New.eq_of_add_mul_eq_of_sum_sq_eq New.sphereOmega
 ```
 
-The last command measures the full dependency closure including imports.
-The local reduction alone cannot establish a reduction on that measure.
+[With imports](comparison.json), the same statement drops from
+2,043,229 to 1,964,488 nodes, saving 78,741 (3.85%). The two proofs
+share 12,426 declarations. Both use exactly `propext`,
+`Classical.choice` and `Quot.sound`. The local saving of 31.66%
+therefore describes only the rewritten part. See also [the comparison
+inside the record construction](../#compare-just-the-record-construction).

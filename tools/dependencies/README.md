@@ -194,6 +194,24 @@ The graph also follows that axiom through the body of the opaque constant
 
 ## Local measurements for large imports
 
+For several proofs of one statement, use `--within` to read a fixed
+set of standalone modules in one directory. Give the first module,
+the namespace of interest, any additional modules, then the theorem
+names after `--`. For example, after the [record replay](../../landmarks/riemann/construction/record/#compare-just-the-record-construction)
+
+```sh
+lean --run tools/dependencies/Closure.lean "$work" Existence \
+  --within Transported Supply Direct Sphere Combined -- \
+  New.eventually_exists_data Supply.records Direct.records Combined.records
+```
+
+All roots must have the same statement up to renaming universes.
+The count follows types, values and structural edges inside these
+files. A second traversal follows values alone to list reachable
+declarations under the requested namespace. Duplicate declarations
+are rejected. References to other files are outside the count. A
+local comparison cannot certify the axiom set or the cost of imports.
+
 [The reflection experiment](../../landmarks/riemann/reflection/comparison.md)
 uses `compile_graph(..., local=True, required_reports=...)` on a standalone
 module. This reads every declaration in the generated file while retaining
