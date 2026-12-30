@@ -53,6 +53,11 @@ Each command translates an Omega proof to Lean, substitutes it into a separately
 
 Start with a handwritten Lean theorem using `python -B tools/correspondence/from_lean.py cantor` or `python -B tools/correspondence/from_lean.py strip`. The extractor reads the elaborated proof and uses the Omega interface to restore universe information.
 
+For the larger argument, follow the [Riemann replay guide](landmarks/riemann/criterion/#replay-every-translated-definition)
+and run `python -B landmarks/riemann/criterion/saved.py --places --check`.
+It checks that all 33 recovered definitions appear in the compiled proof
+bodies reached from the joint conditional theorem.
+
 ## Research targets
 
 | Project | Current work | Remaining proof |
@@ -70,6 +75,11 @@ For the [five pinned conclusions together](landmarks/riemann/reflection/shared.m
 | Including transitive dependencies | 17,098,077 | 17,074,303 | 0.139% |
 
 The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
+
+A separate [Omega inlining experiment](landmarks/riemann/criterion/#how-much-does-inlining-save)
+reduced the total size of 13 saved Psi files from 52,207 to 49,974 bytes
+(4.28%). Lean checked that the surviving terms match after expanding three
+helpers. This measures the saved Omega modules in the conditional proof.
 
 ## Reading the results
 

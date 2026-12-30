@@ -1,0 +1,68 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "changes": {
+    "landmarks/riemann/reflection/factors/product.omg": {
+      "removed": [
+        "cancel"
+      ],
+      "canonical_bytes_before": 6302,
+      "canonical_bytes_after": 5411,
+      "compact": {
+        "definitions": [
+          "separate",
+          "impossible",
+          "factor",
+          "at_index",
+          "product_nonzero"
+        ],
+        "independent_targets": [
+          "impossible"
+        ],
+        "source_sha256": "a4d6590fbed6a4f1180e6c7195fe350b6098732fe50782794cfa29abe22148a9",
+        "psi_sha256": "77868026522a077ba5215b34daadff5cfd634c88aacfddaa1f8459643bc9636a",
+        "psi_bytes": 7018,
+        "lean_sha256": "fb0225f4ca4e8d0505b5f2dad21cafd099353a88833c97c2ab7a13f7519998d0"
+      }
+    },
+    "landmarks/riemann/criterion/zeros/residue.omg": {
+      "removed": [
+        "order_zero"
+      ],
+      "canonical_bytes_before": 3644,
+      "canonical_bytes_after": 3132,
+      "compact": {
+        "definitions": [
+          "restore",
+          "count_zero",
+          "detect"
+        ],
+        "independent_targets": [],
+        "source_sha256": "c8b0ccb9782ab1302c805cca379c58783db13ecb28e129900c327b3994ffc00f",
+        "psi_sha256": "66c532fee711a51c9ee672e7a375409155118e5bbf405cc217a379865d0c9bc0",
+        "psi_bytes": 5378,
+        "lean_sha256": "0d787db565d19b66199a5f3db9873c4b45378343dfe832523a623305afabfe0f"
+      }
+    },
+    "landmarks/riemann/construction/windows.omg": {
+      "removed": [
+        "advance"
+      ],
+      "canonical_bytes_before": 2394,
+      "canonical_bytes_after": 1738,
+      "compact": {
+        "definitions": [
+          "separate_windows"
+        ],
+        "independent_targets": [],
+        "source_sha256": "e944a7bb4a779ff544ff275d02ebe2f249f93fea1680bd80e5e6660530b40d60",
+        "psi_sha256": "a1aacea711f0e22480db50a0df9deb75aa47c0139d3d7b8ae8b3b6dc4ae40b2f",
+        "psi_bytes": 3708,
+        "lean_sha256": "21bf27e653bf198dc443ef98c47f6638cebede1c715ed5d128e18fe7e9845b44"
+      }
+    }
+  },
+  "modules": 13,
+  "psi_bytes_before": 52207,
+  "psi_bytes_after": 49974
+}

@@ -4,9 +4,13 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check import main as construction
-from projection import RECORD, model
-from replay import ROOT, MATHLIB
+if __package__:
+    from .projection import RECORD, model
+    from .replay import ROOT, MATHLIB
+else:
+    from check import main as construction
+    from projection import RECORD, model
+    from replay import ROOT, MATHLIB
 from reflection.factors.check import translated
 from measure import graph_from_lines
 from translate import check_omega, pinned_tools
@@ -97,15 +101,20 @@ def audit(work, lean, systems):
                "Transported.principal", *terms} - endpoint
     if missing:
         raise ValueError(f"Missing proof dependencies {sorted(missing)}")
-    print(f"Verified {len(dependencies(root, full=True))} local declarations and "
-          f"{len(terms) + 1} Omega translations from {root}.")
+    proof_terms = sorted(n for n in endpoint if n.startswith("Transported."))
+    size = len(dependencies(root, full=True))
+    print(f"Verified {size} local declarations and "
+          f"{len(proof_terms)} Omega translations from {root}.")
+    return {"root": root, "reachable_local_declarations": size, "omega_translations": proof_terms}
 
 
-def projection(work, *, systems=False):
+def projection(work, *, systems=False, restore=None):
     lean = pinned_tools()
     source = (RECORD / "principal.omg").read_text()
     transport = translated(source, work)
     controls(source, work)
+    if restore:
+        transport = restore(transport)
     path = work / "Model.lean"
     claims = CLAIMS + (("Criterion.fromRecord", "Criterion.fromRealizedSystems") if systems else ())
     path.write_text("\n\n".join([
@@ -121,7 +130,7 @@ def projection(work, *, systems=False):
     if not set(expected).issubset(log.splitlines()):
         raise RuntimeError(log)
     print(log, end="")
-    audit(work, lean, systems)
+    dependencies = audit(work, lean, systems)
     altered = work / "WrongProjection.lean"
     altered.write_text("""import Model
 open Projection New Estimate
@@ -135,6 +144,7 @@ example : Existence (fun _ _ => False) := Projection.available Projection.suppli
             goal in log for goal in ("D.bPlaces.card + 1", "-D.totalRemainder", "False")):
         raise RuntimeError(log)
     print("Lean rejected the wrong count, reversed remainder and different predicate.")
+    return dependencies
 
 
 if __name__ == "__main__":

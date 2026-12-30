@@ -1,0 +1,146 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "root": "Criterion.fromArithmetic",
+  "generated_sha256": {
+    "Background": "5a307678c00eed6ff045a7ce547b6a17011fc3cc3eb76ec4a4c6e887d7b40430",
+    "Positive": "1af76d4691fe8e7c8baad07da172cfed29600a8f77a9962bb977f5820b018149",
+    "Analytic": "c6646a9d13ce4570bcdf4f3f87cf6476cfc4d0102026fb3a0d898e1e57c0e573"
+  },
+  "proofs": {
+    "landmarks/riemann/from_strip.omg": {
+      "definitions": [
+        "exclude",
+        "from_strip",
+        "right_of_half",
+        "primitive_strip"
+      ],
+      "independent_targets": [],
+      "source_sha256": "b673a3c38bd36ad3071996d65f0b3717015a38d3042653fa8ab435c55964c280",
+      "psi_sha256": "0746a3ac72b90039874659ab3504893e5819c48fa6913fbd0d42227c5193eff0",
+      "psi_bytes": 3710,
+      "lean_sha256": "84be3b0304b4dfb71df4fd8e212e69aaeb3490db98391fc1715830d150419a71"
+    },
+    "landmarks/riemann/reflection/primitive.omg": {
+      "definitions": [
+        "reflect_zero"
+      ],
+      "independent_targets": [
+        "reflect_zero"
+      ],
+      "source_sha256": "8cf4ad456a87b63ff20e972f740dcd40ea79cbcd7cca2a431aed673aedf74809",
+      "psi_sha256": "1356e500602c04d1ee42b3d69bc37a2e255dbe3f7e1123e136a5dd851091953f",
+      "psi_bytes": 1977,
+      "lean_sha256": "eaa79b46fb80128aab3195c155e94527d924d294f1ccbb234e884310ae067011"
+    },
+    "landmarks/riemann/reflection/factors/product.omg": {
+      "definitions": [
+        "separate",
+        "cancel",
+        "impossible",
+        "factor",
+        "at_index",
+        "product_nonzero"
+      ],
+      "independent_targets": [
+        "impossible"
+      ],
+      "source_sha256": "dce8593ed5dae858c25d21f148e8cade7b19e21c2ff012acf900c7d7b817df9c",
+      "psi_sha256": "6966b425ca7c95ec6ecd2bac94f75129cbcacde0614b0b3a8ba428194ef86157",
+      "psi_bytes": 8059,
+      "lean_sha256": "94124824af317a7c8bb50b31875152529aa05a2aba5acb0ed13b863180795fb8"
+    },
+    "landmarks/riemann/estimate/integer.omg": {
+      "definitions": [
+        "weighted_sum"
+      ],
+      "independent_targets": [],
+      "source_sha256": "a3f3a5efb67bb3579b673ebb4f77ac79fccac63761f796b7af7af028120dfd32",
+      "psi_sha256": "57629d8fc90fbd0f2082380d0a69e23ceefec9a0bda76633dcfb89befcff91b9",
+      "psi_bytes": 3239,
+      "lean_sha256": "66ece939b10fca8ddf2822c0a92571ff88584f2d0146e6d97ffda2cdaacd6fbe"
+    },
+    "landmarks/riemann/estimate/floor.omg": {
+      "definitions": [
+        "floor_loss"
+      ],
+      "independent_targets": [],
+      "source_sha256": "8a4cb6bf10ae176de3a2fa7c1f6f5a31eb8e19efc4ad9e147c9143b50e3e4af2",
+      "psi_sha256": "dbf78389569673f495c31e3fbf222172bf23f9e50d49161a5645ab16b810458f",
+      "psi_bytes": 2881,
+      "lean_sha256": "7c69182e30bf5235c87cea04130ed2caf3fd7a840a9073b024d3841b0e2c761d"
+    },
+    "landmarks/riemann/estimate/estimate.omg": {
+      "definitions": [
+        "interpolate"
+      ],
+      "independent_targets": [],
+      "source_sha256": "c9754ca41c3df22ad941f7d4aad187ec96829f1105f1700dc125d3f0faf267bc",
+      "psi_sha256": "8c494e17ec91d4d38644fc1bd8a918fe55b68b32e7a51abf79dcbb09a448642d",
+      "psi_bytes": 3437,
+      "lean_sha256": "19e70a07331c862417d61a61236b45f320a2306bfdddfb84239453bca49c22d0"
+    },
+    "landmarks/riemann/tauberian/clipped.omg": {
+      "definitions": [
+        "clipped_shift"
+      ],
+      "independent_targets": [],
+      "source_sha256": "5b3d11cb2c56c40a0b0307959d72f9dd844692ad8c0aa1d869be9da2fe5d08d4",
+      "psi_sha256": "310f1bf35374e15dcae18860baf0312a2a9cda937a531fd1a7231aff7819926e",
+      "psi_bytes": 2998,
+      "lean_sha256": "c8dea6f422dea6ac6a10598d7e97cddd248dcef7944c9ece94249ad94a5b0703"
+    },
+    "landmarks/riemann/criterion/characters/twist.omg": {
+      "definitions": [
+        "negative_value",
+        "exclude_fixed",
+        "contrast",
+        "weight",
+        "difference",
+        "term",
+        "weighted_contrast"
+      ],
+      "independent_targets": [],
+      "source_sha256": "c92fcfcf76942edea03e1025cf8ed5c38979f38f59c9ba64a550ba48f378d123",
+      "psi_sha256": "ea37f9875a0f0cae6530bab43837e663ded1d398cd92f3a33f230992de33ee48",
+      "psi_bytes": 6773,
+      "lean_sha256": "736eaeb224d1ca17bf59349bcfe7eab4011369c1b6e9e808c1a74449144b01fe"
+    },
+    "mathematics/arithmetic/divisibility/remainder.omg": {
+      "definitions": [
+        "common_divides_remainder"
+      ],
+      "independent_targets": [],
+      "source_sha256": "7cebf40f9974719330856ed4157338a5670a8d4d9a9b78a59a15d851ffc48920",
+      "psi_sha256": "f9f1ea6e9906eacbc62a208d9d3d68dfde9154f6e51bd7f8247dd031a3ac405e",
+      "psi_bytes": 2397,
+      "lean_sha256": "cdd53222e70806b90192b0016be1aa2322d688b8125ecb9b853a378e03e549c7"
+    },
+    "landmarks/riemann/criterion/criterion.omg": {
+      "definitions": [
+        "change_exponent",
+        "exclude_zero"
+      ],
+      "independent_targets": [],
+      "source_sha256": "673b0ca317c4d2973f8b114c8ec452d2226af216fe0280a757dbeaf861056d3e",
+      "psi_sha256": "c3260ff0623942ca0eed443ba609c1d5f808d5d778c5b0413879e60cbceb9a10",
+      "psi_bytes": 2610,
+      "lean_sha256": "50074be25852534fbbcbbd6fbbab72db604ef40c34514113f9d17850ad0db9a8"
+    },
+    "landmarks/riemann/criterion/zeros/residue.omg": {
+      "definitions": [
+        "restore",
+        "count_zero",
+        "order_zero",
+        "detect"
+      ],
+      "independent_targets": [],
+      "source_sha256": "f82da85b849f0c5888202c4e5f33682a5a3634ea7f2abbe479d5483bc458c0c1",
+      "psi_sha256": "bc4ecb1499a348de9c559ad6080794028d597ce4ffd9b9bbb78058bbae81df37",
+      "psi_bytes": 5803,
+      "lean_sha256": "396e326efdb23458a7a75462c70cb443f932379d99ac97db34a0757ad3963dec"
+    }
+  }
+}

@@ -1,22 +1,48 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Lean derives all five pinned statements under
-[explicit bounds on a system of forms](criterion/#what-remains).
-The [scale construction](construction/Construction.lean) and
-[main inequality](inequality/) now use the same projected data. The
-number-field realization and four required properties of the system
-remain open. This does not establish RH or GRH unconditionally.
+**Conditional result.** The [joint theorem](construction/record/Endpoints.lean)
+derives all five pinned conclusions assuming [number-field data](construction/record/Fields.lean)
+and [four bounds on systems of forms](criterion/#what-remains).
+The two orange boxes below are open. The remaining steps check in Lean
+and include translated Omega proofs.
 
-The argument includes the [weighted prime number theorem](tauberian/PNT.md)
-and the [zero criterion](criterion/zeros/). The [compiled dependency
-report](criterion/systems.json) counts 654 local declarations. Proof bodies
-reach 32 translated Omega definitions, including [character algebra](criterion/characters/),
-[residue cancellation](criterion/zeros/residue.omg) and
-[finite Euler products](reflection/factors/). Lean supplies the surrounding
-analysis, including proofs from the pinned upstream source.
+```mermaid
+flowchart TD
+    F["Open · number-field data"] --> A["Construct scales and preserve the sum over places"]
+    B["Open · bounds on systems of forms"] --> M["Main inequality on those scales"]
+    A --> M
+    A --> I["Integer estimate"]
+    M --> I
+    P["Weighted prime number theorem"] --> I
+    I --> O["One-sided prime remainder bound"]
+    O --> N["Nonvanishing for primitive characters"]
+    Z["Zero criterion"] --> N
+    N --> R["Reflect zeros and descend to the conductor"]
+    R --> E["Two zeta statements and three Dirichlet statements"]
+    classDef pending fill:#ffedce,stroke:#b95c00,color:#512600
+    class F,B pending
+```
 
-Run `python -B landmarks/riemann/criterion/check.py --systems` after
-[preparing the dependencies](criterion/#reproduce).
+Read [the projection](construction/record/) to see how the sum over places
+and the population survive the passage to the [scale estimate](estimate/).
+The combined check reaches 791 local declarations across five Lean modules.
+Proof bodies reach 33 translated Omega definitions. Lean supplies the
+surrounding analysis, including the [weighted prime number theorem](tauberian/PNT.md),
+[zero criterion](criterion/zeros/) and arguments from the pinned source.
+
+For a shorter run, start with the [system bounds on projected data](criterion/Systems.lean).
+The [compiled report](criterion/reports/systems.json) for this stage covers
+654 local declarations and 32 translated Omega definitions. These include
+[character algebra](criterion/characters/), [residue cancellation](criterion/zeros/residue.omg)
+and [finite Euler products](reflection/factors/).
+
+After [preparing the dependencies](criterion/#reproduce), use the first
+command for projected data or the second to include the full record.
+
+```sh
+python -B landmarks/riemann/criterion/check.py --systems
+python -B landmarks/riemann/construction/check_projection.py --systems
+```
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
 give two editions of a proof based on Levent Alpöge's work. Their
@@ -35,6 +61,14 @@ The [character argument](criterion/characters/) establishes the weighted
 L-series and its integral transform. A right limit gives a shorter proof
 that the regularized mean is real at 1. Counting the transform alongside
 both proofs saves [601 local body nodes](criterion/characters/#counting-both-conclusions).
+
+## Replay from Psi
+
+Run `python -B landmarks/riemann/criterion/saved.py --places --check` after
+preparing the full-record dependencies. The [replay guide](criterion/#replay-every-translated-definition)
+explains how the receiver checks the saved definitions and how Lean
+verifies their use. The [compression experiment](criterion/#how-much-does-inlining-save)
+also measures the effect of expanding three private helpers.
 
 ## A smaller target for the proof
 

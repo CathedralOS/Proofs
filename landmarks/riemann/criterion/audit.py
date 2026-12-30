@@ -16,7 +16,11 @@ class Depth(IntEnum):
 
     @property
     def report(self):
-        return ("dependencies.json", "primes.json", "analytic.json", "systems.json")[self]
+        return "reports/" + ("dependencies.json", "primes.json", "analytic.json", "systems.json")[self]
+
+    @property
+    def replay_report(self):
+        return {Depth.ANALYTIC: "reports/saved.json", Depth.SYSTEMS: "reports/systems-saved.json"}[self]
 
     @property
     def theorem(self):

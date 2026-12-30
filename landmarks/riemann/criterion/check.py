@@ -173,10 +173,12 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
     if not set(expected).issubset(report.splitlines()):
         raise RuntimeError(report)
     print(*expected, sep="\n")
-    for stage, module, source in [(Depth.ANALYTIC, "Analytic", analytic_source),
-                                  (Depth.SYSTEMS, "Systems", systems_source)]:
+    for stage, module, generate in (
+        (Depth.ANALYTIC, "Analytic", analytic_source),
+        (Depth.SYSTEMS, "Systems", systems_source),
+    ):
         if depth >= stage:
-            output = compile_lean(module, source(work), build=True)
+            output = compile_lean(module, generate(work), build=True)
             check = f"'{stage.theorem}' depends on axioms: [propext, Classical.choice, Quot.sound]"
             if check not in output.splitlines():
                 raise RuntimeError(output)
