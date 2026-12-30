@@ -1,0 +1,65 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Every event is at or before the left endpoint, or at or after the right.
+// The interval is open so that the comparison may account for jumps.
+let event_gap<u: |proof|::Level, p: |proof|::Level,
+    J: |proof|::Type<u>, R: |proof|::Type<u>>(
+    start: J -> R, stop: J -> R, le: R -> R -> |proof|::Strict<p>,
+    lt: R -> R -> |proof|::Strict<p>, absurd: |proof|::Strict<p>,
+    exclude: (x: R) -> (y: R) -> lt(x,y) -> le(y,x) -> absurd,
+    split: (i: J) -> (j: J) -> (Q: |proof|::Strict<p>) ->
+        (le(stop(j),start(i)) -> Q) -> (le(stop(i),stop(j)) -> Q) -> Q,
+    i: J, j: J, after: lt(start(i),stop(j)), before: lt(stop(j),stop(i))
+): absurd =
+    split(i,j,absurd,exclude(start(i),stop(j),after),exclude(stop(j),stop(i),before));
+
+let event_step<u: |proof|::Level, p: |proof|::Level,
+    J: |proof|::Type<u>, R: |proof|::Type<u>>(
+    start: J -> R, stop: J -> R, zero: R, horizon: R,
+    le: R -> R -> |proof|::Strict<p>, lt: R -> R -> |proof|::Strict<p>,
+    absurd: |proof|::Strict<p>, bound: R -> |proof|::Strict<p>,
+    exclude: (x: R) -> (y: R) -> lt(x,y) -> le(y,x) -> absurd,
+    split: (i: J) -> (j: J) -> (Q: |proof|::Strict<p>) ->
+        (le(stop(j),start(i)) -> Q) -> (le(stop(i),stop(j)) -> Q) -> Q,
+    lower: (i: J) -> le(zero,start(i)), ordered: (i: J) -> le(start(i),stop(i)),
+    upper: (i: J) -> le(stop(i),horizon),
+    slab: (a: R) -> (b: R) -> le(zero,a) -> le(a,b) -> le(b,horizon) ->
+        ((j: J) -> lt(a,stop(j)) -> lt(stop(j),b) -> absurd) -> bound(a) -> bound(b),
+    i: J
+): bound(start(i)) -> bound(stop(i)) =
+    slab(start(i),stop(i),lower(i),ordered(i),upper(i),
+        event_gap::<u,p,J,R>(start,stop,le,lt,absurd,exclude,split,i));
+
+// There is still a final interval, even when no event occurred.
+let final_gap<u: |proof|::Level, p: |proof|::Level,
+    J: |proof|::Type<u>, R: |proof|::Type<u>>(
+    stop: J -> R, last: R, horizon: R,
+    le: R -> R -> |proof|::Strict<p>, lt: R -> R -> |proof|::Strict<p>,
+    absurd: |proof|::Strict<p>,
+    exclude: (x: R) -> (y: R) -> lt(x,y) -> le(y,x) -> absurd,
+    latest: (j: J) -> le(stop(j),last),
+    j: J, after: lt(last,stop(j)), before: lt(stop(j),horizon)
+): absurd = exclude(last,stop(j),after,latest(j));
+
+public let event_bound<u: |proof|::Level, p: |proof|::Level,
+    J: |proof|::Type<u>, R: |proof|::Type<u>>(
+    start: J -> R, stop: J -> R, zero: R, last: R, horizon: R,
+    le: R -> R -> |proof|::Strict<p>, lt: R -> R -> |proof|::Strict<p>,
+    absurd: |proof|::Strict<p>, bound: R -> |proof|::Strict<p>,
+    exclude: (x: R) -> (y: R) -> lt(x,y) -> le(y,x) -> absurd,
+    split: (i: J) -> (j: J) -> (Q: |proof|::Strict<p>) ->
+        (le(stop(j),start(i)) -> Q) -> (le(stop(i),stop(j)) -> Q) -> Q,
+    lower: (i: J) -> le(zero,start(i)), ordered: (i: J) -> le(start(i),stop(i)),
+    upper: (i: J) -> le(stop(i),horizon), latest: (j: J) -> le(stop(j),last),
+    left: le(zero,last), right: le(last,horizon), refl: le(horizon,horizon),
+    induction: (P: R -> |proof|::Strict<p>) -> P(zero) ->
+        ((i: J) -> P(start(i)) -> P(stop(i))) -> P(last),
+    initial: bound(zero),
+    slab: (a: R) -> (b: R) -> le(zero,a) -> le(a,b) -> le(b,horizon) ->
+        ((j: J) -> lt(a,stop(j)) -> lt(stop(j),b) -> absurd) -> bound(a) -> bound(b)
+): bound(horizon) =
+    slab(last,horizon,left,right,refl,
+        final_gap::<u,p,J,R>(stop,last,horizon,le,lt,absurd,exclude,latest),
+        induction(bound,initial,
+            event_step::<u,p,J,R>(start,stop,zero,horizon,le,lt,absurd,bound,
+                exclude,split,lower,ordered,upper,slab)));
