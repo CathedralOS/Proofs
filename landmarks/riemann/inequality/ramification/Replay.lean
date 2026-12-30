@@ -65,6 +65,17 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--minors"] =>
+    return {
+      name := "minors", source := src / "minors", terms := "maximal.json"
+      proof := ⟨"maximal.omg", "mul(det,cost),budget,inverse", "mul(det,cost),budget,budget",
+        "maximal_inverse"⟩
+      files := [(src / "minors", ["ReceiveBudget", "ProbeColumns", "ProbeRadius",
+        "MaximalMinor", "MinorCost", "WeightedBound", "MinorChecks", "BoundCertificate",
+        "MinorCriterion", "FromMinors", "MinorInventory"])]
+      baseline := "presentation.json"
+      report := some "minors.json"
+      detour := some ⟨"ReceiveBudget", "cramer i", "Inequality.Ramification.Reference.entry_bound"⟩ }
   | ["--colength"] =>
     return {
       name := "colength", source := src / "colength", terms := "eliminate.json"
@@ -180,7 +191,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir

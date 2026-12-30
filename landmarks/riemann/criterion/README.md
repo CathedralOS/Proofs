@@ -10,8 +10,9 @@ the short source and [reaches 68](reports/arithmetic-frames.json). Its remaining
 hypothesis includes the lift, lattice inclusion, signed-column bounds and Hecke data.
 [The basis criterion](../inequality/ramification/colength/) constructs the
 lattice inclusion, derives the local chains from one matrix per place
-and [reaches 69](reports/presentation.json). The matrices and estimates
-for the actual lift are still needed.
+and [reaches 69](reports/presentation.json). [Weighted minors](../inequality/ramification/minors/) give the
+matrices under finite probe and denominator bounds and
+[reach 71](reports/minors.json). The estimates for the actual lift remain open.
 [Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes
 the [weighted prime number theorem](../tauberian/PNT.md), the

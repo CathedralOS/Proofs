@@ -1,19 +1,25 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromPresentation](inequality/ramification/colength/)
-reduces the local determinant tests on arbitrary finite families to
-**one matrix per place** on a fixed integral basis. A single matrix
-must work for every permitted twist and translate. The [row operation](inequality/ramification/colength/eliminate.omg)
-in the elimination proof is written in Omega. Lean supplies the matrix
-algebra, number theory and analysis.
+**Conditional result.** [Criterion.fromMinors](inequality/ramification/minors/)
+derives the five conclusions from arithmetic estimates for one lift.
+For each supported place and a finite family of probes, the existence of
+a simultaneous clearing matrix is equivalent to explicit weighted
+determinant bounds. [Omega](inequality/ramification/minors/maximal.omg)
+proves the cancellation steps in the inverse construction. Lean supplies
+Cramer's rule, the valuation arguments and the analytic reduction.
 
-The lift, the local matrices and probe estimates, the signed-column
-bounds and the Hecke data [remain open](inequality/ramification/#remaining-estimates).
-The [local report](criterion/reports/presentation.json) reaches 69
-saved Omega definitions among 3,410 declarations. The [full graph](criterion/reports/presentation-full.json)
-contains 98,365 declarations and 38,771,707 expression nodes.
+The lift, detecting probes, determinant and denominator estimates,
+signed-column bounds and Hecke data [remain open](inequality/ramification/#remaining-estimates).
+The [local report](criterion/reports/minors.json) reaches 71 saved Omega
+definitions among 3,677 declarations. The [full graph](criterion/reports/minors-full.json)
+contains 98,639 declarations and 39,217,585 expression nodes.
 
 ## Earlier sufficient conditions
+
+[Criterion.fromPresentation](inequality/ramification/colength/)
+reduces arbitrary finite families to **one matrix per place** on the
+pullback basis. The [row operation](inequality/ramification/colength/eliminate.omg)
+in its elimination proof is written in Omega.
 
 [Criterion.fromIntegralFrames](inequality/ramification/arithmetic/)
 constructs small spanning vectors satisfying the [finite-place gauge](inequality/ramification/gauges/).

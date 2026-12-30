@@ -75,7 +75,7 @@ zero-sum equations on the constructed space.
 
 ## Remaining estimates
 
-[Criterion.fromPresentation](colength/) fixes the source lattice and
+[Criterion.fromMinors](minors/) fixes the source lattice and
 the map from its two projection factors. It uses [short arithmetic frames](arithmetic/)
 and needs **one cutoff** that works for every admissible record with
 $\log b≥45$. The following estimates must hold for the same lift.
@@ -83,7 +83,8 @@ $\log b≥45$. The following estimates must hold for the same lift.
 | Obligation | What to construct or prove |
 | --- | --- |
 | [Lift](colength/GaugePresentation.lean) | Supply the projection factors, moment estimates and prime budget. |
-| [Local matrices](colength/LatticeProbes.lean) | At every finite place, detect integrality by linear probes and give one matrix on the pullback basis satisfying all row bounds within budget. |
+| [Supported primes](minors/) | At each place, find finite probes detecting all admissible twists and prove the weighted minor inequalities on the pullback basis. |
+| [Other primes](clearance/) | Detect integrality outside the support and clear the divided generator values on the full source. |
 | [Column estimates](columns/) | Prove the weighted size bound on the signed basis for every translate and twist of this lift. |
 | [Hecke.SystemData](../places/hecke/HeckeSystem.lean) | The positive pairing, injective lift, short auxiliary vectors, Hecke chains and determinant comparisons for those same systems. |
 
