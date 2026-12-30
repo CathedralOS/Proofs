@@ -76,17 +76,27 @@ class Definition:
     body: Application
 
 
-def parse_omega(source):
+def declarations(source):
+    """Read interfaces independently of proof syntax, keeping the body as opaque text."""
     text = re.sub(r"//[^\n]*", "", source).strip()
     if not text.startswith(FOUNDATION):
         raise ValueError("missing foundation import")
     pieces = text[len(FOUNDATION):].split(";")
     if len(pieces) < 2 or pieces.pop().strip():
         raise ValueError("expected terminated mathematical definitions")
-    helpers, program = {}, []
+    helpers = {}
     for piece in pieces:
-        header, _, expression = piece.partition("=")
+        header, equal, expression = piece.partition("=")
+        if not equal:
+            raise ValueError("missing definition separator")
         sig = Signature.parse(header.strip() + " =", helpers)
+        yield sig, expression
+        helpers[sig.name] = sig
+
+
+def parse_omega(source):
+    helpers, program = {}, []
+    for sig, expression in declarations(source):
         reader = Reader(expression)
         program.append(Definition(sig, Application.from_omega(reader, sig, helpers)))
         if reader.peek():

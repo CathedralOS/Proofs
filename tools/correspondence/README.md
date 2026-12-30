@@ -1,6 +1,6 @@
 # Lean and Omega proof correspondence
 
-Both tools translate explicit proof applications and require the source
+These tools translate explicit proof applications and require the source
 and destination to pass their respective compilers. They transport terms
 within restricted fragments. Each landmark also has an independent Lean
 statement or caller that checks what the transported proof establishes.
@@ -9,6 +9,57 @@ Run the commands from the Proofs root with the pinned Lean on `PATH` (or
 set `LEAN`) and the compiler built by [verify.py](../../verify.py) in
 `.omega/target/debug/`. The landmark checks use the pinned Mathlib checkout
 in `.out/upstream/mathlib4` and the modules used by their reference files.
+
+## Start from a human-written Lean theorem
+
+```sh
+d=tools/correspondence
+python -B "$d/from_lean.py" cantor
+python -B "$d/from_lean.py" strip
+python -B "$d/from_lean.py" cantor --source lean/Cantor.lean --emit lean
+```
+
+The first command takes the actual tactic proof of
+[`missing`](../../lean/Cantor.lean). Its `intro`, `have` and `exact` steps
+elaborate to lambdas, a local function and applications. The translator
+lifts the local `refute` function to a private Omega helper. The generated
+`missing` calls that helper directly and passes it to `backward`. This
+differs from the hand-written Omega proof that factors out `diagonal`.
+The independent Lean caller checks `Missing rows` and derives
+non-surjectivity without axioms.
+
+The second command extracts [`excludeBoundary` and `fromStrip`](../../landmarks/riemann/FromStrip.lean).
+Their application trees match the first two definitions in
+[`from_strip.omg`](../../landmarks/riemann/from_strip.omg). The Lean
+application to zeta still takes the all-character strip hypothesis.
+
+Each command prints the checked Omega module by default. Use `--emit lean`
+for the re-rendered Lean proof, or `--source FILE` for a trusted replacement
+file with the same named theorems. Lean files can execute code. The runner
+compiles the file with `import Lean` and an appended inspection command.
+
+1. [from_lean.py](from_lean.py) takes the ordered signatures, visibility and
+   universe metadata from the selected Omega example. Lean must accept the
+   source theorem at the full interpreted type. For Cantor this wraps the
+   row predicate in `Set.ofPred`. The independent caller converts it back
+   by membership.
+2. [Extract.lean](Extract.lean) checks for axioms, opens the elaborated
+   theorem and exports local variables by position. Renaming binders or
+   using tactics is fine if the elaborated proof fits this fragment.
+3. [lower.py](lower.py) translates applications, substitutes local bindings
+   and lifts unary local lambdas. Their arguments and results must have
+   types expressible as applications after head reduction. Captures include
+   the outer parameters through the last one used. Earlier mapped helpers
+   may take proposition parameters. Nested lambdas, arbitrary constants,
+   other projections and calls requiring helper carrier arguments are
+   unsupported.
+4. The same checks used below reparse both renderings, run both compilers
+   and apply the generated terms to the independent Lean challenge.
+
+The selected proofs must be axiom-free. The checks cover these named
+interfaces and the stated interpretation of sets. They do not translate
+the surrounding Mathlib developments or prove a general equivalence between
+Lean and Omega.
 
 ## Dependent proofs
 
@@ -53,7 +104,7 @@ python -B tools/correspondence/landmarks.py cantor --lean "$work/Transported.lea
   diagonal claim accepted in isolation by both compilers and refused
   when applied to `Missing rows`.
 
-The inverse accepts the emitted Lean grammar with replacement proof terms.
+The `landmarks.py --lean` inverse accepts the emitted Lean grammar with replacement proof terms.
 It cannot interpret arbitrary Lean tactics or recover the erased proposition
 universe without the supplied signatures. The independent Lean checks
 establish the stated specializations. General equivalence of the two
