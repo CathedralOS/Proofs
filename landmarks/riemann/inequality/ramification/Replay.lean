@@ -108,7 +108,8 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
       proof := ⟨"frame.omg", "flip(a,c)", "flip(c,a)", "gram_right"⟩
       files := [(src / "frames", ["ReceiveFrame", "Gram", "IntegralGram", "ShortFrames",
         "LowerBound", "FromFrames", "FrameChecks"]),
-        (src / "minimum", ["LatticeMinimum", "Spanning", "SeparateVectors", "MinimumChecks"])]
+        (src / "minimum", ["LatticeMinimum", "Spanning", "SeparateVectors", "MinimumChecks"]),
+        (src / "spanning", ["SpanRank", "RankCount", "Growth", "GrowthChecks"])]
       baseline := "bounded.json", report := some "frames.json"
       detour := some ⟨"ReceiveFrame", "flip a c", "Inequality.Ramification.Reference.gram_right"⟩ }
   | ["--bounded"] =>

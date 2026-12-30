@@ -8,7 +8,7 @@ the rational and finite adelic matrices. [Short rational bases](inequality/ramif
 would give a [class number bound](inequality/ramification/denominators/) and a
 finite-dimensional [space of forms](inequality/ramification/hilbert/). The
 [conditional proof](criterion/reports/frames.json) reaches 63 saved Omega
-definitions among 2,458 local Lean declarations. The [uniform spanning argument](inequality/ramification/minimum/), coefficient
+definitions among 2,458 local Lean declarations. The [uniform lower count](inequality/ramification/spanning/), coefficient
 representation and analytic and Hecke estimates remain open.
 Lean supplies the surrounding number theory and analysis.
 
