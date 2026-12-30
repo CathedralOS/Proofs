@@ -43,6 +43,10 @@ and arithmetic inputs for each twist $\xi$.
 * $T_{\xi,j}$ and $R_{\xi,j}$ have the same generalized eigenspace
   dimensions at every eigenvalue.
 
+[Power traces](traces/) supply the last condition. Equality of the
+first $t$ traces of powers suffices in dimension $t$, and the last
+one is necessary in general.
+
 Counting characteristic roots with multiplicities gives equal determinants
 at each step. Taking determinants in the stated order and cancelling the
 common level factors gives
