@@ -34,6 +34,8 @@ height estimates to bounds for individual lifts and critical ratios.
 height bound to estimates on vectors, a clearing cost and the height
 of the inverse Hecke ratio. [Keeping the smaller lift cost](inequality/places/comparison/#nine-units-for-the-height)
 gives coefficient 2.00001 on these operator inputs.
+[Local test forms and three exchanges](inequality/places/hecke/) now
+suffice to derive the inverse Hecke bound.
 
 [Short vectors](inequality/short/) span the restricted source given
 small generators of the full lattice, stable translations and the lift

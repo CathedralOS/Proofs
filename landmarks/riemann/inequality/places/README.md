@@ -2,6 +2,8 @@
 
 See [comparison operators](comparison/) for the determinant estimates
 obtained from local integrality and archimedean energies.
+[Inverse Hecke heights](hecke/) reduce the remaining single-lift charge
+to test pairings and three exchange products.
 
 [Adic.lean](Adic.lean) constructs a place over each prime `p` by proving
 that the complex numbers and the algebraic closure of the p-adic numbers
