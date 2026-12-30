@@ -35,22 +35,26 @@ private partial def term (vars : Array Expr) (expr : Expr) : MetaM Json := do
       return Json.mkObj [("domain", domain), ("result", codomain), ("body", result)]
   | _ => throwError "unsupported proof expression {e}"
 
-private def extractBody (name : Name) (arity : Nat) (value : Expr) : MetaM Unit := do
+private def checkedBody (name : Name) (arity : Nat) (value : Expr) : MetaM Json := do
   let axioms ← collectAxioms name
   unless axioms.isEmpty do throwError "expected axiom-free proof of {name}, found {axioms}"
   lambdaBoundedTelescope value arity fun vars body => do
     unless vars.size == arity do throwError "expected {arity} leading lambdas in {name}"
-    let tree ← term vars body
-    IO.println s!"proof-term {name} {tree.compress}"
+    term vars body
+
+def theoremBody (name : Name) (arity : Nat) : MetaM Json := do
+  let .thmInfo info ← getConstInfo name | throwError "expected theorem {name}"
+  checkedBody name arity info.value
 
 def extract (name : Name) (arity : Nat) : MetaM Unit := do
-  let .thmInfo info ← getConstInfo name | throwError "expected theorem {name}"
-  extractBody name arity info.value
+  let tree ← theoremBody name arity
+  IO.println s!"proof-term {name} {tree.compress}"
 
 /-- A data-valued helper may appear in both a theorem's statement and proof. -/
 def extractValue (name : Name) (arity : Nat) : MetaM Unit := do
   let .defnInfo info ← getConstInfo name | throwError "expected definition {name}"
   unless info.safety == .safe do throwError "expected safe definition {name}"
-  extractBody name arity info.value
+  let tree ← checkedBody name arity info.value
+  IO.println s!"proof-term {name} {tree.compress}"
 
 end ReadProof
