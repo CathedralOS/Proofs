@@ -1,0 +1,17 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// For a commuting adjoint J of H, H y = 0 implies H (J y) = 0.
+// Moving H across gives J y perpendicular to itself. Thus J y = 0,
+// and a second application of adjointness gives range H perpendicular to y.
+public let normal_range<u: |proof|::Level, v: |proof|::Level, V: |proof|::Type<u>>(
+    H: V -> V, J: V -> V,
+    zero: V -> |proof|::Strict<v>, perp: V -> V -> |proof|::Strict<v>,
+    commutes: (a: V) -> zero(H(a)) -> zero(H(J(a))),
+    vanish: (a: V) -> (b: V) -> zero(a) -> perp(a,b),
+    forward: (a: V) -> (b: V) -> perp(H(a),b) -> perp(a,J(b)),
+    definite: (a: V) -> perp(a,a) -> zero(a),
+    back: (a: V) -> (b: V) -> perp(J(b),a) -> perp(H(a),b),
+    x: V, y: V, killed: zero(H(y))
+): perp(H(x),y) =
+    back(x,y,vanish(J(y),x,
+      definite(J(y),forward(J(y),y,vanish(H(J(y)),y,commutes(y,killed))))));
