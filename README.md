@@ -7,7 +7,7 @@ compare it with Lean, then check what survives in the saved proof.
 | --- | --- | --- |
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | The joint Lean theorem uses concrete number fields and two local projections. Its five conditional conclusions reach [40 saved Omega definitions](landmarks/riemann/criterion/reports/projectors.json) among 1,159 local declarations. | Construct systems of forms and prove the [remaining estimates](landmarks/riemann/criterion/Projectors.lean). |
-| [Three-dimensional Poincaré](landmarks/poincare/) | The smooth connected sum has the required fundamental group and both sphere laws. The [replay](landmarks/poincare/transport/#replay-the-saved-proofs) reaches 12 saved Omega definitions in seven files. | Prove standard presentations, PL approximation and compact PL smoothing. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Lean recovers the sphere by [backwards induction from extinction](landmarks/poincare/extinction/). The proof reaches 12 saved Omega definitions in seven files. | Construct controlled extinct traces, decompose each cut and prove PL approximation and compact PL smoothing. |
 
 **Riemann and Poincaré remain open in Omega.** Lean supplies much of the
 mathematics in both reductions. The [translation tools](tools/correspondence/#supported-terms)
