@@ -1,5 +1,7 @@
 """Lower checked Lean application trees and lift local unary functions into Omega helpers."""
 
+import json
+
 from dependent import Application, Definition
 from telescope import Signature
 
@@ -12,6 +14,19 @@ def heads(term):
     yield term.head
     for arg in term.args:
         yield from heads(arg)
+
+
+def lower_extracted(report, theorems, signatures):
+    """Decode one axiom-checked Extract.lean result per theorem, in dependency order."""
+    compiler = Lowering()
+    lines = report.splitlines()
+    for theorem, interface in theorems.items():
+        prefix = f"proof-term {theorem} "
+        trees = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+        if len(trees) != 1:
+            raise ValueError(f"expected exactly one proof of {theorem}")
+        compiler.theorem(theorem, signatures[interface], json.loads(trees[0]))
+    return tuple(compiler.program)
 
 
 class Lowering:
@@ -44,15 +59,29 @@ class Lowering:
                 raise ValueError(f"unsupported global {node['const']}")
             return var(name)
         if node.keys() == {"fn", "args"}:
-            fn = read(node["fn"])
-            args = tuple(map(read, node["args"]))
-            return Application(fn.head, fn.types, fn.args + args)
+            head = node["fn"]
+            if head.keys() == {"const"}:
+                name = self.globals.get(head["const"])
+                if name and self.helpers[name].generics.carriers:
+                    return self.carrier_call(sig, name, tuple(map(read, node["args"])))
+            fn = read(head)
+            return Application(fn.head, fn.types, fn.args + tuple(map(read, node["args"])))
         if node.keys() == {"let", "body"}:
             rhs = read(node["let"])
             return self.term(sig, node["body"], scope + (rhs,), lifting=lifting)
         if node.keys() == {"domain", "result", "body"} and not lifting:
             return self.lift(sig, node, scope)
         raise ValueError("unsupported expression or nested lambda")
+
+    def carrier_call(self, sig, name, args):
+        """Lean inserts implicit carriers before the ordinary helper arguments."""
+        generic = self.helpers[name].generics
+        count = len(generic.carriers)
+        if any(arg.types or arg.args for arg in args[:count]):
+            raise ValueError("expected plain carrier arguments")
+        carriers = tuple(arg.head for arg in args[:count])
+        generic.static_args(sig.generics, carriers)
+        return Application(name, carriers, args[count:])
 
     def lift(self, sig, node, scope):
         """Capture the ordered outer telescope and translate the fresh parameter by position."""

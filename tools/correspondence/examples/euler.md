@@ -39,7 +39,7 @@ match. This measures a single certificate with the pinned encoding.
    elaborated, axiom-free proof applications. The tests erase every Omega
    proof body before extraction and reject a placeholder or a stronger
    premise.
-2. [carriers.py](../carriers.py) adds support for earlier polymorphic
+2. [lower.py](../lower.py) supports earlier polymorphic
    helpers whose explicit type arguments are bound carriers. It handles
    both the partial call of `separate` passed to the nonzero rule and its
    final full application. The translation still uses interface metadata

@@ -1,4 +1,4 @@
-"""Check the dependent application fragment against independent Lean challenges."""
+"""Translate Omega to Lean or read back canonical Lean terms, then check the landmark."""
 
 import argparse
 import subprocess
@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from dependent import parse_lean, parse_omega, render
+from dependent import declarations, parse_lean, parse_omega, render
 from translate import ROOT, check_omega, pinned_tools, run
 
 MATHLIB = ROOT / ".out/upstream/mathlib4"
@@ -73,14 +73,20 @@ def challenge_source(name, lean):
     return first + "\n" + lean + "\n" + rest
 
 
+def pinned_mathlib():
+    revision = (ROOT / "mathlib-revision").read_text().strip()
+    if run(["git", "rev-parse", "HEAD"], MATHLIB) != revision:
+        raise ValueError("expected the pinned Mathlib checkout")
+    return revision
+
+
 def qualified_sources(name, supplied=None):
     original = EXAMPLES[name].read_text()
-    schema = parse_omega(original)
-    lean = render(schema, True) if supplied is None else supplied
-    program = parse_lean(lean, [d.signature for d in schema])
-    if supplied is None and program != schema:
-        raise ValueError("Lean rendering changed the proof")
-    return qualify_program(name, program, lean, original if supplied is None else None)
+    if supplied is None:
+        program = parse_omega(original)
+        return qualify_program(name, program, render(program, True), original)
+    signatures = [sig for sig, _ in declarations(original)]
+    return qualify_program(name, parse_lean(supplied, signatures), supplied)
 
 
 def qualify_program(name, program, lean, original=None):
@@ -91,8 +97,7 @@ def qualify_program(name, program, lean, original=None):
     if parse_omega(omega) != program:
         raise ValueError("Omega rendering changed the proof")
     lean_bin = pinned_tools()
-    if run(["git", "rev-parse", "HEAD"], MATHLIB) != (ROOT / "mathlib-revision").read_text().strip():
-        raise ValueError("expected the pinned Mathlib checkout")
+    pinned_mathlib()
 
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)
@@ -126,8 +131,9 @@ def qualify_program(name, program, lean, original=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("example", choices=EXAMPLES)
-    parser.add_argument("--lean", type=Path, help="replace the proof terms with canonical Lean input")
-    parser.add_argument("--emit", choices=("lean", "omega"))
+    parser.add_argument("--lean", type=Path, help="read canonical Lean from --emit lean (use from_lean.py for tactics)")
+    parser.add_argument("--emit", choices=("lean", "omega"),
+                        help="print the selected proof after checking both languages")
     args = parser.parse_args()
     lean, omega = qualified_sources(args.example, args.lean.read_text() if args.lean else None)
     if args.emit:

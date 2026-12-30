@@ -5,7 +5,7 @@ import unittest
 from dependent import declarations, parse_omega
 from from_lean import SOURCES, checked_translation, extract
 from landmarks import EXAMPLES
-from lower import Lowering
+from lower import Lowering, lower_extracted
 
 
 CANTOR = SOURCES["cantor"].read_text()
@@ -57,6 +57,13 @@ class AuthoredLeanTest(unittest.TestCase):
     def test_placeholder_refused(self):
         with self.assertRaisesRegex(ValueError, "axiom-free"):
             extract("cantor", MISSING.replace("exact refute (backward a refute)", "sorry"))
+
+    def test_missing_or_duplicate_extractor_output_is_refused(self):
+        theorem = {"Example.proof": "proof"}
+        line = 'proof-term Example.proof {"var":0}\n'
+        for report in ("", line * 2):
+            with self.subTest(report=report), self.assertRaisesRegex(ValueError, "exactly one"):
+                lower_extracted(report, theorem, {})
 
     def test_unmapped_constant_and_bad_local_are_refused(self):
         lowering = Lowering()

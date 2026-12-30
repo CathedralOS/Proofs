@@ -3,10 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from carriers import CarrierLowering
 from dependent import FOUNDATION, declarations, parse_omega
 from euler import LEAN, NATIVE, from_lean
-from lower import var
+from lower import Lowering, var
 from translate import pinned_tools
 
 
@@ -14,7 +13,7 @@ class CarrierTest(unittest.TestCase):
     def setUp(self):
         self.helper = parse_omega(NATIVE.read_text())[0]
         self.sig = self.helper.signature
-        self.lowering = CarrierLowering()
+        self.lowering = Lowering()
         self.lowering.add(self.sig, self.helper.body)
         self.lowering.globals["Source.apart"] = self.sig.name
 

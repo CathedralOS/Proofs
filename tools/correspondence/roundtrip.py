@@ -2,25 +2,19 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
-import tempfile
 
-from certificate import ROOT, compare, definitions, pinned_tools, verify
+from certificate import ROOT, compare, definitions, verify
 from dependent import render
 from from_lean import SOURCES, extract
 from landmarks import EXAMPLES, MATHLIB, challenge_source
+from module_replay import emit_psi, evidence, tools
 
 
 def check_route(directory, source, receiver, lean):
-    directory.mkdir()
     path = directory / "proof.omg"
-    path.write_text(source + definitions.CARRIER)
-    artifact = directory / "proof.psi"
+    artifact = emit_psi(path, source)
     certificate = directory / "missing.certificate"
-    omega = verify.COMPILER / "target/debug/omega"
-    verify.run(["mbx", "exec", omega, "--emit-psi", artifact, path.name], cwd=directory,
-               env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
     definitions.receive(receiver, "missing", "extract", artifact, certificate)
     definitions.receive(receiver, "missing", "verify", certificate)
     rows = json.loads(definitions.receive(receiver, "missing", "terms", certificate))
@@ -47,17 +41,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="also require the recorded file hashes")
     args = parser.parse_args()
-    lean = pinned_tools()
-    verify.lean_toolchain()
-    receiver = verify.build_executable("definitions", "--locked", "--manifest-path",
-                                       ROOT / "receiver/Cargo.toml", "--example", "definitions")
-    work = Path(tempfile.mkdtemp(prefix="roundtrip-", dir=ROOT / "receiver/target"))
-    print(f"Evidence in {work}", flush=True)
+    lean, omega_pin, receiver = tools()
+    work = evidence("roundtrip-")
     reference = SOURCES["cantor"].read_text()
     lifted = render(extract("cantor", reference), False)
     routes = {"native": EXAMPLES["cantor"].read_text(), "from_lean": lifted}
     report = {
-        "omega": (ROOT / "omega-revision").read_text().strip(),
+        "omega": omega_pin,
         "lean": verify.LEAN_COMMIT,
         "mathlib": (ROOT / "mathlib-revision").read_text().strip(),
         "reference_sha256": hashlib.sha256(reference.encode()).hexdigest(),
