@@ -1,7 +1,9 @@
 # Constructing the scales and level primes
 
-[Residue fields at the level](residues/) counts the primes dividing the
+[The level construction](residues/) counts the primes dividing the
 chosen factor of the level prime and constructs their quotient fields.
+[Norm-one reduction](units/) identifies the residue-unit product and
+constructs integral representatives modulo the level prime.
 
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.
