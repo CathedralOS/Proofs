@@ -12,6 +12,7 @@ BASELINES = ["primitive", "both"]
 CANDIDATES = {
     "sharedStrip": ("Reflection.zeros_on_line h", "Shared.viaStrip h strip"),
     "sharedReflection": ("Shared.strip h", "Shared.zeta h"),
+    "direct": ("Direct.strip h", "Direct.zeta h"),
 }
 
 
@@ -37,7 +38,10 @@ def source(routes):
     # reflection adapters. Stop before any of the old zeta specializations.
     base = joint.source(["both"]).decode()
     shared = (HERE / "Shared.lean").read_text()
-    if name == "sharedStrip":
+    if name == "direct":
+        prelude, _ = base.split("namespace Reflection", 1)
+        body = (HERE / "Direct.lean").read_text()
+    elif name == "sharedStrip":
         prelude, _ = base.split("namespace OmegaProofs.Riemann", 1)
         body, _ = shared.split("/-- Share the argument", 1)
         body += "end Shared\n"
@@ -54,6 +58,7 @@ def source(routes):
 
 def program():
     text = joint.source(BASELINES).decode() + "\n" + (HERE / "Shared.lean").read_text()
+    text += "\n" + (HERE / "Direct.lean").read_text()
     for name in CANDIDATES:
         text += bundle(name)
     for name in [*BASELINES, *CANDIDATES]:
@@ -100,6 +105,8 @@ def compare(full):
             "New.zeta_zeros_on_line": name == "primitive",
             "Shared.viaStrip": name == "sharedStrip",
             "Shared.line": name == "sharedReflection",
+            "Direct.line": name == "direct",
+            "Direct.factors": name == "direct",
         }.items():
             if (dependency in local) != required:
                 raise ValueError(f"Unexpected dependency for {name}: {dependency}")

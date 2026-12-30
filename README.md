@@ -59,12 +59,12 @@ types. Omega refused 2,548 mutations of the sources.
 
 ## How much shorter is the Riemann reduction?
 
-For the [five pinned conclusions together](landmarks/riemann/reflection/shared.md), the shortest route we measured shares a single reflection argument. It handles ζ as the modulus-one character and treats the other characters at their conductors. Every route starts with the same half-plane nonvanishing assumption. Proving that assumption remains open in Omega.
+For the [five pinned conclusions together](landmarks/riemann/reflection/shared.md), the [shortest route measured](landmarks/riemann/reflection/Direct.lean) shares a single reflection argument. It handles ζ as the modulus-one character and treats the other characters at their conductors. Every route starts with the same half-plane nonvanishing assumption. Proving that assumption remains open in Omega.
 
-| Compiled Lean expression nodes | Upstream | Shared reflection | Reduction |
+| Compiled Lean expression nodes | Upstream | Direct reflection | Reduction |
 | --- | ---: | ---: | ---: |
-| Local to the conditional argument | 12,001 | 4,740 | 60.50% |
-| Including transitive dependencies | 17,098,077 | 17,074,303 | 0.139% |
+| Local to the conditional argument | 12,001 | 3,898 | 67.52% |
+| Including transitive dependencies | 17,098,077 | 17,073,305 | 0.145% |
 
 The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
 

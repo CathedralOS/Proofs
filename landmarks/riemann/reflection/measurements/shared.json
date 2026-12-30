@@ -2,7 +2,7 @@
   "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
   "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
   "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
-  "source_sha256": "26d57586d1b98dd09d9debea3d9322a77a0fd2b2319ffe6172e27edca854d211",
+  "source_sha256": "d450f0471a662b2dd28e0b4ff478d01c81542ab69d2e1b2d36f41bdf25c53f3a",
   "axioms_per_root": [
     "propext",
     "Classical.choice",
@@ -55,6 +55,18 @@
         "declarations": 57254,
         "type_nodes": 4581364,
         "body_nodes": 12492939
+      }
+    },
+    "direct": {
+      "local": {
+        "declarations": 11,
+        "type_nodes": 363,
+        "body_nodes": 3535
+      },
+      "full": {
+        "declarations": 57250,
+        "type_nodes": 4581117,
+        "body_nodes": 12492188
       }
     }
   },
