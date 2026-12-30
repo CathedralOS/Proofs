@@ -218,6 +218,21 @@ compact simply connected three-manifolds and the two PL inputs above.
 Controlled extinction and reconstruction from the surgery history remain
 open here. [Details and proof boundaries](transport/README.md).
 
+## Backwards induction from extinction
+
+[The trace proof](extinction/README.md) gives another conditional route
+to the same target. It proves that at every stage each component with
+trivial fundamental group is diffeomorphic to S³. The argument runs
+backwards through the release's finite cut-cap trace and needs a
+standard presentation only for components discarded by the flow.
+
+`Poincare.from_extinction` replaces global standard presentations with
+a controlled extinct trace starting at the given manifold and a
+connected-sum decomposition for each cut. Both geometric inputs and the
+two PL hypotheses remain open. [The trace replay](extinction/README.md#saved-body-replay)
+checks the new theorem against the earlier saved modules and verifies
+all twelve paths from the new endpoint.
+
 ## Composition at the smooth endpoint
 
 The [last map of the smooth proof](https://github.com/qinz1yang/differential-geometry/blob/7a48598d35109aa99d1cc678e2724c213cdf4ff3/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Skeleton/PoincareEndgame.lean#L110)
@@ -291,6 +306,9 @@ python -B landmarks/poincare/transport/check.py --rank-only
 python -B landmarks/poincare/transport/check.py
 python -B landmarks/poincare/transport/check.py --full
 python -B landmarks/poincare/transport/saved.py --check
+python -B landmarks/poincare/extinction/check.py
+python -B landmarks/poincare/extinction/saved.py --check
+python -B -m unittest landmarks.poincare.extinction.test_saved
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
