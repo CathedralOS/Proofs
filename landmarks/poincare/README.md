@@ -44,6 +44,10 @@ both PL inputs. It asks for a small change of coordinates with smooth
 injective derivative in one chart at each point of a compact set. The
 [conditional endpoint](straighten/StraightenEndpoints.lean) still needs
 controlled extinction or the family construction.
+[The one-ball reduction](balls/) makes the local task more explicit. Smooth
+an open embedding on the innermost ball, keep the outer annulus fixed
+and retain regularity on a prescribed compact set. The correction can
+change the values on that set.
 
 The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove

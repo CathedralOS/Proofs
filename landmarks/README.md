@@ -35,6 +35,6 @@ The [first comparison](riemann/reflection/comparison.md) stays at the conductor 
 | Goal | What would count as progress |
 | --- | --- |
 | [Riemann and GRH](riemann/) | Construct [systems of forms](riemann/inequality/) over the [concrete number fields](riemann/construction/quadratic/) and verify the [remaining estimates](riemann/criterion/Covolume.lean). |
-| [Poincaré](poincare/) | Construct [the geometric families](poincare/families/), then prove [local smooth straightening](poincare/straighten/). The [PL route](poincare/approximation/) is another sufficient condition for smoothing. |
+| [Poincaré](poincare/) | Construct [the geometric families](poincare/families/), then prove [relative approximation on one ball](poincare/balls/). The [PL route](poincare/approximation/) is another sufficient condition for smoothing. |
 | [Correspondence](../tools/correspondence/) | [Omega traversal](riemann/reflection/factors/traversal/) now builds the finite product and its proof by recursion. Derive equality with the unordered product in Omega. Lean still proves that identifying equation. |
 | [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing, path avoidance and [two projection laws](riemann/inequality/isometry/). Add more independent targets for the [saved arithmetic proofs](riemann/criterion/#replay-every-translated-definition) and check how concrete arguments bind each hypothesis. |
