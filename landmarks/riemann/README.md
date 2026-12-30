@@ -1,6 +1,24 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromMinors](inequality/ramification/minors/)
+**Conditional result.** [Criterion.fromTower](inequality/ramification/tower/)
+reduces all five conclusions to estimates for one family of twisted
+evaluations. The evaluation at the base twist fixes the metric used for
+both the signed-column bounds and the Hecke determinant comparison.
+[Local gauges](inequality/places/metrics/Tower.md) give the probes.
+[Finite selection](inequality/ramification/probes/) reduces an infinite
+intersection to at most one row per target dimension when the absolute
+determinants lie on discrete levels.
+
+The [open inputs](inequality/ramification/tower/#how-the-inputs-fit-together)
+include constructing the lift, local gauges, short auxiliary vectors,
+operator identities and arithmetic estimates. The [local report](criterion/reports/tower.json)
+reaches 73 saved Omega definitions among 3,895 declarations.
+The [full graph](criterion/reports/tower-full.json) contains 99,358
+declarations and 39,640,649 expression nodes.
+
+## Earlier sufficient conditions
+
+[Criterion.fromMinors](inequality/ramification/minors/)
 derives the five conclusions from arithmetic estimates for one lift.
 For each supported place and a finite family of probes, the existence of
 a simultaneous clearing matrix is equivalent to explicit weighted
@@ -8,13 +26,9 @@ determinant bounds. [Omega](inequality/ramification/minors/maximal.omg)
 proves the cancellation steps in the inverse construction. Lean supplies
 Cramer's rule, the valuation arguments and the analytic reduction.
 
-The lift, detecting probes, determinant and denominator estimates,
-signed-column bounds and Hecke data [remain open](inequality/ramification/#remaining-estimates).
 The [local report](criterion/reports/minors.json) reaches 71 saved Omega
 definitions among 3,677 declarations. The [full graph](criterion/reports/minors-full.json)
 contains 98,639 declarations and 39,217,585 expression nodes.
-
-## Earlier sufficient conditions
 
 [Criterion.fromPresentation](inequality/ramification/colength/)
 reduces arbitrary finite families to **one matrix per place** on the

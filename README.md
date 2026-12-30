@@ -6,7 +6,7 @@ compare it with Lean, then check what survives in the saved proof.
 | Start here | What has been checked | What remains |
 | --- | --- | --- |
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Weighted minors](landmarks/riemann/inequality/ramification/minors/) characterize simultaneous clearance for finite probes. The conditional theorem reaches 71 saved Omega definitions among 3,677 local declarations. | Construct the lift and prove the probe, minor, signed-column and Hecke estimates for one cutoff. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [One evaluation tower](landmarks/riemann/inequality/ramification/tower/) supplies the metric, local probes and determinant comparison. The conditional theorem reaches 73 saved Omega definitions among 3,895 local declarations. | Construct the lift, gauges and auxiliary family. Prove the local bounds, energy estimates and spectral identities for one cutoff. |
 | [Three-dimensional Poincaré](landmarks/poincare/) | [Extinction](landmarks/poincare/extinction/) recovers the sphere given controlled traces. [Two collars](landmarks/poincare/collars/) supply the charts for changing cap coordinates at every cut sphere. | Extend the sphere germ, identify the oriented connected sum, construct controlled traces and prove the PL approximation and smoothing steps. |
 
 **Riemann and Poincaré remain open in Omega.** Lean supplies much of the
