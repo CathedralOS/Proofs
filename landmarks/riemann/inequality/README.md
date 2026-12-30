@@ -10,6 +10,8 @@ The [replay](short/#replay) checks the intermediate comparisons as well.
 With [Hecke data](places/hecke/), the [adaptive bound](adaptive/) reaches
 $2+10^{-50}$. The [translation route](ramification/points/) derives the
 coordinate and dimension hypotheses from a free scalar action.
+[The source criterion](ramification/symmetric/) constructs that action
+and the coefficient representation. See the [remaining estimates](ramification/#remaining-estimates).
 
 [Comparison.lean](Comparison.lean) proves the projected
 [main inequality][main] from the finite-dimensional hypotheses in
