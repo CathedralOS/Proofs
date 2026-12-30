@@ -85,6 +85,27 @@ transitivity, commutation and fixed-point hypotheses. The checker follows
 references in both the saved types and bodies to distinguish a theorem
 that happened to come earlier from one used in the argument.
 
+## The determinant argument with 20 modules
+
+[The local matrices](../inequality/divisibility/) add two declarations and
+[height recovery](../inequality/covolume/) adds one. The
+[compiled proof](reports/covolume.json) reaches all 43 across 1,346 local
+declarations. It still assumes the arithmetic estimates.
+
+| Same 20 modules | Declarations | Psi bytes | Index bytes | Total bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Separate files | 43 | 73,947 | 0 | 73,947 |
+| Separate files with four helpers inlined | 39 | 71,497 | 0 | 71,497 |
+| One batch | 43 | 37,225 | 1,646 | 38,871 |
+| One batch with three helpers inlined | 40 | 35,686 | 1,614 | 37,300 |
+| One batch with four helpers inlined | 39 | 35,496 | 1,598 | 37,094 |
+
+The [measurement](reports/covolume-batch.json) shows **47.43%** saved by
+sharing storage and **49.84%** after inlining. Keeping all four extracted
+certificates would add 20,031 bytes to the compact batch, bringing it to
+57,125 bytes. The changed coefficient in the determinant inequality
+is a separate mathematical improvement.
+
 ## Reproduce
 
 Use Python 3.10 or newer and the
@@ -96,13 +117,14 @@ prepares the Omega checkout and compiler if needed.
 python -B landmarks/riemann/criterion/batch.py --check
 python -B landmarks/riemann/criterion/batch.py --quadratic --check
 python -B landmarks/riemann/criterion/batch.py --projectors --check
+python -B landmarks/riemann/criterion/batch.py --covolume --check
 ```
 
 [The checker](batch.py) reproduces the [moment](reports/batch.json),
-[quadratic](reports/quadratic-batch.json) and
-[projector](reports/projectors-batch.json) measurements.
+[quadratic](reports/quadratic-batch.json), [projector](reports/projectors-batch.json)
+and [determinant](reports/covolume-batch.json) measurements.
 In the printed directory, `original/` and `compact/` each contain the two
-files to retain, `proof.psi` and `index.json`. The two larger runs
+files to retain, `proof.psi` and `index.json`. The three larger runs
 also save the intermediate batch in `three/`.
 
 1. **Same inputs.** The checker follows the [systems](reports/systems-saved.json),
@@ -116,7 +138,9 @@ also save the intermediate batch in `three/`.
    input sources. It repeats the checks for the two additional modules and
    records the shortened conjugation proof separately. The projector run
    also checks each hash of the generated field modules against the
-   [projector report](reports/projectors.json).
+   [projector report](reports/projectors.json). The determinant run checks
+   those hashes again and requires the exact projector and divisibility
+   modules named by the height proof.
 2. **Recover every module.** The [receiver](../../../receiver/) checks each
    complete signature and refuses assumptions. After splitting the batch by
    the index, the checker renumbers local declarations and references, then
@@ -151,4 +175,5 @@ run the corresponding command.
 python -B landmarks/riemann/criterion/saved.py --moments --check
 python -B landmarks/riemann/criterion/saved.py --quadratic --check
 python -B landmarks/riemann/criterion/saved.py --projectors --check
+python -B landmarks/riemann/criterion/saved.py --covolume --check
 ```

@@ -26,13 +26,27 @@ def check_endpoint(modules, data, root):
         raise ValueError(f"Changed compiled dependencies for {root}")
 
 
-# Each step records which input it compiled. These keys refer to the parent
-# and child reports respectively. The field step produces several modules.
+# Compare the complete set of parent hashes carried by each extension.
 LINKS = {
     "stabilizers": ("averaging_sha256", "averaging_sha256", "Criterion.fromStabilizers"),
     "quadratic": ("stabilizers_sha256", "stabilizers_sha256", "Criterion.fromQuadratic"),
     "projectors": ("generated_sha256", "quadratic_sha256", "Criterion.fromProjectors"),
+    "divisibility": ("projectors_sha256", "projectors_sha256", "Criterion.fromDivisibility"),
 }
+
+
+def check_parent(name, previous, stage):
+    if name == "covolume":
+        expected = {**previous["quadratic_sha256"], "Projectors": previous["projectors_sha256"],
+                    "Divisibility": previous["divisibility_sha256"]}
+        if stage["inputs_sha256"] != expected:
+            raise ValueError("Inconsistent covolume extension")
+        return "Criterion.fromCovolume"
+    parent_key, child_key, root = LINKS[name]
+    if previous[parent_key] != stage[child_key] or (
+            name == "divisibility" and previous["quadratic_sha256"] != stage["quadratic_sha256"]):
+        raise ValueError(f"Inconsistent {name} extension")
+    return root
 
 
 def inputs(pin, endpoint):
@@ -50,9 +64,9 @@ def inputs(pin, endpoint):
     for name in extensions_through(endpoint):
         if name in ("places", "moments"):
             continue
-        parent_key, child_key, root = LINKS[name]
         stage = report(name)
-        if previous[parent_key] != stage[child_key] or modules.keys() & stage[name].keys():
+        root = check_parent(name, previous, stage)
+        if modules.keys() & stage[name].keys():
             raise ValueError(f"Inconsistent {name} extension")
         modules.update(stage[name])
         check_endpoint(modules, stage, root)
@@ -260,6 +274,8 @@ if __name__ == "__main__":
                       help="include the stabilizer and field proofs")
     mode.add_argument("--projectors", action="store_const", dest="endpoint", const="projectors",
                       help="also include the commuting projectors")
+    mode.add_argument("--covolume", action="store_const", dest="endpoint", const="covolume",
+                      help="also include the local matrices and height recovery")
     parser.add_argument("--check", action="store_true", help="verify the recorded measurement")
     args = parser.parse_args()
     directory = evidence("batch-")
