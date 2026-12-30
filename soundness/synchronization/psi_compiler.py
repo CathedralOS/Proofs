@@ -322,11 +322,20 @@ TARGETS = {
                       for name in ("covered", "no_wait", "at_pc", "exact", "all_runs")},
     "PsiCliLock": {f"Compiler.CliLock.{name}": psi.CLASSICAL for name in ("at_site", "reject_elf", "resolved", "exact")},
     "PsiCliRuns": {"Compiler.CliRuns.local_only": ("propext", "Quot.sound")},
+    "PsiCliProduct": {f"Compiler.CliProduct.{name}": psi.CLASSICAL for name in ("roster", "classified", "exact", "mapped_exact", "local_runs")},
     "PsiCliNumeric": {"Compiler.CliNumeric.local_only": psi.CLASSICAL},
+    "PsiCliSnapshot": {f"Compiler.CliSnapshot.{name}": psi.CLASSICAL for name in ("ordered", "known", "unique", "grant_iff", "bound")},
+    "PsiCliFlock": {"Compiler.CliFlock.nonwaiting": psi.CLASSICAL},
     "PsiCliCode": {},
     "PsiCliSelection": {f"Compiler.CliSelection.{name}": psi.CLASSICAL for name in
                         ("exact", "origin", "unique")},
+    "PsiCliStreams": {"Compiler.CliStreams.operand": psi.CLASSICAL},
+    "PsiCliDispatch": {"Compiler.CliDispatch.completion": psi.CLASSICAL},
+    "PsiCliPreflight": {f"Compiler.CliPreflight.{name}": psi.CLASSICAL
+                        for name in ("streams", "fetch", "bound", "all_runs")},
     "PsiCliInputs": {f"Compiler.CliInputs.{name}": psi.CLASSICAL for name in ("exact", "mismatch")},
+    "PsiCliRust": {f"Compiler.CliRust.{name}": psi.CLASSICAL
+                   for name in ("exact", "replay_exact", "required", "paired", "all_runs", "provider_at")},
     "PsiCliDescriptors": {
         "Compiler.CliDescriptors.unique": ("propext", "Quot.sound"),
         **{f"Compiler.CliDescriptors.{name}": psi.CLASSICAL
@@ -347,15 +356,6 @@ TARGETS = {
                          **{f"Compiler.CliProduction.{name}": psi.CLASSICAL for name in
                             ("selection", "constructed", "before", "refines", "deadlock_free", "enabled")}},
     "PsiCliPreflightCheck": {},
-    "PsiCliStreams": {"Compiler.CliStreams.operand": psi.CLASSICAL},
-    "PsiCliDispatch": {"Compiler.CliDispatch.completion": psi.CLASSICAL},
-    "PsiCliPreflight": {f"Compiler.CliPreflight.{name}": psi.CLASSICAL
-                        for name in ("streams", "fetch", "bound", "all_runs")},
-    "PsiCliRust": {f"Compiler.CliRust.{name}": psi.CLASSICAL
-                   for name in ("exact", "replay_exact", "required", "paired", "all_runs", "provider_at")},
-    "PsiCliFlock": {"Compiler.CliFlock.nonwaiting": psi.CLASSICAL},
-    "PsiCliSnapshot": {f"Compiler.CliSnapshot.{name}": psi.CLASSICAL for name in ("ordered", "known", "unique", "grant_iff", "bound")},
-    "PsiCliProduct": {f"Compiler.CliProduct.{name}": psi.CLASSICAL for name in ("roster", "classified", "exact", "mapped_exact", "local_runs")},
     "PsiRustService": {"Compiler.RustCursor.provider_at": psi.CLASSICAL},
     "PsiConstructionSource": {f"Compiler.Construction.{name}": psi.CLASSICAL for name in (
         "project_exact", "extract_ordered", "extract_exact",

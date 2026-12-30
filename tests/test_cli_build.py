@@ -83,7 +83,7 @@ class HostedWorkloadTest(unittest.TestCase):
     def test_reviewed_declarations_cannot_authorize_an_installation(self):
         for path in (compiler.HOSTED_MAIN, Path("moved/main.omg")):
             with self.subTest(path=path):
-                self.check_refusal(path, "hosted-cli", "ProcessArguments")
+                self.check_refusal(path, "hosted-cli", "Hosted CLI requires the reviewed application root, producer and receiver")
 
     def test_changed_build_cannot_fall_back_to_another_profile(self):
         for label in ("missing-build", "build", "entry", "exit", "output", "console", "construction-console"):
