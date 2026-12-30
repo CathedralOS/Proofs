@@ -1,5 +1,6 @@
 import Lift
 import FiniteProduct
+import ProductInduction
 
 open Lean
 
@@ -29,3 +30,10 @@ run_meta do
   unless result.contains "factor::<X, I>(" && result.contains "at_index::<u, w, v, X, I>(" do
     throwError "expected inferred levels for the factor and explicit levels for its proof"
   IO.println s!"omega-source {(Json.str result).compress}"
+
+run_meta do
+  let laws : List Lift.Binding := [
+    ⟨``Euler.insertStep, "insert_step", true⟩,
+    ⟨``Euler.productInduction, "product_induction", true⟩]
+  let source ← Lift.moduleSource laws (include_str "insert.txt")
+  IO.println s!"insert-source {(Json.str source).compress}"

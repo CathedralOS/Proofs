@@ -1,0 +1,42 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The index is in the target and absent from the smaller set. These give
+// different facts: the factor satisfies P and the insertion equation holds.
+let insert_step<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, I: |proof|::Type<w>, S: |proof|::Type<w>>(
+    mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    add: I -> S -> S, member: I -> |proof|::Strict<v>, fresh: I -> S -> |proof|::Strict<v>,
+    product: (I -> X) -> S -> X,
+    move: (Q: X -> |proof|::Strict<v>) -> (x: X) -> (y: X) -> same(x, y) -> Q(y) -> Q(x),
+    insert_product: (g: I -> X) -> (j: I) -> (t: S) -> fresh(j, t) ->
+        same(product(g, add(j, t)), mul(g(j), product(g, t))),
+    f: I -> X, P: X -> |proof|::Strict<v>,
+    closed: (x: X) -> (y: X) -> P(x) -> P(y) -> P(mul(x, y)),
+    each: (j: I) -> member(j) -> P(f(j)),
+    i: I, s: S, chosen: member(i), absent: fresh(i, s), prior: P(product(f, s))
+): P(product(f, add(i, s))) =
+    move(P, product(f, add(i, s)), mul(f(i), product(f, s)), insert_product(f, i, s, absent),
+        closed(f(i), product(f, s), each(i, chosen), prior));
+
+// Structural induction tests an arbitrary function on sets. Neither its
+// base case nor its step presupposes a product or multiplication.
+public let product_induction<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, I: |proof|::Type<w>, S: |proof|::Type<w>>(
+    one: X, mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    empty: S, add: I -> S -> S, target: S,
+    member: I -> |proof|::Strict<v>, fresh: I -> S -> |proof|::Strict<v>,
+    product: (I -> X) -> S -> X,
+    move: (Q: X -> |proof|::Strict<v>) -> (x: X) -> (y: X) -> same(x, y) -> Q(y) -> Q(x),
+    empty_product: (g: I -> X) -> same(product(g, empty), one),
+    insert_product: (g: I -> X) -> (j: I) -> (t: S) -> fresh(j, t) ->
+        same(product(g, add(j, t)), mul(g(j), product(g, t))),
+    structural: (value: S -> X) -> (Q: X -> |proof|::Strict<v>) -> Q(value(empty)) ->
+        ((j: I) -> (t: S) -> member(j) -> fresh(j, t) -> Q(value(t)) -> Q(value(add(j, t)))) ->
+        Q(value(target)),
+    f: I -> X, P: X -> |proof|::Strict<v>,
+    closed: (x: X) -> (y: X) -> P(x) -> P(y) -> P(mul(x, y)),
+    unit: P(one), each: (j: I) -> member(j) -> P(f(j))
+): P(product(f, target)) =
+    structural(product(f), P, move(P, product(f, empty), one, empty_product(f), unit),
+        insert_step::<u, w, v, X, I, S>(mul, same, add, member, fresh, product, move,
+            insert_product, f, P, closed, each));

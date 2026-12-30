@@ -60,13 +60,22 @@ $$
 [`FiniteProduct.lean`](FiniteProduct.lean) defines the factor and applies
 `impossible` at every selected index. It instantiates a general product
 induction rule with the predicate “nonzero”, the nonzero unit and closure
-under multiplication. The [concrete caller](../../../landmarks/riemann/reflection/factors/Factors.lean)
-supplies this rule from Mathlib's `Finset.prod_induction`. It works for
-the empty set as well.
+under multiplication.
+
+The [Omega induction proof](../../../landmarks/riemann/reflection/factors/induction/insert.omg)
+derives that rule. It selects the product as the function tested by
+structural induction and transports the unit case along the empty
+product equation. To insert an index it uses membership in the target
+to get the new factor's proof, applies closure to the current product
+and uses freshness for the insertion equation. The [Lean adapter](../../../landmarks/riemann/reflection/factors/induction/Finset.lean)
+supplies equality substitution, the two equations and `Finset.induction_on'`.
+The driver replaces the induction argument in the [original caller](../../../landmarks/riemann/reflection/factors/Factors.lean),
+keeping the recorded reflection benchmark separate.
 
 With `--product`, [ExportProduct.lean](ExportProduct.lean) reads the two
-handwritten Lean modules and a file containing only Omega signatures.
-[Lift.lean](../Lift.lean) extracts five declarations in dependency order.
+factor modules, the [induction proof](../../../landmarks/riemann/reflection/factors/induction/ProductInduction.lean)
+and the two sets of Omega signatures. [Lift.lean](../Lift.lean) extracts
+the five factor declarations and two induction declarations in dependency order.
 The factor is a transparent data-valued definition whose applications
 occur in the types and proofs of later theorems. The translator retains
 both carrier types. Tests reject an opaque factor, a missing helper
@@ -74,7 +83,7 @@ and a change to a carrier universe.
 Omega rejects substituting the coefficient bound for the denominator
 growth estimate or using the smallness of zero as the induction base.
 
-The resulting Omega source, Psi and single-factor certificate have the
+The factor module's Omega source, Psi and single-factor certificate have the
 same hashes as the previous product run. The source and certificate also
 match the route that used native Omega for the final three declarations.
 The complete [Psi module](product.json) takes **6,991 bytes** including
@@ -83,9 +92,16 @@ independent receiver judgment for `impossible` only. The other declarations
 are checked through the kernel's module signature and structural comparison
 in Lean.
 
-[ReceiveProduct.lean](ReceiveProduct.lean) checks all five returned definitions
-against the handwritten ones, then checks both compiled finite-set theorem
-types against an independent statement. Both proofs use `Finset.prod_induction`.
+The separate native induction Psi takes **4,016 bytes** including its
+envelope. Its two exported definitions must exactly match those reconstructed
+from Lean. [ReceiveProduct.lean](ReceiveProduct.lean) compares all seven
+returned definitions against the handwritten ones. It checks that both
+finite-product proofs have the independent target type and actually use
+their derived induction laws. A same-typed shortcut through
+`Finset.prod_induction` must fail this dependency check. Omega rejects using
+membership for freshness, swapping the factor proofs and giving the family
+of individual proofs in place of the unit.
+
 The conditional strip proof must use the recovered finite-product theorem
 and the 735-byte `reflect_zero` certificate. [Counterexamples](../../../landmarks/riemann/reflection/factors/Controls.lean)
 show why the real part must be positive and the denominator must be inverted.

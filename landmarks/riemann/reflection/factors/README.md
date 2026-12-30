@@ -33,7 +33,10 @@ The induction premise applies to **any function and predicate**. It
 requires the unit case, closure under multiplication and the individual
 cases. No premise grants nonvanishing of an Euler factor or of this product.
 
-Lean supplies equality, field laws, order facts and `Finset.prod_induction`.
+The [correspondence check](induction/) supplies the general rule with a
+saved Omega proof from structural induction and the empty and insertion
+equations. The original benchmark below retains Mathlib's
+`Finset.prod_induction`. Both use Lean for equality, field laws and order facts.
 For the actual `Reflection.factors` it takes S to be the prime divisors
 of N, a(p) = ψ(p) and b(p) = pˢ. The character norm is at most one, and
 ‖pˢ‖ = p^(Re s) > 1 for a prime p and Re s > 0. Lean also rewrites
