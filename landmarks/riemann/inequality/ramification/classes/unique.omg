@@ -1,0 +1,46 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// From a*u = b*v, move the last right factor into the right subgroup.
+let move_right<u: |proof|::Level, p: |proof|::Level, H: |proof|::Type<u>>(
+    eq: H -> H -> |proof|::Strict<p>, mul: H -> H -> H, inv: H -> H,
+    chain: (a: H) -> (b: H) -> (c: H) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    assoc: (a: H) -> (b: H) -> (c: H) -> eq(mul(mul(a,b),c), mul(a,mul(b,c))),
+    solve: (a: H) -> (b: H) -> (c: H) -> eq(mul(a,b),c) -> eq(a,mul(c,inv(b))),
+    a: H, b: H, s: H, t: H, h: eq(mul(a,s),mul(b,t))
+): eq(a,mul(b,mul(t,inv(s)))) =
+    chain(a, mul(mul(b,t),inv(s)), mul(b,mul(t,inv(s))),
+        solve(a,s,mul(b,t),h), assoc(b,t,inv(s)));
+
+// From a*x = b*y, isolate the multiplier b⁻¹*a.
+let move_left<u: |proof|::Level, p: |proof|::Level, H: |proof|::Type<u>>(
+    eq: H -> H -> |proof|::Strict<p>, mul: H -> H -> H, inv: H -> H,
+    chain: (a: H) -> (b: H) -> (c: H) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    assoc: (a: H) -> (b: H) -> (c: H) -> eq(mul(mul(a,b),c), mul(a,mul(b,c))),
+    solve: (a: H) -> (b: H) -> (c: H) -> eq(a,mul(b,c)) -> eq(mul(inv(b),a),c),
+    a: H, b: H, x: H, y: H, h: eq(mul(a,x),mul(b,y))
+): eq(mul(mul(inv(b),a),x),y) =
+    chain(mul(mul(inv(b),a),x), mul(inv(b),mul(a,x)), y,
+        assoc(inv(b),a,x), solve(mul(a,x),b,y,h));
+
+// The right multiplier may lie in a smaller level. Trivial stabilizer
+// at the larger level already implies uniqueness on the left.
+public let unique_left<u: |proof|::Level, p: |proof|::Level, H: |proof|::Type<u>>(
+    eq: H -> H -> |proof|::Strict<p>, mul: H -> H -> H, inv: H -> H, one: H,
+    left: H -> |proof|::Strict<p>, level: H -> |proof|::Strict<p>,
+    chain: (a: H) -> (b: H) -> (c: H) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    assoc: (a: H) -> (b: H) -> (c: H) -> eq(mul(mul(a,b),c), mul(a,mul(b,c))),
+    right_rule: (a: H) -> (b: H) -> (c: H) -> eq(mul(a,b),c) -> eq(a,mul(c,inv(b))),
+    left_rule: (a: H) -> (b: H) -> (c: H) -> eq(a,mul(b,c)) -> eq(mul(inv(b),a),c),
+    cancel: (a: H) -> (b: H) -> eq(mul(inv(b),a),one) -> eq(a,b),
+    in_left: (a: H) -> (b: H) -> left(a) -> left(b) -> left(mul(inv(b),a)),
+    in_level: (s: H) -> (t: H) -> level(s) -> level(t) -> level(mul(t,inv(s))),
+    x: H, free: (g: H) -> left(g) -> (k: H) -> level(k) -> eq(mul(g,x),mul(x,k)) -> eq(g,one),
+    a: H, b: H, s: H, t: H, ha: left(a), hb: left(b), hs: level(s), ht: level(t),
+    h: eq(mul(mul(a,x),s),mul(mul(b,x),t))
+): eq(a,b) =
+    cancel(a,b, free(mul(inv(b),a), in_left(a,b,ha,hb),
+        mul(t,inv(s)), in_level(s,t,hs,ht),
+        move_left::<u,p,H>(eq,mul,inv,chain,assoc,left_rule,a,b,x,mul(x,mul(t,inv(s))),
+            chain(mul(a,x), mul(mul(b,x),mul(t,inv(s))), mul(b,mul(x,mul(t,inv(s)))),
+                move_right::<u,p,H>(eq,mul,inv,chain,assoc,right_rule,mul(a,x),mul(b,x),s,t,h),
+                assoc(b,x,mul(t,inv(s)))))));
