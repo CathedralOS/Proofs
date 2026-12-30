@@ -24,19 +24,18 @@ def record_run(root, out, ports, lean, omega, mathlib, full):
 
     for port in sorted(ports, key=lambda p: p.name):
         directory = out / port.name
-        folder = root / "mathematics" / (port.source_directory or port.name)
         row = {
             "name": port.name,
-            "reference": source(root / "lean" / (port.lean_file + ".lean")),
+            "reference": source(root / port.lean_path),
             "reference_kind": "local" if port.local_reference else "upstream",
-            "source": source(folder / port.source_name),
-            "imports": [source(folder / name) for name in port.source_dependencies],
+            "source": source(root / port.omega_path),
+            "imports": [source(root / path) for path in port.dependency_paths],
             "refusals": len(list(directory.glob("negative-*/omega-refusal.log"))),
-            "executed": port.replay or port.run_source,
+            "executed": port.execution_path is not None,
             "replayed": port.replay,
         }
         if port.replay and not port.run_source:
-            row["caller"] = source(folder / port.saved_caller)
+            row["caller"] = source(root / port.execution_path)
         if row["executed"]:
             row["artifact_sha256"] = digest(directory / "theorem.psi")
         results.append(row)
