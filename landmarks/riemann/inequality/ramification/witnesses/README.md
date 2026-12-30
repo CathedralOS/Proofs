@@ -16,6 +16,8 @@ bounds $m$ by the group order times the sum of the two selected
 evaluation dimensions. [One pass](../sweep/) finds such a pivot
 by maximizing the weighted determinant over all candidates for one
 column at a time. The budget still has to hold on the result.
+For repeated thresholds at one place, the [determinant profile](../profile/)
+reduces all such budgets to at most $n+1$ scalar inequalities.
 For spectral transfer, a [cyclic shift and its
 double](../../places/metrics/traces/TraceSharpness.lean) show that the
 first $t-1$ power traces can agree even for invertible operators with
