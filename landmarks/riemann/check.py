@@ -1,4 +1,4 @@
-"""Check the Omega strip reduction and its Lean interpretation."""
+"""Check the Omega strip reduction and its five conditional Lean endpoints."""
 import os
 import sys
 from pathlib import Path
@@ -9,6 +9,10 @@ from baseline import HERE, sources
 sys.path.insert(0, str(HERE.parents[1]))
 import verify
 
+sys.path.insert(0, str(verify.ROOT / "tools" / "correspondence"))
+from dependent import parse_omega, render
+from landmarks import challenge_source
+
 
 def replace_once(text, original, replacement):
     if text.count(original) != 1:
@@ -16,10 +20,8 @@ def replace_once(text, original, replacement):
     return text.replace(original, replacement)
 
 
-def check_omega(work):
-    omega = verify.prepare_compiler()
+def check_omega(work, omega, source):
     env = dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source" / "library"))
-    source = (HERE / "from_strip.omg").read_text(encoding="utf-8")
     (work / "challenge.omg").write_bytes((HERE / "challenge.omg").read_bytes())
 
     def check(text, target="challenge.omg", refusal=None):
@@ -30,60 +32,92 @@ def check_omega(work):
             raise RuntimeError(f"Unexpected Omega refusal: {log}")
 
     check(source)
-    for before, after in (
-        ("specialize(s, zero));", "zero);"),
-        ("right(s, zero), specialize", "left(s, zero), specialize"),
+    for name, before, after in (
+        ("from_strip", "specialize(s, zero));", "zero);"),
+        ("from_strip", "right(s, zero), specialize", "left(s, zero), specialize"),
+        ("right_of_half", "boundary(c, s, away, zero)", "boundary(c, s, zero, zero)"),
+        ("primitive_strip", "lower, upper, zero);", "upper, lower, zero);"),
     ):
         check(replace_once(source, before, after), "from_strip.omg",
-              ("mathematical declaration `from_strip`", "mathematical kernel: ArgumentTypeMismatch"))
+              (f"mathematical declaration `{name}`", "mathematical kernel: ArgumentTypeMismatch"))
 
-    # A valid proof of a different statement must fail the independent caller.
-    head, marker, _ = source.partition("): on_line(s) = strip(")
-    if not marker:
-        raise RuntimeError("Missing critical-line conclusion")
-    echo = head + "): zeta_zero(s) = zero;\n"
-    check(echo, "from_strip.omg")
-    check(echo, refusal=("mathematical declaration `challenge`", "mathematical kernel: TypeMismatch"))
-    print("Omega checked the abstract reduction and refused three substitutions.")
+    # Valid proofs of different statements must fail the independent callers.
+    for name, start, weaker in (
+        ("challenge", "): on_line(s) = strip(mod_one,", "): zeta_zero(s) = zero;"),
+        ("challenge_right", "): F = off_line(", "): l_zero(c, s) = zero;"),
+        ("challenge_primitive", "): on_line(s) = strip(c,", "): primitive(c) = prim;"),
+    ):
+        head, tail = source.split(start)
+        echo = head + weaker + tail.split(";", 1)[1]
+        check(echo, "from_strip.omg")
+        check(echo, refusal=(f"mathematical declaration `{name}`", "mathematical kernel: TypeMismatch"))
+    print("Omega checked the three reductions and refused seven substitutions.")
 
 
-def check_lean(work):
-    # Use the exact upstream definitions under the narrower import of FromStrip.
+def check_lean(work, lean, mathlib, source):
+    # Supply the transported proofs and use the exact upstream definitions under
+    # the narrower import of FromStrip. No upstream theorem enters the scope.
     definitions = sources("grh")["Statements"].decode()
     if not definitions.startswith("import Mathlib\n"):
         raise RuntimeError("Unexpected upstream statement header")
-    proof = (HERE / "FromStrip.lean").read_text(encoding="utf-8")
+    proof = challenge_source("strip", render(parse_omega(source), True))
+    endpoints = (HERE / "Endpoints.lean").read_text(encoding="utf-8")
     challenge = """
-example : DirichletLZerosOnLine → RiemannHypothesis := rhOfDirichletStrip
-example : DirichletLZerosOnLine → RiemannZetaZerosOnLine := rhOfDirichletStrip
+example : DirichletLZerosOnLine →
+    RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧
+    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine := OmegaProofs.Riemann.endpoints
 """
-    lean, _ = verify.lean_toolchain()
-    checkout, lake, env = verify.prepare_mathlib(lean, {"Mathlib.NumberTheory.LSeries.Nonvanishing"})
+    statements = definitions.removeprefix("import Mathlib\n")
+    module = "\n".join((proof, statements, endpoints, challenge))
+    checkout, lake, env = mathlib
 
-    def run(source, name, code):
+    def run(text, name, code):
         path = work / name
-        path.write_text(source, encoding="utf-8")
+        path.write_text(text, encoding="utf-8")
         return verify.run([lake, "env", lean, path], cwd=checkout, env=env, expected=(code,))
 
-    positive = run(proof + "\n" + definitions.removeprefix("import Mathlib\n") + challenge, "Positive.lean", 0)
+    # Preserve the independent, handwritten zeta proof as a second check.
+    reference = (HERE / "FromStrip.lean").read_text(encoding="utf-8")
+    original = run(reference + "\n" + statements + """
+example : DirichletLZerosOnLine → RiemannHypothesis := rhOfDirichletStrip
+example : DirichletLZerosOnLine → RiemannZetaZerosOnLine := rhOfDirichletStrip
+""", "Reference.lean", 0)
+    positive = run(module, "Positive.lean", 0)
     for expected in (
         "'OmegaProofs.Riemann.fromStrip' does not depend on any axioms",
+        "'Transported.right_of_half' does not depend on any axioms",
+        "'Transported.primitive_strip' does not depend on any axioms",
         "'rhOfDirichletStrip' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "'OmegaProofs.Riemann.rightOfHalf' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "'OmegaProofs.Riemann.primitiveStrip' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "'OmegaProofs.Riemann.endpoints' depends on axioms: [propext, Classical.choice, Quot.sound]",
     ):
         if expected not in positive.splitlines():
             raise RuntimeError(positive)
+        if expected.startswith(("'OmegaProofs.Riemann.fromStrip'", "'rhOfDirichletStrip'")):
+            if expected not in original.splitlines():
+                raise RuntimeError(original)
         print(expected)
 
-    negative = run(replace_once(proof, "s.re = 1 / 2", "s.re = 1 / 3"), "Negative.lean", 1)
+    negative = run(replace_once(proof, "s.re = 1 / 2", "s.re = 1 / 3"), "Third.lean", 1)
     if not all(s in negative for s in (
         "error: Type mismatch", "has type", "→ z.re = 1 / 3",
         "but is expected to have type", "→ z.re = 1 / 2",
     )):
-        raise RuntimeError(f"Unexpected negative control result: {negative}")
-    print("Both conditional endpoints checked. Lean refused the 1/3 substitution.")
+        raise RuntimeError(f"Unexpected critical-line refusal: {negative}")
+    negative = run(replace_once(module, "fun c z => c ≠ 1 ∨ z ≠ 1", "fun _ _ => True"),
+                   "Pole.lean", 1)
+    if not all(s in negative for s in (
+        "error: Application type mismatch", "exception", "True", "c ≠ 1 ∨",
+    )):
+        raise RuntimeError(f"Unexpected pole refusal: {negative}")
+    print("All five conditional endpoints checked. Lean refused 1/3 and the missing pole exception.")
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
-        check_omega(Path(directory))
-        check_lean(Path(directory))
+        source = (HERE / "from_strip.omg").read_text(encoding="utf-8")
+        check_omega(Path(directory), verify.prepare_compiler(), source)
+        lean, _ = verify.lean_toolchain()
+        mathlib = verify.prepare_mathlib(lean, {"Mathlib.NumberTheory.LSeries.Nonvanishing"})
+        check_lean(Path(directory), lean, mathlib, source)
