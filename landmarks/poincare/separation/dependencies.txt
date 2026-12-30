@@ -1,0 +1,15 @@
+Transported.action_descends
+Transported.advance
+Transported.avoid
+Transported.diagram_injective
+Transported.distance_lt_double
+Transported.frame_scale
+Transported.inverse_bound
+Transported.match_radius
+Transported.path_constant
+Transported.precompose
+Transported.quotient_one
+Transported.radial_unique
+Transported.rank_one
+Transported.retract_unique
+Transported.seam_sign
