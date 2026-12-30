@@ -1,5 +1,11 @@
 # Riemann and Dirichlet L-functions
 
+[Replay the upstream argument](conditional/) from the main inequality
+through the one-sided bound to the original statements for zeta and
+Dirichlet L-functions. The restored Omega proofs supply steps in the
+record construction and the reflection of a zeta zero. The analytic
+main inequality remains an explicit input.
+
 [See Omega inside the original number fields](construction/record/#use-both-arguments).
 The [sphere](construction/record/sphere/) and [prime-pair](construction/record/splitting/)
 proofs meet in the construction of admissible records. Lean rechecks
