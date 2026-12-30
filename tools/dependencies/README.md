@@ -124,3 +124,19 @@ reads the named files in one Lean process. It keeps each declaration's
 module name and rejects duplicate declarations. Follow the combined graph
 with `follow_local` for body references, or pass `full=True` to include
 type and structural references within the same boundary.
+
+## Prevent shadowed Lean modules
+
+A flat replay adds its own directory to the front of `LEAN_PATH`. Check
+the proposed module names against the prerequisite search path first.
+
+```sh
+lean -j1 -DwarningAsError=true --run tools/dependencies/Fresh.lean GeneratorBudget ChartMass
+```
+
+[Fresh](Fresh.lean) uses Lean's root lookup. It rejects a repeated name,
+a qualified name or path, and any root that an import can already resolve.
+For example, `Allowance` would hide the [ratios module](../../landmarks/riemann/inequality/places/ratios/Allowance.lean)
+when its evidence directory is on the path. That can introduce a cycle
+during import. Separate replays can reuse names when their search paths
+are disjoint.
