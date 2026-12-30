@@ -15,7 +15,7 @@ python -B verify.py --port Function.cantor_surjective
 python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 ```
 
-To [replay the Cantor proof](receiver/README.md), run `python -B receiver/cantor.py`. The receiver extracts a 1,012-byte certificate for the Omega diagonal lemma from an augmented Psi file. A separate process checks its body against an independently written statement and refuses any axiom. This uses Omega's kernel. Lean separately connects the lemma to the power-set theorem.
+To [replay the Cantor proof](receiver/README.md), run `python -B receiver/cantor.py`. The receiver extracts a 1,012-byte certificate for the Omega diagonal lemma from an augmented Psi file. A separate process checks its body against an independently written statement and refuses any axiom. This uses Omega's kernel. Lean separately connects the lemma to the power-set theorem. Run `python -B receiver/definitions.py` to replay the reflection and path-avoidance lemmas too and check all twelve substitutions across the three targets.
 
 The second `verify.py` command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
 

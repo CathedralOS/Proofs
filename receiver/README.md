@@ -1,82 +1,125 @@
 # Saved proof replay
 
-The receiver asks whether a proof from a saved Psi file establishes a
-specific mathematical statement under the receiver's assumption policy.
-It uses the pinned Omega kernel. A separate process repeats the check
-against an independently written goal. The source compiler and the receiver
-share the kernel implementation.
+The receiver checks a saved proof against a separately written statement
+and assumption policy. The source compiler and the receiver use the same
+pinned Omega kernel in separate processes.
 
 The [main receiver](src/main.rs) checks named theorem citations, including
 the Boolean and integer examples registered in [verify.py](../verify.py).
-Cantor uses transparent mathematical definitions, so its proof has a
-different path through Psi.
+The [definition receiver](examples/definitions.rs) checks transparent
+mathematical definitions with polymorphic statements.
 
-## Cantor's diagonal argument
+## Run the checks
 
 After [preparing the pinned tools](../mathematics/README.md#run-the-checks),
 run these commands from the Proofs root.
 
 ```sh
 python -B verify.py --port Function.cantor_surjective
-python -B receiver/cantor.py
+python -B receiver/definitions.py
 ```
 
-The second command uses the existing Omega binary and builds only the
-receiver example with its pinned dependencies. It writes the inputs, Psi
-files and `missing.certificate` under a fresh `receiver/target/cantor-*`
-directory. To replay that certificate later, pass its path to the receiver.
+The second command uses the existing Omega binary, builds the receiver
+example and checks three proofs. It also tries each proof against both
+other targets, first as a Psi file and then as a standalone certificate.
+All 12 substitutions must fail.
+
+To check a single target, use any of these commands. The original Cantor
+runner selects `missing`.
 
 ```sh
-mbx exec receiver/target/debug/examples/cantor verify PATH/TO/missing.certificate
+python -B receiver/cantor.py
+python -B receiver/definitions.py reflect_zero
+python -B receiver/definitions.py avoid
 ```
 
-### The independent target
+The runner prints its fresh evidence directory under `receiver/target/`.
+A full run has one subdirectory per target. A single-target run writes
+directly into the printed directory. The standalone certificate can be
+checked later with no compiler invocation. For example, from the Proofs
+root use the following command with the path to the saved file.
 
-[The receiver's statement](examples/support/cantor_statement.rs) fixes two
-independent universe levels `u` and `v`. For every `A : Type u`,
-`rows : A → A → Strict v`, `F : Strict v` and `a : A`, the conclusion is
-`F` under these two hypotheses.
+```sh
+mbx exec receiver/target/debug/examples/definitions missing verify PATH/TO/missing.certificate
+```
+
+## Independent targets
+
+[The receiver statements](examples/support/targets.rs) use named binders.
+[The type builder](examples/support/types.rs) converts references to
+kernel indices and preserves each distinct universe parameter. Neither
+file reads source or artifact metadata to construct the target.
+
+### Cantor's diagonal argument
+
+For every `A : Type u`, `rows : A → A → Strict v`, `F : Strict v` and
+`a : A`, the conclusion is `F` under these two hypotheses.
 
 - For every `x : A`, `rows a x → rows x x → F`.
 - For every `x : A`, `(rows x x → F) → rows a x`.
 
-This is the full [Omega `missing` statement](../mathematics/logic/diagonal/cantor.omg).
-The [Lean interpretation](../lean/Cantor.lean) separately uses this step to
-derive non-surjectivity onto the power set. The saved Omega proof ends at
-`missing`.
+This is the [Omega `missing` statement](../mathematics/logic/diagonal/cantor.omg).
+The [Lean interpretation](../lean/Cantor.lean) separately uses this step
+to derive non-surjectivity onto the power set.
 
-### What the compiler retains
+### Reflection of a zero
 
-At [the pinned revision](../omega-revision), emitting the bare Cantor
-module yields no named citation or mathematical carrier. The
-[runner](cantor.py) appends a recursive `Stamp`, a record
-`CantorEnvelope` holding a stamp and a machine stating reflexivity on
-the record. That machine makes the compiler publish a mathematical carrier
-for the record. It contributes no proof of the diagonal argument.
+[`reflect_zero`](../landmarks/riemann/reflection/primitive.omg) quantifies
+over eight strict propositions at one level. Given an original zero,
+descent to a primitive character yields the upper bound. Completion,
+reflection and division yield the inverse zero and hence the lower bound.
+A final premise combines both bounds to give the line. All seven steps
+are explicit inputs. [The Lean application](../landmarks/riemann/reflection/Primitive.lean)
+supplies them under a nonvanishing hypothesis. The certificate covers
+only the composition of those steps.
 
-The record's `types.mathematical_carriers[].carrier_key` in the saved
-Psi file names its type and retains the earlier declarations of the
-mathematical signature. Here those include the checked bodies of
-`refute`, `diagonal` and `missing`. The carrier key itself is a type
-identifier. The body of the matching signature declaration is the proof.
+### Avoidance along a path
 
-[The extractor](examples/cantor.rs) searches for a unique, transparent,
-two-level declaration with the exact target type. It checks the containing
-signature and saves the declaration's actual body, type and preceding
-signature in the kernel's mathematical certificate format. The definition
-itself is absent from that prefix. This prevents citing it as evidence for
-itself. A fresh process decodes the certificate, requires an empty context,
-reconstructs the target and kernel-checks the body against it. Both the
-transitive assumption closure and the set of ordinary axioms in the entire
-saved prefix must be empty.
+[`avoid`](../landmarks/poincare/avoid.omg) quantifies over three types
+with independent universe levels and a fourth level for strict propositions.
+A path point belongs to one piece. Membership in any piece at `q` implies
+`F`. If every predicate on points transports from the path point to `q`,
+then `F` follows. The [Lean application](../landmarks/poincare/Compactness.lean)
+uses this implication in a proof of simple connectivity. The certificate
+covers the implication.
 
-At Omega `c891eae4` the bare file was 619 bytes. The augmented Psi file
-was 2,255 bytes. Carrier 1 (`CantorEnvelope`) held the matching declaration
-at index 6. The standalone certificate was 1,012 bytes with two universe
-parameters, no free hypotheses and no axioms. The indices and sizes describe
-the observed run. The receiver selects the proof by its full type.
+## What the compiler retains
 
-### Limits and controls
+At [the pinned revision](../omega-revision), emitting the bare modules
+produced no matching declaration. The [runner](definitions.py) appends
+a recursive `Stamp`, a record `ProofEnvelope` holding a stamp and a
+machine stating reflexivity on the record. That machine makes the
+compiler publish a mathematical carrier for the record. It contributes
+no proof of the requested theorem.
+
+The record's `types.mathematical_carriers[].carrier_key` in Psi names its
+type and retains the earlier declarations of the mathematical signature.
+For Cantor these include the bodies of `refute`, `diagonal` and `missing`.
+The key itself is a type identifier. The body of the matching signature
+declaration is the proof.
+
+The extractor searches for a unique transparent declaration at the exact
+target type and universe arity. It checks the containing signature and
+saves the declaration's actual body, type and preceding signature in the
+kernel's certificate format. Excluding the selected declaration from that
+prefix prevents citing it as evidence for itself. A fresh process decodes
+the certificate, requires an empty context, reconstructs the target and
+kernel-checks the body against it. Both the transitive assumption closure
+and the set of ordinary axioms in the entire saved prefix must be empty.
+
+All three certificates verified without axioms at Omega `c891eae4`.
+The matching declarations were in carrier 1, counting from zero.
+
+| Target | Universe parameters | Declaration index | Bare Psi bytes | Augmented Psi bytes | Certificate bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `missing` | 2 | 6 | 619 | 2,254 | 1,012 |
+| `reflect_zero` | 1 | 4 | 619 | 1,977 | 735 |
+| `avoid` | 4 | 4 | 619 | 1,977 | 735 |
+
+The indices and sizes describe the observed run. The receiver selects
+by type even when two certificates have the same length.
+
+## Limits and controls
 
 This relies on the pinned compiler's signature order and retention of a
 prefix. The extractor binds by type. It cannot authenticate a source name
@@ -87,14 +130,18 @@ writes the carrier table. The [Psi specification](https://github.com/CathedralOS
 permits reuse of trusted producer judgments without mandatory replay.
 A stable named export for this use would be an additional capability.
 
-The runner checks these failures in separate source directories.
+The runner exercises eight controls per target, in addition to the
+substitutions. Each source specimen gets its own directory.
 
-- The bare source, an omitted `missing` and a weaker `missing` each compile
-  to valid Psi. Extraction must fail for all three.
-- Replacing `forward(p, p)` with `p` must fail at `refute` before publication.
-
-The receiver also exercises the kernel on the same proof with a changed
-converse and on a certificate with an invalid body. An axiom stating the
-exact target passes the kernel under its own signature and fails receiver
-policy. Even adding an unused assumption to the saved prefix fails that
-policy.
+- The bare source, a source omitting the requested definition and a
+  weaker proof each compile to valid Psi. Extraction must fail for all
+  three. The weaker versions return a partial diagonal implication, only
+  the upper bound, or the original path membership.
+- An invalid source body must fail with `TypeMismatch` before publication.
+  For Cantor this changes the helper `refute`.
+- The saved proof must fail against a changed premise. The three changes
+  respectively remove the converse, the lower bound and transport to
+  `q`. The kernel must also reject an invalid saved proof body.
+- A direct axiom of the exact target type passes the kernel under its
+  own signature and fails receiver policy. Even appending an unused
+  assumption to the saved prefix fails that policy.
