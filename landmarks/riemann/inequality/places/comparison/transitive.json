@@ -1,0 +1,15 @@
+{"shared_declarations": 87070,
+ "before":
+ {"type_nodes": 8357493,
+  "total_nodes": 31750656,
+  "root": "Criterion.fromComparison",
+  "declarations": 87126,
+  "body_nodes": 23393163,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 8351801,
+  "total_nodes": 31736033,
+  "root": "Criterion.fromHeightCost",
+  "declarations": 87106,
+  "body_nodes": 23384232,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}
