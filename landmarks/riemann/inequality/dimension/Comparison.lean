@@ -37,8 +37,9 @@ theorem comparison10 {s t : ℕ} {W : System s t} {L e r x : ℝ}
   | intro action short d compatible bounds =>
     have witness := (action.localData (by linarith)).witness (by linarith)
     obtain ⟨ht, u, card, many⟩ := Spread.fullCount hl witness
-    refine compareFamily hl he ht room short bounds u many (Divisibility.fullIndex d)
-      ?_ (by positivity) (budget10 hl hb)
+    refine compareFamily (price := 4 * (2 * L - 1 / 2) * e) hl (mul_nonneg pl he) ht (completion_cost (exp_pos L) room) short bounds u many
+      (Divisibility.fullIndex d)
+      ?_ (by positivity) (by rw [← two_mul (L * e)]; exact budget10 hl hb)
     have price := Transported.joint_cost ℝ (· ≤ ·) (· * ·) 0 (fun _ _ _ => le_trans)
       (fun _ _ _ ha h => mul_le_mul_of_nonneg_left h ha)
       (fun _ _ _ => mul_le_mul_of_nonneg_right) (fun a b c => (mul_assoc a b c).symm.le)
