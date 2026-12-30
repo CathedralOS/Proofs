@@ -22,6 +22,8 @@ and the supported scalar action.
 [Counting by rank](spanning/) shows that growth of full degree forces spanning.
 [An integral grid](grid/) supplies that lower bound via [image sizes](images/),
 proving finiteness of the standard unitary class set.
+[Coefficient actions](coefficients/) give a faithful example and the
+exact dimension of the full space of forms.
 
 ## What the restriction costs
 

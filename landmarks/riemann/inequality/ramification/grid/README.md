@@ -58,6 +58,10 @@ on the restricted space. The builder receives the class bound, the
 isometries and the injective restriction. Lean supplies the surrounding
 arithmetic and analysis. This does not prove RH or Dirichlet GRH.
 
+[The standard coefficient action](../coefficients/) gives a faithful
+example and a nonzero space of forms. Constructing a representation
+with the required estimates remains open.
+
 ## Replay
 
 Complete the [frame replay](../frames/#replay) and set `frames` to

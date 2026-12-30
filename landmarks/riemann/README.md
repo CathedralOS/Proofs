@@ -7,8 +7,8 @@ The [standard unitary group](inequality/ramification/unitary/) supplies
 the rational and finite adelic matrices. [Counting integral vectors](inequality/ramification/grid/)
 proves the class set finite, giving a finite-dimensional [space of forms](inequality/ramification/hilbert/).
 The [conditional proof](criterion/reports/forms.json) reaches 65 saved Omega
-definitions among 2,608 local Lean declarations. The coefficient representation
-and analytic and Hecke estimates remain open.
+definitions among 2,608 local Lean declarations. We still need a [coefficient representation](inequality/ramification/coefficients/)
+satisfying the analytic and Hecke estimates.
 Lean supplies the surrounding number theory and analysis.
 Including imports, the [full graph](inequality/ramification/grid/#full-dependency-counts)
 contains 97,165 declarations and 37,624,099 expression nodes.
