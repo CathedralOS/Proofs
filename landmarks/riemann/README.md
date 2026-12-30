@@ -28,6 +28,8 @@ bounds. Three reductions narrow the remaining work on the systems.
 
 [The p-adic specialization](inequality/places/) constructs normalized places
 over every prime. Its integrality hypotheses concern every permitted twist.
+[Factoring the determinants](inequality/places/ratios/) reduces both
+height estimates to bounds for individual lifts and critical ratios.
 
 Constructing the systems, realizing the group action, spanning the
 source with short forms and verifying the local, pairing and height

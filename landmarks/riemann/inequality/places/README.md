@@ -27,6 +27,11 @@ of twists, the integral pairing, the short vectors, the two height bounds,
 the source chain estimates and the finite group estimates still require
 proofs.
 
+[Twist factors](ratios/) reduce both aggregate height bounds to
+identities and estimates for individual factors. The triangular product
+uses at most half as many pairs as the square. This improves the volume
+charge from `t·b` to `t·b/4` before the final comparison.
+
 The [pinned argument](../../baseline.py) uses the cardinality observation
 in `Lib/PadicHodge/PeriodRings/Ainf.lean` lines 53–59 and the places in
 `New/Reduction/Lattices/Heights.lean` and `TwistedLattice.lean`.
