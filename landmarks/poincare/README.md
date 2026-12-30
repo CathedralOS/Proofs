@@ -48,6 +48,9 @@ controlled extinction or the family construction.
 an open embedding on the innermost ball, keep the outer annulus fixed
 and retain regularity on a prescribed compact set. The correction can
 change the values on that set.
+[Isolated radial singularities](singular/) can be repaired this way.
+This covers every odd power starting with the radial cubic. The general
+embedding problem remains open.
 
 The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove

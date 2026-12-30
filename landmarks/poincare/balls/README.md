@@ -18,6 +18,11 @@ For each positive ε find an open embedding t on the same domain such that
   than ε.
 * t is regular on C and on the closed ball of radius r/2.
 
+[A first case](../singular/) allows finitely many exceptional points
+in the inner half-ball. Near each point the embedding has a radial
+form in regular coordinates. The proof gives an arbitrarily small
+correction even though the original inverse fails to be differentiable.
+
 There is no prescribed image for t. C may meet the sphere of radius r.
 Only regularity has to survive on C. The proof does not assume preservation
 of the original values or derivatives throughout C. `frozen`
