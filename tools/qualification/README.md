@@ -40,3 +40,19 @@ It does not establish that the kernel accepted invalid evidence.
 [Omega PR #30293](https://github.com/CathedralOS/Omega/pull/30293) tracks
 the source-checking defect. Re-run every pair on the built revision
 before considering a pin change.
+
+## Exercise the mathematical library
+
+[proof_terms.py](proof_terms.py) checks seven complete Omega files and seven
+damaged proofs. It adapts the bundled foundation import for the selected
+checkout and changes one proof step in a fresh copy. A passing negative
+control requires a type mismatch in the expected declaration. A parser error
+or missing library fails qualification.
+
+```sh
+python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug/omega
+python -B tools/qualification/proof_terms.py ../Omega
+```
+
+The Proofs pin accepts all seven originals and refuses all seven mutations.
+These are source checks. Use the landmark checkers for the interpretations in Lean.
