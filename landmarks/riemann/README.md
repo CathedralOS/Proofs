@@ -1,8 +1,8 @@
 # Riemann and Dirichlet L-functions
 
 **Conditional result.** Lean checks all five pinned endpoints together from
-the [integer estimate and floor error](estimate/) and [zero criterion](criterion/),
-using proofs translated from Omega. Those inputs remain open here. These checks neither build the upstream proof nor
+the [integer estimate](estimate/) and [zero criterion](criterion/),
+using proofs translated from Omega. Those two inputs remain open here. The [floor error](estimate/Floor.lean) is proved for the pinned prime remainder. These checks neither build the upstream proof nor
 establish RH or GRH unconditionally.
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)

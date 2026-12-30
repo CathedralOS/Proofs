@@ -1,0 +1,20 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Bound the scaled difference without assuming that the average is nonnegative.
+public let floor_loss<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, sub: R -> R -> R, mul: R -> R -> R,
+    zero: R, one: R, cap: R, average: R, gap: R, charge: R,
+    trans: (x: R) -> (y: R) -> (z: R) -> le(x, y) -> le(y, z) -> le(x, z),
+    discard: (x: R) -> (y: R) -> le(zero, y) -> le(sub(x, y), x),
+    right: (x: R) -> (y: R) -> (z: R) -> le(x, y) -> le(zero, z) -> le(mul(x, z), mul(y, z)),
+    left: (x: R) -> (y: R) -> (z: R) -> le(x, y) -> le(zero, z) -> le(mul(z, x), mul(z, y)),
+    unit: (x: R) -> le(mul(x, one), x),
+    bound: le(average, cap), positive: le(zero, cap),
+    lower: le(zero, gap), upper: le(gap, one), cost: le(zero, charge)
+): le(sub(mul(average, gap), charge), cap) =
+    trans(sub(mul(average, gap), charge), mul(average, gap), cap,
+        discard(mul(average, gap), charge, cost),
+    trans(mul(average, gap), mul(cap, gap), cap,
+        right(average, cap, gap, bound, lower),
+    trans(mul(cap, gap), mul(cap, one), cap,
+        left(gap, one, cap, upper, positive), unit(cap))));

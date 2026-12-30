@@ -46,8 +46,10 @@ def background(work):
         raise ValueError("The zeta and reflection proofs require different imports")
     statements = sources("grh")["Statements"].decode().removeprefix("import Mathlib\n")
     estimate = riemann / "estimate"
+    floor = translated((estimate / "floor.omg").read_text(), work)
     interpolation = translated((estimate / "estimate.omg").read_text(), work)
-    return "\n".join([inputs(), premises(), interpolation, (estimate / "Estimate.lean").read_text(),
+    return "\n".join([inputs(), premises(), floor, (estimate / "Floor.lean").read_text(),
+                       interpolation, (estimate / "Estimate.lean").read_text(),
                        reference.removeprefix(header), primitive, body, statements,
                        (riemann / "Endpoints.lean").read_text(),
                        (reflection / "Equivalence.lean").read_text()])
@@ -86,6 +88,7 @@ def check_dependencies(work, lean):
             raise RuntimeError(f"Unexpected local axiom {name}")
         todo.extend(row["type_refs"] + row["body_refs"] + row["structure_refs"])
     required = {"New.IntegerEstimate", "New.FloorDifference", "Estimate.oneSided",
+                "Estimate.floorDifference", "Estimate.floorSix", "Transported.floor_loss",
                 "Estimate.evenClass", "Transported.interpolate", "Criterion.endpoints",
                 "New.OneSided", "New.ZeroCriterion", "New.primeRemainder", "New.logDerivMean",
                 "New.lambdaKResidueClass", "New.quadTwist", "Criterion.primitive", "OmegaProofs.oddSquare",
@@ -134,7 +137,8 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
     transport = translated(source, work)
     omega_controls(source, work)
     imports = compile_lean("Background", background(work), build=True)
-    if "'Transported.interpolate' does not depend on any axioms" not in imports.splitlines():
+    if not {"'Transported.interpolate' does not depend on any axioms",
+            "'Transported.floor_loss' does not depend on any axioms"}.issubset(imports.splitlines()):
         raise RuntimeError(imports)
     # The natural-number argument is an independent Lean reference for a
     # source-checked Omega identity. It is not a transported proof.

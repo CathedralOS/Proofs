@@ -1,7 +1,8 @@
 # From integer to real arguments
 
 [Estimate.lean](Estimate.lean) proves the [one-sided estimate](../criterion/)
-from two open bounds on the same prime remainder. [premises.py](premises.py)
+from two bounds on the same prime remainder. Only the integer bound
+remains open. [premises.py](premises.py)
 extracts both headers and the [parameter structure](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/FieldsAndPlaces.lean#L64-L80)
 from the pinned upstream sources.
 
@@ -24,3 +25,27 @@ missing multiplications and the wrong bound. A proof of monotonicity alone
 checks in both languages but fails the Lean challenge. The translated term
 is axiom-free. The concrete implication reports `propext`, `Classical.choice`
 and `Quot.sound`. Real analysis and arithmetic still run in Lean.
+
+## Closing the floor bound
+
+Run `python -B landmarks/riemann/estimate/floor.py` with the same prerequisites.
+[Floor.lean](Floor.lean) proves a stronger one-sided bound $6/y$ for $y≥1$,
+then derives the pinned $26/y$ result without additional hypotheses.
+
+Let $n=⌊y⌋$ and $W=∑_{i=1}^n λ_K(i)$ for the specified residue class.
+The constant and zeroth moment cancel. Lean checks
+
+$$y(R(y)-R(n)) = (W/n)(y-n) - y(\log y - \log n)/φ(q).$$
+
+To bound $W/n$, count multiples of each divisor in $\log(n!)$.
+For $m=⌊n/2⌋$ and $k=n-m$, this gives
+$ψ(n)-ψ(k)≤\log\binom{n}{m}≤n$ where $ψ(n)=∑_{i=1}^n Λ(i)$.
+Induction gives $ψ(n)≤3n$. The character and residue restriction give
+$λ_K(i)≤2Λ(i)$, hence $W/n≤6$.
+
+[Omega](floor.omg) drops the nonnegative logarithmic cost and uses
+$0≤y-n≤1$ to bound the product, first by $6(y-n)$ and then by $6$.
+This order avoids a sign assumption on $W$. The checker swaps the floor
+inequalities and substitutes the wrong proof for the logarithmic cost.
+Omega rejects all three. Lean also rejects a valid proof of the average
+bound alone at the scaled difference.
