@@ -68,7 +68,8 @@ of a compiled module or the semantics of translated Omega terms.
 From the Proofs root, compile the walker and run
 [the checks](ReplayChecks.lean) in a fresh directory. They include
 a type-only assumption, an opaque dependency, an unfinished proof,
-a non-theorem and a missing declaration.
+a non-theorem and a missing declaration. Paired controls exercise a
+shared forbidden axiom and one present on only one side, in both orders.
 
 ```bash
 set -eu
@@ -92,6 +93,21 @@ renaming universe parameters in order. It performs no definitional reduction.
 It rejects `sorryAx` and lists all other reachable axioms. The caller must
 check the reported assumptions and run the underlying proof checks. For a
 large example see the [Riemann threshold comparison](../../landmarks/riemann/inequality/threshold/#full-dependency-cost).
+
+For kernel verification of a comparison, use
+`"$build/closure" DIR MODULE --replay-pair FIRST SECOND` with the
+native walker above. The JSON must match `--compare`. Both roots
+are checked under the axiom restrictions of `--replay`.
+
+The common declarations form a closed set, since each dependency of
+a common declaration is reachable from both roots. Replay this set
+in the empty kernel. Extend that checked environment separately with
+the declarations exclusive to each root. Neither extension sees the
+other's additions. An extension can be empty, for example if one
+proof uses the other. The three times on standard error cover the
+kernel calls alone. Add the shared time to each separate time when
+estimating the work of checking a root on its own. For two independent
+timings from empty environments, use `--replay` twice.
 
 ## Inspect a different proof
 
