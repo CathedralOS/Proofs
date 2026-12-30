@@ -187,6 +187,7 @@ python -B landmarks/riemann/criterion/saved.py --check
 python -B landmarks/riemann/criterion/saved.py --systems --check
 python -B landmarks/riemann/criterion/saved.py --places --check
 python -B landmarks/riemann/criterion/saved.py --moments --check
+python -B landmarks/riemann/criterion/saved.py --stabilizers --check
 ```
 
 | Endpoint | Omega modules | Definitions | Report |
@@ -195,6 +196,7 @@ python -B landmarks/riemann/criterion/saved.py --moments --check
 | `Criterion.fromSystems` | 13 | 32 | [Systems replay](reports/systems-saved.json) |
 | `Criterion.fromRealizedSystems` | 14 | 33 | [Projection extension](reports/places.json) |
 | `Criterion.fromMoments` | 15 | 34 | [Moment argument](reports/moments.json) |
+| `Criterion.fromStabilizers` | 16 | 35 | [Local estimates](reports/stabilizers.json) |
 
 The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
@@ -243,6 +245,17 @@ The earlier route with selection supplied as an input proves this
 estimate with coefficient 45. The new proof uses the actual sum over places
 and reaches all 34 saved definitions among 843 local declarations.
 Both routes use the same weighted prime number theorem and zero criterion.
+
+### From local estimates to the second moment
+
+[The stabilizer argument](../inequality/stabilizers/) derives the global
+second-moment bound from estimates on sets of group elements. Its error
+term is `5/b⁴`, down from `9/b⁴` in the pinned source.
+[The joint proof](Stabilizers.lean) reaches 917 local declarations,
+including the saved Omega proof of [absorption](../inequality/stabilizers/absorb.omg).
+The remaining inputs are `Construction.Fields` and `Projection.LocalEstimates`.
+These include construction of the actual systems, local mass bounds,
+near-isometry, short forms, the index bound and the long-form estimate.
 
 ## How much does inlining save?
 

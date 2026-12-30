@@ -81,27 +81,35 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="require the recorded file hashes")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stabilizers", action="store_true", help="derive the second moment from local estimates")
     mode.add_argument("--moments", action="store_true", help="derive selection from a moment witness")
     mode.add_argument("--places", action="store_true", help="also recover the place-sum projection")
     mode.add_argument("--systems", action="store_true", help="include the scale and system reductions")
     args = parser.parse_args()
-    projection = args.places or args.moments
-    depth = check.Depth.SYSTEMS if args.systems or projection else check.Depth.ANALYTIC
-    target = HERE / depth.replay_report
+    use_moments = args.moments or args.stabilizers
+    use_projection = args.places or use_moments
+    depth = check.Depth.SYSTEMS if args.systems or use_projection else check.Depth.ANALYTIC
     directory = evidence("analytic-")
     report = run(directory, depth)
     (directory / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    if (args.check or projection) and report != json.loads(target.read_text()):
+    if (args.check or use_projection) and report != json.loads((HERE / depth.replay_report).read_text()):
         raise SystemExit("Saved proof hashes changed")
-    if projection:
-        extension = places(directory, report)
-        (directory / "places.json").write_text(json.dumps(extension, indent=2) + "\n")
-        if (args.check or args.moments) and extension != json.loads((HERE / "reports/places.json").read_text()):
-            raise SystemExit("Changed place-sum projection")
-    if args.moments:
+
+    # Each stage consumes the previous stage's checked report. An unrecorded
+    # revision is allowed only for the final stage when generating its report.
+    extensions = []
+    if use_projection:
+        extensions.append(("places", places))
+    if use_moments:
         from criterion import moments
-        final = moments.replay(directory, extension)
-        (directory / "moments.json").write_text(json.dumps(final, indent=2) + "\n")
-        if args.check and final != json.loads((HERE / "reports/moments.json").read_text()):
-            raise SystemExit("Changed moment argument")
+        extensions.append(("moments", moments.replay))
+    if args.stabilizers:
+        from criterion import stabilizers
+        extensions.append(("stabilizers", stabilizers.replay))
+    for index, (name, replay) in enumerate(extensions):
+        report = replay(directory, report)
+        (directory / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
+        if args.check or index + 1 < len(extensions):
+            if report != json.loads((HERE / "reports" / f"{name}.json").read_text()):
+                raise SystemExit(f"Changed {name} replay")
     print("Every translated definition was replaced and reached through the compiled proof bodies.")
