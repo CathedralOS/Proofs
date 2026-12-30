@@ -51,3 +51,12 @@ landmarks/poincare/composition.omg	pullback	test(f(x));	test(x);
 landmarks/poincare/composition.omg	compose_left	inner(f(x), pullback::<B, A, Y>(p, test), initial)	initial
 landmarks/poincare/composition.omg	compose_right	(q, g, p, f, holds, outer, inner,	(q, g, p, f, holds, inner, outer,
 landmarks/poincare/composition.omg	continuous_comp	cg(t, opened)	opened
+landmarks/riemann/inequality/ramification/classes/unique.omg	move_right	solve(a,s,mul(b,t),h)	solve(a,t,mul(b,t),h)
+landmarks/riemann/inequality/ramification/classes/unique.omg	move_left	solve(mul(a,x),b,y,h)	solve(mul(a,x),a,y,h)
+landmarks/riemann/inequality/ramification/classes/unique.omg	unique_left	in_level(s,t,hs,ht)	in_level(s,t,ht,hs)
+landmarks/riemann/inequality/ramification/stabilizer/gap.omg	conjugate_gap	grow(i,quotient(i),big)	grow(i,scale(i),big)
+landmarks/riemann/inequality/ramification/stabilizer/gap.omg	small_multiple	one,scale,quotient,bound,result	one,scale,bound,quotient,result
+landmarks/riemann/inequality/ramification/unitary/isometry.omg	norm_image	product(x,adj(x))	product(x,x)
+landmarks/riemann/inequality/ramification/denominators/clear.omg	clear_product	cancel(y,m(s,m(r,q))	cancel(y,m(s,m(x,q))
+landmarks/riemann/inequality/ramification/frames/frame.omg	gram_right	flip(a,c)	flip(c,a)
+landmarks/riemann/inequality/ramification/frames/frame.omg	replace_frame	right(mul(adj(a),a),mul(adj(b),b),c,same)	right(mul(adj(b),b),mul(adj(a),a),c,same)
