@@ -65,6 +65,16 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--exchange"] =>
+    return {
+      name := "exchange", source := src / "exchange", terms := "exchange.json"
+      proof := ⟨"exchange.omg", "scale(mul(pivot,entry),replaced,cramer)",
+        "scale(mul(pivot,entry),replaced,check)", "exchange_entry"⟩
+      files := [(src / "exchange", ["ReceiveExchange", "ScaledDet", "PivotChoice",
+        "ExchangeBound", "ExchangeChecks", "PairWitness"])]
+      baseline := "two-twists.json"
+      detour := some ⟨"ReceiveExchange", "scale _ _ cramer",
+        "Inequality.Ramification.Reference.exchange_entry"⟩ }
   | ["--selection"] =>
     return {
       name := "selection", source := src / "selection", terms := "selected.json"
@@ -208,7 +218,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir

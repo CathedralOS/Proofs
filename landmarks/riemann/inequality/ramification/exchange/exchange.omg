@@ -1,0 +1,44 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// At a pivot of positive absolute determinant, Cramer's ratio
+// obeys the weight of the incoming column divided by the old one.
+public let exchange_entry<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>>(
+    mul: R -> R -> R, le: R -> R -> |proof|::Strict<p>,
+    chain: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    assoc: (x: R) -> (y: R) -> (z: R) -> le(mul(x,mul(y,z)),mul(mul(x,y),z)),
+    pivot: R, entry: R, replaced: R, old: R, incoming: R,
+    cancel: (x: R) -> (y: R) -> le(mul(pivot,x),mul(pivot,y)) -> le(x,y),
+    scale: (x: R) -> (y: R) -> le(x,y) -> le(mul(x,old),mul(y,old)),
+    cramer: le(mul(pivot,entry),replaced),
+    check: le(mul(replaced,old),mul(pivot,incoming))
+): le(mul(entry,old),incoming) =
+    cancel(mul(entry,old),incoming,
+        chain(mul(pivot,mul(entry,old)),mul(mul(pivot,entry),old),mul(pivot,incoming),
+            assoc(pivot,entry,old),
+            chain(mul(mul(pivot,entry),old),mul(replaced,old),mul(pivot,incoming),
+                scale(mul(pivot,entry),replaced,cramer),check)));
+
+// One budget at the pivot suffices for any candidate whose
+// determinant-to-weight ratio is no larger.
+public let exchange_budget<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>>(
+    mul: R -> R -> R, le: R -> R -> |proof|::Strict<p>,
+    chain: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    fee: R, pivot: R, weight: R, candidate: R, cost: R,
+    left: (x: R) -> (y: R) -> le(x,y) -> le(mul(fee,x),mul(fee,y)),
+    right: (x: R) -> (y: R) -> le(x,y) -> le(mul(x,cost),mul(y,cost)),
+    cancel: (x: R) -> (y: R) -> le(mul(x,weight),mul(y,weight)) -> le(x,y),
+    start: le(mul(mul(fee,candidate),weight),mul(fee,mul(candidate,weight))),
+    regroup: le(mul(fee,mul(pivot,cost)),mul(mul(fee,pivot),cost)),
+    swap: le(mul(weight,cost),mul(cost,weight)),
+    budget: le(mul(fee,pivot),weight),
+    maximum: le(mul(candidate,weight),mul(pivot,cost))
+): le(mul(fee,candidate),cost) =
+    cancel(mul(fee,candidate),cost,
+        chain(mul(mul(fee,candidate),weight),mul(fee,mul(candidate,weight)),mul(cost,weight),start,
+            chain(mul(fee,mul(candidate,weight)),mul(fee,mul(pivot,cost)),mul(cost,weight),
+                left(mul(candidate,weight),mul(pivot,cost),maximum),
+                chain(mul(fee,mul(pivot,cost)),mul(mul(fee,pivot),cost),mul(cost,weight),regroup,
+                    chain(mul(mul(fee,pivot),cost),mul(weight,cost),mul(cost,weight),
+                        right(mul(fee,pivot),weight,budget),swap)))));

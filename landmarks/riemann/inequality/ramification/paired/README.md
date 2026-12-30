@@ -15,7 +15,8 @@ then evaluate each row on every group translate of the fixed basis
 of the source lattice. The only local size hypothesis is the
 [weighted minor bound](../selection/PairTests.lean) for this finite
 matrix, at **every** place. Outside the prime support the allowed
-factor is one.
+factor is one. [A single pivot and its column replacements](../exchange/)
+give an equivalent finite certificate for these minor bounds.
 
 The [two-sided pairing](../selection/) makes this sufficient. The
 [adaptive estimate](SelectedCost.lean) uses the larger target lattice
