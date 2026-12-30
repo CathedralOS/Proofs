@@ -82,7 +82,7 @@ canonical oriented sum and establishing the full split remain open.
 
 From the repository root, retain `germ` and `LEAN_PATH` after the
 [germ replay](../germ/). This check assembles the cited fragments from
-the pinned checkout and checks them with Lean. The path check follows
+the pinned checkout with [an Omega program](sources/) and checks them with Lean. The path check follows
 the same fourteen saved Omega declarations through the previous
 proof. All new geometry here is in Lean.
 
@@ -108,27 +108,22 @@ git -C "$checkout" diff --exit-code "$pin" -- \
 sed -n '231,245p' "$DG/Topology/Diffeomorph/SphereGerm.lean" |
     sed 's/\bE\b/Space/g; s/\bsphere /Metric.sphere /g; s/(h\([a-zA-Z]*\) :/(_h\1 :/g; s/) :$/),/; s/ := by$//' > "$W/isotopy.txt"
 sed -n '10,24p' "$S/Isotopy.lean" | cmp - "$W/isotopy.txt"
-{
-  echo 'import Matching'
-  echo 'import Mathlib.Analysis.Calculus.LocalExtr.Basic'
-  sed -n '17,71p;79,83p' "$DG/Topology/Embedding/Diffeomorph.lean"
-  echo 'end Manifold'
-  sed -n '/^namespace LinearMap/,$p' "$DG/Analysis/LinearAlgebra/HyperplaneInterpolation.lean"
-  echo 'section'
-  sed -n '/^open Set Filter Metric/,$p' "$DG/Analysis/InnerProductSpace/SphereDerivative.lean"
-  echo 'end'
-  sed -n '9,25p' "$DG/Analysis/Calculus/Inverse/CoordinateDerivativeEquiv.lean"
-  echo 'end DifferentialGeometry.Analysis'
-  echo 'end'
-  sed -n '44,95p' "$DG/Analysis/Calculus/Derivative/Coordinates/JacobianSign.lean"
-  echo 'end'
-  echo 'section'
-  sed -n '11,47p' "$DG/Topology/Diffeomorph/SphereGerm.lean"
-  echo 'end Diffeomorph'
-  sed -n '111,160p' "$DG/Topology/Diffeomorph/SphereGerm.lean"
-  echo 'end PartialDiffeomorph'
-  echo 'end'
-} > "$W/Derivatives.lean"
+test "$(git -C .omega rev-parse HEAD)" = "$(cat omega-revision)"
+omega="$PWD/.omega/target/debug/omega"
+export OMEGA_LIBRARY_ROOT="$PWD/.omega/source/library"
+src=landmarks/poincare/reparametrize/sources
+checkout=.out/upstream/differential-geometry-4.36
+blobs=$pin:DifferentialGeometry
+git -C "$checkout" show "$blobs/Topology/Embedding/Diffeomorph.lean" \
+  "$blobs/Analysis/LinearAlgebra/HyperplaneInterpolation.lean" \
+  "$blobs/Analysis/InnerProductSpace/SphereDerivative.lean" \
+  "$blobs/Analysis/Calculus/Inverse/CoordinateDerivativeEquiv.lean" \
+  "$blobs/Analysis/Calculus/Derivative/Coordinates/JacobianSign.lean" \
+  "$blobs/Topology/Diffeomorph/SphereGerm.lean" > "$W/sources"
+echo "$(cat "$src/input.sha256")  $W/sources" | sha256sum -c -
+(cd "$src" && nice -n 8 "$omega" run build.omg) < "$W/sources" > "$W/output"
+echo "$(cat "$src/output.sha256")  $W/output" | sha256sum -c -
+mv "$W/output" "$W/Derivatives.lean"
 {
   echo 'import Derivatives'
   for file in Sign Ball Orientation Cap Transition; do

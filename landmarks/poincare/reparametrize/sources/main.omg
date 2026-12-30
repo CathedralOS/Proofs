@@ -1,0 +1,126 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("import Matching");
+    |io|::Console::write_line("import Mathlib.Analysis.Calculus.LocalExtr.Basic");
+
+    // Diffeomorph.lean
+    block lines(1, 16, false, "module\n");
+    block lines(17, 71, true, "open scoped ContDiff\n");
+    block lines(72, 78, false, "\n");
+    block lines(79, 83, true, "lemma IsSmoothEmbedding.comp_diffeomorph [IsManifold I n M']\n");
+    block lines(84, 145, false, "\n");
+    |io|::Console::write_line("end Manifold");
+
+    // HyperplaneInterpolation.lean
+    block lines(1, 8, false, "module\n");
+    block lines(9, 56, true, "namespace LinearMap\n");
+
+    // SphereDerivative.lean
+    |io|::Console::write_line("section");
+    block lines(1, 10, false, "module\n");
+    block lines(11, 69, true, "open Set Filter Metric\n");
+    |io|::Console::write_line("end");
+
+    // CoordinateDerivativeEquiv.lean
+    block lines(1, 8, false, "module\n");
+    block lines(9, 25, true, "section\n");
+    block lines(26, 41, false, "\n");
+    |io|::Console::write_line("end DifferentialGeometry.Analysis");
+    |io|::Console::write_line("end");
+
+    // JacobianSign.lean
+    block lines(1, 43, false, "module\n");
+    block lines(44, 95, true, "noncomputable section\n");
+    block lines(96, 335, false, "\n");
+    |io|::Console::write_line("end");
+
+    // SphereGerm.lean
+    |io|::Console::write_line("section");
+    block lines(1, 10, false, "module\n");
+    block lines(11, 47, true, "open Set Metric Filter\n");
+    block lines(48, 110, false, "theorem exists_contDiff_compact_isotopy_eqOn_neighborhood_of_eqOn_sphere\n");
+    |io|::Console::write_line("end Diffeomorph");
+    block lines(111, 160, true, "namespace PartialDiffeomorph\n");
+    block lines(161, 254, false, "theorem inner_fderiv_pos_of_mapsTo_closedBall\n");
+    |io|::Console::write_line("end PartialDiffeomorph");
+    |io|::Console::write_line("end");
+
+    let tail: |io|::ByteRead = block |io|::Console::read_byte();
+    transition tail {
+        |io|::ByteRead::Eof -> done(),
+        |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine done() {}
+}
+
+// The spans are consecutive, one-based and inclusive within each file.
+// Verify the first line even for discarded spans.
+machine lines(first: u64, last: u64, emit: bool, anchor: @[u8])
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable buffer: [u8; 128];
+    transition { _ -> block next(@mutable buffer[..], first, last, emit, anchor, true) }
+
+    machine next(buffer: @mutable [u8], line: u64, last: u64, emit: bool, anchor: @[u8], start: bool) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(buffer);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block accept(buffer, line, last, emit, anchor, start, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine accept(buffer: @mutable [u8], line: u64, last: u64, emit: bool, anchor: @[u8], start: bool, count: u64) {
+        check(@buffer[..], count, emit, anchor, start);
+        transition {
+            line < last -> block next(buffer, line + 1, last, emit, anchor, false),
+            _ -> done()
+        }
+    }
+    machine done() {}
+}
+
+machine check(buffer: @[u8], count: u64, emit: bool, anchor: @[u8], start: bool)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        count <= buffer.length && start -> validate(@buffer[..count], emit, anchor),
+        count <= buffer.length -> validate(@buffer[..count], emit, ""),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine validate(row: @[u8], emit: bool, anchor: @[u8]) {
+        let valid: bool = matches(row, anchor, 0);
+        transition {
+            !valid -> |exit|::ProcessExit::exit_process(65),
+            emit -> |io|::Console::write(row),
+            _ -> done()
+        }
+    }
+    machine done() {}
+}
+
+machine matches(row: @[u8], anchor: @[u8], i: u64) -> bool {
+    transition {
+        anchor.length != 0 && row.length != anchor.length -> false,
+        i < row.length -> inspect(row, anchor, i),
+        _ -> true
+    }
+    machine inspect(row: @[u8], anchor: @[u8], i: u64) -> bool requires i < row.length {
+        transition {
+            row[i] == 0 || row[i] == 13 -> false,
+            i < anchor.length -> compare(row, anchor, i),
+            _ -> matches(row, anchor, i + 1)
+        }
+    }
+    machine compare(row: @[u8], anchor: @[u8], i: u64) -> bool
+    requires i < row.length && i < anchor.length {
+        transition {
+            row[i] == anchor[i] -> matches(row, anchor, i + 1),
+            _ -> false
+        }
+    }
+}
