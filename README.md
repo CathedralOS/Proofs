@@ -75,7 +75,9 @@ is larger. Counting the imported proof reverses the comparison.
 
 Keeping the actual completion costs lowers the [coefficient from 20 to 18](landmarks/riemann/inequality/remainder/) under the same arithmetic
 hypotheses. The sharpened proof reaches 44 saved Omega definitions.
-This measures the numerical bound. The storage comparison below uses
+[Coefficient 10](landmarks/riemann/inequality/dimension/) needs one extra
+assumption relating the source dimensions. These coefficients measure
+the numerical bound. The storage comparison below uses
 the earlier 43-definition route.
 
 ### Saved Omega proofs

@@ -22,6 +22,9 @@ bounds. Three reductions narrow the remaining work on the systems.
    [Retaining the exact completion costs](inequality/remainder/) lowers
    the coefficient of the prime remainder bound from 20 to 18. This
    alternative derivation uses one additional saved Omega definition.
+   [Counting at the full dimension](inequality/dimension/) yields 10
+   if the dimension charged by the local matrices is at most the
+   dimension used in selection.
 
 [The p-adic specialization](inequality/places/) constructs normalized places
 over every prime. Its integrality hypotheses concern every permitted twist.
