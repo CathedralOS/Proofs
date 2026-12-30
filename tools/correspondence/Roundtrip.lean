@@ -328,10 +328,64 @@ private def height (root bridge work : FilePath) (receiver omega mathlib : Strin
     unless report == baseline do throw <| IO.userError s!"changed determinant evidence in {work}"
     IO.println "Both determinant proofs and the two-loss challenge match the recorded hashes."
 
+private def gap (root bridge work : FilePath) (receiver omega mathlib : String)
+    (check : Bool) : IO Unit := do
+  let dir := root / "landmarks/riemann/inequality/ramification/stabilizer"
+  let examples := bridge / "examples/gap"
+  let original ← IO.FS.readFile (dir / "gap.omg")
+  IO.FS.writeFile (work / "headers.txt") (← headers original)
+  discard <| compile work (bridge / "Callback.lean")
+  discard <| compile work (examples / "Gap.lean")
+  let source ← exportSource (← compile work (examples / "ExportGap.lean"))
+  omegaControls root work source [
+    ("conjugate_gap", "grow(i, quotient(i), big)", "grow(i, scale(i), big)"),
+    ("small_multiple", "chain, grow, small, exclude", "chain, grow, exclude, small")]
+  emit root (work / "from_lean") "main.omg" source
+  let (rows, lifted) ← replayModule (work / "from_lean") receiver source
+  emit root (work / "native") "main.omg" original
+  let (reference, native) ← replayModule (work / "native") receiver original
+  unless rows == reference && rows.size == 2 do throw <| IO.userError "different gap proofs"
+  -- Check all three receipts recorded by the stabilizer replay.
+  let receipt := String.intercalate "\n" [
+    (← IO.ofExcept (← digest (work / "native/main.omg")).getStr?) ++ "  main.omg",
+    (← IO.ofExcept (native.getObjValAs? String "psi_sha256")) ++ "  proof.psi",
+    (← IO.ofExcept (native.getObjValAs? String "terms_sha256")) ++ "  proof.json", ""]
+  unless receipt == (← IO.FS.readFile (dir / "artifacts.sha256")) do
+    throw <| IO.userError "changed stabilizer receipts"
+  IO.FS.writeBinFile (work / "gap.json") (← IO.FS.readBinFile (work / "from_lean/terms.json"))
+  IO.print (← compile work (dir / "ReceiveGap.lean"))
+  IO.print (← compile work (examples / "CheckGap.lean"))
+  -- Compile the three existing Mathlib proofs together, preserving their
+  -- bodies. ReceiveGap above used only the translated module as its input.
+  let mut imports := ["import CheckGap"]
+  let mut proofs := []
+  for name in ["UnitaryTrace", "TraceTest", "Sharpness"] do
+    let lines := (← IO.FS.readFile (dir / s!"{name}.lean")).splitOn "\n"
+    for line in lines.filter (·.startsWith "import ") do
+      if line.startsWith "import Mathlib." then imports := imports ++ [line]
+      else unless ["import UnitaryTrace", "import ReceiveGap"].contains line do
+        throw <| IO.userError s!"unexpected trace dependency {line}"
+    proofs := proofs ++ lines.filter (fun line => !line.startsWith "import ")
+  let caller := work / "Trial.lean"
+  IO.FS.writeFile caller (String.intercalate "\n"
+    (imports ++ proofs ++ [← IO.FS.readFile (examples / "TraceChecks.lean")]))
+  IO.print (← compile work caller true)
+  let report := Json.mkObj [
+    ("omega", .str omega), ("lean", .str githash), ("mathlib", .str mathlib),
+    ("reference_sha256", ← digest (work / "Gap.lean")),
+    ("export_sha256", ← digest (work / "ExportGap.lean")),
+    ("comparison_sha256", ← digest (work / "CheckGap.lean")),
+    ("caller_sha256", ← digest caller), ("native", native), ("from_lean", lifted)]
+  IO.FS.writeFile (work / "report.json") (report.pretty ++ "\n")
+  if check then
+    let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (examples / "report.json")))
+    unless report == baseline do throw <| IO.userError s!"changed conjugate proof in {work}"
+    IO.println "The callback, both recovered declarations and the trace caller match the recorded run."
+
 def main (args : List String) : IO Unit := do
-  unless args.all (["--product", "--euler", "--height", "--check"].contains ·) &&
+  unless args.all (["--product", "--euler", "--height", "--gap", "--check"].contains ·) &&
       (args.erase "--check").length ≤ 1 && args.eraseDups == args do
-    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height] [--check]"
+    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap] [--check]"
   let root ← IO.currentDir
   let bridge := root / "tools/correspondence"
   let omega ← pin ".omega" "omega-revision"
@@ -348,11 +402,14 @@ def main (args : List String) : IO Unit := do
   if !(args.erase "--check").isEmpty then
     let mut compare := (← IO.FS.readFile (bridge / "Compare.lean")) ++ "\n" ++
       (← IO.FS.readFile (bridge / "CompareAuthored.lean"))
-    if args.contains "--euler" then compare := compare ++ "\n" ++ (← IO.FS.readFile (bridge / "Inline.lean"))
+    if args.contains "--euler" || args.contains "--gap" then
+      compare := compare ++ "\n" ++ (← IO.FS.readFile (bridge / "Inline.lean"))
     IO.FS.writeFile (work / "Compare.lean") compare
     discard <| compile work (work / "Compare.lean")
     if args.contains "--height" then
       return ← height root bridge work receiver omega mathlib (args.contains "--check")
+    if args.contains "--gap" then
+      return ← gap root bridge work receiver omega mathlib (args.contains "--check")
     let proof ← product root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--euler" then
       euler root bridge work receiver proof (args.contains "--check")
