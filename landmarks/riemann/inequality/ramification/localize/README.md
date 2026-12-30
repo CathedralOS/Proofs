@@ -42,15 +42,16 @@ $4^f (B^5)^e\le\exp(fa(\log b)^3)$.
 The [grid](../grid/) proves existence of some frame bound.
 The pinned [standard-space estimate](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/Adelic/Reduction/FirstMinimumShortBases.lean#L888-L919)
 gives $B=6(q_1d)(fk)^2$ in its setting. The [frame budget](../prices/) verifies
-the numerical condition at this radius. Proving that explicit
-frame estimate for the local model remains a separate obligation.
+the numerical condition at this radius. [Short frames](../short/)
+now supply a basis at no more than half this radius.
 
 The [pinned argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L360-L427)
 uses the bound $B^{6M}$ with $M\ge kf+e$ for general weights.
 Our calculation specializes to one-row diagrams with zero determinant
 twists. The integrality test here uses natural denominators at every
-finite adelic argument. Equivalence to the upstream local gauges is
-outside this comparison.
+finite adelic argument. The [gauge argument](../gauges/) proves the
+stronger local tests and the implication to these denominator tests.
+The reverse implication remains open.
 
 ## Replay
 

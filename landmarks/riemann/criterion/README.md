@@ -4,7 +4,10 @@
 specializes the joint argument to the rings of integers of the pinned fields.
 [The determinant argument](Covolume.lean) reduces the remaining hypothesis
 to the construction of forms with explicit local and global estimates.
-The [latest replay](reports/covolume.json) reaches 43 saved Omega definitions.
+The [covolume replay](reports/covolume.json) reaches 43 saved Omega definitions.
+The [arithmetic frame criterion](../inequality/ramification/arithmetic/) constructs
+the short source and [reaches 68](reports/arithmetic-frames.json). Its remaining
+hypothesis includes the lift, lattice inclusion, signed-column bounds and Hecke data.
 [Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes
 the [weighted prime number theorem](../tauberian/PNT.md), the

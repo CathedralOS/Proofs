@@ -36,8 +36,9 @@ The factor $4^f$ pays for applying the residue differences. The
 [denominator construction](../grid/) gives some $r$.
 [GeneratorBudget](GeneratorBudget.lean) proves that larger valid choices can violate
 the displayed inequality. Existence of a sufficiently small choice is
-open. Identifying the integral set of a lift with this pullback and
-proving the [projected estimates](../columns/) also remain open.
+open for this route. [Using a separate frame at every point](../localize/)
+avoids the common denominator. The [arithmetic criterion](../arithmetic/)
+uses the resulting generators and lists the remaining lift estimates.
 
 ## Replay
 
