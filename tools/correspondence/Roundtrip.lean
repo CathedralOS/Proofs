@@ -47,10 +47,10 @@ private def compile (work src : FilePath) (mathlib : Bool := false) : IO String 
          args := #["env", lean.toString] ++ args, env}
   else run {cmd := lean.toString, cwd := some work, args, env}
 
-private def exportSource (log : String) : IO String := do
-  let [line] := (log.splitOn "\n").filter (·.startsWith "omega-source ")
-    | throw <| IO.userError "expected one elaborated Omega module"
-  IO.ofExcept (Json.parse (line.dropPrefix "omega-source ").toString >>= Json.getStr?)
+private def exportSource (log : String) (tag := "omega-source ") : IO String := do
+  let [line] := (log.splitOn "\n").filter (·.startsWith tag)
+    | throw <| IO.userError s!"expected one elaborated Omega module tagged {tag}"
+  IO.ofExcept (Json.parse (line.dropPrefix tag).toString >>= Json.getStr?)
 
 private def emit (root dir : FilePath) (file source : String) : IO Unit := do
   IO.FS.createDir dir
@@ -74,7 +74,7 @@ private def replayModule (dir : FilePath) (receiver source : String) : IO (Array
     ("terms_sha256", ← digest (dir / "terms.json"))])
 
 private def route (root work : FilePath) (receiver name source : String)
-    (target := "missing") : IO Json := do
+    (target := "missing") (expected := 1) : IO Json := do
   let dir := work / name
   -- Preserve the original file names, which contribute to Psi identity.
   let file := if target == "missing" then "proof.omg" else "main.omg"
@@ -90,7 +90,6 @@ private def route (root work : FilePath) (receiver name source : String)
   IO.println s!"{name} {rows.size} definitions, {bytes} certificate bytes"
   if target != "missing" then
     let (allRows, report) ← replayModule dir receiver source
-    let expected := if target == "impossible" then 2 else 1
     unless rows.size == expected && allRows.take expected == rows do
       throw <| IO.userError s!"the {target} certificate differs from its module prefix"
     IO.FS.writeFile (dir / "certificate.json") terms
@@ -155,7 +154,7 @@ private def productCaller (bridge reflection : FilePath) : IO String := do
   return caller
 
 private def product (root bridge work : FilePath) (receiver omega mathlib : String)
-    (check : Bool) : IO Unit := do
+    (check : Bool) : IO Json := do
   let reflection := root / "landmarks/riemann/reflection"
   let factors := reflection / "factors"
   IO.FS.writeFile (work / "headers.txt") (← headers (← IO.FS.readFile (factors / "product.omg")))
@@ -165,12 +164,12 @@ private def product (root bridge work : FilePath) (receiver omega mathlib : Stri
   omegaControls root work source [
     ("at_index", "growth(i, chosen)", "bound(i, chosen)"),
     ("product_nonzero", "closed, unit_nz,", "closed, bottom,")]
-  let proof ← route root work receiver "product" source "impossible"
+  let proof ← route root work receiver "product" source "impossible" 2
   let earlier ← IO.ofExcept (Json.parse (← IO.FS.readFile (bridge / "examples/euler.json")))
   let mixed := (earlier.getObjValD "routes").getObjValD "from_lean"
   unless proof.getObjValD "source_sha256" == mixed.getObjValD "module_sha256" &&
       proof.getObjValD "certificate_sha256" == mixed.getObjValD "certificate_sha256" do
-    throw <| IO.userError "changed source or single-factor certificate relative to the mixed route"
+    throw <| IO.userError "changed source or single-factor certificate relative to the Euler comparison"
   let primitive ← route root work receiver "reflection"
     (← IO.FS.readFile (reflection / "primitive.omg")) "reflect_zero"
   let caller := work / "ReceiveProduct.lean"
@@ -186,6 +185,67 @@ private def product (root bridge work : FilePath) (receiver omega mathlib : Stri
     let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (bridge / "examples/product.json")))
     unless report == baseline do throw <| IO.userError s!"changed product evidence in {work}"
     IO.println "The complete product and reflection proofs match the recorded hashes."
+  return report
+
+private def factorCost (report : Json) (canonical : String) (names : List String) : IO Json := do
+  let (proof, _) ← split canonical "\n\nlet factor<"
+  return Json.mkObj [
+    ("definitions", toJson names), ("canonical_prefix_bytes", toJson (proof.utf8ByteSize + 1)),
+    ("certificate_bytes", report.getObjValD "certificate_bytes"),
+    ("certificate_sha256", report.getObjValD "certificate_sha256"),
+    ("module_sha256", report.getObjValD "source_sha256"),
+    ("psi_bytes", report.getObjValD "psi_bytes"), ("psi_sha256", report.getObjValD "psi_sha256"),
+    ("terms_sha256", report.getObjValD "terms_sha256")]
+
+/-- Native Omega → Lean → Omega, with and without expanding cancellation.
+Compare against the independent handwritten proof in the product run. -/
+private def euler (root bridge work : FilePath) (receiver : String) (handwritten : Json)
+    (check : Bool) : IO Unit := do
+  let examples := bridge / "examples"
+  let factors := root / "landmarks/riemann/reflection/factors"
+  let native ← route root work receiver "native" (← IO.FS.readFile (factors / "product.omg"))
+    "impossible" 3
+  IO.FS.writeBinFile (work / "terms.json") (← IO.FS.readBinFile (work / "native/terms.json"))
+  discard <| compile work (factors / "Cancel.lean")
+  IO.print (← compile work (examples / "ReceiveEuler.lean"))
+  let log ← compile work (examples / "ExportEuler.lean")
+  let canonical ← exportSource log "native-source "
+  let source ← exportSource log
+  -- Even the rendering used only to count bytes must reproduce the original terms.
+  emit root (work / "canonical") "main.omg" canonical
+  let (_, reexport) ← replayModule (work / "canonical") receiver canonical
+  unless reexport.getObjValD "terms_sha256" == native.getObjValD "terms_sha256" do
+    throw <| IO.userError "changed native proof during re-export"
+  let reduced ← route root work receiver "inlined" source "impossible" 2
+  IO.print (← compile work (examples / "ReceiveReduced.lean"))
+  let terms := fun (name : String) => do
+    IO.ofExcept (Json.parse (← IO.FS.readFile (work / name / "terms.json")) >>= Json.getArr?)
+  let a ← terms "inlined"
+  let b ← terms "product"
+  -- All saved rows and fields must agree except the second proof body.
+  unless a.size == 5 && b.size == 5 && a != b &&
+      a.set! 1 (a[1]!.setObjVal! "body" (b[1]!.getObjValD "body")) == b do
+    throw <| IO.userError "expected only the cancellation chain in impossible to differ"
+  let lifted := handwritten.getObjValD "module"
+  let certs := [native, reduced, lifted].map (·.getObjValD "certificate_sha256")
+  unless certs.eraseDups.length == 3 do throw <| IO.userError "expected three distinct certificates"
+  let names := ["separate", "impossible"]
+  let report := Json.mkObj [
+    ("omega", handwritten.getObjValD "omega"), ("lean", .str githash),
+    ("mathlib", handwritten.getObjValD "mathlib"),
+    ("reference_sha256", handwritten.getObjValD "reference_sha256"),
+    ("routes", Json.mkObj [
+      ("native", ← factorCost native canonical ["separate", "cancel", "impossible"]),
+      ("inlined", ← factorCost reduced source names),
+      ("from_lean", ← factorCost lifted (← IO.FS.readFile (work / "product/source.omg")) names)]),
+    ("caller_sha256", handwritten.getObjValD "caller_sha256"),
+    ("reexport_sha256", ← digest (work / "ExportEuler.lean")),
+    ("comparison_sha256", ← digest (work / "ReceiveReduced.lean"))]
+  IO.FS.writeFile (work / "euler.json") (report.pretty ++ "\n")
+  if check then
+    let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (examples / "euler.json")))
+    unless report == baseline do throw <| IO.userError s!"changed Euler proof costs in {work}"
+    IO.println "All three Euler-factor proofs match the recorded sizes and hashes."
 
 private def heightCost (volume exampleDir : FilePath) (grh : String) : IO String := do
   let imports := [
@@ -269,9 +329,9 @@ private def height (root bridge work : FilePath) (receiver omega mathlib : Strin
     IO.println "Both determinant proofs and the two-loss challenge match the recorded hashes."
 
 def main (args : List String) : IO Unit := do
-  unless args.all (["--product", "--height", "--check"].contains ·) && args.eraseDups == args &&
-      !(args.contains "--product" && args.contains "--height") do
-    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--height] [--check]"
+  unless args.all (["--product", "--euler", "--height", "--check"].contains ·) &&
+      (args.erase "--check").length ≤ 1 && args.eraseDups == args do
+    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height] [--check]"
   let root ← IO.currentDir
   let bridge := root / "tools/correspondence"
   let omega ← pin ".omega" "omega-revision"
@@ -285,13 +345,18 @@ def main (args : List String) : IO Unit := do
 
   for name in ["Extract", "Lift", "Receive"] do
     discard <| compile work (bridge / s!"{name}.lean")
-  if args.contains "--product" || args.contains "--height" then
-    IO.FS.writeFile (work / "Compare.lean") ((← IO.FS.readFile (bridge / "Compare.lean")) ++ "\n" ++
-      (← IO.FS.readFile (bridge / "CompareAuthored.lean")))
+  if !(args.erase "--check").isEmpty then
+    let mut compare := (← IO.FS.readFile (bridge / "Compare.lean")) ++ "\n" ++
+      (← IO.FS.readFile (bridge / "CompareAuthored.lean"))
+    if args.contains "--euler" then compare := compare ++ "\n" ++ (← IO.FS.readFile (bridge / "Inline.lean"))
+    IO.FS.writeFile (work / "Compare.lean") compare
     discard <| compile work (work / "Compare.lean")
     if args.contains "--height" then
       return ← height root bridge work receiver omega mathlib (args.contains "--check")
-    return ← product root bridge work receiver omega mathlib (args.contains "--check")
+    let proof ← product root bridge work receiver omega mathlib (args.contains "--check")
+    if args.contains "--euler" then
+      euler root bridge work receiver proof (args.contains "--check")
+    return
   discard <| compile work (bridge / "Compare.lean")
   discard <| compile work "lean/Cantor.lean" true
   let source ← exportSource (← compile work (bridge / "examples/ExportCantor.lean") true)

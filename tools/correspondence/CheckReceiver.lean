@@ -64,10 +64,9 @@ def main (args : List String) : IO Unit := IO.FS.withTempDir fun work => do
 
   let mut challenge ← IO.FS.readFile (bridge / "examples/ReceiveEuler.lean")
   if let some path := saved then
-    let report ← IO.ofExcept (Json.parse (← IO.FS.readFile (bridge / "examples/euler.json")))
-    let hash ← IO.ofExcept do
-      let native ← (← report.getObjVal? "routes").getObjVal? "native"
-      native.getObjValAs? String "saved_lean_sha256"
+    -- Optional compatibility check against the former text-based renderer.
+    -- The current Euler run works directly from checked kernel terms.
+    let hash := "94124824af317a7c8bb50b31875152529aa05a2aba5acb0ed13b863180795fb8"
     let file := work / "Saved.lean"
     IO.FS.writeBinFile file (← IO.FS.readBinFile path)
     let digest ← run {cmd := "sha256sum", args := #[file.toString]}
