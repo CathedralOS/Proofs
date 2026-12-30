@@ -246,6 +246,12 @@ using other tubes preserves that height. `Poincare.from_forest` needs a
 split only for cut components where every tube is a bridge. Its compiled
 proof reaches [15 saved Omega definitions](separation/dependencies.txt).
 
+For a simply connected component with [exactly one tube](one-tube/),
+Lean identifies both capped components. Gluing them after removing a
+small open ball from each gives a space homeomorphic to the original
+component. Applying this to the smooth decomposition still needs a
+diffeomorphism compatible with the oriented connected sum.
+
 ## Composition at the smooth endpoint
 
 The [last map of the smooth proof](https://github.com/qinz1yang/differential-geometry/blob/7a48598d35109aa99d1cc678e2724c213cdf4ff3/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Skeleton/PoincareEndgame.lean#L110)
