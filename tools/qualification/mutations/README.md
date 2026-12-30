@@ -52,8 +52,8 @@ partial name, wrong declaration, signature change, malformed row, omitted
 or reordered rule, NUL, carriage return and excess length. Read errors
 exit with status 74.
 
-The [recorded SHA-256](output.sha256) covers the 77 source frames in
-manifest order, including every NUL terminator, for 214,723 bytes.
+The [recorded SHA-256](output.sha256) covers the 200 source frames in
+manifest order, including every NUL terminator, for 495,945 bytes.
 The fixture and refusal cases are excluded. When a source or rule changes,
 inspect the generated frame differences and compiler outcomes before
 updating this digest.
