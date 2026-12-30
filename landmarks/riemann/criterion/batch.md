@@ -58,6 +58,33 @@ The last two rows isolate its effect in the batch, a further **206 bytes**
 including the index. The identity helper `keep` stays because the proof
 passes it to `prime` as a function.
 
+## The projector argument with 18 modules
+
+[The projector proof](Projectors.lean) reaches two independent operator
+laws in [one more module](../inequality/isometry/product.omg). In total
+it reaches 40 saved Omega declarations among 1,159 local Lean declarations.
+The arithmetic realization of the group action, local estimates and bounds
+on forms remain open.
+
+| Same 18 modules | Declarations | Psi bytes | Index bytes | Total bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Separate files | 40 | 67,015 | 0 | 67,015 |
+| Separate files with four helpers inlined | 36 | 64,565 | 0 | 64,565 |
+| One batch | 40 | 34,294 | 1,483 | 35,777 |
+| One batch with three helpers inlined | 37 | 32,746 | 1,451 | 34,197 |
+| One batch with four helpers inlined | 36 | 32,556 | 1,435 | 33,991 |
+
+[Sharing the carrier](reports/projectors-batch.json) saves **46.61%**.
+Inlining four private helpers increases the saving to **49.28%**.
+These totals include the index. Storing the four separately extracted
+certificates as well would bring the compact batch to 54,022 bytes.
+
+The certificate for symmetry retains the earlier idempotence declaration
+in its signature. Its proof only uses the adjoint reversal, congruence,
+transitivity, commutation and fixed-point hypotheses. The checker follows
+references in both the saved types and bodies to distinguish a theorem
+that happened to come earlier from one used in the argument.
+
 ## Reproduce
 
 Use Python 3.10 or newer and the
@@ -68,13 +95,15 @@ prepares the Omega checkout and compiler if needed.
 ```sh
 python -B landmarks/riemann/criterion/batch.py --check
 python -B landmarks/riemann/criterion/batch.py --quadratic --check
+python -B landmarks/riemann/criterion/batch.py --projectors --check
 ```
 
-[The checker](batch.py) reproduces the [moment](reports/batch.json) or
-[quadratic](reports/quadratic-batch.json) measurements.
+[The checker](batch.py) reproduces the [moment](reports/batch.json),
+[quadratic](reports/quadratic-batch.json) and
+[projector](reports/projectors-batch.json) measurements.
 In the printed directory, `original/` and `compact/` each contain the two
-files to retain, `proof.psi` and `index.json`. The quadratic run also saves
-the intermediate batch in `three/`.
+files to retain, `proof.psi` and `index.json`. The two larger runs
+also save the intermediate batch in `three/`.
 
 1. **Same inputs.** The checker follows the [systems](reports/systems-saved.json),
    [projection](reports/places.json) and [moment](reports/moments.json) reports
@@ -85,7 +114,9 @@ the intermediate batch in `three/`.
    run also links the [stabilizer](reports/stabilizers.json) and
    [quadratic](reports/quadratic.json) reports by the hashes of their compiled
    input sources. It repeats the checks for the two additional modules and
-   records the shortened conjugation proof separately.
+   records the shortened conjugation proof separately. The projector run
+   also checks each hash of the generated field modules against the
+   [projector report](reports/projectors.json).
 2. **Recover every module.** The [receiver](../../../receiver/) checks each
    complete signature and refuses assumptions. After splitting the batch by
    the index, the checker renumbers local declarations and references, then
@@ -98,18 +129,19 @@ the intermediate batch in `three/`.
    side. It requires identical compiled types, matching bodies and empty
    axiom sets. Controls require failure with an extra `id` on the original
    batch and with unfolding disabled on the three-helper batch. The final
-   quadratic batch must fail at `conjugate_difference` when only
+   batch for either field argument must fail at `conjugate_difference` when only
    `subtract_pair` is left unexpanded.
-4. **Keep both independent challenges.** The receiver extracts and checks
+4. **Keep each independent challenge.** The receiver extracts and checks
    `reflect_zero` and `impossible` against [separately written targets](../../../receiver/examples/support/targets.rs).
-   It refuses changed premises, an invalid body and used or unused axioms.
+   The largest run adds two [product judgments](../../../receiver/examples/support/projectors.rs).
+   The receiver refuses changed premises, an invalid body and used or unused axioms.
    These certificates retain earlier declarations, so their modules come
-   first. They can be regenerated from Psi. Keeping the two extra copies
+   first. They can be regenerated from Psi. Keeping the first two copies
    adds 5,098 bytes to the original batch or 4,057 to the smaller one,
    bringing the compact moment batch to 34,316 bytes and the compact
    quadratic batch to 36,105 bytes.
 
-Both commands check the saved Omega proofs and their Lean translations.
+All three commands check the saved Omega proofs and their Lean translations.
 They use the recorded caller dependencies. To recompile the full conditional
 caller with the original standalone definitions,
 [prepare its dependencies](README.md#replay-every-translated-definition) and
@@ -118,4 +150,5 @@ run the corresponding command.
 ```sh
 python -B landmarks/riemann/criterion/saved.py --moments --check
 python -B landmarks/riemann/criterion/saved.py --quadratic --check
+python -B landmarks/riemann/criterion/saved.py --projectors --check
 ```

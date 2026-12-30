@@ -73,17 +73,17 @@ is larger. Counting the imported proof reverses the comparison.
 
 ### Saved Omega proofs
 
-Across the 17 modules of the [number-field argument](landmarks/riemann/criterion/batch.md#the-quadratic-field-argument-with-17-modules),
+Across the 18 modules of the [projector argument](landmarks/riemann/criterion/batch.md#the-projector-argument-with-18-modules),
 sharing one Psi file accounts for most of the saving. Inlining four helpers
-saves another 1,822 bytes. Lean checks the recovered bodies against the
+saves another 1,786 bytes. Lean checks the recovered bodies against the
 originals after expanding those helpers.
 
 | Storage for the same argument | Bytes | Reduction |
 | --- | ---: | ---: |
-| Separate Psi files | 63,093 | — |
-| Shared Psi file and module index | 33,870 | 46.32% |
-| Shared file and index with four helpers inlined | 32,048 | 49.21% |
+| Separate Psi files | 67,015 | — |
+| Shared Psi file and module index | 35,777 | 46.61% |
+| Shared file and index with four helpers inlined | 33,991 | 49.28% |
 
 These sizes cover the Omega portion of a conditional derivation. They exclude
 the surrounding Lean mathematics. Reproduce the comparison with
-`python -B landmarks/riemann/criterion/batch.py --quadratic --check`.
+`python -B landmarks/riemann/criterion/batch.py --projectors --check`.
