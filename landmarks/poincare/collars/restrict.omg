@@ -1,0 +1,33 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Carry a coincidence across the two endpoints of a commuting triangle.
+let redirect<u: |proof|::Level, p: |proof|::Level, T: |proof|::Type<u>>(
+    eq: T -> T -> |proof|::Strict<p>,
+    flip: (x: T) -> (y: T) -> eq(x, y) -> eq(y, x),
+    join: (x: T) -> (y: T) -> (z: T) -> eq(x, y) -> eq(y, z) -> eq(x, z),
+    a: T, b: T, c: T, d: T, left: eq(a, c), right: eq(b, d), h: eq(a, b)
+): eq(c, d) =
+    join(c, a, d, flip(a, c, left), join(a, b, d, h, right));
+
+// Suppose F = P ∘ j and Q ∘ j = G. Injectivity of P and G
+// implies injectivity of F, without a separate rank proof for j.
+public let restricted_rank<u: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, C: |proof|::Type<u>, D: |proof|::Type<u>>(
+    j: A -> B, P: B -> C, Q: B -> D, F: A -> C, G: A -> D,
+    pre: A -> A -> |proof|::Strict<p>, mid: B -> B -> |proof|::Strict<p>,
+    out: C -> C -> |proof|::Strict<p>, axis: D -> D -> |proof|::Strict<p>,
+    reverse: (x: C) -> (y: C) -> out(x, y) -> out(y, x),
+    chain: (x: C) -> (y: C) -> (z: C) -> out(x, y) -> out(y, z) -> out(x, z),
+    flip: (x: D) -> (y: D) -> axis(x, y) -> axis(y, x),
+    join: (x: D) -> (y: D) -> (z: D) -> axis(x, y) -> axis(y, z) -> axis(x, z),
+    first: (x: A) -> out(F(x), P(j(x))),
+    second: (x: A) -> axis(Q(j(x)), G(x)),
+    cancel: (x: B) -> (y: B) -> out(P(x), P(y)) -> mid(x, y),
+    map: (x: B) -> (y: B) -> mid(x, y) -> axis(Q(x), Q(y)),
+    recover: (x: A) -> (y: A) -> axis(G(x), G(y)) -> pre(x, y),
+    x: A, y: A, h: out(F(x), F(y))
+): pre(x, y) =
+    recover(x, y, redirect::<u, p, D>(axis, flip, join, Q(j(x)), Q(j(y)), G(x), G(y),
+        second(x), second(y), map(j(x), j(y), cancel(j(x), j(y),
+            redirect::<u, p, C>(out, reverse, chain, F(x), F(y), P(j(x)), P(j(y)),
+                first(x), first(y), h)))));

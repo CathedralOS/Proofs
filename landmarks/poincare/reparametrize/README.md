@@ -74,8 +74,8 @@ below are relative to the pinned `DifferentialGeometry` source.
   suffices. The replay checks this signature. The proof of the full
   isotopy theorem is still an input.
 
-The charts and isotopy are not yet discharged here. The result
-preserves cap orientation. Identifying the marked quotient with the
+[The collar construction](../collars/) now supplies both charts at
+every end. The isotopy remains open. The result preserves cap orientation. Identifying the marked quotient with the
 canonical oriented sum and establishing the full split remain open.
 
 ## Replay

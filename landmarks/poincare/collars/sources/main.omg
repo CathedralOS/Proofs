@@ -1,0 +1,101 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Rewrite just the 30 source imports in the pinned compact collar closure.
+// The input and output hashes cover the complete sequence of 27 files.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable buffer: [u8; 128];
+    transition { _ -> block next(@mutable buffer[..], 0, 0) }
+
+    machine next(buffer: @mutable [u8], rows: u64, changed: u64) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(buffer);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block accept(buffer, count, rows, changed),
+            |io|::LineReadResult::EndOfInput { count } -> finish(rows, changed, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine accept(buffer: @mutable [u8], count: u64, rows: u64, changed: u64) {
+        transition {
+            rows < 36 && count <= buffer.length -> block emit(buffer, count, rows, changed),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine emit(buffer: @mutable [u8], count: u64, rows: u64, changed: u64)
+    requires count <= buffer.length {
+        let n: u64 = adapt(@buffer[..count]);
+        transition {
+            rows < 36 && changed < 36 && n <= 1 -> block next(buffer, rows + 1, changed + n),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine finish(rows: u64, changed: u64, count: u64) {
+        transition {
+            rows == 36 && changed == 30 && count == 0 -> done(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine done() {}
+}
+
+machine adapt(row: @[u8]) -> u64 reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    let prefix: @[u8] = "public import DifferentialGeometry.";
+    let imported: bool = starts(row, prefix, 0);
+    transition {
+        imported && prefix.length <= row.length -> rewrite(row, @row[prefix.length..]),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine keep(row: @[u8]) -> u64 {
+        |io|::Console::write(row);
+        transition { _ -> 0 }
+    }
+    machine rewrite(row: @[u8], name: @[u8]) -> u64 {
+        let ball: bool = same(name, "Topology.Manifold.ClosedBall\n");
+        let inverse: bool = same(name, "Topology.Manifold.InverseFunctionTheorem.InverseFunction\n");
+        let handle: bool = same(name, "Topology.Handle.Manifold\n");
+        let retract: bool = same(name, "Analysis.Calculus.Retraction.Ball\n");
+        let partial: bool = same(name, "Topology.Manifold.PartialDiffeomorph\n");
+        let opened: bool = same(name, "Topology.Manifold.OpenSubtype\n");
+        transition {
+            ball -> use_import("InteriorsSource.ClosedBall"),
+            inverse -> use_import("PoincareTransport.InverseFunctionTheorem.InverseFunction"),
+            handle || retract || partial || opened -> keep(row),
+            _ -> local_import(name)
+        }
+    }
+    machine use_import(name: @[u8]) -> u64 {
+        |io|::Console::write("public import ");
+        |io|::Console::write_line(name);
+        transition { _ -> 1 }
+    }
+    machine local_import(name: @[u8]) -> u64 {
+        |io|::Console::write("public import CollarSource.");
+        |io|::Console::write(name);
+        transition { _ -> 1 }
+    }
+}
+
+machine same(row: @[u8], name: @[u8]) -> bool {
+    transition {
+        row.length == name.length -> starts(row, name, 0),
+        _ -> false
+    }
+}
+
+machine starts(row: @[u8], name: @[u8], i: u64) -> bool {
+    transition {
+        i == name.length -> true,
+        i < name.length && i < row.length -> compare(row, name, i),
+        _ -> false
+    }
+    machine compare(row: @[u8], name: @[u8], i: u64) -> bool
+    requires i < name.length && i < row.length {
+        transition {
+            row[i] == name[i] -> starts(row, name, i + 1),
+            _ -> false
+        }
+    }
+}
