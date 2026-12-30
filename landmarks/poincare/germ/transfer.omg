@@ -1,0 +1,37 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Recover the derivative in unrestricted coordinates at any +side lift.
+let chain_at_lift<u: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, C: |proof|::Type<u>>(
+    j: A -> B, lift: B -> A, full: B -> C, half: A -> C,
+    same: B -> B -> |proof|::Strict<p>, equal: C -> C -> |proof|::Strict<p>,
+    section: (x: B) -> same(j(lift(x)), x),
+    chain: (a: A) -> equal(half(a), full(j(a))),
+    map: (x: B) -> (y: B) -> same(x, y) -> equal(full(x), full(y)),
+    join: (x: C) -> (y: C) -> (z: C) -> equal(x, y) -> equal(y, z) -> equal(x, z),
+    x: B
+): equal(half(lift(x)), full(x)) =
+    join(half(lift(x)), full(j(lift(x))), full(x),
+        chain(lift(x)), map(j(lift(x)), x, section(x)));
+
+// Full rank after precomposition by a split surjection implies full rank.
+public let transfer_rank<u: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, C: |proof|::Type<u>>(
+    j: A -> B, lift: B -> A, full: B -> C, half: A -> C,
+    same: B -> B -> |proof|::Strict<p>, equal: C -> C -> |proof|::Strict<p>,
+    section: (x: B) -> same(j(lift(x)), x),
+    chain: (a: A) -> equal(half(a), full(j(a))),
+    map: (x: B) -> (y: B) -> same(x, y) -> equal(full(x), full(y)),
+    join: (x: C) -> (y: C) -> (z: C) -> equal(x, y) -> equal(y, z) -> equal(x, z),
+    flip: (x: C) -> (y: C) -> equal(x, y) -> equal(y, x),
+    pre: A -> A -> |proof|::Strict<p>,
+    cancel: (a: A) -> (b: A) -> equal(half(a), half(b)) -> pre(a, b),
+    restore: (x: B) -> (y: B) -> pre(lift(x), lift(y)) -> same(x, y),
+    x: B, y: B, h: equal(full(x), full(y))
+): same(x, y) =
+    restore(x, y, cancel(lift(x), lift(y),
+        join(half(lift(x)), full(x), half(lift(y)),
+            chain_at_lift::<u, p, A, B, C>(j, lift, full, half, same, equal, section, chain, map, join, x),
+            join(full(x), full(y), half(lift(y)), h,
+                flip(half(lift(y)), full(y),
+                    chain_at_lift::<u, p, A, B, C>(j, lift, full, half, same, equal, section, chain, map, join, y))))));
