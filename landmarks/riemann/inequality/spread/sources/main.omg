@@ -1,0 +1,95 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Input is the concatenation of the two pinned Git blobs. Number each
+// source from one and preserve UTF-8, whitespace and line endings.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("import Mathlib.Analysis.InnerProductSpace.Trace");
+    |io|::Console::write_line("import Mathlib.Analysis.InnerProductSpace.Adjoint");
+    |io|::Console::write_line("import Mathlib.RepresentationTheory.Basic");
+    |io|::Console::write_line("import Mathlib.Analysis.SpecialFunctions.Log.Basic\n");
+    |io|::Console::write_line("section\nopen scoped InnerProductSpace\nopen Finset Complex Fintype\n");
+    transition { _ -> block scan(true, 1 as +Saturating) }
+
+    machine scan(positive_type: bool, line: i32 in Saturating) {
+        let input: |io|::ByteRead = block |io|::Console::read_byte();
+        transition input {
+            |io|::ByteRead::Eof -> finish(positive_type, line),
+            |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+            |io|::ByteRead::Byte { value } -> block select_line(positive_type, line, value)
+        }
+    }
+
+    machine select_line(positive_type: bool, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            value == 0 -> |exit|::ProcessExit::exit_process(65),
+            value == 13 -> |exit|::ProcessExit::exit_process(65),
+            line > 551 -> |exit|::ProcessExit::exit_process(65),
+            positive_type -> block positive(line, value),
+            _ -> block translates(line, value)
+        }
+    }
+
+    machine positive(line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            line < 32 -> block advance(true, line, value),
+            line <= 46 -> block emit(true, line, value),
+            _ -> block advance(true, line, value)
+        }
+    }
+
+    machine translates(line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            line < 26 -> block advance(false, line, value),
+            line <= 89 -> block emit(false, line, value),
+            line < 98 -> block advance(false, line, value),
+            line <= 152 -> block emit(false, line, value),
+            line < 255 -> block advance(false, line, value),
+            line <= 400 -> block emit(false, line, value),
+            _ -> block advance(false, line, value)
+        }
+    }
+
+    machine emit(positive_type: bool, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        |io|::Console::write_byte(value);
+        transition { _ -> block advance(positive_type, line, value) }
+    }
+
+    machine advance(positive_type: bool, line: i32 in Saturating, value: i32) {
+        transition {
+            value != 10 -> block scan(positive_type, line),
+            positive_type && line == 46 -> block begin_translates(line + 1),
+            positive_type && line == 211 -> block scan(false, 1 as +Saturating),
+            !positive_type && line == 89 -> block separate(line + 1),
+            !positive_type && line == 152 -> block separate(line + 1),
+            _ -> block scan(positive_type, line + 1)
+        }
+    }
+
+    machine begin_translates(next: i32 in Saturating) {
+        |io|::Console::write_line("\nend New\nend\n\nsection\n");
+        transition { _ -> block scan(true, next) }
+    }
+
+    machine separate(next: i32 in Saturating) {
+        |io|::Console::write_line("");
+        transition { _ -> block scan(false, next) }
+    }
+
+    machine finish(positive_type: bool, line: i32 in Saturating) {
+        transition {
+            !positive_type && line == 552 -> close_sections(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine close_sections() {
+        |io|::Console::write_line("\nend FewTranslates\nend New\nend\n");
+    }
+}

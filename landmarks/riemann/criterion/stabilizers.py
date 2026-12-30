@@ -7,7 +7,7 @@ from certificate import replace_program
 from measure import follow_local, local_modules
 from module_replay import ROOT, extract, tools, verify
 from inequality.stabilizers import check as local
-from inequality.spread.moments import MATHLIB
+from inputs import MATHLIB
 
 
 def audit(work, lean, previous):
