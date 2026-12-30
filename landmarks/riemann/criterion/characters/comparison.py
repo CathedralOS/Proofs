@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from characters.check import HERE, ROOT, challenge, lines
+from characters.check import HERE, ROOT, challenge, fragments
 from dependent import parse_omega, render
 from baseline import PIN
 
@@ -14,42 +14,16 @@ from measure import count, compile_graph, verify
 
 
 def integral(transport):
-    prime = "New/Reduction/Zeros/PrimeError"
-    entire = "Lib/Analytic/EntireLFunction"
-    return "\n\n".join([
-        "import Mathlib.Probability.Moments.ComplexMGF",
-        "import Mathlib.NumberTheory.LSeries.SumCoeff",
-        "import Mathlib.Analysis.SpecialFunctions.Complex.Analytic",
-        "import Mathlib.MeasureTheory.Integral.IntegralEqImproper",
-        "import Mathlib.MeasureTheory.Function.Floor",
-        challenge(transport),
-        "noncomputable section\nnamespace New\nopen scoped Classical",
-        "section Laplace\nopen Set Complex MeasureTheory Nat ProbabilityTheory Real",
-        "variable {E : ℝ → ℝ} {s : ℂ}",
-        lines(entire, 89, 119),
-        "end Laplace",
-        lines(prime, 34, 35),
-        lines(prime, 39, 39),
-        lines(prime, 68, 93),
-        lines(prime, 123, 145),
-        lines(prime, 194, 194),
-        lines(prime, 225, 258),
-        lines(prime, 291, 328),
-        "end New\nend",
-    ])
+    imports, _, transform, _, _ = fragments()
+    return "\n\n".join([imports, challenge(transport), transform])
 
 
 def source():
     program = parse_omega((HERE / "twist.omg").read_text())
     transport = render(program, True).removeprefix("import Init.Prelude\n")
-    prime = "New/Reduction/Zeros/PrimeError"
+    _, _, _, reference, _ = fragments()
     return "\n\n".join([
-        integral(transport),
-        "namespace New.Reference\nopen scoped Classical",
-        lines(prime, 34, 35),
-        "variable {d : ℕ} [Fact d.Prime] {q : ℕ} [NeZero q]",
-        lines(prime, 335, 354),
-        "end New.Reference",
+        integral(transport), reference,
         """open Lean in
 run_cmd do
   unless (← getConstInfo ``New.ofReal_re_logDerivMean_one).type ==
