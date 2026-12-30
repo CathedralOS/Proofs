@@ -28,3 +28,5 @@ run_meta do
     throwError "kernel refused the original proof"
   let .error (.declTypeMismatch ..) := kernel.addDeclCore 0 4096 (check badType badBody) none
     | throwError "expected a declaration type mismatch"
+  liftM <| Receive.declare `Transported.deduct proof
+  unless (← collectAxioms `Transported.deduct).isEmpty do throwError "unexpected axiom"
