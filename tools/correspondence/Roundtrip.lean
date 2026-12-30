@@ -160,7 +160,8 @@ private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO Fi
     ("eliminate", "inequality/ramification/colength/eliminate.omg"),
     ("frame", "inequality/ramification/frames/frame.omg"),
     ("gap", "inequality/ramification/stabilizer/gap.omg"),
-    ("height", "inequality/covolume/height.omg"), ("product", "reflection/factors/product.omg"),
+    ("height", "inequality/covolume/height.omg"), ("insert", "reflection/factors/induction/insert.omg"),
+    ("product", "reflection/factors/product.omg"),
     ("restrict", "inequality/ramification/symmetric/restrict.omg")]
   let samples ← modules.mapM fun (name, file) => do
     pure (name, ← IO.FS.readFile (proof / file), true)
@@ -252,8 +253,33 @@ private def omegaControls (root work : FilePath) (source : String)
       throw <| IO.userError s!"expected Omega to refuse altered {name} evidence\n{log}"
     IO.println s!"Omega rejected the changed {name} evidence."
 
+/-- Replay one proof module. Require both complete modules to agree
+and the native bytes to match the three original landmark receipts. -/
+private def replayEquivalent (root work dir : FilePath) (receiver stem source : String) (expected : Nat) :
+    IO (Json × Json) := do
+  let original ← IO.FS.readFile (dir / (stem ++ ".omg"))
+  emit root (work / "from_lean") "main.omg" source
+  let (rows, lifted) ← replayModule (work / "from_lean") receiver source
+  emit root (work / "native") "main.omg" original
+  let (reference, native) ← replayModule (work / "native") receiver original
+  unless rows == reference && rows.size == expected do throw <| IO.userError s!"different {stem} proofs"
+  let receipt := String.intercalate "\n" [
+    (← IO.ofExcept (← digest (work / "native/main.omg")).getStr?) ++ "  main.omg",
+    (← IO.ofExcept (native.getObjValAs? String "psi_sha256")) ++ "  proof.psi",
+    (← IO.ofExcept (native.getObjValAs? String "terms_sha256")) ++ "  proof.json", ""]
+  unless receipt == (← IO.FS.readFile (dir / "artifacts.sha256")) do
+    throw <| IO.userError s!"changed {stem} receipts"
+  return (native, lifted)
+
 private def productCaller (bridge reflection : FilePath) : IO String := do
-  let adapter ← IO.FS.readFile (reflection / "factors/Factors.lean")
+  -- Keep the recorded reflection benchmark unchanged. Replace just its
+  -- product-induction argument for this stronger correspondence check.
+  let (a, b) ← split (← IO.FS.readFile (reflection / "factors/Factors.lean"))
+    "(fun f P closed unit each => Finset.prod_induction f P closed unit each)"
+  let adapter := a ++ "(productInduction S)" ++ b
+  let law ← IO.FS.readFile (reflection / "factors/induction/Finset.lean")
+  let (before, after) ← split law "Transported.product_induction"
+  let handwritten := before ++ "@Euler.productInduction" ++ after
   let (finite, factors) ← split adapter "theorem factors "
   let (start, finish) ← split finite "Transported.product_nonzero"
   let original ← IO.FS.readFile (reflection / "Primitive.lean")
@@ -264,8 +290,8 @@ private def productCaller (bridge reflection : FilePath) : IO String := do
   let (_, strip) ← split old marker
   let (controls, _) ← split (← IO.FS.readFile (reflection / "factors/Controls.lean")) "-- Inspect bodies"
   let mut caller ← IO.FS.readFile (bridge / "examples/ReceiveProduct.lean")
-  for (tag, text) in [("authored", start ++ "@Euler.productNonzero" ++ finish),
-      ("restored", adapter), ("strip", marker ++ strip), ("counterexamples", controls)] do
+  for (tag, text) in [("authored", handwritten ++ "\n" ++ start ++ "@Euler.productNonzero" ++ finish),
+      ("restored", law ++ "\n" ++ adapter), ("strip", marker ++ strip), ("counterexamples", controls)] do
     let (before, after) ← split caller ("-- @" ++ tag)
     caller := before ++ text ++ after
   return caller
@@ -276,7 +302,17 @@ private def product (root bridge work : FilePath) (receiver omega mathlib : Stri
   let factors := reflection / "factors"
   discard <| compile work (factors / "Euler.lean")
   discard <| compile work (bridge / "examples/FiniteProduct.lean")
-  let source ← exportSource (← compile work (bridge / "examples/ExportProduct.lean"))
+  discard <| compile work (factors / "induction/ProductInduction.lean")
+  let log ← compile work (bridge / "examples/ExportProduct.lean")
+  let induction ← exportSource log "insert-source "
+  omegaControls root work induction [
+    ("insert_step", "insert_product(f, i, s, absent)", "insert_product(f, i, s, chosen)"),
+    ("insert_step", "each(i, chosen), prior", "prior, each(i, chosen)"),
+    ("product_induction", "empty_product(f), unit", "empty_product(f), each")]
+  IO.FS.createDir (work / "induction")
+  let (native, lifted) ← replayEquivalent root (work / "induction") (factors / "induction")
+    receiver "insert" induction 2
+  let source ← exportSource log
   omegaControls root work source [
     ("at_index", "growth(i, chosen)", "bound(i, chosen)"),
     ("product_nonzero", "closed, unit_nz,", "closed, bottom,")]
@@ -295,6 +331,10 @@ private def product (root bridge work : FilePath) (receiver omega mathlib : Stri
     ("omega", .str omega), ("lean", .str githash), ("mathlib", .str mathlib),
     ("reference_sha256", ← digest (work / "Euler.lean")),
     ("product_sha256", ← digest (work / "FiniteProduct.lean")),
+    ("induction", Json.mkObj [
+      ("reference_sha256", ← digest (work / "ProductInduction.lean")),
+      ("export_sha256", ← digest (work / "ExportProduct.lean")),
+      ("native", native), ("from_lean", lifted)]),
     ("module", proof), ("reflection", primitive), ("caller_sha256", ← digest caller)]
   IO.FS.writeFile (work / "report.json") (report.pretty ++ "\n")
   if check then
@@ -442,24 +482,6 @@ private def height (root bridge work : FilePath) (receiver omega mathlib : Strin
     let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (examples / "report.json")))
     unless report == baseline do throw <| IO.userError s!"changed determinant evidence in {work}"
     IO.println "Both determinant proofs and the two-loss challenge match the recorded hashes."
-
-/-- Replay one proof module. Require both complete modules to agree
-and the native bytes to match the three original landmark receipts. -/
-private def replayEquivalent (root work dir : FilePath) (receiver stem source : String) (expected : Nat) :
-    IO (Json × Json) := do
-  let original ← IO.FS.readFile (dir / (stem ++ ".omg"))
-  emit root (work / "from_lean") "main.omg" source
-  let (rows, lifted) ← replayModule (work / "from_lean") receiver source
-  emit root (work / "native") "main.omg" original
-  let (reference, native) ← replayModule (work / "native") receiver original
-  unless rows == reference && rows.size == expected do throw <| IO.userError s!"different {stem} proofs"
-  let receipt := String.intercalate "\n" [
-    (← IO.ofExcept (← digest (work / "native/main.omg")).getStr?) ++ "  main.omg",
-    (← IO.ofExcept (native.getObjValAs? String "psi_sha256")) ++ "  proof.psi",
-    (← IO.ofExcept (native.getObjValAs? String "terms_sha256")) ++ "  proof.json", ""]
-  unless receipt == (← IO.FS.readFile (dir / "artifacts.sha256")) do
-    throw <| IO.userError s!"changed {stem} receipts"
-  return (native, lifted)
 
 /-- Compile the actual consumer files in dependency order. The comparison
 imports the receiver for this module. Only Mathlib and preceding files may
@@ -689,7 +711,7 @@ def main (args : List String) : IO Unit := do
       else if args.contains "--colength" then [("eliminate", "headers")]
       else if args.contains "--gap" then [("gap", "headers")]
       else if args.contains "--height" then [("height", "headers")]
-      else [("product", "headers")]
+      else [("product", "headers"), ("insert", "insert")]
     for (input, target) in headers do
       IO.FS.writeBinFile (work / (target ++ ".txt")) (← IO.FS.readBinFile (outputs / (input ++ ".stdout")))
     let mut compare := (← IO.FS.readFile (bridge / "Compare.lean")) ++ "\n" ++

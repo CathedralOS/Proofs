@@ -7,7 +7,7 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
-| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for eight proof modules |
+| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for nine proof modules |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
@@ -138,7 +138,7 @@ against Mathlib’s `Function.cantor_surjective`.
 
 The following checks use the [Omega interface
 extractor](interfaces/) to remove the native proof bodies before lifting
-the handwritten Lean terms. The first run checks all eight modules in one
+the handwritten Lean terms. The first run checks all nine modules in one
 batch. Later runs recheck the cached inputs, statuses, controls and header
 hashes. Use `lean --run tools/correspondence/Roundtrip.lean --interfaces`
 to force a fresh batch independently of Mathlib.
@@ -158,9 +158,11 @@ lean --run tools/correspondence/Roundtrip.lean --colength --check
 The [Euler run](examples/euler.md) re-exports Omega's checked terms
 through Lean before and after expanding the cancellation lemma.
 It includes the [`--product` check](examples/euler.md#finite-products-from-lean), which starts from
-handwritten Lean for all five definitions, including the function inside
-the product. Lean checks the five returned types and bodies against the
-originals. Both proofs must have the same concrete finite-set theorem.
+handwritten Lean for the five factor definitions and the two
+[induction laws](../../landmarks/riemann/reflection/factors/induction/).
+Lean checks the returned types and bodies against the originals. Both
+concrete finite-set proofs must use product induction derived from
+the empty and insertion cases.
 The strip caller also uses a separate saved reflection certificate.
 
 The [determinant run](examples/height/) starts from a handwritten Lean
