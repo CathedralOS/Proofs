@@ -13,6 +13,9 @@ only planar isotopy and the [finite histories](../width/) with uniform
 width estimates. The additional geometry here is Lean. The two proofs
 reach 27 and 26 saved Omega declarations respectively.
 
+[Square isotopy](../square/) reduces the remaining planar hypothesis
+to an excursion for a nonsingular plane flow.
+
 ## Proof route
 
 1. Represent a sphere diffeomorphism equal to the identity near one
