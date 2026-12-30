@@ -13,6 +13,10 @@ No orientation inequality or bound on the image of p is needed.
 The result does not cover arbitrary open embeddings or the junctions
 of multiple creases.
 
+[Omega proves the obstruction to folding](crossing/). It constructs
+a collision from a nonpositive normal slope. Lean uses the saved
+argument to rebuild the orientation choice and the final repair.
+
 ## How the smoothing works
 
 * `Pieces.rank_one` subtracts the two affine expressions at the projection

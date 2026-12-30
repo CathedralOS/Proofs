@@ -1,0 +1,73 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A rank-one displacement x ↦ x + h(x) v sends a positive point to the
+// closed lower half-space if 1 + a ≤ 0. Here a is the derivative of h in
+// direction v. Only the scalar translation law and ordered-ring rules enter.
+public let lower_image<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, R: |proof|::Type<u>>(
+    h: X -> R, move: X -> R -> X, a: R, one: R,
+    add: R -> R -> R, mul: R -> R -> R,
+    equal: R -> R -> |proof|::Strict<v>,
+    pos: R -> |proof|::Strict<v>, nonpos: R -> |proof|::Strict<v>,
+    transport: (s: R) -> (t: R) -> equal(s, t) -> nonpos(t) -> nonpos(s),
+    project: (x: X) -> (s: R) -> equal(h(move(x, s)), add(h(x), mul(s, a))),
+    expand: (s: R) -> (t: R) -> equal(add(s, mul(s, t)), mul(s, add(one, t))),
+    signs: (s: R) -> (t: R) -> pos(s) -> nonpos(t) -> nonpos(mul(s, t)),
+    x: X, above: pos(h(x)), bad: nonpos(add(one, a))
+): nonpos(h(move(x, h(x)))) =
+    transport(h(move(x, h(x))), add(h(x), mul(h(x), a)), project(x, h(x)),
+        transport(add(h(x), mul(h(x), a)), mul(h(x), add(one, a)), expand(h(x), a),
+            signs(h(x), add(one, a), above, bad)));
+
+// For any two branches, the right branch factors through the left via
+// a change of point. Crossing into the left region then forces a collision.
+public let collision<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, Y: |proof|::Type<u>>(
+    p: X -> Y, left: X -> Y, right: X -> Y,
+    same: Y -> Y -> |proof|::Strict<v>,
+    chain: (a: Y) -> (b: Y) -> (c: Y) -> same(a, b) -> same(b, c) -> same(a, c),
+    reverse: (a: Y) -> (b: Y) -> same(a, b) -> same(b, a),
+    x: X, y: X, upper: same(p(x), right(x)),
+    factor: same(right(x), left(y)), lower: same(p(y), left(y))
+): same(p(x), p(y)) =
+    chain(p(x), right(x), p(y), upper,
+        chain(right(x), left(y), p(y), factor, reverse(p(y), left(y), lower)));
+
+// Injectivity transports the lower height back to the original point.
+// No global assumption that the source is closed under the move is needed.
+public let no_fold<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, Y: |proof|::Type<u>, R: |proof|::Type<u>>(
+    p: X -> Y, left: X -> Y, right: X -> Y,
+    inside: X -> |proof|::Strict<v>, identical: X -> X -> |proof|::Strict<v>,
+    same: Y -> Y -> |proof|::Strict<v>,
+    h: X -> R, move: X -> R -> X, a: R, one: R,
+    add: R -> R -> R, mul: R -> R -> R,
+    equal: R -> R -> |proof|::Strict<v>,
+    pos: R -> |proof|::Strict<v>, nonpos: R -> |proof|::Strict<v>,
+    bottom: |proof|::Strict<v>,
+    chain: (a: Y) -> (b: Y) -> (c: Y) -> same(a, b) -> same(b, c) -> same(a, c),
+    reverse: (a: Y) -> (b: Y) -> same(a, b) -> same(b, a),
+    transport: (s: R) -> (t: R) -> equal(s, t) -> nonpos(t) -> nonpos(s),
+    project: (x: X) -> (s: R) -> equal(h(move(x, s)), add(h(x), mul(s, a))),
+    expand: (s: R) -> (t: R) -> equal(add(s, mul(s, t)), mul(s, add(one, t))),
+    signs: (s: R) -> (t: R) -> pos(s) -> nonpos(t) -> nonpos(mul(s, t)),
+    conflict: (s: R) -> pos(s) -> nonpos(s) -> bottom,
+    congruent: (x: X) -> (y: X) -> identical(x, y) -> equal(h(x), h(y)),
+    inject: (x: X) -> (y: X) -> inside(x) -> inside(y) -> same(p(x), p(y)) -> identical(x, y),
+    high: (x: X) -> inside(x) -> pos(h(x)) -> same(p(x), right(x)),
+    low: (x: X) -> inside(x) -> nonpos(h(x)) -> same(p(x), left(x)),
+    rank: (x: X) -> same(right(x), left(move(x, h(x)))),
+    x: X, here: inside(x), there: inside(move(x, h(x))), above: pos(h(x)),
+    bad: nonpos(add(one, a))
+): bottom =
+    conflict(h(x), above,
+        transport(h(x), h(move(x, h(x))),
+            congruent(x, move(x, h(x)),
+                inject(x, move(x, h(x)), here, there,
+                    collision::<u, v, X, Y>(p, left, right, same, chain, reverse,
+                        x, move(x, h(x)), high(x, here, above), rank(x),
+                        low(move(x, h(x)), there,
+                            lower_image::<u, v, X, R>(h, move, a, one, add, mul, equal, pos,
+                                nonpos, transport, project, expand, signs, x, above, bad))))),
+            lower_image::<u, v, X, R>(h, move, a, one, add, mul, equal, pos,
+                nonpos, transport, project, expand, signs, x, above, bad)));
