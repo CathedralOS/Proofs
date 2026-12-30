@@ -66,6 +66,23 @@ TERMS = {
         "term": ("point(b, m, a(i)", "point(m, b, a(i)"),
         "weighted_contrast": ("a, t, b, m, twist)", "t, a, b, m, twist)"),
     },
+    "landmarks/riemann/construction/windows.omg": {
+        "advance": ("successor(d, i)", "successor(i, d)"),
+        "separate_windows": ("increasing(add(i, one), j, apart)", "increasing(i, j, apart)"),
+    },
+    "landmarks/riemann/inequality/cancel.omg": {
+        "cancel_average": ("divide(r, limit, n, count,", "divide(r, limit, n, dim,"),
+    },
+    "landmarks/riemann/criterion/zeros/residue.omg": {
+        "restore": ("b, vanish), absorb(b)", "b, valid), absorb(b)"),
+        "count_zero": ("positive, regular), residue", "regular, positive), residue"),
+        "order_zero": ("bound, vanish), lower(order)", "bound, vanish), lower(total)"),
+        "detect": ("sum(order), bound(i)", "order(i), bound(i)"),
+    },
+    "landmarks/poincare/atlas/seam_sign.omg": {
+        "frame_scale": ("reciprocal(r, radius)),", "reciprocal(gap, radius)),"),
+        "seam_sign": ("cancel(det, source, forward,", "cancel(det, target, forward,"),
+    },
     "landmarks/riemann/criterion/criterion.omg": {
         "change_exponent": ("transport(bound(d), estimate(d, congruent))", "estimate(d, congruent)"),
         "exclude_zero": ("lift(off_pole(below), zero)", "zero"),

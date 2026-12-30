@@ -1,0 +1,37 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The radial coordinate reverses. Both tangential coordinates scale by gap/r.
+let frame_scale<u: |proof|::Level, p: |proof|::Level, R: |proof|::Type<u>>(
+    mul: R -> R -> R, inv: R -> R, neg: R -> R,
+    pos: R -> |proof|::Strict<p>, below: R -> |proof|::Strict<p>,
+    product: (a: R) -> (b: R) -> pos(a) -> pos(b) -> pos(mul(a, b)),
+    reciprocal: (a: R) -> pos(a) -> pos(inv(a)),
+    reverse: (a: R) -> pos(a) -> below(neg(a)),
+    gap: R, r: R, inside: pos(gap), radius: pos(r)
+): below(neg(mul(mul(gap, inv(r)), mul(gap, inv(r))))) =
+    reverse(mul(mul(gap, inv(r)), mul(gap, inv(r))),
+        product(mul(gap, inv(r)), mul(gap, inv(r)),
+            product(gap, inv(r), inside, reciprocal(r, radius)),
+            product(gap, inv(r), inside, reciprocal(r, radius))));
+
+// In a positively oriented source frame and reversed target frame,
+// det * source = -(gap/r)^2 * target forces det > 0.
+public let seam_sign<u: |proof|::Level, p: |proof|::Level, R: |proof|::Type<u>>(
+    mul: R -> R -> R, inv: R -> R, neg: R -> R,
+    pos: R -> |proof|::Strict<p>, below: R -> |proof|::Strict<p>,
+    product: (a: R) -> (b: R) -> pos(a) -> pos(b) -> pos(mul(a, b)),
+    reciprocal: (a: R) -> pos(a) -> pos(inv(a)),
+    reverse: (a: R) -> pos(a) -> below(neg(a)),
+    pair: (a: R) -> (b: R) -> below(a) -> below(b) -> pos(mul(a, b)),
+    cancel: (a: R) -> (b: R) -> pos(b) -> pos(mul(a, b)) -> pos(a),
+    same: R -> R -> |proof|::Strict<p>,
+    transfer: (a: R) -> (b: R) -> same(a, b) -> pos(b) -> pos(a),
+    gap: R, r: R, det: R, source: R, target: R,
+    inside: pos(gap), radius: pos(r), forward: pos(source), reversed: below(target),
+    frames: same(mul(det, source), mul(neg(mul(mul(gap, inv(r)), mul(gap, inv(r)))), target))
+): pos(det) =
+    cancel(det, source, forward,
+        transfer(mul(det, source), mul(neg(mul(mul(gap, inv(r)), mul(gap, inv(r)))), target),
+            frames, pair(neg(mul(mul(gap, inv(r)), mul(gap, inv(r)))), target,
+                frame_scale::<u, p, R>(mul, inv, neg, pos, below, product, reciprocal,
+                    reverse, gap, r, inside, radius), reversed)));

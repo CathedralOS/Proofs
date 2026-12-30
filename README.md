@@ -58,7 +58,7 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). Prove the main inequality from [bounds on forms](landmarks/riemann/inequality/). | Construct the required number-field systems and prove their four bounds. Measure compression across the full proof. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | [Compute the fundamental group of the oriented connected sum](landmarks/poincare/#the-oriented-quotient-and-its-fundamental-group) given smooth gluing data and identify the standard factors. Eight translated Omega lemmas contribute to the Lean reduction. | Supply smooth gluing, the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Build the [smooth oriented connected sum](landmarks/poincare/atlas/), compute its fundamental group and identify the standard factors. Ten translated Omega lemmas contribute to the Lean reduction. | Prove the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?
 
