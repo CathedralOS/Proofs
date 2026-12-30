@@ -9,6 +9,7 @@ Start at the [Riemann endpoints](riemann/) and [Poincaré endpoints](poincare/).
 | Reusable definitions and proofs | `mathematics/<subject>/<topic>/` with lowercase names and underscores |
 | Small Lean references for the shared library | `lean/` with Lean module names |
 | Assembly specific to one result, its independent challenge and frozen sources | `landmarks/<result>/` with external checkouts in `.out/upstream/` |
+| Shared proof names, reference statements, expected axioms and negative controls | [verification/ports/](../verification/ports/) grouped by family |
 | Translation and compiler qualification | `tools/`, divided by the operation performed |
 | Evidence about the checker itself | `soundness/` and `receiver/` |
 
@@ -27,4 +28,13 @@ A theorem should have one owner. Move reusable laws into the shared library when
 
 Fix the same endpoints, dependency versions, definitions and assumption policy for both runs. First compare the arguments on a common set of hypotheses. Then include the proofs of those hypotheses. Count shared declarations once, follow dependencies of statements as well as bodies, and report work moved into imported libraries. Measure source size, distinct lemmas, proof term and certificate bytes, wall time and peak memory separately.
 
-A successful simplification should identify a mathematical step that disappeared or became reusable. The first experiment is whether the all-character strip argument can replace a separate zeta argument without increasing the joint dependency cost. The current inventories provide the source baseline only.
+The [first comparison](riemann/reflection/comparison.md) stays at the conductor when reflecting zeros. Its local improvement is much larger than its saving across all transitive dependencies. The next comparison should include the zeta endpoint too. Count shared lemmas once across both roots, including the lemmas used at the two boundaries of the strip.
+
+## Next proof obligations
+
+| Goal | What would count as progress |
+| --- | --- |
+| [Riemann and GRH](riemann/) | Connect the [one-sided estimate](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/OneSidedBound.lean) to the primitive premise using the [zero criterion](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/Criterion.lean). Keep the exact remainder, exponent, congruence class and pole exclusion. Track the estimate and the criterion as separate open proofs. |
+| [Poincaré](poincare/) | Derive compactness of the homotopy sphere using the top homology argument. Check the resulting implication against the pinned MathDB target. Smoothing and the geometric proof remain distinct obligations. |
+| [Correspondence](../tools/correspondence/) | Check more of the mathematical input on each side. The current translation transports applications. In the reflection proof, for example, the nonvanishing of the finite Euler product is still proved in Lean alone. |
+| [Replay](../receiver/) | Check the exact Cantor statement from a saved proof, then reject a certificate for a weaker statement and an unapproved premise. Repeat for each landmark reduction. |

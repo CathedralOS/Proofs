@@ -10,7 +10,17 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def probe(checkout, profile):
+CASES = {
+    "constant": "public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): RESULT = p;",
+    "generic": ("public let give<v: |proof|::Level>("
+                "P: |proof|::Strict<v>, Q: |proof|::Strict<v>, p: P): RESULT = p;"),
+    "helper": ("let retain(T: |proof|::Strict<0>, x: T): T = x;\n"
+               "public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): "
+               "RESULT = retain(P, p);"),
+}
+
+
+def probe(checkout, profile, cases):
     root = checkout.resolve()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     compiler = root / "target" / profile / "omega"
@@ -18,13 +28,18 @@ def probe(checkout, profile):
     foundation = "proof/foundation" if (library / "core/proof/foundation.omg").is_file() else "foundation"
     print(f"{root} at {revision} ({profile})")
     valid = True
+    for name in cases:
+        print(f"  {name}")
+        valid &= check_pair(compiler, library, foundation, CASES[name])
+    return valid
+
+
+def check_pair(compiler, library, foundation, template):
+    valid = True
     for result in ("P", "Q"):
         with tempfile.TemporaryDirectory() as temp:
-            source = (
-                "use {omega}/language/core/" + foundation + ".omg as proof;\n"
-                "public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): "
-                + result + " = p;\n"
-            )
+            source = ("use {omega}/language/core/" + foundation + ".omg as proof;\n"
+                      + template.replace("RESULT", result) + "\n")
             (Path(temp) / "give.omg").write_text(source)
             run = subprocess.run(
                 [compiler, "--check", "give.omg"], cwd=temp, timeout=60,
@@ -47,6 +62,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", type=Path, help="probe only this Omega checkout")
     parser.add_argument("--profile", choices=("debug", "release"), default="release")
+    parser.add_argument("--case", action="append", choices=CASES, help="Select a pair of controls. Default is all.")
     args = parser.parse_args()
     targets = [(args.checkout, args.profile)] if args.checkout else [
         (ROOT / ".omega", "debug"), (ROOT.parent / "Omega", "release"),
@@ -54,7 +70,7 @@ def main():
     success = True
     for checkout, profile in targets:
         try:
-            success &= probe(checkout, profile)
+            success &= probe(checkout, profile, args.case or CASES)
         except (OSError, subprocess.SubprocessError) as error:
             print(f"FAIL {checkout} ({profile}): {error}", file=sys.stderr)
             success = False

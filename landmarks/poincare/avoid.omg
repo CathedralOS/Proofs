@@ -1,0 +1,11 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Every point of the path lies in some piece. If q belongs to none of
+// them, transporting membership along an equality path(t) = q fails.
+public let avoid<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level, r: |proof|::Level,
+    X: |proof|::Type<u>, T: |proof|::Type<v>, I: |proof|::Type<w>>(
+    path: T -> X, piece: I -> X -> |proof|::Strict<r>, q: X, F: |proof|::Strict<r>,
+    outside: (i: I) -> piece(i, q) -> F,
+    t: T, index: I, inside: piece(index, path(t)),
+    same: (predicate: X -> |proof|::Strict<r>) -> predicate(path(t)) -> predicate(q)
+): F = outside(index, same(piece(index), inside));

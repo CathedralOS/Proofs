@@ -1,0 +1,60 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "source_sha256": "83edc58a6b64d3ed10a686eb90f778896a826a159c9725e51571a82c8cae64aa",
+  "axioms_per_root": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "local": {
+    "New.zeros_on_line": {
+      "declarations": 9,
+      "type_nodes": 606,
+      "body_nodes": 7772,
+      "names": [
+        "DirichletLNonvanishingRightOfHalf",
+        "DirichletLZerosOnLine",
+        "New.exists_isPrimitive_changeLevel_eq",
+        "New.gammaFactor_changeLevel",
+        "New.gammaFactor_eq_zero_or_LFunction_one_sub_eq_zero",
+        "New.prod_euler_factor_ne_zero",
+        "New.zeros_on_line",
+        "New.zeros_on_line._proof_1_3",
+        "RiemannZetaZerosOnLine._proof_1"
+      ],
+      "direct_imported_declarations": 493
+    },
+    "Reflection.zeros_on_line": {
+      "declarations": 10,
+      "type_nodes": 334,
+      "body_nodes": 4246,
+      "names": [
+        "DirichletLNonvanishingRightOfHalf",
+        "DirichletLZerosOnLine",
+        "Reflection.PrimitiveBound",
+        "Reflection.allCharacters",
+        "Reflection.factors",
+        "Reflection.fromHalfPlane",
+        "Reflection.strip",
+        "Reflection.zeros_on_line",
+        "RiemannZetaZerosOnLine._proof_1",
+        "Transported.reflect_zero"
+      ],
+      "direct_imported_declarations": 341
+    }
+  },
+  "full": {
+    "New.zeros_on_line": {
+      "declarations": 57325,
+      "type_nodes": 4587886,
+      "body_nodes": 12502576
+    },
+    "Reflection.zeros_on_line": {
+      "declarations": 57231,
+      "type_nodes": 4580165,
+      "body_nodes": 12489951
+    }
+  }
+}

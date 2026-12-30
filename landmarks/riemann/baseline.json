@@ -1,0 +1,75 @@
+{
+  "revision": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "grh": {
+    "all": {
+      "modules": 803,
+      "bytes": 30050271,
+      "lines": 477124
+    },
+    "main_closure": {
+      "modules": 803,
+      "bytes": 30050271,
+      "lines": 477124
+    },
+    "local_edges": 1733,
+    "longest_chain_modules": 54,
+    "sections": {
+      "Lib": {
+        "modules": 495,
+        "bytes": 17632200,
+        "lines": 285088
+      },
+      "Main": {
+        "modules": 1,
+        "bytes": 1141,
+        "lines": 22
+      },
+      "New": {
+        "modules": 306,
+        "bytes": 12416147,
+        "lines": 191998
+      },
+      "Statements": {
+        "modules": 1,
+        "bytes": 783,
+        "lines": 16
+      }
+    }
+  },
+  "grh-compact": {
+    "all": {
+      "modules": 794,
+      "bytes": 7420187,
+      "lines": 112827
+    },
+    "main_closure": {
+      "modules": 794,
+      "bytes": 7420187,
+      "lines": 112827
+    },
+    "local_edges": 1398,
+    "longest_chain_modules": 55,
+    "sections": {
+      "Lib": {
+        "modules": 573,
+        "bytes": 5025654,
+        "lines": 77850
+      },
+      "Main": {
+        "modules": 1,
+        "bytes": 519,
+        "lines": 13
+      },
+      "New": {
+        "modules": 219,
+        "bytes": 2393231,
+        "lines": 34948
+      },
+      "Statements": {
+        "modules": 1,
+        "bytes": 783,
+        "lines": 16
+      }
+    }
+  }
+}

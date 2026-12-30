@@ -1,0 +1,55 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Contraposition at the left boundary. A nontrivial zero cannot lie there.
+let exclude<v: |proof|::Level>(
+    Boundary: |proof|::Strict<v>, Trivial: |proof|::Strict<v>, F: |proof|::Strict<v>,
+    classify: Boundary -> Trivial, nontrivial: Trivial -> F, on_boundary: Boundary
+): F = nontrivial(classify(on_boundary));
+
+// Abstract strip reduction. The carrier of characters includes the modulus.
+// The two strict inequalities use their negated closed-half-plane forms.
+public let from_strip<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    Point: |proof|::Type<u>, Character: |proof|::Type<w>>(
+    F: |proof|::Strict<v>, mod_one: Character,
+    zeta_zero: Point -> |proof|::Strict<v>, trivial: Point -> |proof|::Strict<v>,
+    nonpositive: Point -> |proof|::Strict<v>, at_least_one: Point -> |proof|::Strict<v>,
+    l_zero: Character -> Point -> |proof|::Strict<v>, on_line: Point -> |proof|::Strict<v>,
+    left: (s: Point) -> zeta_zero(s) -> nonpositive(s) -> trivial(s),
+    right: (s: Point) -> zeta_zero(s) -> at_least_one(s) -> F,
+    specialize: (s: Point) -> zeta_zero(s) -> l_zero(mod_one, s),
+    strip: (c: Character) -> (s: Point) -> (nonpositive(s) -> F) -> (at_least_one(s) -> F) ->
+        l_zero(c, s) -> on_line(s),
+    s: Point, zero: zeta_zero(s), nontrivial: trivial(s) -> F
+): on_line(s) = strip(mod_one, s,
+    exclude::<v>(nonpositive(s), trivial(s), F, left(s, zero), nontrivial),
+    right(s, zero), specialize(s, zero));
+
+// A zero right of half must be below one, by nonvanishing off the pole.
+// The strip law then puts it on the line, contradicting the strict inequality.
+public let right_of_half<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    Point: |proof|::Type<u>, Character: |proof|::Type<w>>(
+    F: |proof|::Strict<v>,
+    nonpositive: Point -> |proof|::Strict<v>, at_least_one: Point -> |proof|::Strict<v>,
+    l_zero: Character -> Point -> |proof|::Strict<v>, on_line: Point -> |proof|::Strict<v>,
+    above_half: Point -> |proof|::Strict<v>, off_pole: Character -> Point -> |proof|::Strict<v>,
+    positive: (s: Point) -> above_half(s) -> nonpositive(s) -> F,
+    off_line: (s: Point) -> above_half(s) -> on_line(s) -> F,
+    boundary: (c: Character) -> (s: Point) -> off_pole(c, s) -> l_zero(c, s) -> at_least_one(s) -> F,
+    strip: (c: Character) -> (s: Point) -> (nonpositive(s) -> F) -> (at_least_one(s) -> F) ->
+        l_zero(c, s) -> on_line(s),
+    c: Character, s: Point, above: above_half(s), away: off_pole(c, s), zero: l_zero(c, s)
+): F = off_line(s, above,
+    strip(c, s, positive(s, above), boundary(c, s, away, zero), zero));
+
+// Restrict the all-character law to primitive characters.
+public let primitive_strip<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    Point: |proof|::Type<u>, Character: |proof|::Type<w>>(
+    F: |proof|::Strict<v>,
+    nonpositive: Point -> |proof|::Strict<v>, at_least_one: Point -> |proof|::Strict<v>,
+    l_zero: Character -> Point -> |proof|::Strict<v>, on_line: Point -> |proof|::Strict<v>,
+    primitive: Character -> |proof|::Strict<v>,
+    strip: (c: Character) -> (s: Point) -> (nonpositive(s) -> F) -> (at_least_one(s) -> F) ->
+        l_zero(c, s) -> on_line(s),
+    c: Character, prim: primitive(c), s: Point,
+    lower: nonpositive(s) -> F, upper: at_least_one(s) -> F, zero: l_zero(c, s)
+): on_line(s) = strip(c, s, lower, upper, zero);

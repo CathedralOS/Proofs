@@ -1,0 +1,46 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Precompose a test B -> Y with f : A -> B. For open sets a test is a
+// membership predicate and precomposition takes its inverse image.
+let pullback<u: |proof|::Level, v: |proof|::Level, r: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<v>, Y: |proof|::Type<r>>(
+    f: A -> B, test: B -> Y, x: A
+): Y = test(f(x));
+
+// f : A -> B and g : B -> C have respective inverse maps p and q.
+// Transport through q(g(b)) = b with the test precomposed by p,
+// then through p(f(x)) = x with the original test.
+public let compose_left<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    r: |proof|::Level, s: |proof|::Level, A: |proof|::Type<u>, B: |proof|::Type<v>,
+    C: |proof|::Type<w>, Y: |proof|::Type<r>>(
+    f: A -> B, p: B -> A, g: B -> C, q: C -> B, holds: Y -> |proof|::Strict<s>,
+    outer: (a: A) -> (test: A -> Y) -> holds(test(p(f(a)))) -> holds(test(a)),
+    inner: (b: B) -> (test: B -> Y) -> holds(test(q(g(b)))) -> holds(test(b)),
+    x: A, test: A -> Y, initial: holds(test(p(q(g(f(x))))))
+): holds(test(x)) =
+    outer(x, test, inner(f(x), pullback::<B, A, Y>(p, test), initial));
+
+// Reverse both pairs and their order for the right inverse.
+public let compose_right<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    r: |proof|::Level, s: |proof|::Level, A: |proof|::Type<u>, B: |proof|::Type<v>,
+    C: |proof|::Type<w>, Y: |proof|::Type<r>>(
+    f: A -> B, p: B -> A, g: B -> C, q: C -> B, holds: Y -> |proof|::Strict<s>,
+    inner: (b: B) -> (test: B -> Y) -> holds(test(f(p(b)))) -> holds(test(b)),
+    outer: (c: C) -> (test: C -> Y) -> holds(test(g(q(c)))) -> holds(test(c)),
+    z: C, test: C -> Y, initial: holds(test(g(f(p(q(z))))))
+): holds(test(z)) =
+    compose_left::<w, v, u, r, s, C, B, A, Y>(q, g, p, f, holds, outer, inner, z, test, initial);
+
+// Stability under pullback composes. No axioms for open sets are needed.
+public let continuous_comp<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    r: |proof|::Level, s: |proof|::Level, A: |proof|::Type<u>, B: |proof|::Type<v>,
+    C: |proof|::Type<w>, Y: |proof|::Type<r>>(
+    f: A -> B, g: B -> C,
+    oa: (A -> Y) -> |proof|::Strict<s>,
+    ob: (B -> Y) -> |proof|::Strict<s>,
+    oc: (C -> Y) -> |proof|::Strict<s>,
+    cf: (t: B -> Y) -> ob(t) -> oa(pullback::<A, B, Y>(f, t)),
+    cg: (t: C -> Y) -> oc(t) -> ob(pullback::<B, C, Y>(g, t)),
+    t: C -> Y, opened: oc(t)
+): oa(pullback::<A, C, Y>(pullback::<A, B, C>(f, g), t)) =
+    cf(pullback::<B, C, Y>(g, t), cg(t, opened));

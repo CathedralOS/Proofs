@@ -1,0 +1,14 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Reduce once to the conductor. Both half-plane tests now use primitive
+// characters, so no inverse character needs to be lifted to the old modulus.
+public let reflect_zero<v: |proof|::Level>(
+    Original: |proof|::Strict<v>, Primitive: |proof|::Strict<v>,
+    Completed: |proof|::Strict<v>, Reflected: |proof|::Strict<v>,
+    Inverse: |proof|::Strict<v>, Upper: |proof|::Strict<v>,
+    Lower: |proof|::Strict<v>, Line: |proof|::Strict<v>,
+    descend: Original -> Primitive, complete: Primitive -> Completed,
+    reflect: Completed -> Reflected, divide: Reflected -> Inverse,
+    direct: Primitive -> Upper, reverse: Inverse -> Lower,
+    meet: Upper -> Lower -> Line, zero: Original
+): Line = meet(direct(descend(zero)), reverse(divide(reflect(complete(descend(zero))))));

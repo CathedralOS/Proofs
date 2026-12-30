@@ -1,0 +1,6 @@
+use {omega}/language/core/foundation.omg as proof;
+
+public let composition(
+    P: |proof|::Strict<0>, Q: |proof|::Strict<0>, R: |proof|::Strict<0>,
+    pq: P -> Q, qr: Q -> R, p: P
+): R = qr(pq(p));
