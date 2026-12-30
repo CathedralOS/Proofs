@@ -9,6 +9,7 @@ root after [preparing the pinned tools](../mathematics/README.md#run-the-checks)
 | Can Omega check a proof written in Lean? | [Extract an elaborated proof](correspondence/#try-both-directions) |
 | Did a shorter proof move work into a dependency? | [Count compiled declarations, terms and axioms](dependencies/) |
 | Does a compiler revision reject a false statement? | [Test valid and damaged declarations together](qualification/) |
+| Can Omega generate negative tests for real proofs? | [Mutate one proof step at a time](qualification/mutations/) |
 
 For one registered theorem, [find its sources](../verification/#find-a-proof).
 The [receiver](../receiver/) owns the independent certificate checks.

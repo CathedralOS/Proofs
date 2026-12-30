@@ -1,0 +1,73 @@
+use search.omg;
+
+// Byte offsets into the original slices. Neither a rejected rule nor an
+// earlier substitution can alter the input to a later comparison.
+public data Change {
+    case Invalid;
+    case End;
+    case Replace(start: u64, stop: u64, replacement: u64, line_end: u64, next_name: u64);
+}
+
+public machine next(rows: @[u8], src: @[u8], cursor: u64, name: u64) -> Change {
+    let first: u64 = |search|::find(rows, cursor, "\t");
+    let lf: u64 = |search|::find(rows, cursor, "\n");
+    transition {
+        cursor == rows.length && name == src.length -> Change::End,
+        cursor < first && first < lf && lf < rows.length && name < src.length ->
+            fields(rows, src, cursor, name, first, first + 1, lf),
+        _ -> Change::Invalid
+    }
+
+    machine fields(rows: @[u8], src: @[u8], cursor: u64, name: u64, first: u64, step: u64, lf: u64) -> Change
+    requires cursor < first && first < lf && lf < rows.length {
+        let second: u64 = |search|::find(rows, step, "\t");
+        transition {
+            step < second && second < lf ->
+                locate(rows, src, @rows[cursor..first], name, @rows[step..second], second + 1, lf),
+            _ -> Change::Invalid
+        }
+    }
+
+    machine locate(rows: @[u8], src: @[u8], expected: @[u8], name: u64,
+        step: @[u8], replacement: u64, lf: u64) -> Change
+    requires lf < rows.length {
+        let extra: u64 = |search|::find(rows, replacement, "\t");
+        let site: u64 = |search|::find(src, 0, step);
+        let matches: bool = |search|::matches(src, name, expected);
+        transition {
+            !matches || extra < lf || replacement >= lf || site >= src.length -> Change::Invalid,
+            name <= 16384 && expected.length <= 16384 && site <= 16384 && step.length <= 16384 ->
+                validate(src, name, name + expected.length, step, site, site + step.length,
+                    @rows[replacement..lf], replacement, lf),
+            _ -> Change::Invalid
+        }
+    }
+
+    machine validate(src: @[u8], name: u64, delimiter: u64, step: @[u8], site: u64, stop: u64,
+        changed: @[u8], replacement: u64, lf: u64) -> Change
+    requires site <= 16384 {
+        let generic: bool = |search|::matches(src, delimiter, "<");
+        let simple: bool = |search|::matches(src, delimiter, "(");
+        let body: u64 = |search|::find(src, delimiter, " =");
+        let end: u64 = |search|::find(src, body, ";");
+        let following: u64 = |search|::declaration(src, name);
+        let repeated: u64 = |search|::find(src, site + 1, step);
+        let same: bool = |search|::matches(changed, 0, step);
+        transition {
+            !generic && !simple -> Change::Invalid,
+            same && changed.length == step.length -> Change::Invalid,
+            repeated < src.length || end >= following -> Change::Invalid,
+            body < 16384 && end < 16384 ->
+                within(site, stop, body + 2, end + 1, replacement, lf, following),
+            _ -> Change::Invalid
+        }
+    }
+
+    machine within(site: u64, stop: u64, begin: u64, end: u64, replacement: u64,
+        lf: u64, following: u64) -> Change {
+        transition {
+            site < begin || stop > end -> Change::Invalid,
+            _ -> Change::Replace { start: site, stop: stop, replacement: replacement, line_end: lf, next_name: following }
+        }
+    }
+}
