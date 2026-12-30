@@ -1,0 +1,69 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "mathlib_commit": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "4.35.0",
+  "source_sha256": "e90a0a382bda71fec15784bccda5590b740875b204ecdef9a392aae4166cf313",
+  "results": [
+    {
+      "root": "Comparison.viaPlaces",
+      "module": "Comparison",
+      "root_only": {
+        "declarations": 1,
+        "type_nodes": 50,
+        "body_nodes": 4055
+      },
+      "same_module": {
+        "declarations": 5,
+        "type_nodes": 265,
+        "body_nodes": 4493
+      },
+      "full": {
+        "declarations": 64514,
+        "type_nodes": 5714644,
+        "body_nodes": 14742333
+      },
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "refused": [],
+      "including_field_module": {
+        "declarations": 90,
+        "type_nodes": 8734,
+        "body_nodes": 49936
+      }
+    },
+    {
+      "root": "Comparison.direct",
+      "module": "Comparison",
+      "root_only": {
+        "declarations": 1,
+        "type_nodes": 50,
+        "body_nodes": 61
+      },
+      "same_module": {
+        "declarations": 15,
+        "type_nodes": 1229,
+        "body_nodes": 12231
+      },
+      "full": {
+        "declarations": 59665,
+        "type_nodes": 4970394,
+        "body_nodes": 12802882
+      },
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "refused": [],
+      "including_field_module": {
+        "declarations": 52,
+        "type_nodes": 4389,
+        "body_nodes": 22493
+      }
+    }
+  ]
+}
