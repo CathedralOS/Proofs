@@ -29,6 +29,10 @@ $$
    give multiplicativity. $B(g)$ preserves the weighted Gram matrix.
    The binary mixed orbit rules out replacing that matrix by the identity.
 
+[A separate replay against the pinned definitions](reference/) checks
+the filling coefficients, Gram diagonal and uniqueness for the actual
+upstream basis. It uses the upstream compiler.
+
 The comparison follows the [pinned tensor model](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/GLn/SchurModule/TensorModel.lean#L235-L254)
 at the source, where all determinant twists vanish. These proofs use
 local definitions. They do not import the upstream library or identify
