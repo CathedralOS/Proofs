@@ -29,8 +29,10 @@ private def refuse (scope : Name) (terms : String) (expected : Name) : MetaM Uni
 
 run_meta do
   checkBodies `Native (include_str "native/terms.json")
+  checkBodies `Roundtrip (include_str "from-lean/terms.json")
   refuse `SkipHead (include_str "skip-head/terms.json") ``Reference.extend
   refuse `SkipTail (include_str "skip-tail/terms.json") ``Reference.checkedProduct
+  refuse `DropTail (include_str "from-lean-skip/terms.json") ``Reference.checkedProduct
 
 namespace Reflection
 open Complex DirichletCharacter
@@ -42,7 +44,7 @@ theorem productInduction {K : Type u} {I : Type w} [CommMonoid K] (s : Finset I)
     (unit : P 1) (each : ∀ i ∈ s, P (f i)) :
     P (∏ i ∈ s, f i) := by
   let factor : ↥s → K := fun i => f i
-  let run := Native.product K {x : K // P x} (↥s) 1 (· * ·) P
+  let run := Roundtrip.product K {x : K // P x} (↥s) 1 (· * ·) P
     Subtype.mk Subtype.val Subtype.property factor closed unit (fun i => each i i.property)
   have erase (xs : List (↥s)) : (run xs).val = (xs.map factor).prod := by
     induction xs with
@@ -80,14 +82,15 @@ run_meta do
       proof.type.instantiateLevelParams proof.levelParams (target.levelParams.map Level.param) == target.type do
     throwError "changed finite product law"
   let bypass ← try
-    requireEdge ``shortcut ``Native.product
+    requireEdge ``shortcut ``Roundtrip.product
     pure true
   catch e =>
     unless (← e.toMessageData.toString) == "unexpected induction shortcut" do throw e
     pure false
   if bypass then throwError "accepted Finset.prod_induction"
   for (parent, child) in [(``Native.product, ``Native.extend), (``Native.product, ``List.rec),
-      (``Reflection.productInduction, ``Native.product),
+      (``Roundtrip.product, ``Roundtrip.extend), (``Roundtrip.product, ``List.rec),
+      (``Reflection.productInduction, ``Roundtrip.product),
       (``Reflection.finiteProduct, ``Reflection.productInduction),
       (``Reflection.finiteProduct, ``Euler.productNonzero),
       (``Reflection.factors, ``Reflection.finiteProduct)] do
