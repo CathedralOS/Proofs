@@ -48,7 +48,8 @@ power one and misses 2.
 
 The [upstream scaling argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L599-L650)
 also passes to local integral units and norm-one ideles. Identifying
-the actual places, descending their action to the residue product and
+[the actual places](../../../construction/residues/) now follows from the degree and norm formulas.
+Descending their action to the residue product and
 realizing the equations on arithmetic forms remain open here.
 
 ## Check the route
