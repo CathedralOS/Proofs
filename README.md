@@ -68,7 +68,7 @@ bodies reached from the joint conditional theorem.
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). Prove the main inequality from [bounds on forms](landmarks/riemann/inequality/). | Construct the required number-field systems and prove their four bounds. Measure compression across the full proof. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | Build the [smooth oriented connected sum](landmarks/poincare/atlas/), compute its fundamental group and identify the standard factors. Trace [ten saved Omega lemmas and one helper](landmarks/poincare/atlas/#trace-the-saved-omega-proofs) through the Lean reduction. | Prove the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Compute the fundamental group of the [smooth connected sum](landmarks/poincare/atlas/) and prove the [two sphere laws](landmarks/poincare/transport/). Eleven translated Omega lemmas and one helper contribute. | Derive standard presentations through controlled extinction and supply PL approximation and compact PL smoothing. |
 
 ### How much shorter is the Riemann reduction?
 

@@ -35,6 +35,6 @@ The [first comparison](riemann/reflection/comparison.md) stays at the conductor 
 | Goal | What would count as progress |
 | --- | --- |
 | [Riemann and GRH](riemann/) | Construct [systems of forms](riemann/inequality/) for the same [projected data](riemann/construction/Construction.lean) and prove the four bounds. The [conditional derivation](riemann/criterion/) supplies the zero criterion and the weighted prime number theorem. |
-| [Poincaré](poincare/) | Prove the sphere identities for the [smooth oriented connected sum](poincare/atlas/), reconstruction and the [two PL hypotheses](poincare/Smoothing.lean). |
+| [Poincaré](poincare/) | Prove [standard presentations](poincare/transport/Presentation.lean) through controlled extinction and supply the [two PL hypotheses](poincare/Smoothing.lean). |
 | [Correspondence](../tools/correspondence/) | Extend the [Lean-first cancellation argument](../tools/correspondence/examples/euler.md) to the finite product induction. The [forward replay](riemann/criterion/#replay-every-translated-definition) already covers both steps. |
 | [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing and path avoidance. Add more independent targets for the [saved arithmetic proofs](riemann/criterion/#replay-every-translated-definition) and check how concrete arguments bind each hypothesis. |
