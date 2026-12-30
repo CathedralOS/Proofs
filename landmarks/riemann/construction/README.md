@@ -67,3 +67,12 @@ identification of places with these units open.
 
 [grh]: https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src
 [existence]: https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/Existence.lean
+
+## From places to counts
+
+[Projecting the full record](record/) preserves the exact prime sum,
+weights and place counts. That check explicitly assumes the ring and ideal
+data needed for the field interpretation. Use
+`python -B landmarks/riemann/construction/check_projection.py` to run it,
+or add `--systems` with the [criterion prerequisites](../criterion/#reproduce)
+to check both conditional routes to the five endpoints.

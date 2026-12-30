@@ -5,7 +5,7 @@ We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) an
 | What to inspect | Evidence |
 | --- | --- |
 | [A complete proof](tools/correspondence/#compare-saved-bodies-with-source) | Start with Cantor in Lean or Omega. Replay the saved diagonal argument and prove the power-set theorem in Lean. |
-| [A long conditional proof](landmarks/riemann/criterion/) | Trace 32 translated Omega definitions through 654 local declarations to five Riemann and Dirichlet statements. Inspect the remaining bounds on systems of forms. |
+| [A long conditional proof](landmarks/riemann/construction/record/#integration) | Trace 33 translated Omega definitions through 791 local declarations to five Riemann and Dirichlet statements. Inspect the remaining field assumptions and bounds on systems of forms. |
 | [Library coverage](verification/) | 1,624 registrations, 2,548 refused mutations and 30 saved-proof replays in the registered library. |
 
 ## Try Cantor’s diagonal argument
