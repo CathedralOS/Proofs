@@ -117,6 +117,13 @@ def main(work):
     source = (HERE / "criterion.omg").read_text()
     remainder = (ROOT / "mathematics/arithmetic/divisibility/remainder.omg").read_text()
     divisor = translated(remainder, work)
+    # Require the complete generic statement before specializing to Nat.
+    reference = (ROOT / "lean/CommonDivisor.lean").read_text()
+    divisor += reference.removeprefix("import Init.Prelude\n")
+    divisor += """
+example (N : Type u) : OmegaProofs.RemainderLaw N :=
+  Transported.common_divides_remainder N
+"""
     try:
         check_omega(change(remainder, "multiply(m, a, right)", "multiply(m, a, left)"), work)
     except ValueError as exc:

@@ -77,7 +77,7 @@ Mathlib cache prepared for the [strip check](../check.py). From the Proofs
 root, inspect the exact inputs and run the challenge.
 
 ```sh
-python -B verify.py --port OmegaProofs.oddSquare
+python -B verify.py --port OmegaProofs.oddSquare --port OmegaProofs.commonDividesRemainder
 python -B landmarks/riemann/estimate/premises.py
 python -B landmarks/riemann/estimate/check.py
 python -B landmarks/riemann/criterion/check.py

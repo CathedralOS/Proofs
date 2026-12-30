@@ -18,7 +18,7 @@ The entries below describe the tests associated with each family. A registration
 | Lean reference | Statement checked in Omega | Saved Psi proof |
 | --- | --- | --- |
 | [Odd-square identity](../lean/OddSquare.lean) | [For d = 2a + 1, d² = 2(d + 1)a + 1](arithmetic/natural/multiplication/odd_square.omg) | Local Lean reference and two negative controls. Used for [coprimality in the zero criterion](../landmarks/riemann/criterion/). |
-| [Common divisors](../landmarks/riemann/criterion/Primitive.lean) | [Every common divisor of d and m divides r when db = ma + r](arithmetic/divisibility/remainder.omg) | The [criterion check](../landmarks/riemann/criterion/) translates this proof to Lean, specializes it to natural numbers and rejects a swapped divisibility premise. |
+| [Common divisors](../lean/CommonDivisor.lean) | [Every common divisor of d and m divides r when db = ma + r](arithmetic/divisibility/remainder.omg) | The [criterion check](../landmarks/riemann/criterion/) translates this proof to Lean, specializes it to natural numbers and rejects a swapped divisibility premise. |
 | [Cantor’s theorem](../lean/Cantor.lean) | [The diagonal predicate differs from every row](logic/diagonal/cantor.omg) | Source check with two negative controls. Lean derives non-surjectivity from the pointwise argument. |
 | [Eq.symm](../lean/EqSymm.lean) | [Identity is symmetric for borrowed values of generic type T](logic/equality/symm/generic.omg) | Omega checks the generic source. A named citation could not resolve the generic callable type. |
 | [Eq.symm on Bool](../lean/EqSymm.lean) | [From x = y, derive y = x](logic/equality/symm_bool/law.omg) | Replayed with one premise and zero axioms |

@@ -234,6 +234,19 @@ def natural_subtraction_port(name, wrapper, left, right, citation=None, axioms=(
 
 PORTS = (
     Port(
+        "OmegaProofs.commonDividesRemainder", "CommonDivisor", "commonDividesRemainder",
+        [
+            NegativeControl(original, replacement,
+                            ("declaration `common_divides_remainder`", "ArgumentTypeMismatch"))
+            for original, replacement in (
+                ("multiply(m, a, right)", "multiply(m, a, left)"),
+                ("multiply(d, b, left)", "left"),
+            )
+        ],
+        source_directory="arithmetic/divisibility", source_name="remainder.omg",
+        replay=False, local_reference=True,
+    ),
+    Port(
         "OmegaProofs.oddSquare", "OddSquare", "oddSquare",
         [
             NegativeControl(
