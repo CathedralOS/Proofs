@@ -4,8 +4,11 @@
 commutation proofs, and the near-isometry bound required by
 [the stabilizer argument](../stabilizers/Local.lean). This gives
 `Inequality.Isometry.comparison20` for the same system of maps.
-The new step is in Lean. The comparison still uses the translated Omega
-proofs of absorption, contraction and cancellation.
+[Omega](product.omg) proves that the product of the two commuting
+orthogonal projections is an orthogonal projection. Lean establishes
+the hypotheses for the two factors and checks the resulting norm bounds.
+The comparison also uses the Omega proofs of absorption, contraction and
+cancellation.
 
 Write `p = dim S` for the source dimension, `B` for the full source map,
 and `ρ` for the unitary action of a finite group `G`. For the subgroup
@@ -32,6 +35,19 @@ D(g) = B* ρ(g) B − R(g).
    [The two complementary projections](Projection.lean) therefore give
    near-isometry error `2/b⁴ + 3/b⁶ ≤ 3/b⁴` for `b ≥ 2`. The pinned
    bound is `5/b⁴`. The sharper bound fits `1/(8b²)` for `b ≥ 5`.
+
+## The product proof
+
+[`both_projection`](Projection.lean) applies two translated Omega proofs
+to endomorphisms of the target space. The idempotence proof uses
+associativity, equality under multiplication, and the identities
+`QP = PQ`, `P² = P`, `Q² = Q`. The symmetry proof needs only the
+product reversal law for adjoints, the two fixed points and commutation.
+
+```text
+(PQ)(PQ) = P(Q(PQ)) = P((QP)Q) = P((PQ)Q) = P(PQ) = PQ
+(PQ)* = Q* P* = QP = PQ
+```
 
 ## Where the assumptions enter
 
@@ -64,7 +80,12 @@ repository root
 python -B landmarks/riemann/inequality/isometry/check.py
 ```
 
-The standalone check adds the Hilbert–Schmidt lemmas from the pinned
+The standalone check round-trips [product.omg](product.omg) through
+Lean, checks both Omega sources and requires three native type errors.
+The mutations replace commutation with a square, use the wrong square
+and swap the fixed-point proofs. Both transported terms must be axiom-free.
+
+The check adds the Hilbert–Schmidt lemmas from the pinned
 `FewTranslates.lean`, updating the deprecated `End.mul_apply` name. It
 checks the axiom reports through selection and comparison. To trace this
 step to the five conclusions, follow the

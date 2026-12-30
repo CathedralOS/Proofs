@@ -1,6 +1,8 @@
 //! Independently written receiver judgments and a false twin for each.
 //! Neither the Omega source parser nor the saved artifact supplies the statement.
 
+#[path = "projectors.rs"]
+mod projectors;
 #[path = "types.rs"]
 mod types;
 use mathematical_kernel::{TermArena, TermHandle};
@@ -36,6 +38,16 @@ impl Target {
                 name: "impossible",
                 levels: 2,
                 statement: impossible,
+            },
+            Self {
+                name: "product_idempotent",
+                levels: 2,
+                statement: projectors::idempotent,
+            },
+            Self {
+                name: "product_symmetric",
+                levels: 2,
+                statement: projectors::symmetric,
             },
             Self {
                 name: "avoid",

@@ -45,8 +45,15 @@ theorem both_projection (a : Fin 2 → Factor A b) :
     (Commute.one_left _).sub_left ((Commute.one_right _).sub_right ((a 0).bad.pair (a 1).bad))
   have p := good_projection (a 0)
   have q := good_projection (a 1)
-  exact ⟨p.isIdempotentElem.mul_of_commute commute q.isIdempotentElem,
-    p.isSymmetric.mul_of_commute q.isSymmetric commute⟩
+  constructor
+  · exact Transported.product_idempotent (End ℂ T) (· * ·) (· = ·)
+      (fun _ _ _ => Eq.trans) (fun x _ _ => congrArg (x * ·)) (fun _ _ z => congrArg (· * z))
+      mul_assoc (fun x y z => (mul_assoc x y z).symm)
+      (good (a 0)) (good (a 1)) commute.eq.symm p.isIdempotentElem.eq q.isIdempotentElem.eq
+  · apply (LinearMap.isSymmetric_iff_isSelfAdjoint (both a)).mpr
+    exact Transported.product_symmetric (End ℂ T) (· * ·) LinearMap.adjoint (· = ·)
+      (fun _ _ _ => Eq.trans) (fun _ _ _ _ => congrArg₂ (· * ·)) LinearMap.adjoint_comp
+      (good (a 0)) (good (a 1)) commute.eq.symm p.isSymmetric.adjoint_eq q.isSymmetric.adjoint_eq
 
 theorem both_commute (a : Fin 2 → Factor A b) (g : G) : Commute (both a) (ρ g) :=
   ((Commute.one_left _).sub_left ((a 0).bad.commute g)).mul_left

@@ -57,8 +57,8 @@ This keeps the von Mangoldt weight on the class 1, the Legendre twist, both
 finite sums, the logarithmic term and the constant $\operatorname{Re}G_Q(1)$.
 The checker takes the quadratic character, residue class and two character
 instances from the [pinned Mathlib](../../../mathlib-revision) sources.
-It compiles these excerpts against the local cache with Lean 4.36.0. The
-upstream Lean 4.35.0 project remains unbuilt here.
+It compiles these excerpts against the local cache with Lean 4.36.0. This
+replay does not require building the full upstream Lean 4.35.0 project.
 
 The generated inputs draw on the [Apache-2.0 sources of Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE)
 and [Mathlib](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/LICENSE).
@@ -204,7 +204,7 @@ python -B landmarks/riemann/criterion/saved.py --projectors --check
 | `Criterion.fromMoments` | 15 | 34 | [Moment argument](reports/moments.json) |
 | `Criterion.fromStabilizers` | 16 | 35 | [Local estimates](reports/stabilizers.json) |
 | `Criterion.fromQuadratic` | 17 | 38 | [Number fields](reports/quadratic.json) |
-| `Criterion.fromProjectors` | 17 | 38 | [Local projectors](reports/projectors.json) |
+| `Criterion.fromProjectors` | 18 | 40 | [Local projectors](reports/projectors.json) |
 
 The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
@@ -217,8 +217,8 @@ inputs are `Construction.Fields` and `Projection.Systems`.
 [receiver](../../../receiver/#match-a-complete-module) to check its signature.
 It matches every recovered type and body against the source translation.
 An extra application of `id` at the end of each module must fail the comparison.
-Two statements, `impossible` and `reflect_zero`, also have independent
-receiver targets.
+The receiver checks separate statements for `impossible` and `reflect_zero`.
+The projector stage adds two more, `product_idempotent` and `product_symmetric`.
 
 The runner replaces every translated definition with its saved counterpart
 and recompiles the Lean argument. It requires every definition to be reached
@@ -281,7 +281,9 @@ reached at the stabilizer stage.
 near-isometry error by `3/b⁴` for `b ≥ 2`. The [statement check](ProjectorChallenge.lean)
 requires exactly the preceding theorem type with `Projection.LocalEstimates`
 replaced by `Projection.ProjectorEstimates`. The compiled proof reaches
-1,157 local declarations, including the same 38 translated Omega definitions.
+1,159 local declarations, including 40 translated Omega definitions.
+The argument for the product of projections directly uses both
+[saved operator laws](../inequality/isometry/product.omg).
 The arithmetic action, local error bounds, stabilizer estimates and three
 bounds on forms still have to be supplied.
 

@@ -1,0 +1,36 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// In (pq)(pq) = p(q(pq)), reduce q(pq) to pq, then p(pq) to pq.
+public let product_idempotent<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    chain: (a: X) -> (b: X) -> (c: X) -> same(a, b) -> same(b, c) -> same(a, c),
+    left: (a: X) -> (b: X) -> (c: X) -> same(b, c) -> same(mul(a, b), mul(a, c)),
+    right: (a: X) -> (b: X) -> (c: X) -> same(a, b) -> same(mul(a, c), mul(b, c)),
+    assoc: (a: X) -> (b: X) -> (c: X) -> same(mul(mul(a, b), c), mul(a, mul(b, c))),
+    regroup: (a: X) -> (b: X) -> (c: X) -> same(mul(a, mul(b, c)), mul(mul(a, b), c)),
+    p: X, q: X, commute: same(mul(q, p), mul(p, q)),
+    square_p: same(mul(p, p), p), square_q: same(mul(q, q), q)
+): same(mul(mul(p, q), mul(p, q)), mul(p, q)) =
+    chain(mul(mul(p, q), mul(p, q)), mul(p, mul(q, mul(p, q))), mul(p, q), assoc(p, q, mul(p, q)),
+    chain(mul(p, mul(q, mul(p, q))), mul(p, mul(p, q)), mul(p, q),
+        left(p, mul(q, mul(p, q)), mul(p, q),
+            chain(mul(q, mul(p, q)), mul(mul(q, p), q), mul(p, q), regroup(q, p, q),
+            chain(mul(mul(q, p), q), mul(mul(p, q), q), mul(p, q), right(mul(q, p), mul(p, q), q, commute),
+            chain(mul(mul(p, q), q), mul(p, mul(q, q)), mul(p, q), assoc(p, q, q),
+                left(p, mul(q, q), q, square_q))))),
+        chain(mul(p, mul(p, q)), mul(mul(p, p), q), mul(p, q), regroup(p, p, q),
+            right(mul(p, p), p, q, square_p))));
+
+// Taking the adjoint reverses the factors. Commutation restores the order.
+public let product_symmetric<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    mul: X -> X -> X, adj: X -> X, same: X -> X -> |proof|::Strict<v>,
+    chain: (a: X) -> (b: X) -> (c: X) -> same(a, b) -> same(b, c) -> same(a, c),
+    congr: (a: X) -> (b: X) -> (c: X) -> (d: X) ->
+        same(a, c) -> same(b, d) -> same(mul(a, b), mul(c, d)),
+    reverse: (a: X) -> (b: X) -> same(adj(mul(a, b)), mul(adj(b), adj(a))),
+    p: X, q: X, commute: same(mul(q, p), mul(p, q)),
+    fixed_p: same(adj(p), p), fixed_q: same(adj(q), q)
+): same(adj(mul(p, q)), mul(p, q)) =
+    chain(adj(mul(p, q)), mul(adj(q), adj(p)), mul(p, q), reverse(p, q),
+    chain(mul(adj(q), adj(p)), mul(q, p), mul(p, q),
+        congr(adj(q), adj(p), q, p, fixed_q, fixed_p), commute));

@@ -16,8 +16,10 @@ surrounding number theory and analysis.
 A [further reduction](criterion/Projectors.lean) derives near-isometry
 from [two local factors](inequality/isometry/). It still requires an
 arithmetic realization of the action and estimates for both factors.
-The [compiled argument](criterion/reports/projectors.json) reaches the
-same 38 Omega definitions across 1,157 local declarations. Run
+The [compiled argument](criterion/reports/projectors.json) reaches 40
+saved Omega definitions across 1,159 local declarations. Two
+[operator laws](inequality/isometry/product.omg) prove that the product
+is idempotent and self-adjoint. Both have independent receiver targets. Run
 `python -B landmarks/riemann/criterion/saved.py --projectors --check`
 with the [replay prerequisites](criterion/#replay-every-translated-definition).
 

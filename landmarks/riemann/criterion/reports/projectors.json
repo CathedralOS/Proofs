@@ -1,6 +1,6 @@
 {
   "root": "Criterion.fromProjectors",
-  "reachable_local_declarations": 1157,
+  "reachable_local_declarations": 1159,
   "omega_translations": [
     "Transported.absorb",
     "Transported.advance",
@@ -29,7 +29,9 @@
     "Transported.order_zero",
     "Transported.primitive_strip",
     "Transported.principal",
+    "Transported.product_idempotent",
     "Transported.product_nonzero",
+    "Transported.product_symmetric",
     "Transported.reflect_zero",
     "Transported.restore",
     "Transported.right_of_half",
@@ -92,5 +94,21 @@
     "Discriminant": "c3cd059d9cd1fe0f95067aa281e5e88f18c733319eb2f54c18d351190a48797d",
     "Realize": "876a03a363fd6670813e7c0e00da83f964bd75f75d14478118a50d31d2fb4519"
   },
-  "projectors_sha256": "da8d2d51c5f0478dc669953378178b3a8c3b26dfdb28515409e4a3a7cfcaf5af"
+  "projectors_sha256": "b76881b494601f53b788b2a788a8cc6cbcbd871143113b4f0bebb24676c1daf3",
+  "projectors": {
+    "landmarks/riemann/inequality/isometry/product.omg": {
+      "definitions": [
+        "product_idempotent",
+        "product_symmetric"
+      ],
+      "independent_targets": [
+        "product_idempotent",
+        "product_symmetric"
+      ],
+      "source_sha256": "dd3570ee3c93faf3b4ec68fba435b3dfeb5a8fdaca954530f92f8fd615ff59a7",
+      "psi_sha256": "cf564183945ae40f5c7a455eba8ff2ad529a9a82f3caefba79dea5d98264c385",
+      "psi_bytes": 3922,
+      "lean_sha256": "d2341a3ee110d490dd0b1912a3032e566aff25b7443b0d3e1553a49fb659f6a0"
+    }
+  }
 }
