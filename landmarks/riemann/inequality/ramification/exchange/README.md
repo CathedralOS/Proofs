@@ -35,8 +35,8 @@ $z$. The test includes replacements by coordinate columns.
 The [two-twist specialization](PairWitness.lean) bounds the number of
 probe columns by the group size times the sum of the two evaluation
 dimensions. This counts comparisons once the pivot is known. The
-existence proof uses finite maximization and gives no efficient search
-bound. The arithmetic budget for the actual lift remains open.
+[one-pass construction](../sweep/) also finds a pivot with $n(n+m)$
+score evaluations, assuming exact comparisons. The arithmetic budget for the actual lift remains open.
 
 [Counterexamples](ExchangeChecks.lean) explain two essential checks.
 A pair of zero columns cannot be improved by any single replacement
