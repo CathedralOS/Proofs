@@ -1,0 +1,24 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// At a negative minimum of the gap, the measured scalar x is below
+// the negative barrier b. The reaction term then grows strictly faster
+// than the barrier. A nonpositive left derivative of the gap is impossible.
+public let minimum_growth<u: |proof|::Level, p: |proof|::Level, R: |proof|::Type<u>>(
+    mul: R -> R -> R, scale: R -> R, zero: R,
+    lt: R -> R -> |proof|::Strict<p>, le: R -> R -> |proof|::Strict<p>,
+    absurd: |proof|::Strict<p>,
+    chain: (x: R) -> (y: R) -> (z: R) -> lt(x,y) -> lt(y,z) -> lt(x,z),
+    reverse_right: (x: R) -> (y: R) -> (t: R) -> lt(x,y) -> lt(t,zero) -> lt(mul(y,t),mul(x,t)),
+    reverse_left: (x: R) -> (y: R) -> (t: R) -> lt(x,y) -> lt(t,zero) -> lt(mul(t,y),mul(t,x)),
+    positive: (x: R) -> (y: R) -> lt(x,y) -> lt(scale(x),scale(y)),
+    compose: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    exclude: (x: R) -> (y: R) -> lt(x,y) -> le(y,x) -> absurd,
+    x: R, b: R, rate: R, below: lt(x,b), negative: lt(b,zero),
+    growth: le(scale(mul(x,x)),rate), contact: le(rate,scale(mul(b,b)))
+): absurd =
+    exclude(scale(mul(b,b)),scale(mul(x,x)),
+        positive(mul(b,b),mul(x,x),
+            chain(mul(b,b),mul(x,b),mul(x,x),
+                reverse_right(x,b,b,below,negative),
+                reverse_left(x,b,x,below,chain(x,b,zero,below,negative)))),
+        compose(scale(mul(x,x)),rate,scale(mul(b,b)),growth,contact));
