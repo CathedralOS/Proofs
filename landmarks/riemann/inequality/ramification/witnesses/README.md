@@ -13,7 +13,10 @@ requirements for the very same evaluation tower.
 At pullback rank $n$ with $m$ probe columns, checking the given pivot
 uses $n(n+m)$ replacement comparisons. The [column count](../exchange/PairWitness.lean)
 bounds $m$ by the group order times the sum of the two selected
-evaluation dimensions. For spectral transfer, a [cyclic shift and its
+evaluation dimensions. [One pass](../sweep/) finds such a pivot
+by maximizing the weighted determinant over all candidates for one
+column at a time. The budget still has to hold on the result.
+For spectral transfer, a [cyclic shift and its
 double](../../places/metrics/traces/TraceSharpness.lean) show that the
 first $t-1$ power traces can agree even for invertible operators with
 different determinants.
