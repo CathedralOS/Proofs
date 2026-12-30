@@ -11,7 +11,7 @@ lean --run tools/qualification/Definitions.lean --checkout ../Omega --profile re
 ```
 
 The pinned compiler runs the [Omega generator](definitions/main.omg)
-with `omega run`. It has only standard output authority and emits six
+with `omega run`. It has only standard output authority and emits ten
 NUL-terminated source files. The [Lean adapter](Definitions.lean)
 checks normal termination and the [exact output](definitions/frames.sha256),
 selects the candidate's foundation import and runs `omega --check give.omg`
@@ -28,8 +28,8 @@ public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): Q = p;
 The pinned compiler uses the older `core/foundation.omg` import. The
 `constant` pair uses the example above. The `generic` pair quantifies the
 universe level. The `helper` pair uses a local identity definition to supply
-the same proof. Run a single pair with `--case constant`, `--case generic` or
-`--case helper`. All three must pass for the default probe to succeed.
+the same proof. Select one pair by passing its name to `--case`.
+All five pairs must pass by default.
 
 The positive control replaces only the result `Q` with `P`. The probe requires
 success on the positive control and a type mismatch for `give` on the
@@ -54,6 +54,28 @@ landed as [`923362846aae97bd7802e1f0f926b8bf9e5ad1ab`](https://github.com/Cathed
 The published patch ID matches the submitted patch. The Omega generator
 and Lean adapter also reproduced the six verdicts on the merged revision.
 A future pin change needs fresh checks on the selected build.
+
+## Static propositions
+
+The `static` pair moves both propositions into the static parameter list.
+A second definition calls the helper, inferring its level from the two
+propositions. The `mixed` pair adds a carrier type at an independent level,
+as in [the maximal minor proof](../../landmarks/riemann/inequality/ramification/minors/maximal.omg).
+Both pairs test the body of `give` with `p : P` and `q : Q` in scope.
+
+| Omega build | Static, valid | Static, wrong result | Mixed, valid | Mixed, wrong result |
+| --- | --- | --- | --- | --- |
+| `c891eae4` debug | accepted | type mismatch | accepted | type mismatch |
+| `92336284` release | accepted | **incorrectly accepted** | **unsupported** | unsupported |
+
+The latter build reports `unsupported construct: type named implication
+static parameters` for both mixed cases. Rejecting the invalid example at
+this step tells us nothing about checking its proof body. Run just these
+probes against a candidate and its bundled library with
+
+```sh
+lean --run tools/qualification/Definitions.lean --checkout ../Omega --case static --case mixed
+```
 
 ## Exercise the mathematical library
 

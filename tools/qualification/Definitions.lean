@@ -4,7 +4,7 @@ import Lean.Data.Json
     a fresh directory with the selected compiler and its own library. -/
 open System
 
-private def labels := #["constant", "generic", "helper"]
+private def labels := #["constant", "generic", "helper", "static", "mixed"]
 
 private structure Options where
   checkout : Option FilePath := none

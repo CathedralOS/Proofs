@@ -7,6 +7,10 @@ machine entry_start() reaches |streams|::StandardOutput {
     pair(false, false);
     pair(true, false);
     pair(false, true);
+    static_claim("P");
+    static_claim("Q");
+    mixed("P");
+    mixed("Q");
 }
 
 machine pair(generic: bool, helper: bool) reaches |streams|::StandardOutput {
@@ -60,4 +64,23 @@ machine source(generic: bool, helper: bool, result: @[u8]) reaches |streams|::St
         |io|::Console::write(" = retain(P, p);\n");
         |io|::Console::write_byte(0);
     }
+}
+
+// A static proposition must remain a Strict binder, both on its own and
+// beside a carrier type. The helper call infers the level from P and Q.
+machine static_claim(result: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write("use {omega}/language/core/foundation.omg as proof;\n");
+    |io|::Console::write("let give<v: |proof|::Level, P: |proof|::Strict<v>, Q: |proof|::Strict<v>>(p: P, q: Q): ");
+    |io|::Console::write(result);
+    |io|::Console::write(" = p;\n");
+    |io|::Console::write("public let infer<v: |proof|::Level, P: |proof|::Strict<v>, Q: |proof|::Strict<v>>(p: P, q: Q): P = give::<P, Q>(p, q);\n");
+    |io|::Console::write_byte(0);
+}
+
+machine mixed(result: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write("use {omega}/language/core/foundation.omg as proof;\n");
+    |io|::Console::write("public let give<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>, P: |proof|::Strict<v>, Q: |proof|::Strict<v>>(x: X, p: P, q: Q): ");
+    |io|::Console::write(result);
+    |io|::Console::write(" = p;\n");
+    |io|::Console::write_byte(0);
 }
