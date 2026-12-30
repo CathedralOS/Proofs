@@ -28,14 +28,13 @@ def graph_from_lines(raw):
 
 def local_modules(work, lean, modules):
     """Read a closed list of compiled modules, leaving imports outside its boundary."""
-    graph = {}
-    for name in modules:
-        part = graph_from_lines(verify.run([lean, "-j1", "--run", HERE / "Closure.lean",
-                                            work, name, "--local"]))
-        if graph.keys() & part.keys():
-            raise ValueError(f"Ambiguous declaration names in {name}")
-        graph.update(part)
-    return graph
+    names = tuple(modules)
+    if not names:
+        return {}
+    # Inspect each .olean independently in one Lean process. graph_from_lines
+    # rejects ambiguous declaration names, including across module boundaries.
+    return graph_from_lines(verify.run([lean, "-j1", "--run", HERE / "Closure.lean",
+                                        work, names[0], "--local", *names[1:]]))
 
 
 def follow_local(graph, root, *, full=False):

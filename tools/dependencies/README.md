@@ -94,3 +94,9 @@ unresolved references to imported names. Use a traversal that stops at
 those edges and label the result local. The ordinary full-closure traversal
 rejects unresolved edges. Check full axiom dependencies separately with
 Lean's `#print axioms`, as the experiment does.
+
+For a chain of locally compiled modules, `local_modules(work, lean, names)`
+reads the named files in one Lean process. It keeps each declaration's
+module name and rejects duplicate declarations. Follow the combined graph
+with `follow_local` for body references, or pass `full=True` to include
+type and structural references within the same boundary.
