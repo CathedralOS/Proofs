@@ -98,6 +98,46 @@ private def summary (env : Environment) (root : Name) : IO (NameSet × Json) := 
     ("total_nodes", toJson (counts.types + counts.bodies)), ("axioms", names counts.axioms)]
   return (seen, result)
 
+/-- Shortest references through values only, independent of the module
+    lists used by local path checks. The queue shares reversed path tails. -/
+private def bodyPaths (env : Environment) (root scope : Name) :
+    IO (NameSet × Array (String × Json)) := do
+  let mut queue := #[[root]]
+  let mut seen : NameSet := ({} : NameSet).insert root
+  let mut matched : NameSet := {}
+  let mut paths := #[]
+  let mut next := 0
+  while h : next < queue.size do
+    let path := queue[next]
+    next := next + 1
+    let some name := path.head? | throw <| IO.userError "empty proof path"
+    let some info := env.find? name | throw <| IO.userError s!"missing declaration {name}"
+    if scope.isPrefixOf name && name != root then
+      matched := matched.insert name
+      paths := paths.push (name.toString, toJson (path.reverse.map Name.toString))
+    if let some value := info.value? (allowOpaque := true) then
+      for used in value.getUsedConstants do
+        unless seen.contains used do
+          seen := seen.insert used
+          queue := queue.push (used :: path)
+  return (matched, paths.qsort (fun a b => a.1 < b.1))
+
+/-- Compare with a sorted local list. Other references under the same
+    prefix, such as those in a theorem statement only, are reported apart. -/
+private def audit (env : Environment) (root scope : Name) (file : System.FilePath) : IO Json := do
+  let some (.thmInfo _) := env.find? root | throw <| IO.userError s!"expected theorem {root}"
+  if scope.isAnonymous then throw <| IO.userError "empty namespace"
+  let (all, report) ← summary env root
+  let (found, paths) ← bodyPaths env root scope
+  let actual := String.join (paths.toList.map fun p => p.1 ++ "\n")
+  unless actual == (← IO.FS.readFile file) do
+    throw <| IO.userError s!"body dependency mismatch for {root}, found\n{actual}"
+  let mut other : NameSet := {}
+  for n in all do
+    if scope.isPrefixOf n && n != root && !found.contains n then other := other.insert n
+  return Json.mkObj [("graph", report), ("namespace", toJson scope.toString),
+    ("body_paths", Json.mkObj paths.toList), ("other_dependencies", names other)]
+
 private def comparison (env : Environment) (a b : Name) : IO (NameSet × NameSet × Json) := do
   let some (.thmInfo left) := env.find? a | throw <| IO.userError s!"expected theorem {a}"
   let some (.thmInfo right) := env.find? b | throw <| IO.userError s!"expected theorem {b}"
@@ -186,6 +226,9 @@ def main (args : List String) : IO Unit := do
     let some (.thmInfo _) := env.find? root.toName | throw <| IO.userError s!"expected theorem {root}"
     let (_, result) ← summary env root.toName
     return ← IO.println result.pretty
+  if let "--audit" :: rest := roots then
+    let [root, scope, file] := rest | throw <| IO.userError "expected theorem, namespace and list"
+    return ← IO.println (← audit env root.toName scope.toName file).pretty
   if let "--compare" :: rest := roots then
     let [a, b] := rest | throw <| IO.userError "expected two theorem names"
     let (_, _, report) ← comparison env a.toName b.toName

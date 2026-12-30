@@ -84,6 +84,37 @@ lean -j1 -DwarningAsError=true --run "$src/ReplayChecks.lean" "$build"
 For a different theorem run `"$build/closure" DIR MODULE --replay THEOREM`
 with its compiled imports on `LEAN_PATH`.
 
+## Check a list of proof dependencies
+
+Use `--audit THEOREM NAMESPACE LIST` to check a local inventory
+against every imported module. Supply one fully qualified name per
+line in ascending order, including the final newline. An empty list
+is an empty file. For example, after building the walker and running
+the [family replay](../../landmarks/poincare/families/#replay), use
+
+```sh
+"$build/closure" "$PWD/$families" FamilyEndpoints --audit \
+  Poincare.Width.Minmax.target Transported "$families/target.txt"
+```
+
+The audit walks the compiled values breadth first, including opaque
+proofs. For each reachable declaration under the namespace it records
+a shortest path by number of references. The root itself is excluded
+from the list. A missing or extra name, a duplicate or a different
+order fails the check. No list of intermediate modules is required.
+
+The JSON also contains the full graph summary and `other_dependencies`.
+These are names under the same namespace that require a type or
+structural edge to reach. For instance, [Example.typeOnly](Example.lean)
+mentions the witness only in its statement, while `Example.viaOpaque`
+reaches it through a proof value. Both traverse the same witness for
+the full axiom audit.
+
+A path establishes a syntactic reference. A namespace name alone gives
+no evidence of a declaration's origin. For Omega declarations retain
+the source, receipt and independent term comparison checks. Use
+`--replay` separately for kernel verification.
+
 ## Compare two theorem statements
 
 Run `lean --run tools/dependencies/Closure.lean DIR MODULE --compare FIRST SECOND`
