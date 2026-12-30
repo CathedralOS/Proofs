@@ -1,0 +1,173 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// The input is the ordered list of Git ranges in premises.py. Emit both
+// projections together, separated by a single NUL. Discard output on failure.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("section\n");
+    block copy(18);
+    |io|::Console::write_line("\ninstance : Fact P.d.Prime := ⟨P.d_prime⟩\n\nend New.Parameters\nend");
+    |io|::Console::write_line("\nnamespace New\nopen Filter\nset_option linter.unusedVariables false\n");
+
+    block edit("lemma eventually_primeRemainder_natCast_le ", "", "def IntegerEstimate : Prop := ∀ ", "");
+    block edit("", " :", "", ",");
+    block copy(1);
+    block result();
+    block edit("lemma primeRemainder_sub_primeRemainder_floor_le ", "", "def FloorDifference : Prop := ∀ ", "");
+    block edit("    (hy : 2 ≤ y) : ", " := by", "    (hy : 2 ≤ y),\n    ", "");
+    |io|::Console::write_line("\nend New");
+    |io|::Console::write_byte(0);
+
+    |io|::Console::write_line("noncomputable section\nopen Real Filter Set New\n");
+    |io|::Console::write_line("namespace New.Parameters\nvariable (P : Parameters) (s : ℕ)\n");
+    block copy(2);
+    |io|::Console::write_line("");
+    block copy(1);
+    |io|::Console::write_line("\nend New.Parameters\n\nnamespace Estimate\n");
+
+    // Keep integer witnesses, logarithms and rank constraints. The cardinalities
+    // suffice in the numerical bound, so omit the number-field data.
+    |io|::Console::write_line("structure Scales (P : Parameters) where");
+    block copy(18);
+    |io|::Console::write_line("");
+    block copy(26);
+    |io|::Console::write_line("\n  countB : ℕ\n");
+    block edit("", "bPlaces.card * logB", "", "countB * logB");
+    |io|::Console::write_line("\nnamespace Scales\nvariable {P : Parameters} (D : Scales P)\n");
+    block copy(5);
+    |io|::Console::write_line("");
+    block copy(1);
+    |io|::Console::write_line("");
+    block copy(1);
+    |io|::Console::write_line("\ndef countA : ℕ := towerDeg D.towerExp\n");
+    |io|::Console::write_line("def f : ℕ := D.countA * P.q₀.totient\n\ndef totalRemainder : ℝ :=");
+    block edit("      D.a * (#D.bPlaces", "", "      D.a * (D.countB", "");
+    block edit("        #D.aPlaces", " := by", "        D.countA", "");
+    |io|::Console::write_line("\nend Scales\n\nabbrev Admissible := (P : Parameters) → Scales P → Prop\n");
+    |io|::Console::write_line("set_option linter.unusedVariables false\n");
+
+    block edit("theorem eventually_exists_data ", " :", "def Existence (A : Admissible) : Prop := ∀ ", ",");
+    block witness();
+    block copy(6);
+    block result();
+    block bound("theorem star_inequality ", "def Star (A : Admissible) : Prop := ∀ ");
+    block result();
+    block edit("variable ", "", "def WeightedPNT : Prop := ∀ ", ",");
+    block edit("theorem eventually_abs_primeRemainder_le ", " :", "    ∀ ", ",");
+    block result();
+    block edit("lemma eventually_abs_primeRemainder_exp_le ", " :", "def Exponential : Prop := ∀ ", ",");
+    block copy(2);
+    block result();
+    block edit("lemma eventually_exists_data_scales ", " :", "def Available (A : Admissible) : Prop := ∀ ", ",");
+    block witness();
+    block result();
+    block bound("lemma Data.primeRemainder_le ", "def RemainderBound (A : Admissible) : Prop := ∀ ");
+    block copy(1);
+    block result();
+    block finish();
+    |io|::Console::write_line("end Estimate\nend");
+}
+
+// The existential and both bounds must refer to the same predicate A.
+machine witness() {
+    block edit("    ∀ᶠ x : ℕ in atTop, ∃ D : Data P,", "", "    ∀ᶠ x : ℕ in atTop, ∃ D : Scales P, A P D ∧", "");
+}
+
+machine bound(name: @[u8], declaration: @[u8]) {
+    block edit(name, "(D : Data P) :", declaration, "(D : Scales P) (_ : A P D),");
+}
+
+machine result() {
+    block edit("", " := by", "", "\n");
+}
+
+machine copy(n: u64) requires n > 0 {
+    block edit("", "", "", "");
+    transition {
+        n > 1 -> block copy(n - 1),
+        _ -> done()
+    }
+    machine done() {}
+}
+
+// Require the specified edges and retain all bytes between them.
+machine edit(prefix: @[u8], suffix: @[u8], left: @[u8], right: @[u8])
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable buffer: [u8; 128];
+    let read: |io|::LineReadResult = block |io|::Console::read_line(@mutable buffer[..]);
+    transition read {
+        |io|::LineReadResult::LineComplete { count } -> trim(@buffer[..], count, prefix, suffix, left, right),
+        |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine trim(row: @[u8], n: u64, prefix: @[u8], suffix: @[u8], left: @[u8], right: @[u8]) {
+        transition {
+            n > 0 && n <= row.length -> split(@row[..n - 1], prefix, suffix, left, right),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine split(row: @[u8], prefix: @[u8], suffix: @[u8], left: @[u8], right: @[u8]) {
+        transition {
+            suffix.length <= row.length -> check(row, row.length - suffix.length, prefix, suffix, left, right),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine check(row: @[u8], stop: u64, prefix: @[u8], suffix: @[u8], left: @[u8], right: @[u8])
+    requires stop <= row.length {
+        let head: bool = starts(row, prefix, 0);
+        let tail: bool = starts(@row[stop..], suffix, 0);
+        transition {
+            head && tail && prefix.length <= stop -> write(@row[prefix.length..stop], left, right),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine write(middle: @[u8], left: @[u8], right: @[u8]) {
+        validate(middle);
+        |io|::Console::write(left);
+        |io|::Console::write(middle);
+        |io|::Console::write_line(right);
+    }
+}
+
+machine validate(text: @[u8]) reaches |exit|::ProcessExit {
+    transition {
+        text.length > 0 -> inspect(text),
+        _ -> done()
+    }
+    machine inspect(text: @[u8]) requires text.length > 0 {
+        let extra: bool = starts(text, "∃ D : Data P,", 0);
+        transition {
+            extra || text[0] == 0 || text[0] == 13 -> |exit|::ProcessExit::exit_process(65),
+            _ -> validate(@text[1..])
+        }
+    }
+    machine done() {}
+}
+
+machine finish() reaches |streams|::StandardInput + |exit|::ProcessExit {
+    let read: |io|::ByteRead = block |io|::Console::read_byte();
+    transition read {
+        |io|::ByteRead::Eof -> done(),
+        |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine done() {}
+}
+
+machine starts(row: @[u8], name: @[u8], i: u64) -> bool {
+    transition {
+        i == name.length -> true,
+        i < name.length && i < row.length -> compare(row, name, i),
+        _ -> false
+    }
+    machine compare(row: @[u8], name: @[u8], i: u64) -> bool
+    requires i < name.length && i < row.length {
+        transition {
+            row[i] == name[i] -> starts(row, name, i + 1),
+            _ -> false
+        }
+    }
+}

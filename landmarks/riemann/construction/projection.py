@@ -3,7 +3,7 @@ if __package__:
     from .replay import HERE, ADMISSIBLE, EXISTS, FIELDS, lines
 else:
     from replay import HERE, ADMISSIBLE, EXISTS, FIELDS, lines
-from estimate.scales import scales
+from estimate.premises import scales
 from inputs import hypothesis
 
 RECORD = HERE / "record"

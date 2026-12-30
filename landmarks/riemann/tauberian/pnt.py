@@ -8,7 +8,7 @@ if __package__:
 else:
     from boundary import HERE, ROOT, MATHLIB, inputs, premises, sources
 
-from estimate.scales import scales
+from estimate.premises import scales
 from characters.comparison import integral
 from reflection.factors.check import translated
 from translate import pinned_tools

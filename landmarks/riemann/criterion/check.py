@@ -12,8 +12,7 @@ from inputs import HERE, MATHLIB, ROOT, inputs
 sys.path[:0] = [str(ROOT / "tools/correspondence"), str(ROOT / "tools/dependencies"), str(ROOT)]
 from baseline import sources
 from reflection.factors.check import replace_factors
-from estimate.premises import premises
-from estimate.scales import scales
+from estimate.premises import premises, scales
 from dependent import parse_lean, parse_omega, render
 from landmarks import challenge_source
 from criterion.audit import Depth, check_dependencies
