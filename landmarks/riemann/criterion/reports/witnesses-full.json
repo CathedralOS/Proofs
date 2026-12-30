@@ -1,6 +1,6 @@
-{"type_nodes": 10267712,
- "total_nodes": 38915207,
+{"type_nodes": 10267917,
+ "total_nodes": 38913687,
  "root": "Criterion.fromWitnesses",
  "declarations": 98929,
- "body_nodes": 28647495,
+ "body_nodes": 28645770,
  "axioms": ["Classical.choice", "Quot.sound", "propext"]}

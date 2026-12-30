@@ -1,0 +1,15 @@
+{"shared_declarations": 9068,
+ "before":
+ {"type_nodes": 383209,
+  "total_nodes": 1414944,
+  "root": "Inequality.Adic.Metrics.Traces.directCoefficients",
+  "declarations": 9074,
+  "body_nodes": 1031735,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 385009,
+  "total_nodes": 1418493,
+  "root": "Inequality.Adic.Metrics.Traces.coefficients",
+  "declarations": 9108,
+  "body_nodes": 1033484,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}

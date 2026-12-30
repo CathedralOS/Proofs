@@ -1,3 +1,4 @@
+import ReceiveTriangular
 import TraceRecurrence
 import Mathlib.LinearAlgebra.Trace
 import Mathlib.LinearAlgebra.Eigenspace.Zero
@@ -15,22 +16,35 @@ theorem coefficients (A B : Matrix (Fin t) (Fin t) K)
     (n : ℕ) (hn : n ≤ t) :
     A.charpolyRev.coeff n = B.charpolyRev.coeff n ∧
       ∀ k, 1 ≤ k → n + k ≤ t → (numerator A k).coeff n = (numerator B k).coeff n := by
-  induction n with
-  | zero =>
-    refine ⟨by simp [coeff_zero_eq_eval_zero], fun k hk hkt => ?_⟩
-    rw [recurrence A, recurrence B]
-    simp [coeff_zero_eq_eval_zero, h k (mem_Icc.mpr ⟨hk, by omega⟩)]
-  | succ n ih =>
-    have prev := (ih (by omega)).2
-    have same : A.charpolyRev.coeff (n + 1) = B.charpolyRev.coeff (n + 1) := by
-      have ne : (n : K) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero n
-      apply mul_right_cancel₀ ne
-      rw [← coeff_derivative, ← coeff_derivative, first A, first B, coeff_neg, coeff_neg,
-        prev 1 le_rfl hn]
-    refine ⟨same, fun k hk hkt => ?_⟩
+  let active (i k : ℕ) := 1 ≤ k ∧ i + k ≤ t
+  let power (k : ℕ) := (A ^ k).trace = (B ^ k).trace
+  let same (i : ℕ) := A.charpolyRev.coeff i = B.charpolyRev.coeff i
+  let equal (i k : ℕ) := (numerator A k).coeff i = (numerator B k).coeff i
+  let row (i : ℕ) := same i ∧ ∀ k, 1 ≤ k → i + k ≤ t → equal i k
+  refine Transported.triangular ℕ 0 1 Nat.succ (· ≤ t) active power same equal row
+    (fun _ lead cols => ⟨lead, fun k hk hkt => cols k ⟨hk, hkt⟩⟩)
+    (fun _ prior k a => prior.2 k a.1 a.2)
+    (fun P start step => Nat.rec (motive := fun i => i ≤ t → P i)
+      (fun _ => start) (fun i ih hi => step i hi (ih (Nat.le_of_succ_le hi))))
+    (fun _ hi => ⟨le_rfl, hi⟩)
+    (fun i k a => ⟨a.1, (Nat.add_le_add_right (Nat.zero_le i) k).trans a.2⟩)
+    (fun i k a => ⟨a.1.trans (Nat.le_succ k),
+      by simpa only [Nat.succ_add, Nat.add_succ] using a.2⟩)
+    (fun k a => h k (mem_Icc.mpr ⟨a.1, by simpa only [Nat.zero_add] using a.2⟩))
+    ?_ ?_ ?_ ?_ n hn
+  · simp [same, coeff_zero_eq_eval_zero]
+  · intro k lead tr
+    unfold equal
+    rw [recurrence A, recurrence B, coeff_add, coeff_add, coeff_X_mul_zero,
+      coeff_X_mul_zero, coeff_mul_C, coeff_mul_C, lead, tr]
+  · intro i prev
+    have ne : (i : K) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero i
+    apply mul_right_cancel₀ ne
+    rw [← coeff_derivative, ← coeff_derivative, first A, first B, coeff_neg, coeff_neg, prev]
+  · intro i k lead tr prev
+    unfold equal
     rw [recurrence A, recurrence B, coeff_add, coeff_add, coeff_X_mul, coeff_X_mul,
-      coeff_mul_C, coeff_mul_C, same, h k (mem_Icc.mpr ⟨hk, by omega⟩),
-      prev (k + 1) (by omega) (by omega)]
+      coeff_mul_C, coeff_mul_C, lead, tr, prev]
 
 theorem characteristic (A B : Matrix (Fin t) (Fin t) K)
     (h : ∀ k ∈ Icc 1 t, (A ^ k).trace = (B ^ k).trace) :

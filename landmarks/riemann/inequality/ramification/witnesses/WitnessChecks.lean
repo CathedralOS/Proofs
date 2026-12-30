@@ -5,7 +5,9 @@ namespace Inequality.Ramification.Arithmetic
 open Lean Adic.Metrics Divisibility.Minors
 
 run_cmd do
-  let extra := #[``Transported.exchange_entry, ``Transported.exchange_budget]
+  let extra := #[``Transported.exchange_entry, ``Transported.exchange_budget,
+    ``Transported.trace_constant, ``Transported.trace_shifted, ``Transported.trace_pack,
+    ``Transported.trace_advance, ``Transported.triangular]
   let steps := #[``Projection.selectedOfWitnesses, ``Witnesses.selected,
     ``Tower.Auxiliary.pivot_iff, ``exchange_iff, ``Pivot.paid, ``Pivot.maximum, ``scaled_det,
     ``TraceData.rallis, ``Traces.matched, ``Traces.charpoly, ``Traces.jacobi, ``Traces.recurrence,
