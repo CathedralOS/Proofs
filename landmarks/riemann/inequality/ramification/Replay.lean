@@ -71,6 +71,15 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--adjoints"] =>
+    let adjoints := project / "inequality/places/comparison/adjoints"
+    return {
+      name := "adjoints", source := adjoints
+      proof := ⟨"normal.omg", "commutes(y,killed)", "commutes(x,killed)", "normal_range"⟩
+      additional := [("back(x,y,vanish", "back(y,x,vanish", "normal_range")]
+      files := [(adjoints, ["ReceiveNormal", "GeneratedAdjoints", "WeightedActions", "AdjointChecks"])]
+      detour := some ⟨"ReceiveNormal", "commutes y killed",
+        "Inequality.Adic.Comparison.Reference.normal_range"⟩ }
   | ["--glued"] =>
     let rows := project / "inequality/places/comparison/rows"
     return {
@@ -261,7 +270,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces|--glued|--sweep|--profile]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces|--adjoints|--glued|--sweep|--profile]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir

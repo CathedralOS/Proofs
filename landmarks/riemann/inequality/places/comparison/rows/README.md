@@ -57,6 +57,7 @@ No improvement to the final criterion coefficient follows automatically.
   frame and gluing estimates, class and hook counts, and local coordinates.
   They retain the projection clearing determinant and preservation hypotheses,
   pairing proportionality, exchanges and the remaining witness data.
+  [Generator tests](../adjoints/) can supply the two operator identities.
 
 ## The full product of ratios
 

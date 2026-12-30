@@ -16,6 +16,8 @@ coarser lift height is known.
 [Glued rows](rows/) give a sharper height budget under explicit frame
 hypotheses. The proof uses a recovered Omega orthogonality lemma and
 keeps the coefficient through the ordered product.
+[Tests on algebra generators](adjoints/) give the required symmetry and
+range orthogonality. They allow noncommuting generators.
 
 ## The calculation
 
