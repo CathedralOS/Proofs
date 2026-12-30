@@ -29,6 +29,13 @@ and finite integrality step from explicit frame data. For the ordered
 product of determinant ratios the loss coefficient drops from 9 to
 5.00000012 under these hypotheses. Constructing the frames remains open.
 
+## A proof inside the upstream construction
+
+[The class group replay](construction/record/supply/) supplies an Omega
+proof to the original Lean 4.35 construction of admissible records. The
+rechecked theorem gives eventual existence for every permitted parameter
+choice. It does not prove the analytic estimate on those records.
+
 ## Earlier sufficient conditions
 
 [Criterion.fromTower](inequality/ramification/tower/)
