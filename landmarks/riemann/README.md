@@ -30,6 +30,9 @@ bounds. Three reductions narrow the remaining work on the systems.
 over every prime. Its integrality hypotheses concern every permitted twist.
 [Factoring the determinants](inequality/places/ratios/) reduces both
 height estimates to bounds for individual lifts and critical ratios.
+[Comparison operators](inequality/places/comparison/) reduce the single-lift
+height bound to estimates on vectors, a clearing cost and the height
+of the inverse Hecke ratio.
 
 [Short vectors](inequality/short/) span the restricted source given
 small generators of the full lattice, stable translations and the lift
