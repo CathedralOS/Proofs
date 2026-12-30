@@ -88,7 +88,7 @@ sparse=a15eada98625f73191f9b2161f3ba22c9bc3cd993d9ccce000e9c1f7522500df
 echo "$sparse  $out/shape.stdout" | sha256sum -c -
 ```
 
-[lines.omg](lines.omg) requires complete LF-terminated lines of at most
+[The shared line reader](../../../../tools/lines/lines.omg) requires complete LF-terminated lines of at most
 192 bytes including LF. It rejects NUL and CR. Each altered import or
 boundary, invalid byte, overlong or incomplete line and trailing byte must
 exit with code 65. A read error exits with 74.
