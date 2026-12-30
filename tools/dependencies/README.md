@@ -47,6 +47,42 @@ Other axioms are reported for the caller to check. These are counts of
 Lean expressions, independent of source formatting. For a full-sized
 example, see the [class number and conditional Riemann measurements](../../landmarks/riemann/inequality/ramification/grid/#full-dependency-counts).
 
+## Recheck the dependency graph
+
+Use `--replay` for a theorem in a trusted compiled checkout. This
+rebuilds the measured graph in an empty Lean kernel environment at
+trust level zero. The walker rejects holes, unsafe or partial dependencies
+and all axioms except `propext`, `Classical.choice` and `Quot.sound`.
+For those three it checks the types and universe parameters against
+the toolchain's own `Init`, loaded without project search paths.
+
+[Lean's replay implementation](https://github.com/leanprover/lean4/blob/611c117b/src/Lean/Replay.lean)
+regenerates constructors and recursors and checks them against the
+originals. The walker verifies the presence, kind, universes and type of
+every declaration afterwards. Success prints the same JSON as
+`--summary`. The duration of the kernel replay call alone goes to
+standard error. This uses the pinned Lean kernel and its module loader.
+It does not independently validate the intended statement, the source
+of a compiled module or the semantics of translated Omega terms.
+
+From the Proofs root, compile the walker and run
+[the checks](ReplayChecks.lean) in a fresh directory. They include
+a type-only assumption, an opaque dependency, an unfinished proof,
+a non-theorem and a missing declaration.
+
+```bash
+set -eu
+build=$(mktemp -d "$PWD/.out/recheck.XXXXXXXX")
+src=tools/dependencies
+lean -j1 -DwarningAsError=true -c "$build/Closure.c" "$src/Closure.lean"
+leanc -O3 -o "$build/closure" "$build/Closure.c"
+lean -j1 -DwarningAsError=true --run "$src/ReplayChecks.lean" "$build"
+"$build/closure" "$build" Example --replay Example.clean
+```
+
+For a different theorem run `"$build/closure" DIR MODULE --replay THEOREM`
+with its compiled imports on `LEAN_PATH`.
+
 ## Compare two theorem statements
 
 Run `lean --run tools/dependencies/Closure.lean DIR MODULE --compare FIRST SECOND`
