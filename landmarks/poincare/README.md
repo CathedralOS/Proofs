@@ -24,6 +24,11 @@ only eleven because it assumes the sphere unit. The translated terms are axiom-f
 The combined Lean reduction reports only `propext`, `Classical.choice`
 and `Quot.sound`.
 
+A [second route through extinction](isotopy/) proves smoothness of the
+leaf gluings and uses reverse induction. It reaches 27 saved Omega
+declarations and needs binary sphere gluing, controlled extinction
+and the two PL results. Both routes remain conditional.
+
 ## A transported step in the proof for S³
 
 The [MathDB sphere argument](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Sphere/SphereSimplyConnected.lean#L343)
@@ -282,8 +287,9 @@ to smoothness of an explicit cap and core map at height zero. At most
 one constant speed works at each end. [Changing cap coordinates](reparametrize/)
 preserves the transition and cap orientation. [Two collars](collars/)
 supply the independent charts on the core and cap at every end.
-A sphere-germ extension would then give smooth seams at unit speed.
-That extension and identification with the canonical oriented sum remain open. The
+[Sphere isotopy](isotopy/) extends the germ and gives smooth seams at
+unit speed. The remaining gluing law concerns two arbitrary ball charts
+and their attaching map. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting
