@@ -13,6 +13,8 @@ The [pinned proof](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a40
 charges $10mx_1+k(6B-D)$. [The adapter](HeckeSystem.lean) weakens the
 new estimate to this cost, preserving the existing conditional remainder
 coefficient of 2.00001.
+[Adaptive projection weights](../../adaptive/) use the smaller bound
+directly and lower the coefficient to $2+10^{-50}$.
 
 ## How the saving works
 
