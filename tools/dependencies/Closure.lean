@@ -260,6 +260,83 @@ private def replay (env reference : Environment) (roots : List String) : IO Json
     return report
   | _ => throw <| IO.userError "expected --replay THEOREM or --replay-pair FIRST SECOND"
 
+/-!
+How much of this graph can replacing one theorem possibly remove?
+Keep its statement. Follow every other edge as usual. No declaration
+is modified in Lean and this calculation produces no proof.
+-/
+private structure Entry where
+  refs : Array Nat
+  cost : Nat
+  body : Nat
+  deriving Inhabited
+
+private structure Graph where
+  entries : Array Entry
+  index : NameMap Nat
+  total : Nat
+
+private def graph (env : Environment) (root : Name) : IO Graph := do
+  let mut queue := #[root]
+  let mut index : NameMap Nat := ({} : NameMap Nat).insert root 0
+  let mut entries := #[]
+  let mut total := 0
+  while entries.size < queue.size do
+    let name := queue[entries.size]!
+    if name == `sorryAx then throw <| IO.userError s!"{root} depends on sorryAx"
+    let some info := env.find? name | throw <| IO.userError s!"missing declaration {name}"
+    let counter ← IO.mkRef ({} : Counts)
+    let mut refs := #[]
+    for used in ← describe .anonymous info (some counter) do
+      if let some i := index.find? used then
+        refs := refs.push i
+      else
+        refs := refs.push queue.size
+        index := index.insert used queue.size
+        queue := queue.push used
+    let counts ← counter.get
+    let cost := counts.types + counts.bodies
+    entries := entries.push (⟨refs, cost, counts.bodies⟩ : Entry)
+    total := total + cost
+  return ⟨entries, index, total⟩
+
+private def exclusiveCost (g : Graph) (candidate : TheoremVal) : IO Json := do
+  let some target := g.index.find? candidate.name
+    | throw <| IO.userError s!"unreachable theorem {candidate.name}"
+  let mut statement := #[]
+  for name in candidate.type.getUsedConstants do
+    let some i := g.index.find? name | throw <| IO.userError s!"missing type reference {name}"
+    statement := statement.push i
+  let mut seen := Array.replicate g.entries.size false
+  let mut pending := #[0]
+  let mut retained := 0
+  let mut count := 0
+  while let some i := pending.back? do
+    pending := pending.pop
+    if seen[i]! then continue
+    seen := seen.set! i true
+    count := count + 1
+    let entry := g.entries[i]!
+    retained := retained + entry.cost
+    for j in (if i == target then statement else entry.refs) do
+      unless seen[j]! do pending := pending.push j
+  let body := g.entries[target]!.body
+  return Json.mkObj [("theorem", toJson candidate.name.toString), ("body_nodes", toJson body),
+    ("exclusive_declarations", toJson (g.entries.size - count)),
+    ("exclusive_nodes", toJson (g.total - retained)),
+    ("upper_bound", toJson (g.total - retained + body))]
+
+private def opportunities (env : Environment) (root : Name) (names : List String) : IO Json := do
+  let some (.thmInfo _) := env.find? root | throw <| IO.userError s!"expected theorem {root}"
+  if names.isEmpty then throw <| IO.userError "expected at least one candidate theorem"
+  let g ← graph env root
+  let mut costs := #[]
+  for name in names do
+    let some (.thmInfo candidate) := env.find? name.toName | throw <| IO.userError s!"expected theorem {name}"
+    costs := costs.push (← exclusiveCost g candidate)
+  return Json.mkObj [("root", toJson root.toString), ("total_nodes", toJson g.total),
+    ("declarations", toJson g.entries.size), ("candidates", toJson costs)]
+
 def main (args : List String) : IO Unit := do
   let dir :: mod :: roots := args | throw <| IO.userError "expected directory, module and roots"
   if roots.isEmpty then throw <| IO.userError "expected at least one declaration"
@@ -278,6 +355,8 @@ def main (args : List String) : IO Unit := do
     return ← IO.println (← replay env reference roots).pretty
   initSearchPath (← findSysroot) [dir]
   let env ← importModules #[{ module := mod.toName }] {} (level := .private)
+  if let "--opportunities" :: root :: rest := roots then
+    return ← IO.println (← opportunities env root.toName rest).pretty
   if let "--summary" :: rest := roots then
     let [root] := rest | throw <| IO.userError "expected one theorem name"
     let some (.thmInfo _) := env.find? root.toName | throw <| IO.userError s!"expected theorem {root}"

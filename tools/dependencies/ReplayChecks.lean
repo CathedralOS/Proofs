@@ -20,6 +20,9 @@ def main (args : List String) : IO Unit := do
   let fixture ← IO.FS.readFile "tools/dependencies/Example.lean"
   IO.FS.writeFile file (fixture ++ "\ntheorem unfinished : True := by sorry\n" ++
     "theorem independent : True := id True.intro\ntheorem dependent : True := independent\n" ++
+    "theorem both : True ∧ True := ⟨Example.viaOpaque, Example.clean⟩\n" ++
+    "theorem shared : True ∧ True := ⟨Example.viaOpaque, Example.witness⟩\n" ++
+    "theorem retained : Example.Tagged Example.witness := Example.witness\n" ++
     "theorem extension : (True = True) := propext Iff.rfl\n")
   discard <| runChecked { cmd := "lean", args := #["-j1", "-R", build,
     "-o", (dir / "Example.olean").toString, file.toString] }
@@ -81,4 +84,20 @@ def main (args : List String) : IO Unit := do
     (some "different theorem statements")
   discard <| runChecked (localRun #["Example", "--", "Example.clean", "Example.viaOpaque"])
     (some "repeated declaration")
-  IO.println "Verified two single replays, four paired replays, two audits, a local comparison and sixteen refusals"
+  let opportunity (root : String) (names : Array String) : IO.Process.SpawnArgs :=
+    {cmd := (dir / "closure").toString, args := #[build, "Example", "--opportunities", root] ++ names}
+  for (root, candidate, exclusive, nodes) in [
+      ("both", "Example.viaOpaque", 2, 3),
+      ("shared", "Example.viaOpaque", 1, 2),
+      ("retained", "retained", 0, 0)] do
+    let output ← runChecked (opportunity root #[candidate])
+    let #[row] ← IO.ofExcept <| (Json.parse output) >>= (·.getObjVal? "candidates") >>= (·.getArr?)
+      | throw <| IO.userError "expected one candidate"
+    for (key, expected) in [("exclusive_declarations", exclusive), ("exclusive_nodes", nodes),
+        ("body_nodes", 1), ("upper_bound", nodes + 1)] do
+      unless (← IO.ofExcept (row.getObjValAs? Nat key)) == expected do
+        throw <| IO.userError s!"wrong {key} for {root}"
+  discard <| runChecked (opportunity "Example.clean" #["Example.viaOpaque"]) (some "unreachable theorem")
+  discard <| runChecked (opportunity "both" #["Example.witness"]) (some "expected theorem")
+  discard <| runChecked (opportunity "unfinished" #["unfinished"]) (some "depends on sorryAx")
+  IO.println "Verified two single replays, four paired replays, two audits, a local comparison, three dependency bounds and nineteen refusals"

@@ -140,6 +140,36 @@ kernel calls alone. Add the shared time to each separate time when
 estimating the work of checking a root on its own. For two independent
 timings from empty environments, use `--replay` twice.
 
+## Estimate what a rewrite can save
+
+Use `--opportunities` with a compiled root and one or more reachable
+theorems. For example, after the [record replay](../../landmarks/riemann/construction/record/#use-both-arguments)
+use a walker built with Lean 4.35.
+
+```sh
+"$work/closure" "$work" Supply --opportunities New.eventually_exists_data \
+  New.Parameters.exists_prime_pair_norm New.eq_of_add_mul_eq_of_sum_sq_eq
+```
+
+The walker measures the root once. For each candidate separately, it
+follows every reference as usual except those in that theorem's proof
+body. The theorem and its statement stay in the graph. An imported
+lemma still used elsewhere stays too. The operation is a count on
+an index of references. It never changes a Lean declaration.
+
+* `body_nodes` counts the candidate's existing proof.
+* `exclusive_declarations` counts declarations that became unreachable.
+  `exclusive_nodes` counts their types and bodies.
+* `upper_bound` adds the body and exclusive nodes. This is the most a
+  change confined to this proof could save, even if its replacement
+  cost nothing. A replacement can also increase the graph.
+
+Do not add the estimates across candidates. One proof can call another,
+and their exclusive dependencies can overlap. Prove the replacement,
+then [measure the two complete graphs](#compare-two-theorem-statements)
+at the same root statement. The index by itself checks neither proof
+validity nor axiom dependencies.
+
 ## Inspect a different proof
 
 ```sh
