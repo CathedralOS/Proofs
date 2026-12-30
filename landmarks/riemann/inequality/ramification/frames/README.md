@@ -38,6 +38,7 @@ counts do not establish a compression ratio.
 
 [The first minimum](../minimum/) shows that every bounded box is
 finite and gives a uniform upper bound on its size.
+[Counting by rank](../spanning/) gives a sufficient lower bound for spanning.
 The existence of short bases, the unitary coefficient representation
 and the [analytic and Hecke estimates](../classes/FromClasses.lean)
 remain open on this route.
@@ -50,6 +51,7 @@ environment for the [bounded integer replay](../../../construction/height/),
 then run from the repository root
 
 ```sh
+(cd .out/upstream/mathlib4 && lake build Mathlib.LinearAlgebra.FreeModule.ModN Mathlib.LinearAlgebra.Span.TensorProduct)
 export LEAN_PATH="${denominators:?denominator evidence directory}:$LEAN_PATH"
 lean --run landmarks/riemann/inequality/ramification/Replay.lean --frames
 ```

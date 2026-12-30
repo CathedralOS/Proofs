@@ -35,6 +35,7 @@ works for all $X$. One route is to show that failure to span forces
 a nonzero vector of energy below one at every embedding. This
 transference step is **open**. The count above is an upper bound
 and permits a box containing only the zero vector.
+[Counting by rank](../spanning/) reduces spanning to a lower bound of full degree.
 
 The [pinned argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/Adelic/Reduction/DefiniteClassSums.lean#L64-L72)
 uses a short basis theorem depending on the first minimum. Our

@@ -34,15 +34,14 @@ theorem divide {m : ℕ} (hm : m ≠ 0) {v w : box D X B}
     ← heq, ← mul_assoc, cancel, one_mul]
   exact hq
 
-theorem separates {m : ℕ} (hm : m ≠ 0)
-    (large : (width D : ℝ) * (2 * B / m) ^ 2 < 1) :
-    Function.Injective (code D X (B := B) m) := by
-  intro v w eq
+theorem eq_of_inside {m : ℕ} (hm : m ≠ 0)
+    (large : (width D : ℝ) * (2 * B / m) ^ 2 < 1) {v w : box D X B}
+    (h : Inside D X ((m : E D)⁻¹ • (v.val - w.val))) : v = w := by
   by_contra ne
   have nonzero : (m : E D)⁻¹ • (v.val - w.val) ≠ 0 :=
     smul_ne_zero (inv_ne_zero (Nat.cast_ne_zero.mpr hm))
       (sub_ne_zero.mpr fun h => ne (Subtype.ext h))
-  obtain ⟨σ, hl⟩ := lower D (divide D X hm eq) nonzero
+  obtain ⟨σ, hl⟩ := lower D h nonzero
   apply large.not_ge
   refine hl.trans ?_
   calc
@@ -55,6 +54,11 @@ theorem separates {m : ℕ} (hm : m ≠ 0)
       exact mul_le_mul_of_nonneg_left ((norm_sub_le _ _).trans
         (add_le_add (v.property.2 σ i) (w.property.2 σ i))) (by positivity)
     _ = _ := by simp
+
+theorem separates {m : ℕ} (hm : m ≠ 0)
+    (large : (width D : ℝ) * (2 * B / m) ^ 2 < 1) :
+    Function.Injective (code D X (B := B) m) :=
+  fun _ _ eq => eq_of_inside D X hm large (divide D X hm eq)
 
 theorem count {m : ℕ} (hm : m ≠ 0)
     (large : (width D : ℝ) * (2 * B / m) ^ 2 < 1) :
