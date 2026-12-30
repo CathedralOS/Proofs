@@ -1,0 +1,37 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A collision a + i*b = c + i*d forces a - c = i * (d - b).
+public let difference<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    same: R -> R -> |proof|::Strict<v>, add: R -> R -> R, sub: R -> R -> R, mul: R -> R -> R,
+    chain: (x: R) -> (y: R) -> (z: R) -> same(x, y) -> same(y, z) -> same(x, z),
+    balance: (a: R) -> (b: R) -> (c: R) -> (d: R) ->
+        same(add(a, b), add(c, d)) -> same(sub(a, c), sub(d, b)),
+    factor: (x: R) -> (y: R) -> (z: R) -> same(sub(mul(x, y), mul(x, z)), mul(x, sub(y, z))),
+    i: R, a: R, b: R, c: R, d: R, hit: same(add(a, mul(i, b)), add(c, mul(i, d)))
+): same(sub(a, c), mul(i, sub(d, b))) =
+    chain(sub(a, c), sub(mul(i, d), mul(i, b)), mul(i, sub(d, b)),
+        balance(a, mul(i, b), c, mul(i, d), hit), factor(i, d, b));
+
+// The squared distance vanishes in the residue ring. The two coordinates
+// may be differenced in opposite directions since the signs disappear.
+public let norm_zero<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    same: R -> R -> |proof|::Strict<v>, add: R -> R -> R, sub: R -> R -> R,
+    mul: R -> R -> R, sq: R -> R, zero: R, neg_one: R,
+    chain: (x: R) -> (y: R) -> (z: R) -> same(x, y) -> same(y, z) -> same(x, z),
+    balance: (a: R) -> (b: R) -> (c: R) -> (d: R) ->
+        same(add(a, b), add(c, d)) -> same(sub(a, c), sub(d, b)),
+    factor: (x: R) -> (y: R) -> (z: R) -> same(sub(mul(x, y), mul(x, z)), mul(x, sub(y, z))),
+    square: (x: R) -> (y: R) -> same(x, y) -> same(sq(x), sq(y)),
+    product: (x: R) -> (y: R) -> same(sq(mul(x, y)), mul(sq(x), sq(y))),
+    scale: (x: R) -> (y: R) -> (z: R) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    cancel: (x: R) -> (y: R) -> same(x, mul(neg_one, y)) -> same(add(x, y), zero),
+    i: R, root: same(sq(i), neg_one), a: R, b: R, c: R, d: R,
+    hit: same(add(a, mul(i, b)), add(c, mul(i, d)))
+): same(add(sq(sub(a, c)), sq(sub(d, b))), zero) =
+    cancel(sq(sub(a, c)), sq(sub(d, b)),
+        chain(sq(sub(a, c)), sq(mul(i, sub(d, b))), mul(neg_one, sq(sub(d, b))),
+            square(sub(a, c), mul(i, sub(d, b)),
+                difference::<u, v, R>(same, add, sub, mul, chain, balance, factor,
+                    i, a, b, c, d, hit)),
+            chain(sq(mul(i, sub(d, b))), mul(sq(i), sq(sub(d, b))), mul(neg_one, sq(sub(d, b))),
+                product(i, sub(d, b)), scale(sq(i), neg_one, sq(sub(d, b)), root))));

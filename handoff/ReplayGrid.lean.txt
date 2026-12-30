@@ -1,0 +1,49 @@
+import Grid
+import Receive
+import Rebuild
+
+open Lean
+
+run_meta do
+  liftM <| Receive.declareModule [(4, `Transported.grid_difference), (5, `Transported.grid_norm_zero)]
+    (include_str "module/terms.json")
+  for name in [`Transported.grid_difference, `Transported.grid_norm_zero] do
+    unless (← collectAxioms name).isEmpty do throwError "unexpected axiom in {name}"
+
+namespace Grid
+
+theorem normSaved {N : ℕ} {i a b c d : ZMod N} (hi : -1 = i * i)
+    (h : a + i * b = c + i * d) : (a - c) ^ 2 + (b - d) ^ 2 = 0 := by
+  rw [← neg_sub d b, neg_sq]
+  refine Transported.grid_norm_zero (ZMod N) Eq (· + ·) (· - ·) (· * ·) (· ^ 2) 0 (-1)
+    (fun _ _ _ ↦ Eq.trans) ?_ (fun x y z ↦ (mul_sub x y z).symm)
+    (fun _ _ ↦ congrArg (· ^ 2)) (fun x y ↦ mul_pow x y 2)
+    (fun _ _ z ↦ congrArg (· * z)) ?_ i ((pow_two i).trans hi.symm) a b c d h
+  · intro x y z w same
+    have hz := sub_eq_zero.mpr same
+    rw [add_sub_add_comm] at hz
+    exact (add_eq_zero_iff_eq_neg.mp hz).trans (neg_sub y w)
+  · intro x y e
+    rw [e, neg_one_mul, neg_add_cancel]
+
+private def bodyOf (name : Name) : CoreM Expr := do
+  let some body := (← getConstInfo name).value? (allowOpaque := true) |
+    throwError "expected a body for {name}"
+  return body
+
+run_meta do
+  let body ← bodyOf ``twoSquares
+  let #[old] := body.getUsedConstants.filter (fun n ↦ privateToUserName? n == some `Grid.norm_zero) |
+    throwError "expected original norm identity"
+  let saved := `Grid.twoSquaresSaved
+  Rebuild.theoremWith ``twoSquares old ``normSaved saved
+  for (caller, dependency) in [(saved, ``normSaved), (``normSaved, ``Transported.grid_norm_zero),
+      (``Transported.grid_norm_zero, ``Transported.grid_difference)] do
+    unless (← bodyOf caller).getUsedConstantsAsSet.contains dependency do
+      throwError "missing proof edge {caller} → {dependency}"
+  for name in [``twoSquares, saved] do
+    let axs ← collectAxioms name
+    unless axs == #[`propext, `Classical.choice, `Quot.sound] do throwError "unexpected axioms {axs}"
+    IO.println s!"Checked {name}"
+
+end Grid
