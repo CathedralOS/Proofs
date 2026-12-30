@@ -25,6 +25,8 @@ three divided by that minimum. The intermediate value theorem then gives
 somewhere in the open square. The other inputs are controlled finite
 extinction, PL approximation and a compact PL smoothing model.
 
+The [secant argument](../secants/) proves escape for all of these fields.
+
 ## Source boundary
 
 The [pinned release](https://github.com/qinz1yang/differential-geometry/tree/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry)
