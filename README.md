@@ -29,23 +29,27 @@ python -B tools/correspondence/landmarks.py poincare
 
 Each command translates an Omega proof to Lean, substitutes it into a separately written statement and translates the term back to Omega. The reverse direction needs the original signatures to recover universe information. The [translation guide](tools/correspondence/) includes a Lean-first example and the supported syntax.
 
+Start with a handwritten Lean theorem using `python -B tools/correspondence/from_lean.py cantor` or `python -B tools/correspondence/from_lean.py strip`. The extractor reads the elaborated proof and uses the Omega interface to restore universe information.
+
 ## Research targets
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Reduce all five statements](landmarks/riemann/reflection/) to nonvanishing for primitive characters in the right half of the open strip. | Prove that bound and the analytic dependencies in Omega. Measure any compression over the whole dependency graph. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | Trace the smooth and topological statements and a separate homotopy-sphere formulation. Use an Omega step in the Lean proof of simple connectivity of the 3-sphere. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from the one-sided prime remainder estimate and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove both analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Derive the homotopy-sphere formulation from topological Poincaré. Lean uses translated Omega lemmas in both the compactness and simple connectivity arguments. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
 
 ### How much shorter is the Riemann reduction?
 
-Starting with the same half-plane nonvanishing hypothesis, both arguments put every Dirichlet L-function zero in the open strip on the critical line. Staying at the conductor removes two steps from the argument. [Reproduce the comparison](landmarks/riemann/reflection/comparison.md) or inspect the [recorded counts](landmarks/riemann/reflection/measurement.json).
+Starting with the same half-plane nonvanishing hypothesis, both arguments put every Dirichlet L-function zero in the open strip on the critical line. Staying at the conductor removes two steps from the argument. [Reproduce the comparison](landmarks/riemann/reflection/comparison.md) or inspect the [recorded counts](landmarks/riemann/reflection/measurements/strip.json).
 
 | Compiled Lean expression nodes | Upstream | Via the primitive character | Reduction |
 | --- | ---: | ---: | ---: |
 | Local to this implication | 8,378 | 4,580 | 45.33% |
 | Including transitive dependencies | 17,090,462 | 17,070,116 | 0.119% |
 
-Both measurements leave the proof of the common hypothesis open. The [Cantor comparison](tools/dependencies/) shows why we measure dependencies too. In that case the shortest final term leads to a larger total proof.
+Across [all five endpoints together](landmarks/riemann/reflection/comparison.md#five-endpoints-together), reflecting at the conductor saved 31.65% locally and 0.119% including dependencies. Sharing the strip argument with zeta as well saved **51.60% locally** but **increased the total by 10.11%**. These comparisons leave the common hypothesis open.
+
+The [Cantor comparison](tools/dependencies/) shows why we measure dependencies too. In that case the shortest final term leads to a larger total proof.
 
 ## Reading the results
 

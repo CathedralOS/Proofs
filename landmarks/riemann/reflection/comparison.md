@@ -76,3 +76,49 @@ The original upstream build has different pins. The JSON report includes
 the pins for this common environment and the SHA-256 of the assembled source.
 This measurement used
 `83edc58a6b64d3ed10a686eb90f778896a826a159c9725e51571a82c8cae64aa`.
+
+## Five endpoints together
+
+The cheapest of the four routes **including imports** uses the primitive
+character for the strip and keeps the upstream zeta argument. Sharing the
+strip proof with zeta saves more local work but increases the total. The
+following counts apply to the conditional final steps alone.
+
+| Route | Local declarations | Local nodes | Full declarations | Full nodes | Full change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Upstream | 16 | 12,001 | 57,350 | 17,098,077 | — |
+| Share the strip with zeta | 16 | 9,606 | 60,453 | 18,846,814 | +10.228% |
+| Reflect at the conductor | 17 | 8,203 | 57,256 | 17,077,731 | −0.119% |
+| Both changes | 17 | 5,808 | 60,364 | 18,827,354 | +10.114% |
+
+[The four-way check](joint.py) compiles all routes together. Each takes
+`DirichletLNonvanishingRightOfHalf` and returns the same conjunction of the
+five [pinned statements](../README.md). This includes returning the input
+as one component and using the same proof for the two equivalent zeta
+formulations. Each row counts shared dependencies once. The checker requires
+the selected upstream or translated Omega lemmas to occur in that row's
+graph, rejects the alternate lemmas, and checks the same three axioms as
+above. See the [separate type and body counts](measurements/joint.json)
+and [single-implication data](measurements/strip.json).
+
+### Checking resources
+
+| Route | Lean source bytes | .olean bytes | Wall seconds, runs 1 and 2 | Peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Upstream | 8,826 | 335,488 | 17.892, 24.567 | 3,987,240 |
+| Share the strip with zeta | 11,275 | 311,016 | 22.272, 15.165 | 3,985,476 |
+| Reflect at the conductor | 7,232 | 229,752 | 11.003, 21.466 | 3,976,008 |
+| Both changes | 8,946 | 192,888 | 13.801, 20.261 | 3,969,912 |
+
+[resources.py](resources.py) builds each route in isolation with one Lean
+worker and cached imports on Linux, reversing the order on the second pass.
+Each run starts with a fresh module and checks the root's axiom report.
+Source bytes include generated code and comments. Module bytes exclude all
+imported files. Peak RSS is the larger of two readings. The [raw samples](measurements/resources.json)
+include CPU times and source hashes. These are Lean elaboration and compilation
+costs on a shared machine. The timing variation precludes a speed claim.
+
+```sh
+python -B landmarks/riemann/reflection/joint.py --full
+python -B landmarks/riemann/reflection/resources.py
+```
