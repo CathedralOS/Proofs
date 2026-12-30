@@ -34,6 +34,9 @@ the ball exterior property at the next step. Its conditional proof
 reaches 28 saved Omega declarations. The remaining assumptions on this
 route are controlled extinction, PL approximation and compact PL smoothing.
 
+[Event propagation](events/) gives the finite step of a width comparison
+for the controlled extinction input.
+
 ## A transported step in the proof for S³
 
 The [MathDB sphere argument](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Sphere/SphereSimplyConnected.lean#L343)
