@@ -24,4 +24,30 @@ def splitCallback (source helper caller : Name) : MetaM Unit := do
     addDecl (.thmDecl {original with name := helper, type, value := closed})
     addDecl (.thmDecl {original with name := caller, value := result})
 
+/-- Move a leading local proof function to a separate declaration. Keep
+the parameters used by its type or term and close over their dependencies.
+Earlier parameters cannot depend on later ones, so one reverse pass suffices.
+Each original call receives exactly this environment in telescope order. -/
+def splitLocal (source helper caller : Name) : MetaM Unit := do
+  let .thmInfo original ← getConstInfo source | throwError "expected theorem {source}"
+  unless (← collectAxioms source).isEmpty do throwError "unexpected axiom in {source}"
+  lambdaTelescope original.value fun xs body => do
+    let .letE _ ty value rest _ := body.consumeMData
+      | throwError "expected a leading local proof"
+    unless value.consumeMData.isLambda && (← isProp ty) do
+      throwError "expected a local proof function"
+    unless rest.hasLooseBVar 0 do throwError "unused local proof"
+    let mut needed := collectFVars (collectFVars {} value) ty
+    for x in xs.reverse do
+      if needed.fvarSet.contains x.fvarId! then
+        needed := collectFVars needed (← inferType x)
+    let captured := xs.filter fun x => needed.fvarSet.contains x.fvarId!
+    let type ← mkForallFVars captured ty
+    let closed ← mkLambdaFVars captured value
+    if type.hasFVar || closed.hasFVar then throwError "unbound local in extracted helper"
+    let call := mkAppN (mkConst helper (original.levelParams.map Level.param)) captured
+    let result ← mkLambdaFVars xs (rest.instantiate1 call)
+    addDecl (.thmDecl {original with name := helper, type, value := closed})
+    addDecl (.thmDecl {original with name := caller, value := result})
+
 end Lift

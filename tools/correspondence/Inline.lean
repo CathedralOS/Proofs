@@ -1,4 +1,4 @@
--- This file is appended to Compare.lean only for the inlining experiment.
+-- Appended to Compare.lean for proof comparisons that expand helpers.
 namespace Compare
 open Lean Meta
 
@@ -14,6 +14,7 @@ partial def expand (removed : List Name) (e : Expr) : MetaM Expr := do
   | .app fn arg =>
     let app := mkApp (← expand removed fn) (← expand removed arg)
     return app.headBeta
+  | .letE _ _ value body _ => expand removed (body.instantiate1 value)
   | .lam name ty body bi => return .lam name ty (← expand removed body) bi
   | .bvar _ => return e
   | _ => throwError "Outside the supported proof fragment"
