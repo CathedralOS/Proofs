@@ -11,19 +11,26 @@ Prepare the [covolume imports](../../../../landmarks/riemann/inequality/covolume
 and the pinned compiler. From the Proofs root run
 
 ```sh
-python -B -m unittest discover -s tools/correspondence -p test_height.py
-python -B tools/correspondence/height.py --check
+lean --run tools/correspondence/Roundtrip.lean --height --check
 ```
 
-The [reader](../../authored.py) gets only the signatures from
+The [Lean exporter](ExportHeight.lean) gets only the signature from
 [height.omg](../../../../landmarks/riemann/inequality/covolume/height.omg).
-It reconstructs each application from the compiled Lean proof and checks
-both renderings. The [runner](../../height.py) then compares against the
-native source and the [covolume replay](../../../../landmarks/riemann/criterion/reports/covolume.json).
-The [two Psi files](report.json) each occupy 3,096 bytes including the
-carrier. Their hashes differ because they record different source text.
-The receiver checks both modules. Their saved types and bodies match
-exactly. This example has no separately written Rust target.
+[Lift.lean](../../Lift.lean) reconstructs applications from the compiled
+proof. Renaming a binder and a local subtotal must leave the output unchanged.
+The [runner](../../Roundtrip.lean) compiles both Omega sources, checks the
+native source and Psi against the [covolume replay](../../../../landmarks/riemann/criterion/reports/covolume.json),
+and requires the receiver to verify both modules. The [two Psi files](report.json)
+each occupy 3,096 bytes including the carrier. Their hashes differ because
+they record different source text. The exported kernel terms match exactly.
+
+[ReceiveHeight.lean](ReceiveHeight.lean) reconstructs the saved terms directly
+in Lean and compares their full types and bodies against the handwritten
+proof. It rejects three well-typed replacements, one proving only the scaled
+height, one taking the desired conclusion as a premise and one wrapping
+the original proof in an extra identity application. This example has
+no separately written Rust target. Inspect the printed evidence directory
+for `native/` and `from_lean/`, each with the source, Psi and receiver terms.
 
 ## What the caller proves
 

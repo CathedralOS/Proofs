@@ -19,6 +19,14 @@ run_meta do
   edge ``Inequality.Covolume.Valuations.formula ``Inequality.Covolume.Valuations.rational
   edge ``Inequality.Covolume.Valuations.formula ``Inequality.Covolume.rational_product
 
-#print axioms Determinant.recover
-#print axioms Saved.recovered
-#print axioms Determinant.single_loss_fails
+  for (a, b) in [(``Authored.height, ``Restored.height), (``Authored.bound, ``Restored.bound)] do
+    unless (← getConstInfo a).type == (← getConstInfo b).type do
+      throwError "different compiled statements for {a} and {b}"
+  for name in [``Determinant.recover, ``Saved.recovered, ``Native.recovered] do
+    unless (← collectAxioms name).isEmpty do throwError "axiom in {name}"
+  for name in [``Authored.height, ``Restored.height, ``Authored.bound, ``Restored.bound,
+               ``Determinant.single_loss_fails] do
+    let axioms ← collectAxioms name
+    unless axioms == #[`propext, `Classical.choice, `Quot.sound] do
+      throwError "unexpected axioms in {name}: {axioms}"
+    IO.println s!"verified {name}"

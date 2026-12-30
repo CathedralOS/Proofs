@@ -6,26 +6,25 @@
   "reference_sha256": "9c061544d7a7b272739bc6bdb5a805f31c38c16647c8d43d3290467e13eb50cf",
   "generated_sha256": {
     "HeightCost": "811b29c2eb360c435a9734c6e41c2d641db35bc7a8af7e0b61ea3c20d2104ae0",
-    "Challenge": "9b7c4802cf949957f833742909b77a4ed789b8834c64a25f24bc4c24bb50713a"
+    "Challenge": "bd2f8ada6ae5f3649ede5665663573717b846f017bcdaa8837d36e9e59ff3a18"
+  },
+  "checks_sha256": {
+    "ExportHeight": "4134ece17f8c7cdd58fa00b2ae2d6ae814ed5f2dfcc8be3d8c8b54723c4694ae",
+    "ReceiveHeight": "01504744f4e162046d506bfe92f5501015ae3a38be074740d8cc2f3667638abd",
+    "ChangedCosts": "8f124ea7dea604a36ab976d13f1263dbb330cc40e5d2f0fe1ded4d671517e0d7"
   },
   "native": {
-    "definitions": [
-      "recover_height"
-    ],
-    "independent_targets": [],
+    "terms_sha256": "198255195292d7ebaa257ff3553613ecc1c15e120d8e7f8be4eb273e81fd86fc",
     "source_sha256": "07f8d57259525d629576de409d91706836cf22d4f8464cbe920ccad0bee83028",
     "psi_sha256": "0fc8934545ec413cf37fbe236ecf9ccd04fc91ed8753cdbb244fb80fb6957263",
     "psi_bytes": 3096,
-    "lean_sha256": "61ec63686d79a6dc4dcbfcb0ca174d764904bd476d536d5b30c3359ad24fdaf6"
+    "definitions": 1
   },
   "from_lean": {
-    "definitions": [
-      "recover_height"
-    ],
-    "independent_targets": [],
+    "terms_sha256": "198255195292d7ebaa257ff3553613ecc1c15e120d8e7f8be4eb273e81fd86fc",
     "source_sha256": "17764785213c0bf237fa75df30448bbbded2b64116afafbfeffa7aaf83a0f006",
     "psi_sha256": "89e3e263aae5c1175652298cb3024c72a6dd26dae05e9968307704b906cbb719",
     "psi_bytes": 3096,
-    "lean_sha256": "61ec63686d79a6dc4dcbfcb0ca174d764904bd476d536d5b30c3359ad24fdaf6"
+    "definitions": 1
   }
 }
