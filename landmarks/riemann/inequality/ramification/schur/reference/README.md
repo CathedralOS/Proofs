@@ -49,3 +49,47 @@ done
 
 The check rejects axioms outside `propext`, `Classical.choice` and
 `Quot.sound` on all four results.
+
+## Same statement, two proofs
+
+[The original challenge](https://github.com/CathedralOS/Proofs/blob/abfbfa00b852ab85dc244b8ac1e41c4220143317/landmarks/riemann/inequality/ramification/schur/reference/ReferenceGram.lean)
+cancels the filling matrix $F$ by multiplying by its transpose, computing
+the Gram diagonal and using positive definiteness. For uniqueness alone,
+there is a shorter argument. The pinned tensor model already constructs
+an [integral left inverse](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/GLn/SchurModule/TensorModel.lean#L274-L295).
+[Splitting](Splitting.lean) extends that inverse to the complex numbers.
+Multiplying $F B=F S$ by it gives $B=S$ for every shape. The measured
+wrapper retains the row hypothesis so the statements agree exactly.
+
+| [Compiled proof](cost.json) | Reachable declarations | Type nodes | Body nodes | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Gram diagonal | 34,266 | 2,567,853 | 6,350,650 | 8,918,503 |
+| Left inverse | 20,766 | 1,278,387 | 3,293,511 | 4,571,898 |
+
+The second proof reaches **48.7% fewer expression nodes**. The two
+roots share 20,763 declarations and use the same three axioms.
+The [walker](../../../../../../tools/dependencies/) checks statement
+equality before following both dependency graphs, including imports.
+One comparison took 89.0 seconds elapsed, 82.1 seconds of user CPU
+and 4.5 seconds of system CPU on a shared four-CPU worker. This times the
+graph walk and import, excluding builds and proof elaboration.
+
+This experiment measures a single Lean challenge we added. It gives
+no size reduction for an RH proof. The explicit Gram formula is still
+useful for the normalized basis, and another consumer might already
+pay for its dependencies.
+
+After the preceding replay keep `src`, `out` and the same toolchain.
+
+```sh
+set -e
+build=$(mktemp -d "$PWD/.out/splitting.XXXXXXXX")
+export LEAN_PATH="$build:${out:?reference output directory}:$LEAN_PATH"
+lean -j1 -DwarningAsError=true -R "$src" -o "$build/Splitting.olean" "$src/Splitting.lean"
+tools=tools/dependencies
+lean -j1 -DwarningAsError=true -R "$tools" -c "$build/Closure.c" "$tools/Closure.lean"
+leanc -O2 -o "$build/closure" "$build/Closure.c"
+time "$build/closure" "$build" Splitting --compare Reference.schur_unique Reference.same_shape \
+  > "$build/cost.json"
+cmp "$src/cost.json" "$build/cost.json"
+```

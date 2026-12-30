@@ -183,6 +183,10 @@ the newer Mathlib. Count its dependencies in any future size comparison.
 
 ## Source baseline
 
+[Two proofs of the same Schur uniqueness statement](inequality/ramification/schur/reference/#same-statement-two-proofs)
+illustrate the cost of carrying an explicit Gram calculation. The counts
+cover one Lean challenge, with no inference about full-proof savings.
+
 | Edition | Modules | Bytes | Lines | Local import edges | Longest chain |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Readable | 803 | 30,050,271 | 477,124 | 1,733 | 54 |
