@@ -1,0 +1,29 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// If n of t dimensions carry gain r, cancel the common nonnegative
+// amount and absorb the error through the guaranteed share of n.
+public let cancel_average<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, positive: R -> |proof|::Strict<v>,
+    add: R -> R -> R, mul: R -> R -> R,
+    trans: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    plus: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(add(a, c), add(b, c)),
+    cancel: (a: R) -> (b: R) -> (c: R) -> le(add(c, a), add(c, b)) -> le(a, b),
+    zero: R, n: R, t: R, base: R, r: R, error: R, share: R, limit: R,
+    left: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(c, a), mul(c, b)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    assoc: (a: R) -> (b: R) -> (c: R) -> le(mul(a, mul(b, c)), mul(mul(a, b), c)),
+    divide: (a: R) -> (b: R) -> (c: R) -> positive(c) -> le(mul(c, a), mul(c, b)) -> le(a, b),
+    many: le(mul(t, share), n), small: le(n, t), count: positive(n), dim: le(zero, t),
+    sign: le(zero, base), cap: le(zero, limit), budget: le(error, mul(share, limit)),
+    comparison: le(add(mul(t, base), mul(n, r)), add(mul(n, base), mul(t, error)))
+): le(r, limit) =
+    divide(r, limit, n, count,
+        trans(mul(n, r), mul(t, error), mul(n, limit),
+            cancel(mul(n, r), mul(t, error), mul(t, base),
+                trans(add(mul(t, base), mul(n, r)), add(mul(n, base), mul(t, error)),
+                    add(mul(t, base), mul(t, error)), comparison,
+                    plus(mul(n, base), mul(t, base), mul(t, error), right(n, t, base, small, sign)))),
+            trans(mul(t, error), mul(t, mul(share, limit)), mul(n, limit),
+                left(error, mul(share, limit), t, budget, dim),
+                trans(mul(t, mul(share, limit)), mul(mul(t, share), limit), mul(n, limit),
+                    assoc(t, share, limit), right(mul(t, share), n, limit, many, cap)))));
