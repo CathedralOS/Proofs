@@ -1,0 +1,23 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The exceptional mass costs at most a fraction of the unknown total.
+// Add the estimates, cancel that charge, then divide by the retained share.
+public let absorb<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, positive: R -> |proof|::Strict<v>,
+    add: R -> R -> R, mul: R -> R -> R,
+    trans: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    plus: (a: R) -> (b: R) -> (c: R) -> (d: R) ->
+        le(a, b) -> le(c, d) -> le(add(a, c), add(b, d)),
+    cancel: (a: R) -> (b: R) -> (c: R) -> le(add(a, c), add(b, c)) -> le(a, b),
+    divide: (a: R) -> (b: R) -> (c: R) -> positive(c) -> le(mul(c, a), mul(c, b)) -> le(a, b),
+    total: R, regular: R, exceptional: R, budget: R, charge: R, share: R, target: R,
+    split: le(add(mul(share, total), charge), add(regular, exceptional)),
+    first: le(regular, budget), second: le(exceptional, charge),
+    room: le(budget, mul(share, target)), retained: positive(share)
+): le(total, target) =
+    divide(total, target, share, retained,
+        trans(mul(share, total), budget, mul(share, target),
+            cancel(mul(share, total), budget, charge,
+                trans(add(mul(share, total), charge), add(regular, exceptional), add(budget, charge),
+                    split, plus(regular, budget, exceptional, charge, first, second))),
+            room));
