@@ -64,13 +64,14 @@ Cache the additional Mathlib dependencies, then run the joint check.
 python -B landmarks/riemann/criterion/saved.py --quadratic --check
 ```
 
-[The runner](check.py) expands the marked sections from the pinned
+[The Omega source reader](sources/) expands the marked sections from the pinned
 [imaginary quadratic field](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/General/NumberTheory/ImaginaryQuadraticField.lean)
 and [admissible data](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/AdmissibleData.lean)
 of Luke Sernau and collaborators, under their
 [Apache 2.0 license](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE).
-It checks the Omega round trip, rejects three changes to the divisibility
-proof and substitutes the recovered Psi bodies into the Lean argument.
+[The runner](check.py) verifies both stream digests, checks the Omega round
+trip, rejects three changes to the divisibility proof and substitutes
+the recovered Psi bodies into the Lean argument.
 Lean also rejects removing the factor $d$ from the discriminant bound
 and claiming that conjugation fixes $i$. See the generated modules in
 the printed evidence directory.

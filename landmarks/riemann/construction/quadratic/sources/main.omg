@@ -1,0 +1,217 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Retain just the upstream prefixes needed below. Indices are the
+// one-based source line numbers, including blank and comment lines.
+data Row {
+    bytes: [u8; 128];
+    count: u64;
+}
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable field: [Row; 250];
+    let mutable data_file: [Row; 297];
+    let mutable template: [Row; 103];
+    block read(@mutable field[..], 588);
+    block read(@mutable data_file[..], 362);
+    block read(@mutable template[..], 44);
+    base(@template[..], @field[..]);
+    block read(@mutable template[..], 102);
+    split_module(@template[..]);
+    block read(@mutable template[..], 58);
+    tower(@template[..], @field[..]);
+    block read(@mutable template[..], 76);
+    block finish();
+    discriminant(@template[..], @field[..], @data_file[..]);
+}
+
+machine base(template: @[Row], field: @[Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    expect(template, 9, "-- @base\n");
+    expect(template, 40, "-- @norm\n");
+    expect(field, 126, "    refine X_pow_sub_C_irreducible_of_prime Nat.prime_two fun b hb ↦ ?_\n");
+    lines(template, 1, 8);
+    lines(field, 96, 114);
+    |io|::Console::write_line("");
+    lines(field, 118, 125);
+    |io|::Console::write_line("    refine irreducible_X_pow_sub_C_of_prime Nat.prime_two fun b hb ↦ ?_");
+    lines(field, 127, 138);
+    lines(template, 10, 39);
+    lines(field, 181, 202);
+    lines(template, 41, 44);
+}
+
+// The receiver supplies the proof after both stream digests are checked.
+machine split_module(template: @[Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    expect(template, 3, "-- @omega\n");
+    |io|::Console::write_line("-- split");
+    lines(template, 1, 2);
+    |io|::Console::write_line("-- proof");
+    lines(template, 4, 102);
+}
+
+machine tower(template: @[Row], field: @[Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    expect(template, 10, "-- @gauss\n");
+    |io|::Console::write_line("-- tower");
+    lines(template, 1, 9);
+    lines(field, 146, 167);
+    lines(template, 11, 58);
+}
+
+machine discriminant(template: @[Row], field: @[Row], data_file: @[Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    expect(template, 26, "-- @betaK\n");
+    expect(template, 29, "  -- @adjoin\n");
+    expect(template, 68, "-- @rootDiscr\n");
+    |io|::Console::write_line("-- discriminant");
+    lines(template, 1, 25);
+    lines(field, 206, 235);
+    lines(template, 27, 28);
+    lines(field, 243, 249);
+    lines(template, 30, 67);
+    lines(data_file, 277, 296);
+    lines(template, 69, 76);
+}
+
+machine read(rows: @mutable [Row], last: u64)
+reaches |streams|::StandardInput + |exit|::ProcessExit {
+    let mutable row: Row;
+    transition { _ -> block next(rows, @mutable row, 1, last) }
+
+    machine next(rows: @mutable [Row], row: @mutable Row, line: u64, last: u64) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(@mutable row.bytes[..]);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block keep(rows, row, line, last, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine keep(rows: @mutable [Row], row: @mutable Row, line: u64, last: u64, count: u64) {
+        row.count = count;
+        store(rows, row, line);
+        transition {
+            line < last -> block next(rows, row, line + 1, last),
+            _ -> done()
+        }
+    }
+
+    machine store(rows: @mutable [Row], row: @Row, line: u64) {
+        transition {
+            line < rows.length -> put(rows, row, line),
+            _ -> done()
+        }
+    }
+
+    machine put(rows: @mutable [Row], row: @Row, line: u64)
+    requires line < rows.length {
+        rows[line].bytes = row.bytes;
+        rows[line].count = row.count;
+    }
+
+    machine done() {}
+}
+
+machine finish() reaches |streams|::StandardInput + |exit|::ProcessExit {
+    let result: |io|::ByteRead = block |io|::Console::read_byte();
+    transition result {
+        |io|::ByteRead::Eof -> done(),
+        |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine done() {}
+}
+
+machine lines(rows: @[Row], first: u64, last: u64)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        first <= last && last < rows.length -> emit(rows, first, last),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine emit(rows: @[Row], line: u64, last: u64) requires line < rows.length {
+        let count: u64 = rows[line].count;
+        transition {
+            count > 0 && count <= 128 -> write(rows, line, last, count),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine write(rows: @[Row], line: u64, last: u64, count: u64)
+    requires line < rows.length && count <= 128 {
+        let bytes: [u8; 128] = rows[line].bytes;
+        copy(@bytes[..count]);
+        transition {
+            line < last -> lines(rows, line + 1, last),
+            _ -> done()
+        }
+    }
+    machine done() {}
+}
+
+// All seven recognized markers are handled explicitly above. Any further
+// occurrence of the ASCII prefix "-- @" in a copied row is unexpected.
+machine copy(text: @[u8]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    let invalid: bool = marker(text);
+    transition {
+        invalid -> |exit|::ProcessExit::exit_process(65),
+        _ -> |io|::Console::write(text)
+    }
+}
+
+machine marker(text: @[u8]) -> bool {
+    transition {
+        text.length >= 4 -> scan(text),
+        _ -> false
+    }
+
+    machine scan(text: @[u8]) -> bool requires text.length >= 4 {
+        transition {
+            text[0] == 45 && text[1] == 45 && text[2] == 32 && text[3] == 64 -> true,
+            _ -> marker(@text[1..])
+        }
+    }
+}
+
+machine equal(a: @[u8], b: @[u8], i: u64) -> bool {
+    transition {
+        i == a.length && i == b.length -> true,
+        i < a.length && i < b.length -> compare(a, b, i),
+        _ -> false
+    }
+    machine compare(a: @[u8], b: @[u8], i: u64) -> bool
+    requires i < a.length && i < b.length {
+        transition {
+            a[i] == b[i] -> equal(a, b, i + 1),
+            _ -> false
+        }
+    }
+}
+
+machine expect(rows: @[Row], line: u64, text: @[u8]) reaches |exit|::ProcessExit {
+    transition {
+        line < rows.length -> compare(rows, line, text),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine compare(rows: @[Row], line: u64, text: @[u8]) requires line < rows.length {
+        let bytes: [u8; 128] = rows[line].bytes;
+        let count: u64 = rows[line].count;
+        transition {
+            count <= 128 -> validate(@bytes[..count], text),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine validate(actual: @[u8], text: @[u8]) {
+        let valid: bool = equal(actual, text, 0);
+        transition {
+            valid -> done(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine done() {}
+}
