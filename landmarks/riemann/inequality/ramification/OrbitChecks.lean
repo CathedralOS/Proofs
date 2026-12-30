@@ -33,20 +33,21 @@ example : (fun _ _ => 1) ∉ range (differences [shift]) := by
   have bad := congrFun (congrFun (h shift (by simp)) 0) 0
   norm_num [cycleSum, Finset.sum_range_succ, shift, pow_two, End.mul_eq_comp] at bad
 
-run_cmd do
-  let old ← getConstInfo ``Criterion.fromHecke
-  let target ← getConstInfo ``Criterion.fromOrbits
+def checkRoute (goal prior premise cost : Name) (steps : List Name := []) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let old ← getConstInfo prior
+  let target ← getConstInfo goal
   let expected := old.type.replace fun e =>
-    if e.isConstOf ``Projection.HeckeEstimates then some (mkConst ``Projection.OrbitEstimates)
+    if e.isConstOf ``Projection.HeckeEstimates then some (mkConst premise)
     else none
   unless expected != old.type && target.type == expected && target.levelParams.isEmpty do
     throwError "Changed the conditional endpoint"
-  for name in [``Criterion.fromOrbits, ``Projection.orbitCost, ``Cut.codim, ``Cut.range_eq] do
+  for name in [goal, cost, ``Cut.codim, ``Cut.range_eq] do
     let used ← collectAxioms name
     unless used.all #[``propext, ``Classical.choice, ``Quot.sound].contains do
       throwError "Unexpected axioms for {name}: {used}"
   let env ← getEnv
-  let mut pending := #[``Criterion.fromOrbits]
+  let mut pending := #[goal]
   let mut seen : NameSet := {}
   while let some name := pending.back? do
     pending := pending.pop
@@ -57,7 +58,7 @@ run_cmd do
     if [`Mathlib, `Init, `Lean, `Std].contains root then continue
     let some body := (← getConstInfo name).value? (allowOpaque := true) | continue
     pending := pending ++ body.getUsedConstants
-  for name in [``Criterion.fromHecke, ``Cut.codim, ``fraction, ``Orbit.fixedDimension, ``Cut.range_eq,
+  for name in steps ++ [prior, ``Cut.codim, ``fraction, ``Orbit.fixedDimension, ``Cut.range_eq,
       ``image, ``integrate, ``Transported.orbit_unique, ``Transported.joint_preimage] do
     unless seen.contains name do throwError "No proof path to {name}"
   let saved := (seen.toArray.filter (·.getPrefix == `Transported)).map Name.toString
@@ -71,6 +72,10 @@ run_cmd do
     unless (← collectAxioms name).isEmpty do throwError "Unexpected axiom in {name}"
   unless saved.qsortOrd == (prior ++ extra.map Name.toString).qsortOrd do
     throwError "Unexpected Omega dependency set {saved}"
-  logInfo m!"Verified {saved.size} saved Omega definitions on the orbit route"
+  logInfo m!"Verified {saved.size} saved Omega definitions in {goal}"
+
+run_cmd do
+  checkRoute ``Criterion.fromOrbits ``Criterion.fromHecke
+    ``Projection.OrbitEstimates ``Projection.orbitCost
 
 end Inequality.Ramification.Checks

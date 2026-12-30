@@ -11,7 +11,8 @@ inductive Inputs (D : @Data P fields) (W : System s t) (f : Adic.Family t)
       [Fintype I] [Nonempty I] [NormedAddCommGroup E]
       [NormedAddCommGroup S] [InnerProductSpace ℂ S] [FiniteDimensional ℂ S]
       [NormedAddCommGroup T] [InnerProductSpace ℂ T] [FiniteDimensional ℂ T]
-      (m : Model D W f S T I E)
+      {cut : Vec s →ₗ[ℂ] S} {restriction : Cut D cut}
+      (m : Model D W f S T I E cut restriction)
       (estimates : Short.Estimates (m.source hl) m.vectors (D.m * D.totalRemainder) D.x)
       (system : Adic.Hecke.SystemData D W f)
 

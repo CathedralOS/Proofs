@@ -6,6 +6,8 @@ remainder coefficient 2.00001. It replaces two dimension inequalities
 and an image equality by the equations and cyclic coordinates of a
 single [restriction](Cut.lean). The [model](RealizeCut.lean) uses the
 same inclusion for selection, the local index and the short vectors.
+[Free translations](points/) construct every chart from a single
+evaluation map and use the sharper adaptive estimate.
 
 ## What the restriction costs
 
