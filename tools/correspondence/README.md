@@ -10,7 +10,7 @@ to prove that no function from a type to its power set can be surjective.
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
-| One closed definition in two universes | [Receive.lean](Receive.lean) with the [remainder example](../../landmarks/riemann/inequality/remainder/) | Kernel-checked Lean expression directly from receiver JSON |
+| A checked Omega module | [Receive.lean](Receive.lean) with the [Euler example](examples/ReceiveEuler.lean) | Kernel-checked Lean declarations directly from receiver JSON |
 | Saved Omega certificate | [certificate.py](certificate.py) | Lean proof reconstructed from the verified certificate |
 | A small implication proof in either language | [translate.py](translate.py) `--claim FILE` | Proof in the other language checked against an independent claim |
 
@@ -52,6 +52,49 @@ python -B tools/correspondence/landmarks.py strip --lean "$work/Transported.lean
 For a trusted handwritten file defining the expected theorems, use
 `from_lean.py cantor --source FILE` or `from_lean.py strip --source FILE`.
 Lean files can execute code.
+
+## Replay a complete module directly in Lean
+
+With the [pinned Omega compiler and definition receiver](../../receiver/#run-the-checks)
+already built, run this from the Proofs root. It uses Lean 4.36 and the
+two local binaries. It needs no Python renderer or Mathlib checkout.
+
+```sh
+lean --run tools/correspondence/CheckReceiver.lean
+```
+
+[CheckReceiver.lean](CheckReceiver.lean) compiles the [Euler factors](../../landmarks/riemann/reflection/factors/product.omg)
+and [remainder saving](../../landmarks/riemann/inequality/remainder/saving.omg)
+to fresh Psi files. The receiver checks their signatures and rejects
+assumptions before exporting nameless terms. A JSON file alone provides
+no evidence of that check.
+
+* `Receive.declareModule` takes an ordered list of expected indices and
+  Lean names. It resolves only earlier helpers, including those in types.
+  Carrier parameters remain distinct and a single optional `Strict` level
+  becomes `Prop`. The kernel checks the whole block before installation.
+* [ReceiveEuler.lean](examples/ReceiveEuler.lean) compares all six types and
+  bodies to handwritten Lean, including the data-valued factor. It uses
+  the separate [cancellation proof](../../landmarks/riemann/reflection/factors/Cancel.lean)
+  at the step where the [Lean-first proof](../../landmarks/riemann/reflection/factors/Euler.lean)
+  spells out the chain. Every declaration is axiom-free. This checks
+  the abstract product argument with its induction rule as a premise.
+* [Module controls](ReceiveModuleChecks.lean) exercise a permutation of the
+  universe slots, malformed references, changed level roles and kernel
+  rejection of a later body. The Euler comparison also rejects a well-typed
+  identity application wrapped around the product proof.
+* The [single-definition checks](ReceiveChecks.lean) retain the stricter
+  `Receive.declare` interface used by the [remainder proof](../../landmarks/riemann/inequality/remainder/).
+
+To compare against an existing native rendering from `euler.py --check`,
+set `evidence` to its printed directory. This optional check uses
+`sha256sum` to require the [recorded digest](examples/euler.json) before
+compiling the file and comparing its six types and bodies.
+
+```sh
+lean --run tools/correspondence/CheckReceiver.lean \
+  --saved "$evidence/native/product_nonzero/Saved.lean"
+```
 
 ## Compare saved bodies with source
 
