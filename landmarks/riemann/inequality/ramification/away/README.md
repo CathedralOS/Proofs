@@ -27,6 +27,10 @@ The reciprocal $1/p$ satisfies the displayed condition exactly when
 $p\in S$. For necessity, take a place above the missing prime, where
 the reciprocal has absolute value $p$.
 
+[Testing the full gauge lattice](../clearance/) supplies the clearance
+condition after restriction. It also gives a sufficient test using only
+the divided short columns.
+
 This is a sufficient condition. Verifying the probes and the stated
 integrality for the actual lift remains open. The proof does not
 assume that every probe value is algebraic without denominators.

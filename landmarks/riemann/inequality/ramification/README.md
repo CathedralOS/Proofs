@@ -40,7 +40,9 @@ at every finite place. The [finite residue tests](residuetest/) describe
 the quotient of this lattice by integral combinations of the short
 columns. The [arithmetic criterion](arithmetic/) reduces the remaining
 size estimates to signed columns. [Clearing probe denominators](away/)
-would supply identity matrices outside the prime support.
+would supply identity matrices outside the prime support. The
+[linear probe tests](clearance/) reduce that condition to short
+columns and residue corrections on the full source.
 
 ## What the restriction costs
 
