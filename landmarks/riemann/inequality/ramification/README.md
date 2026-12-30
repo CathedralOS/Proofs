@@ -77,7 +77,7 @@ zero-sum equations on the constructed space.
 
 ## Remaining estimates
 
-[Criterion.fromMinors](minors/) fixes the source lattice and
+[Criterion.fromTower](tower/) fixes the source lattice and
 the map from its two projection factors. It uses [short arithmetic frames](arithmetic/)
 and needs **one cutoff** that works for every admissible record with
 $\log b≥45$. The following estimates must hold for the same lift.
@@ -85,10 +85,10 @@ $\log b≥45$. The following estimates must hold for the same lift.
 | Obligation | What to construct or prove |
 | --- | --- |
 | [Lift](colength/GaugePresentation.lean) | Supply the projection factors, moment estimates and prime budget. |
-| [Supported primes](minors/) | At each place, find finite probes detecting all admissible twists and prove the weighted minor inequalities on the pullback basis. |
-| [Other primes](clearance/) | Detect integrality outside the support and clear the divided generator values on the full source. |
-| [Column estimates](columns/) | Prove the weighted size bound on the signed basis for every translate and twist of this lift. |
-| [Hecke.SystemData](../places/hecke/HeckeSystem.lean) | The positive pairing, injective lift, short auxiliary vectors, Hecke chains and determinant comparisons for those same systems. |
+| [Supported primes](probes/) | Prove discreteness of the sizes of joint determinants and weighted minor bounds on the pullback basis. |
+| [Other primes](clearance/) | Prove clearance of divided generator values for each scaled auxiliary dual basis. |
+| [Column estimates](columns/) | Bound the base coefficient energy of every translated signed column under each field automorphism. |
+| [Twisted metrics](../places/metrics/) | Give the evaluations, compatible gauges, auxiliary vectors, analytic chains, stage operators and spectral identities. |
 
 The class set is finite and the full form space has [positive dimension](symmetric/SourceAction.lean).
 The remaining estimates are open.
