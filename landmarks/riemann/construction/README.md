@@ -6,6 +6,8 @@ chosen factor of the level prime and constructs their quotient fields.
 constructs integral representatives modulo the level prime.
 [Global lifts](fractions/) realize each residue by a fraction of norm one
 with a denominator invertible modulo the level.
+[Finite adeles](finite/) identify the principal congruence with reduction
+at the chosen auxiliary primes.
 
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.
