@@ -11,7 +11,7 @@ lean --run tools/qualification/Definitions.lean --checkout ../Omega --profile re
 ```
 
 The pinned compiler runs the [Omega generator](definitions/main.omg)
-with `omega run`. It has only standard output authority and emits ten
+with `omega run`. It has only standard output authority and emits fourteen
 NUL-terminated source files. The [Lean adapter](Definitions.lean)
 checks normal termination and the [exact output](definitions/frames.sha256),
 selects the candidate's foundation import and runs `omega --check give.omg`
@@ -29,14 +29,14 @@ The pinned compiler uses the older `core/foundation.omg` import. The
 `constant` pair uses the example above. The `generic` pair quantifies the
 universe level. The `helper` pair uses a local identity definition to supply
 the same proof. Select one pair by passing its name to `--case`.
-All five pairs must pass by default.
+All seven pairs must pass by default.
 
-The positive control replaces only the result `Q` with `P`. The probe requires
+For the five implication pairs the positive control replaces only the result `Q` with `P`. The probe requires
 success on the positive control and a type mismatch for `give` on the
 negative control. A missing import or failed compiler invocation fails
 qualification.
 
-| Omega checkout tested | All three positive controls | All three negative controls |
+| First three implication pairs | Positive controls | Negative controls |
 | --- | --- | --- |
 | `c891eae498eab8d6ab3ee430391c3a6ff5e4a381` debug | accepted | refused with `TypeMismatch` |
 | `880393fcec1771ca45caa7750ebfd85cbb1ed369` release | accepted | **incorrectly accepted** |
@@ -75,6 +75,29 @@ probes against a candidate and its bundled library with
 
 ```sh
 lean --run tools/qualification/Definitions.lean --checkout ../Omega --case static --case mixed
+```
+
+## Generic list matches
+
+[Omega #30520](https://github.com/CathedralOS/Omega/issues/30520) tracks
+a reduction of the [recursive Euler product](../../landmarks/riemann/reflection/factors/traversal/).
+These two pairs share one generic list definition and one function
+signature. Only the result of the `Cons` arm changes.
+
+| Case | Valid arm | Invalid arm | Required refusal |
+| --- | --- | --- | --- |
+| `match` | `head` | `tail` | Argument type mismatch in `fold` |
+| `recursion` | `fold::<u, I>(seed, tail)` | `fold::<u, I>(seed, xs)` | Recursive call must use a recursive field |
+
+The pin passes both pairs. Release `880393fc` accepted both recursive
+calls. Release `92336284` refused both at the parameter domain, before
+checking the recursive argument. Both releases incorrectly refused the
+nonrecursive `head` arm with a mismatch between `Type<u>` and `I`.
+Changing an unsupported domain into an accepted declaration is only
+progress if the invalid branch is rejected for the right reason.
+
+```sh
+lean --run tools/qualification/Definitions.lean --checkout .omega --profile debug --case match --case recursion
 ```
 
 ## Exercise the mathematical library
