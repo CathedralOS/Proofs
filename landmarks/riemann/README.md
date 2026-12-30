@@ -19,7 +19,9 @@ bounds. Three reductions narrow the remaining work on the systems.
    estimates on the source and the scalar used for normalization.
 3. [Determinant heights](inequality/covolume/) give a lower bound for the
    covolume with two loss terms where the earlier proof used three.
-   The final prime remainder bound is unchanged.
+   [Retaining the exact completion costs](inequality/remainder/) lowers
+   the coefficient of the prime remainder bound from 20 to 18. This
+   alternative derivation uses one additional saved Omega definition.
 
 [The p-adic specialization](inequality/places/) constructs normalized places
 over every prime. Its integrality hypotheses concern every permitted twist.

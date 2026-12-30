@@ -1,0 +1,4 @@
+
+data Stamp { case Start; case Next(value: Stamp); }
+data ProofEnvelope { marker: Stamp; }
+machine envelope(x: ProofEnvelope) ensures |proof|::Identity::<ProofEnvelope>(x, x) { }
