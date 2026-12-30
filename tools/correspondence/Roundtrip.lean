@@ -118,6 +118,41 @@ private def interfaceKey (app : FilePath) (omega : String) (cases : List (String
     handle.flush
     IO.ofExcept (← digest path).getStr?
 
+/-- Run corruptions before publishing a fresh batch. Cached files
+    visible to other callers are never changed by these tests. -/
+private def checkInterfaceControls (inputs outputs : FilePath) (validate : IO Unit) : IO Unit := do
+  let cases := [(inputs / "gap.stdin", "changed interface input gap"),
+    (outputs / "composed.stdout", "unexpected interface for composed"),
+    (outputs / "gap.stdout", "changed proof interfaces"),
+    (outputs / "results.tsv", "unexpected interface extraction result")]
+  for (file, reason) in cases do
+    let original ← IO.FS.readFile file
+    IO.FS.writeFile file (original ++ "changed\n")
+    let refused ← try
+      validate
+      pure false
+    catch e =>
+      if !(e.toString.contains reason) then throw e
+      pure true
+    finally
+      IO.FS.writeFile file original
+    unless refused do throw <| IO.userError s!"accepted changed {file}"
+  let results := outputs / "results.tsv"
+  let aside := outputs / "held.tsv"
+  IO.FS.rename results aside
+  let missing ← try
+    validate
+    pure false
+  catch e =>
+    let .noFileOrDirectory file _ _ := e | throw e
+    unless file == results.toString do throw e
+    pure true
+  finally
+    IO.FS.rename aside results
+  unless missing do throw <| IO.userError "accepted missing guest statuses"
+  validate
+  IO.println "Refused four modified files and a missing status report."
+
 private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO FilePath := do
   let proof := root / "landmarks/riemann"
   let modules := [("gap", "inequality/ramification/stabilizer/gap.omg"),
@@ -167,24 +202,27 @@ private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO Fi
       args := #["run", "--inputs", inputs.toString, "--outputs", outputs.toString, "build.omg"] }
   else
     IO.println s!"Rechecking cached Omega interfaces in {work}"
-  -- A malformed final declaration can leave an earlier valid header on
-  -- stdout. Check all guest return codes before consuming any output.
-  let status := cases.toArray.map fun (name, _, accepted) =>
-    name ++ if accepted then "\treturn\t" else "\texit\t65"
-  unless (← IO.FS.lines (outputs / "results.tsv")) ==
-      (#["case\ttermination\tdetail"] ++ status.qsortOrd) do
-    throw <| IO.userError s!"unexpected interface extraction result in {outputs}"
-  for (name, source, _) in cases do
-    unless (← IO.FS.readFile (inputs / (name ++ ".stdin"))) == source do
-      throw <| IO.userError s!"changed interface input {name}"
-  for (name, _, _) in controls do
-    unless (← IO.FS.readFile (outputs / (name ++ ".stdout"))) == first ++ "\n\n" ++ second do
-      throw <| IO.userError s!"unexpected interface for {name}"
-  let hashes ← modules.mapM fun (name, _) => do
-    let file := name ++ ".stdout"
-    return (← IO.ofExcept (← digest (outputs / file)).getStr?) ++ "  " ++ file
-  unless hashes.toArray == (← IO.FS.lines "tools/correspondence/interfaces/headers.sha256") do
-    throw <| IO.userError "changed proof interfaces"
+  let validate : IO Unit := do
+    -- A malformed final declaration can leave an earlier valid header on
+    -- stdout. Check all guest return codes before consuming any output.
+    let status := cases.toArray.map fun (name, _, accepted) =>
+      name ++ if accepted then "\treturn\t" else "\texit\t65"
+    unless (← IO.FS.lines (outputs / "results.tsv")) ==
+        (#["case\ttermination\tdetail"] ++ status.qsortOrd) do
+      throw <| IO.userError s!"unexpected interface extraction result in {outputs}"
+    for (name, source, _) in cases do
+      unless (← IO.FS.readFile (inputs / (name ++ ".stdin"))) == source do
+        throw <| IO.userError s!"changed interface input {name}"
+    for (name, _, _) in controls do
+      unless (← IO.FS.readFile (outputs / (name ++ ".stdout"))) == first ++ "\n\n" ++ second do
+        throw <| IO.userError s!"unexpected interface for {name}"
+    let hashes ← modules.mapM fun (name, _) => do
+      let file := name ++ ".stdout"
+      return (← IO.ofExcept (← digest (outputs / file)).getStr?) ++ "  " ++ file
+    unless hashes.toArray == (← IO.FS.lines "tools/correspondence/interfaces/headers.sha256") do
+      throw <| IO.userError "changed proof interfaces"
+  validate
+  if !reuse then checkInterfaceControls inputs outputs validate
   IO.println s!"{modules.length} interfaces match the original bytes. Both controls and {bad.length} refusals passed."
 
   unless reuse do
