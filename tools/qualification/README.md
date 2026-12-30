@@ -44,7 +44,7 @@ before considering a pin change.
 
 ## Exercise the mathematical library
 
-[proof_terms.py](proof_terms.py) checks seven complete Omega files. It requires
+[proof_terms.py](proof_terms.py) checks nine complete Omega files. It requires
 a separate negative control for every declaration, including private helpers. It adapts the bundled foundation import for the selected
 checkout and changes one proof step in a fresh copy. A passing negative
 control requires a type mismatch in the expected declaration. A parser error
@@ -55,5 +55,5 @@ python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug
 python -B tools/qualification/proof_terms.py ../Omega
 ```
 
-The Proofs pin accepts all seven originals and refuses all 17 mutations.
+The Proofs pin accepts all nine originals and refuses all 20 mutations.
 These are source checks. Use the landmark checkers for the interpretations in Lean.

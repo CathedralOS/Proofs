@@ -12,6 +12,9 @@ from mathematical_definition import ROOT
 # The declaration must fail in the mathematical kernel. Import errors,
 # unimplemented language features, and unrelated diagnostics are failures.
 TERMS = {
+    "mathematics/arithmetic/divisibility/remainder.omg": {
+        "common_divides_remainder": ("multiply(m, a, right)", "multiply(m, a, left)"),
+    },
     "mathematics/logic/diagonal/cantor.omg": {
         "refute": ("forward(p, p)", "p"),
         "diagonal": ("backward(refute::<v>(rows(a, a), F, forward))", "forward"),
@@ -36,6 +39,10 @@ TERMS = {
     "landmarks/poincare/retract_unique.omg": {
         "precompose": ("test(f(a))", "test(a)"),
         "retract_unique": ("lift(x, test, initial)", "initial"),
+    },
+    "landmarks/poincare/inverse_bound.omg": {
+        "distance_lt_double": ("triangle(x, y, z), add_lt", "short, add_lt"),
+        "inverse_bound": ("clearance, d(x, z), moved, outside", "clearance, d(x, z), moved, moved"),
     },
     "landmarks/poincare/composition.omg": {
         "pullback": ("test(f(x));", "test(x);"),
