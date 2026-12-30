@@ -7,15 +7,16 @@ open Real New
 variable {s t n : ℕ} {W : System s t} {b x loss unit : ℝ}
   {d : Divisibility.Data W unit} {y : Fin n → Vec t}
 
-theorem exact_long (a : Bounds d b x loss) (hb : 0 < b) (room : 4 * (2 * x ^ 2 + b⁻¹) ≤ b)
+theorem exact_long (a : Bounds d b x loss)
+    (pay : ∀ {m : ℕ}, t = n + m → (m : ℝ) * (2 * x ^ 2 * b ^ 2 + b) ≤ t * b)
     {δ c : ℝ} (independent : LinearIndependent ℂ y)
-    (many : (1 - 4 / b ^ 2) * t ≤ n) (index : W.places.Index y δ) (small : W.Covolume y c) :
+    (index : W.places.Index y δ) (small : W.Covolume y c) :
     t * (W.main - loss - 2 * b) ≤ c + 2 * δ := by
   obtain ⟨m, z, hz, full, dimension⟩ := exists_extend_basis_of_span_eq_top independent a.span
   have card : t = n + m := by simpa [Vec] using dimension
   have arch := complete W a.fixed small (fun i => a.short _ (hz i))
   have h := a.norms.lower (nonzero W a.positive a.injective full) arch (a.height hz card index)
-  linarith only [h, completion_cost hb room many card]
+  linarith only [h, pay card]
 
 -- The rounded translate count leaves two units of slack in budget20.
 theorem budget18 {L e : ℝ} (hl : 45 ≤ L) (he : 0 ≤ e) (hb : exp L ≤ e) :

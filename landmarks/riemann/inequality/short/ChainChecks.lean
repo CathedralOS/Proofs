@@ -1,4 +1,4 @@
-import FromChain
+import Tuned
 import Lean.Util.CollectAxioms
 
 -- Paying the scalar just once loses the cancellation when it is below one.
@@ -20,7 +20,8 @@ private def nodes (e : Expr) : IO Nat := do
 private def localModules := #[`Background, `Positive, `Analytic, `Systems, `Model, `Averaging,
   `Stabilizers, `Field, `Tower, `Split, `Discriminant, `Realize, `Projectors, `Divisibility,
   `HeightBase, `Covolume, `Sharp, `Dimension, `Adic, `Models, `Realization, `Endpoint, `Products, `Charges,
-  `Bounds, `FromRatios, `Normalize, `Scalar, `Scale, `Restriction, `Projection, `FromChain]
+  `Bounds, `FromRatios, `Normalize, `Scalar, `Scale, `Restriction, `Projection, `FromChain,
+  `Price, `Selection, `Tuned]
 
 private def follow (root : Name) (full : Bool) : Elab.Command.CommandElabM (NameSet × Nat × Nat) := do
   let env ← getEnv
@@ -71,7 +72,7 @@ run_cmd do
   unless result.levelParams.isEmpty && previous.type != expectedType && result.type == expectedType do
     throwError "Changed field, premise or conclusions"
   let permitted := #[``propext, ``Classical.choice, ``Quot.sound]
-  for name in [``Criterion.fromChain, ``Inequality.Short.Estimates.spanning,
+  for name in [``Criterion.fromThreshold, ``Projection.tuned, ``Criterion.fromChain, ``Inequality.Short.Estimates.spanning,
       ``Inequality.Short.support, ``Inequality.Short.Source.span] do
     let used ← collectAxioms name
     unless used.all permitted.contains do throwError "Unexpected axioms for {name} in {used}"
@@ -97,9 +98,38 @@ run_cmd do
   let ratios ← measure ``Criterion.fromRatios
   unless ratios.getObjValD "saved_omega" == baseline.getObjValD "saved_omega" do
     throwError "Missing path through the adic endpoint"
+  let tuned ← getConstInfo ``Criterion.fromThreshold
+  unless tuned.type == result.type && tuned.levelParams == result.levelParams do
+    throwError "Changed the short-vector assumptions"
+  let (steps, _, _) ← follow ``Criterion.fromThreshold false
+  for name in [``Projection.tuned, ``Inequality.Threshold.budget, ``Inequality.Threshold.completion,
+      ``Inequality.Threshold.room, ``Inequality.Threshold.relax, ``Inequality.Short.five,
+      ``Inequality.Covolume.compareFamily, ``Inequality.Spread.fullCount] do
+    unless steps.contains name do throwError "Skipped {name}"
+  for name in [``Criterion.fromChain, ``Projection.sharp10, ``Inequality.Covolume.comparison10] do
+    if steps.contains name then throwError "Used the old threshold through {name}"
+  let inventory ← measure ``Criterion.fromThreshold
+  unless inventory.getObjValD "saved_omega" == toJson (expected.qsortOrd) do
+    throwError "Unexpected saved proofs at the lower threshold"
   let routes := #[baseline, ← measure ``Criterion.fromSharpRemainder, ← measure ``Criterion.fromMatchedDimension,
-    ratios, ← measure ``Criterion.fromChain]
+    ratios, ← measure ``Criterion.fromChain, inventory]
   let some dir := (System.FilePath.mk (← getFileName)).parent | throwError "Missing report directory"
   IO.FS.writeFile (dir / "chain.json") ((toJson routes).pretty ++ "\n")
 
 end ShortChecks
+
+open New in
+example (fields : Construction.Fields) (h : Projection.ChainEstimates fields)
+    {P : Parameters} (D : @Data P fields) (hl : 45 ≤ D.logB) :
+    D.m * D.totalRemainder ≤ 5.00001 * (D.f * D.a * D.logB ^ 4) := by
+  convert Projection.tuned fields h D hl using 1
+  norm_num
+
+-- Coefficient 5 cannot pay the same error budget for any H ≥ L/2.
+open Real in
+example {L H e : ℝ} (hl : 45 ≤ L) (half : L ≤ 2 * H) (he : 0 < e) :
+    (1 - 4 / exp H ^ 2) * (5 * (L * e)) <
+      5 * e + L * e + 2 * exp L + 4 * (2 * H - 1 / 2) * e := by
+  have pl : 0 < L := by linarith
+  apply lt_of_le_of_lt (mul_le_of_le_one_left (by positivity) (sub_le_self _ (by positivity)))
+  linarith only [mul_le_mul_of_nonneg_right half he.le, he, exp_pos L]

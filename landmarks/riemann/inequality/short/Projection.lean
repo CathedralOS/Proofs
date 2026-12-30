@@ -27,8 +27,9 @@ theorem Estimates.spanning {P : Parameters} {fields : Construction.Fields} (D : 
     {d : Adic.Source W f (D.f * D.a * D.logB ^ 3)}
     (primes : ∀ l ∈ d.rates.support, (l : ℝ) < D.x₁ ∨ l = D.N)
     {a : Source W.integral cut E (D.f * D.a * D.logB ^ 3)}
-    (h : Estimates d a r D.x) :
-    Submodule.span ℂ (W.short r (D.f * D.a * D.logB ^ 4)) = ⊤ := by
+    (h : Estimates d a r D.x) {limit : ℝ}
+    (pay : D.x ^ 99 + 4 * (D.f * D.a * D.logB ^ 3) + 2 * D.b ≤ limit) :
+    Submodule.span ℂ (W.short r limit) = ⊤ := by
   apply a.span inj
   intro v hv size
   refine ⟨hv, fun g σ => ?_⟩
@@ -39,7 +40,7 @@ theorem Estimates.spanning {P : Parameters} {fields : Construction.Fields} (D : 
     (fun _ _ _ => le_trans) (fun _ _ _ ha hb => mul_le_mul_of_nonneg_left hb ha)
     (fun _ _ _ => mul_le_mul_of_nonneg_right) (fun c => (exp_pos c).le)
     (fun c b => (exp_add c b).symm.le) _ _ _ _ (norm_nonneg _) scalar raw
-  exact total.trans (exp_le_exp.mpr (by linarith only [allowance D hl]))
+  exact total.trans (exp_le_exp.mpr (by linarith only [pay]))
 
 end Inequality.Short
 end

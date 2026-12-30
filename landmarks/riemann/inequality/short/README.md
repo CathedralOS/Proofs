@@ -87,13 +87,16 @@ The walk checks the earlier inventory of 1,346 local declarations and
 | Conditional theorem | Saved Omega | Local declarations | Type nodes | Body nodes |
 | --- | ---: | ---: | ---: | ---: |
 | fromCovolume | 43 | 1,346 | 168,880 | 1,198,639 |
-| fromSharpRemainder | 44 | 1,312 | 162,716 | 1,190,649 |
-| fromMatchedDimension | 43 | 1,308 | 162,939 | 1,193,608 |
+| fromSharpRemainder | 44 | 1,312 | 162,702 | 1,190,269 |
+| fromMatchedDimension | 43 | 1,308 | 162,925 | 1,193,228 |
 | fromRatios | 43 | 1,492 | 180,760 | 1,232,482 |
-| fromChain | 45 | 1,487 | 181,591 | 1,272,052 |
+| fromChain | 45 | 1,488 | 181,816 | 1,273,286 |
+| fromThreshold | 45 | 1,497 | 184,151 | 1,284,505 |
 
-Only the first two rows have identical hypotheses and conclusions.
-The second uses 14,154 fewer local nodes across types and bodies,
-a reduction of 1.03%. These measurements exclude Mathlib, the open
-arithmetic inputs and external dependencies. A comparison with a
-complete proof would require those costs too.
+The first two rows have identical hypotheses and conclusions. The second
+uses 14,548 fewer local nodes across types and bodies, a reduction of
+1.06%. The final two also have identical statements. Here the improved
+numerical estimate costs 13,554 extra local nodes, an increase of 0.93%.
+These measurements exclude Mathlib, the open arithmetic inputs and other
+external dependencies. A comparison with a complete proof would require
+those costs too.

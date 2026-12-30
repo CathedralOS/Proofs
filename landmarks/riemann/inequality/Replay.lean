@@ -117,10 +117,14 @@ def main (args : List String) : IO Unit := do
       "Compression", "Allowance", "SingleLift"] do
     compile (src / "places/ratios") name
   IO.FS.writeFile (short / "covolume.json") (← IO.FS.readFile (evidence / "covolume.json"))
-  for name in ["Normalize", "Restriction", "Scale", "Scalar", "Projection", "FromChain", "ChainChecks"] do
+  for name in ["Normalize", "Restriction", "Scale", "Scalar", "Projection", "FromChain"] do
     IO.FS.writeFile (short / (name ++ ".lean")) (← IO.FS.readFile (src / "short" / (name ++ ".lean")))
     compile short name
+  for name in ["Price", "Selection", "Tuned"] do
+    compile (src / "threshold") name
+  IO.FS.writeFile (short / "ChainChecks.lean") (← IO.FS.readFile (src / "short/ChainChecks.lean"))
+  compile short "ChainChecks"
   let result := short / "chain.json"
   unless (← IO.FS.readBinFile result) == (← IO.FS.readBinFile (base / "criterion/reports/chain.json")) do
     throw <| IO.userError s!"Changed dependencies or expression counts in {result}"
-  IO.println s!"Matched the five dependency inventories in {result}"
+  IO.println s!"Matched the six dependency inventories in {result}"

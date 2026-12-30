@@ -6,7 +6,7 @@ compare it with Lean, then check what survives in the saved proof.
 | Start here | What has been checked | What remains |
 | --- | --- | --- |
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | The [short-vector proof](landmarks/riemann/inequality/short/) connects both determinant estimates and the prime remainder bound to five conditional conclusions. Its [compiled dependencies](landmarks/riemann/criterion/reports/chain.json) include 45 saved Omega definitions among 1,487 local declarations. | Construct the systems, full lattice generators, lifts and [arithmetic estimates](landmarks/riemann/inequality/short/FromChain.lean). |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | The [lower selection threshold](landmarks/riemann/inequality/threshold/) connects both determinant estimates and the prime remainder bound to five conditional conclusions. Its [compiled dependencies](landmarks/riemann/criterion/reports/chain.json) include 45 saved Omega definitions among 1,497 local declarations. | Construct the systems, full lattice generators, lifts and [arithmetic estimates](landmarks/riemann/inequality/short/FromChain.lean). |
 | [Three-dimensional Poincaré](landmarks/poincare/) | Lean recovers the sphere by [backwards induction from extinction](landmarks/poincare/extinction/). The [bridge theorem](landmarks/poincare/separation/) excludes cyclic cuts. Its conditional endpoint reaches 15 saved Omega definitions. The [one-tube case](landmarks/poincare/one-tube/) has a topological gluing proof. | Construct controlled extinct traces, split the remaining cut components and prove PL approximation and compact PL smoothing. |
 
 **Riemann and Poincaré remain open in Omega.** Lean supplies much of the
@@ -75,9 +75,11 @@ is larger. Counting the imported proof reverses the comparison.
 
 Keeping the actual completion costs lowers the [coefficient from 20 to 18](landmarks/riemann/inequality/remainder/) under the same arithmetic
 hypotheses. The sharpened proof reaches 44 saved Omega definitions.
-For the same conditional statement it uses [1.03% fewer local Lean expression nodes](landmarks/riemann/inequality/short/#local-proof-costs).
+For the same conditional statement it uses [1.06% fewer local Lean expression nodes](landmarks/riemann/inequality/short/#local-proof-costs).
 [Coefficient 10](landmarks/riemann/inequality/dimension/) needs one extra
-assumption relating the source dimensions. These coefficients measure
+assumption relating the source dimensions. With the [short-vector inputs](landmarks/riemann/inequality/short/),
+[stopping earlier](landmarks/riemann/inequality/threshold/) lowers 10 to 5.00001. That proof uses
+0.93% more local expression nodes. These coefficients measure
 the numerical bound. The storage comparison below uses
 the earlier 43-definition route.
 

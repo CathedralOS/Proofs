@@ -114,22 +114,28 @@ theorem support (hl : 45 ≤ D.logB) (U : Finset ℕ)
     nlinarith [Real.sq_sqrt (show 0 ≤ D.logB by linarith)]
   nlinarith [level D hl]
 
-theorem allowance (hl : 45 ≤ D.logB) :
-    D.x ^ 99 + 4 * (D.f * D.a * D.logB ^ 3) + 2 * D.b ≤ D.f * D.a * D.logB ^ 4 := by
+theorem five (hl : 45 ≤ D.logB) :
+    D.x ^ 99 + 4 * (D.f * D.a * D.logB ^ 3) + 2 * D.b ≤ 5 * (D.f * D.a * D.logB ^ 3) := by
   have hx : D.x ^ 99 ≤ D.b := by
     rw [Data.x, Data.b, ← exp_nat_mul, exp_le_exp]
     norm_num
     linarith [D.logX_le_logX₁, D.logX₁_le_logB]
-  have hb : D.b ≤ D.f * D.a * D.logB ^ 3 := by
-    have h : 1 ≤ D.x := by linarith [(scales D hl).1]
+  have hb : 3 * D.b ≤ D.f * D.a * D.logB ^ 3 := by
+    have h : 3 ≤ D.x := by linarith [(scales D hl).1]
     have hf : (1 : ℝ) ≤ D.f := by exact_mod_cast (show 1 ≤ D.f from Fintype.card_pos)
     have hL : 1 ≤ D.logB ^ 3 := one_le_pow₀ (by linarith)
     rw [D.cast_a]
     have pos : 0 < D.b := exp_pos _
-    calc D.b = 1 * (1 * D.b) * 1 := by ring
+    calc 3 * D.b = 1 * (3 * D.b) * 1 := by ring
          _ ≤ _ := by gcongr
-  have h := mul_le_mul_of_nonneg_left hl ((exp_pos _).le.trans hb)
-  linarith [(show 0 < D.b from exp_pos _)]
+  linarith only [hx, hb]
+
+theorem allowance (hl : 45 ≤ D.logB) :
+    D.x ^ 99 + 4 * (D.f * D.a * D.logB ^ 3) + 2 * D.b ≤ D.f * D.a * D.logB ^ 4 := by
+  refine (five D hl).trans ?_
+  have hp : 0 ≤ D.logB := by linarith
+  exact (mul_le_mul_of_nonneg_right (show 5 ≤ D.logB by linarith) (by positivity :
+    0 ≤ (D.f : ℝ) * D.a * D.logB ^ 3)).trans_eq (by ring)
 
 end Inequality.Short
 end

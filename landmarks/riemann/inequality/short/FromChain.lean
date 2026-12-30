@@ -30,6 +30,7 @@ theorem Inputs.matched {D : @Data P fields} {W : System s t} {f : Adic.Family t}
     have hm : 0 < (D.m : ℝ) := (exp_pos _).trans_le D.m_mem.1
     have bounds := heights.estimates hm.ne' (exp_pos _).le (Adic.Ratios.budget D hl)
     have short := Estimates.spanning (d := d) (a := vectors) D hl action.injective primes estimates
+      (allowance D hl)
     exact .intro action short d.data full.le (bounds.bounds d)
 
 end Inequality.Short
