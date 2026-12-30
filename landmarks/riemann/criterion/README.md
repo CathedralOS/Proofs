@@ -26,8 +26,8 @@ of linear maps, integral vectors, Gram matrices and index witnesses with
 4. Independent families of sufficient size satisfy the lower bound relating
    their covolume and index to the main amount.
 
-Constructing these systems, including the number fields and local matrix
-witnesses, is open. The [comparison](../inequality/Comparison.lean) shows
+The number fields are constructed. Building the systems and their local
+matrix witnesses remains open. The [comparison](../inequality/Comparison.lean) shows
 how the four properties imply the required main inequality on the very
 same data. Its error bound is $45fa(\log b)^4$ for $\log b≥45$.
 The constructed projections have $\log b≥128$.
@@ -193,6 +193,7 @@ python -B landmarks/riemann/criterion/saved.py --moments --check
 python -B landmarks/riemann/criterion/saved.py --stabilizers --check
 # Also prepare the dependencies listed in construction/quadratic/.
 python -B landmarks/riemann/criterion/saved.py --quadratic --check
+python -B landmarks/riemann/criterion/saved.py --projectors --check
 ```
 
 | Endpoint | Omega modules | Definitions | Report |
@@ -203,6 +204,7 @@ python -B landmarks/riemann/criterion/saved.py --quadratic --check
 | `Criterion.fromMoments` | 15 | 34 | [Moment argument](reports/moments.json) |
 | `Criterion.fromStabilizers` | 16 | 35 | [Local estimates](reports/stabilizers.json) |
 | `Criterion.fromQuadratic` | 17 | 38 | [Number fields](reports/quadratic.json) |
+| `Criterion.fromProjectors` | 17 | 38 | [Local projectors](reports/projectors.json) |
 
 The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
@@ -272,6 +274,17 @@ The dependency check reaches the saved [conjugation argument](../construction/qu
 through the splitting of level primes. It also requires every definition
 reached at the stabilizer stage.
 
+### Derive near-isometry from two local factors
+
+[The next step](Projectors.lean) constructs the projection from
+[two commuting factors](../inequality/isometry/). It bounds the
+near-isometry error by `3/b⁴` for `b ≥ 2`. The [statement check](ProjectorChallenge.lean)
+requires exactly the preceding theorem type with `Projection.LocalEstimates`
+replaced by `Projection.ProjectorEstimates`. The compiled proof reaches
+1,157 local declarations, including the same 38 translated Omega definitions.
+The arithmetic action, local error bounds, stabilizer estimates and three
+bounds on forms still have to be supplied.
+
 ## How much does inlining save?
 
 A helper applied to all of its arguments can sometimes be replaced by its
@@ -303,6 +316,6 @@ remaining types and bodies. Comparing without expansion must fail. The
 [measurements](reports/compact.json) use recorded sizes for the ten unchanged
 files and fresh compilations for the three changed files.
 
-The [batch experiment](batch.md) measures all 15 files used by
-`Criterion.fromMoments`. It separates the benefit of sharing a single
+The [batch experiment](batch.md) covers the 15 files used by
+`Criterion.fromMoments` and the 17 used by `Criterion.fromQuadratic`. It separates the benefit of sharing a single
 Psi file and its index from the additional benefit of inlining.

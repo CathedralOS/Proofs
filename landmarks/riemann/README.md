@@ -13,6 +13,14 @@ bounds. The [replay](criterion/reports/quadratic.json) reaches 38 saved
 Omega definitions among 1,047 local Lean declarations. Lean supplies the
 surrounding number theory and analysis.
 
+A [further reduction](criterion/Projectors.lean) derives near-isometry
+from [two local factors](inequality/isometry/). It still requires an
+arithmetic realization of the action and estimates for both factors.
+The [compiled argument](criterion/reports/projectors.json) reaches the
+same 38 Omega definitions across 1,157 local declarations. Run
+`python -B landmarks/riemann/criterion/saved.py --projectors --check`
+with the [replay prerequisites](criterion/#replay-every-translated-definition).
+
 ```mermaid
 flowchart TD
     F["Quadratic and cyclotomic fields"] --> A["Construct scales and preserve the sum over places"]
