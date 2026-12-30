@@ -5,6 +5,7 @@ The [Euler product](../../../landmarks/riemann/reflection/factors/product.omg),
 [conjugate gap](../../../landmarks/riemann/inequality/ramification/stabilizer/gap.omg),
 [image recovery](../../../landmarks/riemann/inequality/ramification/images/cancel.omg),
 [exponent pooling](../../../landmarks/riemann/inequality/ramification/prices/charge.omg),
+[row elimination](../../../landmarks/riemann/inequality/ramification/colength/eliminate.omg),
 [Gram comparison](../../../landmarks/riemann/inequality/ramification/frames/frame.omg)
 and [intertwining law](../../../landmarks/riemann/inequality/ramification/symmetric/restrict.omg)
 have separate handwritten Lean proofs. When reconstructing those proofs in
@@ -23,9 +24,10 @@ lean -j1 --run tools/correspondence/Roundtrip.lean --interfaces
 This always runs the [Omega program](build.omg) on a fresh batch. The Lean
 host stages input files and checks every guest status before reading
 output. The [reference hashes](headers.sha256) cover the original interface
-files. The fifteen headers occupy 4,945 bytes for Euler, 1,159 for height,
-883 for exponent pooling, 1,190 for the conjugate gap, 1,118 for image recovery, 1,348 for the Gram
-comparison and 880 for the intertwining law. The check compares a direct body and a helper
+files. The sixteen headers occupy 4,945 bytes for Euler, 1,159 for height,
+883 for exponent pooling, 797 for row elimination, 1,190 for the conjugate gap,
+1,118 for image recovery, 1,348 for the Gram comparison and 880 for the
+intertwining law. The check compares a direct body and a helper
 application with identical signatures. A comment containing a semicolon
 and a forged declaration must leave no trace.
 
@@ -53,7 +55,7 @@ These runs share a local cache under
 `.out/interfaces/`. A batch key covers the Omega revision, program files,
 input modules, controls and reference hashes. The host publishes a run
 number atomically after validation. On reuse it checks the inputs, statuses,
-control results and all seven hashes again. Rerun `--interfaces` to replace a
+control results and all eight hashes again. Rerun `--interfaces` to replace a
 damaged cache entry or force fresh execution.
 
 Before publishing a fresh run, the host changes one input, a control
