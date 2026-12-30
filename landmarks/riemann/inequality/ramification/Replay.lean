@@ -20,7 +20,8 @@ private structure Proof where
   mutation : String
   declaration : String
 
-private def exportProof (root src work : FilePath) (proof : Proof) : IO Unit := do
+private def exportProof (root src work : FilePath) (proof : Proof)
+    (additional : List (String × String × String)) : IO Unit := do
   let omega := root / ".omega"
   let compiler : IO.Process.SpawnArgs := {
     cmd := (omega / "target/debug/omega").toString, cwd := some work,
@@ -34,14 +35,18 @@ private def exportProof (root src work : FilePath) (proof : Proof) : IO Unit := 
   IO.print (← run {
     cmd := "sha256sum", cwd := some work,
     args := #["-c", (src / "artifacts.sha256").toString]})
-  let bad := source.replace proof.original proof.mutation
-  IO.FS.writeFile (work / "Wrong.omg") bad
-  let test ← IO.Process.output {compiler with args := #["--check", "Wrong.omg"]}
-  let log := test.stdout ++ test.stderr
-  IO.FS.writeFile (work / "wrong.log") log
-  unless bad != source && test.exitCode == 1 && log.contains proof.declaration &&
-      log.contains "ArgumentTypeMismatch" do
-    throw <| IO.userError s!"Expected a type mismatch in {proof.declaration}"
+  let cases := (proof.original, proof.mutation, proof.declaration) :: additional
+  for (original, mutation, declaration) in cases, index in [:cases.length] do
+    let bad := source.replace original mutation
+    let suffix := if index == 0 then "" else toString index
+    let file := s!"Wrong{suffix}.omg"
+    IO.FS.writeFile (work / file) bad
+    let test ← IO.Process.output {compiler with args := #["--check", file]}
+    let log := test.stdout ++ test.stderr
+    IO.FS.writeFile (work / s!"wrong{suffix}.log") log
+    unless bad != source && test.exitCode == 1 && log.contains declaration &&
+        log.contains "ArgumentTypeMismatch" do
+      throw <| IO.userError s!"Expected a type mismatch in {declaration}"
 
 private structure Detour where
   receiver : String
@@ -53,7 +58,8 @@ private structure Plan where
   source : FilePath
   proof : Proof
   files : List (FilePath × List String)
-  baseline : String
+  baseline : Option String := none
+  additional : List (String × String × String) := []
   report : Option String := none
   terms : String := "proof.json"
   detour : Option Detour := none
@@ -65,6 +71,18 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--traces"] =>
+    let traces := project / "inequality/places/metrics/traces"
+    return {
+      name := "traces", source := traces, terms := "triangular.json"
+      proof := ⟨"triangular.omg", "previous(succ(k),shift(n,k,inside))",
+        "previous(k,shift(n,k,inside))", "trace_shifted"⟩
+      additional := [("extract(n,prior,one,column_one(n,ok))",
+        "extract(n,prior,n,column_one(n,ok))", "trace_advance")]
+      files := [(traces, ["ReceiveTriangular", "TraceRecurrence", "FiniteTraces",
+        "TraceRallis", "TraceSharpness"])]
+      detour := some ⟨"ReceiveTriangular", "previous (succ k) (shift n k inside)",
+        "Inequality.Ramification.Reference.trace_shifted"⟩ }
   | ["--exchange"] =>
     return {
       name := "exchange", source := src / "exchange", terms := "exchange.json"
@@ -72,7 +90,6 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         "scale(mul(pivot,entry),replaced,check)", "exchange_entry"⟩
       files := [(src / "exchange", ["ReceiveExchange", "ScaledDet", "PivotChoice",
         "ExchangeBound", "ExchangeChecks", "PairWitness"])]
-      baseline := "two-twists.json"
       detour := some ⟨"ReceiveExchange", "scale _ _ cramer",
         "Inequality.Ramification.Reference.exchange_entry"⟩ }
   | ["--selection"] =>
@@ -81,7 +98,6 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
       proof := ⟨"selected.omg", "second(opposite(v),x,h)", "second(v,x,h)", "opposite_test"⟩
       files := [(src / "selection", ["ReceiveSelection", "SelectedPlaces", "LargestFamily",
         "PairTests", "PairTestsChecks"])]
-      baseline := "tower.json"
       detour := some ⟨"ReceiveSelection", "second (opposite v) x h",
         "Inequality.Ramification.Reference.opposite_test"⟩ }
   | ["--probes"] =>
@@ -218,7 +234,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir
@@ -231,11 +247,12 @@ def main (args : List String) : IO Unit := do
   let work := root / ".out" / s!"{p.name}-{← IO.monoNanosNow}"
   IO.FS.createDir work
   IO.println s!"Evidence in {work}"
-  exportProof root p.source work p.proof
+  exportProof root p.source work p.proof p.additional
   if p.terms != "proof.json" then
     IO.FS.writeBinFile (work / p.terms) (← IO.FS.readBinFile (work / "proof.json"))
   let reports := root / "landmarks/riemann/criterion/reports"
-  IO.FS.writeBinFile (work / p.baseline) (← IO.FS.readBinFile (reports / p.baseline))
+  if let some file := p.baseline then
+    IO.FS.writeBinFile (work / file) (← IO.FS.readBinFile (reports / file))
   let paths ← run {cmd := "lake", cwd := some mathlib, args := #["env", "printenv", "LEAN_PATH"]}
   let lean ← IO.appPath
   let env := #[("LEAN_PATH", some s!"{work}:{paths.trimAscii}")]

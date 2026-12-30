@@ -27,12 +27,24 @@ $2+10^{-50}$.
 
 [WitnessChecks](WitnessChecks.lean) compares the conclusions and checks
 the paths through determinant expansion, the two [Omega exchange proofs](../exchange/exchange.omg),
-the polynomial recurrence and the original Rallis volume theorem.
+the [Omega trace induction](../../places/metrics/traces/triangular.omg)
+and the original Rallis volume theorem.
 The [local graph](../../../criterion/reports/witnesses.json) reaches
-74 saved Omega declarations among 3,497 declarations.
+79 saved Omega declarations among 3,497 declarations.
 The [full graph](../../../criterion/reports/witnesses-full.json) has
-98,929 declarations and 38,915,207 expression nodes. Only
+98,929 declarations and 38,913,687 expression nodes. Only
 `propext`, `Classical.choice` and `Quot.sound` occur as axioms.
+
+## What the induction costs
+
+The [coefficient theorem alone](../../places/metrics/traces/#cost-of-the-induction)
+uses 3,549 more nodes with the Omega induction. For the full conditional
+argument the direction reverses. The [previous proof](https://github.com/CathedralOS/Proofs/blob/85ef187/landmarks/riemann/criterion/reports/witnesses-full.json)
+has 38,915,207 nodes. The new proof saves 1,520 nodes, about 0.004%,
+with the same declaration count. Its local types gained 205 nodes
+and its local bodies lost 1,725. The rest of the graph has the same
+total cost. Only the coefficient proof changed in the path to this
+root, and dependencies shared elsewhere count once.
 
 ## Replay
 

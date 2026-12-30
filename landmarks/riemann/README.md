@@ -6,7 +6,7 @@ place, a [single pivot](inequality/ramification/exchange/) suffices for
 the local determinant bounds. At each twist and stage, compare the
 [first $t$ power traces](inequality/places/metrics/traces/) in dimension
 $t$. The lift and the estimates remain open. The
-[compiled proof](criterion/reports/witnesses.json) reaches 74 saved
+[compiled proof](criterion/reports/witnesses.json) reaches 79 saved
 Omega declarations.
 
 [Criterion.fromSelected](inequality/ramification/paired/)

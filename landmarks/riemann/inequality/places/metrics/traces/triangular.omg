@@ -1,0 +1,80 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// At degree zero only the trace term of the recurrence survives.
+let trace_constant<u: |proof|::Level, p: |proof|::Level, N: |proof|::Type<u>>(
+    zero: N, active: N -> N -> |proof|::Strict<p>, power: N -> |proof|::Strict<p>,
+    same: N -> |proof|::Strict<p>, equal: N -> N -> |proof|::Strict<p>,
+    trace: (k: N) -> active(zero,k) -> power(k),
+    base: (k: N) -> same(zero) -> power(k) -> equal(zero,k),
+    unit: same(zero), k: N, inside: active(zero,k)
+): equal(zero,k) = base(k,unit,trace(k,inside));
+
+// To compute (n+1,k), read (n,k+1) on the same diagonal and trace k.
+let trace_shifted<u: |proof|::Level, p: |proof|::Level, N: |proof|::Type<u>>(
+    zero: N, succ: N -> N, active: N -> N -> |proof|::Strict<p>,
+    power: N -> |proof|::Strict<p>, same: N -> |proof|::Strict<p>,
+    equal: N -> N -> |proof|::Strict<p>,
+    project: (n: N) -> (k: N) -> active(n,k) -> active(zero,k),
+    shift: (n: N) -> (k: N) -> active(succ(n),k) -> active(n,succ(k)),
+    trace: (k: N) -> active(zero,k) -> power(k),
+    recurrence: (n: N) -> (k: N) -> same(succ(n)) -> power(k) ->
+        equal(n,succ(k)) -> equal(succ(n),k),
+    n: N, previous: (k: N) -> active(n,k) -> equal(n,k),
+    leading: same(succ(n)), k: N, inside: active(succ(n),k)
+): equal(succ(n),k) =
+    recurrence(n,k,leading,trace(k,project(succ(n),k,inside)),
+        previous(succ(k),shift(n,k,inside)));
+
+// Use the new characteristic coefficient both in the row and in every column.
+let trace_pack<u: |proof|::Level, p: |proof|::Level, N: |proof|::Type<u>>(
+    active: N -> N -> |proof|::Strict<p>, same: N -> |proof|::Strict<p>,
+    equal: N -> N -> |proof|::Strict<p>, row: N -> |proof|::Strict<p>,
+    pack: (n: N) -> same(n) -> ((k: N) -> active(n,k) -> equal(n,k)) -> row(n),
+    n: N, leading: same(n), columns: same(n) -> (k: N) -> active(n,k) -> equal(n,k)
+): row(n) = pack(n,leading,columns(leading));
+
+// Validity of n+1 is exactly what makes column one available at degree n.
+let trace_advance<u: |proof|::Level, p: |proof|::Level, N: |proof|::Type<u>>(
+    one: N, succ: N -> N, valid: N -> |proof|::Strict<p>,
+    active: N -> N -> |proof|::Strict<p>, same: N -> |proof|::Strict<p>,
+    equal: N -> N -> |proof|::Strict<p>, row: N -> |proof|::Strict<p>,
+    pack: (n: N) -> same(n) -> ((k: N) -> active(n,k) -> equal(n,k)) -> row(n),
+    extract: (n: N) -> row(n) -> (k: N) -> active(n,k) -> equal(n,k),
+    column_one: (n: N) -> valid(succ(n)) -> active(n,one),
+    derivative: (n: N) -> equal(n,one) -> same(succ(n)),
+    advance: (n: N) -> ((k: N) -> active(n,k) -> equal(n,k)) ->
+        same(succ(n)) -> (k: N) -> active(succ(n),k) -> equal(succ(n),k),
+    n: N, ok: valid(succ(n)), prior: row(n)
+): row(succ(n)) =
+    trace_pack::<u,p,N>(active,same,equal,row,pack,succ(n),
+        derivative(n,extract(n,prior,one,column_one(n,ok))),
+        advance(n,extract(n,prior)));
+
+// The induction rule is uniform in the predicate. Here we use the whole
+// triangular row: the characteristic coefficient and all active numerators.
+public let triangular<u: |proof|::Level, p: |proof|::Level, N: |proof|::Type<u>>(
+    zero: N, one: N, succ: N -> N, valid: N -> |proof|::Strict<p>,
+    active: N -> N -> |proof|::Strict<p>, power: N -> |proof|::Strict<p>,
+    same: N -> |proof|::Strict<p>, equal: N -> N -> |proof|::Strict<p>,
+    row: N -> |proof|::Strict<p>,
+    pack: (n: N) -> same(n) -> ((k: N) -> active(n,k) -> equal(n,k)) -> row(n),
+    extract: (n: N) -> row(n) -> (k: N) -> active(n,k) -> equal(n,k),
+    induction: (P: N -> |proof|::Strict<p>) -> P(zero) ->
+        ((n: N) -> valid(succ(n)) -> P(n) -> P(succ(n))) -> (n: N) -> valid(n) -> P(n),
+    column_one: (n: N) -> valid(succ(n)) -> active(n,one),
+    project: (n: N) -> (k: N) -> active(n,k) -> active(zero,k),
+    shift: (n: N) -> (k: N) -> active(succ(n),k) -> active(n,succ(k)),
+    trace: (k: N) -> active(zero,k) -> power(k),
+    unit: same(zero),
+    base: (k: N) -> same(zero) -> power(k) -> equal(zero,k),
+    derivative: (n: N) -> equal(n,one) -> same(succ(n)),
+    recurrence: (n: N) -> (k: N) -> same(succ(n)) -> power(k) ->
+        equal(n,succ(k)) -> equal(succ(n),k),
+    degree: N, within: valid(degree)
+): row(degree) =
+    induction(row,
+        pack(zero,unit,trace_constant::<u,p,N>(zero,active,power,same,equal,trace,base,unit)),
+        trace_advance::<u,p,N>(one,succ,valid,active,same,equal,row,pack,extract,
+            column_one,derivative,
+            trace_shifted::<u,p,N>(zero,succ,active,power,same,equal,project,shift,trace,recurrence)),
+        degree,within);

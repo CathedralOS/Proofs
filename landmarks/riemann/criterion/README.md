@@ -17,7 +17,7 @@ the probes and comparison data for a common metric and
 [reaches 73](reports/tower.json). [Two twists](../inequality/ramification/paired/) suffice for the
 divisibility tests. This proof [reaches 72](reports/two-twists.json)
 and avoids the all-twist selection step. [Single-column exchanges and power traces](../inequality/ramification/witnesses/)
-supply two finite tests at fixed indices and [reach 74](reports/witnesses.json).
+supply two finite tests at fixed indices and [reach 79](reports/witnesses.json).
 The estimates for the actual lift remain open.
 [Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes

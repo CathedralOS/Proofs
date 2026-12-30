@@ -53,9 +53,14 @@ run_cmd do
     if used.contains n then continue
     used := used.insert n
     if let some i := env.getModuleIdxFor? n then
-      unless #[`TraceRecurrence, `FiniteTraces].contains env.header.moduleNames[i.toNat]! do continue
+      unless #[`TraceRecurrence, `FiniteTraces, `ReceiveTriangular].contains env.header.moduleNames[i.toNat]! do continue
     let some body := (← getConstInfo n).value? (allowOpaque := true) | continue
     pending := pending ++ body.getUsedConstants
+  for n in #[
+    ``Transported.trace_constant, ``Transported.trace_shifted, ``Transported.trace_pack,
+    ``Transported.trace_advance, ``Transported.triangular] do
+    unless used.contains n do throwError "Missing saved argument {n}"
+    unless (← collectAxioms n).isEmpty do throwError "Unexpected axiom for {n}"
   for n in #[``Traces.matched, ``Traces.charpoly, ``Traces.characteristic, ``Traces.coefficients,
       ``Traces.recurrence, ``Traces.first, ``Traces.jacobi,
       ``LinearMap.finrank_maxGenEigenspace_eq] do
