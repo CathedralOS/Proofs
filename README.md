@@ -5,7 +5,7 @@ We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) an
 | What to inspect | Evidence |
 | --- | --- |
 | [A complete proof](tools/correspondence/#compare-saved-bodies-with-source) | Start with Cantor in Lean or Omega. Replay the saved diagonal argument and prove the power-set theorem in Lean. |
-| [A long conditional proof](landmarks/riemann/construction/record/#integration) | Trace 33 translated Omega definitions through 791 local declarations to five Riemann and Dirichlet statements. Inspect the remaining field assumptions and bounds on systems of forms. |
+| [A long conditional proof](landmarks/riemann/criterion/#from-moments-to-all-five-statements) | Trace 34 translated Omega definitions through 842 local declarations to five Riemann and Dirichlet statements. Inspect the remaining field assumptions and bounds on systems of forms. |
 | [Library coverage](verification/) | 1,624 registrations, 2,548 refused mutations and 30 saved-proof replays in the registered library. |
 
 ## Try Cantor’s diagonal argument
@@ -54,8 +54,8 @@ Each command translates an Omega proof to Lean, substitutes it into a separately
 Start with a handwritten Lean theorem using `python -B tools/correspondence/from_lean.py cantor` or `python -B tools/correspondence/from_lean.py strip`. The extractor reads the elaborated proof and uses the Omega interface to restore universe information.
 
 For the larger argument, follow the [Riemann replay guide](landmarks/riemann/criterion/#replay-every-translated-definition)
-and run `python -B landmarks/riemann/criterion/saved.py --places --check`.
-It checks that all 33 recovered definitions appear in the compiled proof
+and run `python -B landmarks/riemann/criterion/saved.py --moments --check`.
+It checks that all 34 recovered definitions appear in the compiled proof
 bodies reached from the joint conditional theorem.
 
 ## Research targets

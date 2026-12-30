@@ -12,7 +12,7 @@ else:
     from projection import RECORD, model
     from replay import ROOT, MATHLIB
 from reflection.factors.check import translated
-from measure import graph_from_lines
+from measure import follow_local, local_modules
 from translate import check_omega, pinned_tools
 import verify
 
@@ -41,27 +41,10 @@ def controls(source, work):
 
 
 def audit(work, lean, systems):
-    def read(module):
-        return graph_from_lines(verify.run([lean, "-j1", "--run", ROOT / "tools/dependencies/Closure.lean",
-                                            work, module, "--local"]))
-
-    graph = read("Model")
+    graph = local_modules(work, lean, ("Model",))
 
     def dependencies(root, *, full=False):
-        reached = set()
-        pending = [root]
-        while pending:
-            name = pending.pop()
-            if name in reached or name not in graph:
-                continue
-            reached.add(name)
-            row = graph[name]
-            if row["kind"] == "axiom":
-                raise ValueError(f"Unexpected local axiom {name}")
-            pending.extend(row["body_refs"])
-            if full:
-                pending.extend(row["type_refs"] + row["structure_refs"])
-        return reached
+        return follow_local(graph, root, full=full)
 
     reached = dependencies("Projection.joint")
     required = set(CLAIMS) | {
@@ -76,11 +59,10 @@ def audit(work, lean, systems):
     if not systems:
         return
 
-    for module in ("Background", "Positive", "Analytic", "Systems"):
-        part = read(module)
-        if graph.keys() & part.keys():
-            raise ValueError(f"Ambiguous declaration names in {module}")
-        graph.update(part)
+    core = local_modules(work, lean, ("Background", "Positive", "Analytic", "Systems"))
+    if graph.keys() & core.keys():
+        raise ValueError("Ambiguous projection declarations")
+    graph.update(core)
     terms = {name for name in dependencies("Criterion.fromSystems") if name.startswith("Transported.")}
     if not {"Transported.advance", "Transported.separate_windows", "Transported.cancel_average"} <= terms:
         raise ValueError("Missing compiled system proofs")

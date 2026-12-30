@@ -4,7 +4,7 @@ import contextlib
 import io
 import unittest
 
-from measure import HERE, compile_graph, emit, graph_from_lines, reachable, summarize
+from measure import HERE, compile_graph, emit, follow_local, graph_from_lines, reachable, summarize
 
 
 class ClosureTest(unittest.TestCase):
@@ -14,6 +14,16 @@ class ClosureTest(unittest.TestCase):
         source = (HERE / "Example.lean").read_bytes() + b"\ntheorem unfinished : True := by sorry\n"
         cls.graph = compile_graph(source, ["Example.typeOnly", "Example.viaOpaque",
                                            "Example.clean", "unfinished"])
+
+    def test_local_body_path_excludes_type_only_references(self):
+        graph = {n: row for n, row in self.graph.items() if n.startswith("Example.")}
+        self.assertNotIn("Example.witness", follow_local(graph, "Example.typeOnly"))
+        with self.assertRaisesRegex(ValueError, "Unexpected local axiom Example.witness"):
+            follow_local(graph, "Example.typeOnly", full=True)
+        with self.assertRaisesRegex(ValueError, "Unexpected local axiom Example.witness"):
+            follow_local(graph, "Example.viaOpaque")
+        with self.assertRaisesRegex(ValueError, "Missing local root"):
+            follow_local(graph, "Example.absent")
 
     def test_signature_only_assumption(self):
         row = self.graph["Example.typeOnly"]

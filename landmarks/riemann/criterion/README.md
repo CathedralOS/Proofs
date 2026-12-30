@@ -186,6 +186,7 @@ check, run one of these commands from the Proofs root.
 python -B landmarks/riemann/criterion/saved.py --check
 python -B landmarks/riemann/criterion/saved.py --systems --check
 python -B landmarks/riemann/criterion/saved.py --places --check
+python -B landmarks/riemann/criterion/saved.py --moments --check
 ```
 
 | Endpoint | Omega modules | Definitions | Report |
@@ -193,8 +194,9 @@ python -B landmarks/riemann/criterion/saved.py --places --check
 | `Criterion.fromArithmetic` | 11 | 29 | [Analytic replay](reports/saved.json) |
 | `Criterion.fromSystems` | 13 | 32 | [Systems replay](reports/systems-saved.json) |
 | `Criterion.fromRealizedSystems` | 14 | 33 | [Projection extension](reports/places.json) |
+| `Criterion.fromMoments` | 15 | 34 | [Moment argument](reports/moments.json) |
 
-The last command first verifies the systems report. It then substitutes the
+The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
 [full record projection](../construction/record/). Lean reaches 791 local
 declarations, including all 33 saved definitions, and refuses a changed
@@ -219,6 +221,28 @@ The printed directory contains the generated proofs and a report. The
 `--check` flag compares this fresh report with the recorded hashes. Psi
 sizes include the extra carrier used for publication. The Omega source
 hash covers the original file before appending that carrier.
+
+## From moments to all five statements
+
+The `--moments` command needs the [spread prerequisites](../inequality/spread/#check)
+as well as those for `--places`. It verifies the systems and projection
+reports, then [replays](moments.py) a different proof of the main bound.
+[The theorem](Averaging.lean) assumes `Construction.Fields` and
+`Projection.Moments`. For each complete record at a sufficiently large
+scale, the latter requires a system of forms with three of the original
+properties (short forms, index, long forms) and a [witness](../inequality/spread/Witness.lean).
+The witness supplies a finite unitary action, a commuting projection,
+two moment estimates and the coordinates of the restricted maps.
+Constructing these objects and proving the estimates remain open.
+
+The proof now derives the translate selection bound. The saved
+[contraction argument](../inequality/spread/contract.omg) gives the
+exponential decrease used in the induction. The [smaller family](../inequality/spread/)
+gives $m\,\mathrm{rem} ≤ 21fa(\log b)^4$ for $\log b≥45$.
+The earlier route with selection supplied as an input proves this
+estimate with coefficient 45. The new proof uses the actual sum over places
+and reaches all 34 saved definitions among 842 local declarations.
+Both routes use the same weighted prime number theorem and zero criterion.
 
 ## How much does inlining save?
 

@@ -81,19 +81,27 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="require the recorded file hashes")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--moments", action="store_true", help="derive selection from a moment witness")
     mode.add_argument("--places", action="store_true", help="also recover the place-sum projection")
     mode.add_argument("--systems", action="store_true", help="include the scale and system reductions")
     args = parser.parse_args()
-    depth = check.Depth.SYSTEMS if args.systems or args.places else check.Depth.ANALYTIC
+    projection = args.places or args.moments
+    depth = check.Depth.SYSTEMS if args.systems or projection else check.Depth.ANALYTIC
     target = HERE / depth.replay_report
     directory = evidence("analytic-")
     report = run(directory, depth)
     (directory / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    if (args.check or args.places) and report != json.loads(target.read_text()):
+    if (args.check or projection) and report != json.loads(target.read_text()):
         raise SystemExit("Saved proof hashes changed")
-    if args.places:
+    if projection:
         extension = places(directory, report)
         (directory / "places.json").write_text(json.dumps(extension, indent=2) + "\n")
-        if args.check and extension != json.loads((HERE / "reports/places.json").read_text()):
+        if (args.check or args.moments) and extension != json.loads((HERE / "reports/places.json").read_text()):
             raise SystemExit("Changed place-sum projection")
+    if args.moments:
+        from criterion import moments
+        final = moments.replay(directory, extension)
+        (directory / "moments.json").write_text(json.dumps(final, indent=2) + "\n")
+        if args.check and final != json.loads((HERE / "reports/moments.json").read_text()):
+            raise SystemExit("Changed moment argument")
     print("Every translated definition was replaced and reached through the compiled proof bodies.")

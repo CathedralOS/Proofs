@@ -26,6 +26,37 @@ def graph_from_lines(raw):
     return graph
 
 
+def local_modules(work, lean, modules):
+    """Read a closed list of compiled modules, leaving imports outside its boundary."""
+    graph = {}
+    for name in modules:
+        part = graph_from_lines(verify.run([lean, "-j1", "--run", HERE / "Closure.lean",
+                                            work, name, "--local"]))
+        if graph.keys() & part.keys():
+            raise ValueError(f"Ambiguous declaration names in {name}")
+        graph.update(part)
+    return graph
+
+
+def follow_local(graph, root, *, full=False):
+    """Follow value references, optionally including type and structural references."""
+    reached, pending = set(), [root]
+    if root not in graph:
+        raise ValueError(f"Missing local root {root}")
+    while pending:
+        name = pending.pop()
+        if name in reached or name not in graph:
+            continue
+        reached.add(name)
+        row = graph[name]
+        if row["kind"] == "axiom":
+            raise ValueError(f"Unexpected local axiom {name}")
+        pending.extend(row["body_refs"])
+        if full:
+            pending.extend(row["type_refs"] + row["structure_refs"])
+    return reached
+
+
 def compile_graph(source, roots, mathlib=False, *, local=False, required_reports=()):
     """Read the compiled graph. In local mode imported edges are left unresolved."""
     with contextlib.redirect_stdout(sys.stderr):
