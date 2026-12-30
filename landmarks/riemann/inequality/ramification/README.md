@@ -28,6 +28,9 @@ exact dimension of the full space of forms.
 [Source weights](weights/) select the degrees and embeddings for the source group.
 [One-row Schur matrices](schur/) relate normalized coefficients to products of minors.
 [Signed differences](contrast/) give a basis, exact dimension and squared norms on the restricted space.
+[Column estimates](columns/) reduce the size test to that basis for each translate and twist.
+[Integral forms](integral/) give an invariant module with an exact integer rank.
+[Balanced forms](balanced/) compute the restricted rank and bound the index of integral differences.
 
 ## What the restriction costs
 
