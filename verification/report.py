@@ -24,7 +24,7 @@ def record_run(root, out, ports, lean, omega, mathlib, full):
 
     for port in sorted(ports, key=lambda p: p.name):
         directory = out / port.name
-        folder = root / "mathematics" / port.source_directory
+        folder = root / "mathematics" / (port.source_directory or port.name)
         row = {
             "name": port.name,
             "reference": source(root / "lean" / (port.lean_file + ".lean")),
