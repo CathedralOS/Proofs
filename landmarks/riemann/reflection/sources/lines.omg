@@ -1,0 +1,149 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+public data Row {
+    bytes: [u8; 192];
+    count: u64;
+}
+
+public machine read(rows: @mutable [Row], last: u64)
+reaches |streams|::StandardInput + |exit|::ProcessExit blocks {
+    let mutable row: Row;
+    transition { _ -> block next(rows, @mutable row, 1, last) }
+
+    machine next(rows: @mutable [Row], row: @mutable Row, line: u64, last: u64) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(@mutable row.bytes[..]);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block keep(rows, row, line, last, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine keep(rows: @mutable [Row], row: @mutable Row, line: u64, last: u64, count: u64) {
+        let bytes: [u8; 192] = row.bytes;
+        validate(@bytes[..], count);
+        row.count = count;
+        store(rows, row, line);
+        transition {
+            line < last -> block next(rows, row, line + 1, last),
+            _ -> done()
+        }
+    }
+
+    machine store(rows: @mutable [Row], row: @Row, line: u64) {
+        transition {
+            line < rows.length -> put(rows, row, line),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine put(rows: @mutable [Row], row: @Row, line: u64)
+    requires line < rows.length {
+        rows[line].bytes = row.bytes;
+        rows[line].count = row.count;
+    }
+
+    machine done() {}
+}
+
+public machine finish() reaches |streams|::StandardInput + |exit|::ProcessExit blocks {
+    let result: |io|::ByteRead = block |io|::Console::read_byte();
+    transition result {
+        |io|::ByteRead::Eof -> done(),
+        |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine done() {}
+}
+
+public machine lines(rows: @[Row], first: u64, last: u64)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        first <= last && last < rows.length -> emit(rows, first, last),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine emit(rows: @[Row], line: u64, last: u64) requires line < rows.length {
+        let count: u64 = rows[line].count;
+        transition {
+            count > 0 && count <= 192 -> write(rows, line, last, count),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine write(rows: @[Row], line: u64, last: u64, count: u64)
+    requires line < rows.length && count <= 192 {
+        let bytes: [u8; 192] = rows[line].bytes;
+        |io|::Console::write(@bytes[..count]);
+        transition {
+            line < last -> lines(rows, line + 1, last),
+            _ -> done()
+        }
+    }
+    machine done() {}
+}
+
+machine equal(a: @[u8], b: @[u8], i: u64) -> bool {
+    transition {
+        i == a.length && i == b.length -> true,
+        i < a.length && i < b.length -> compare(a, b, i),
+        _ -> false
+    }
+    machine compare(a: @[u8], b: @[u8], i: u64) -> bool
+    requires i < a.length && i < b.length {
+        transition {
+            a[i] == b[i] -> equal(a, b, i + 1),
+            _ -> false
+        }
+    }
+}
+
+public machine expect(rows: @[Row], line: u64, text: @[u8]) reaches |exit|::ProcessExit {
+    transition {
+        line < rows.length -> compare(rows, line, text),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine compare(rows: @[Row], line: u64, text: @[u8]) requires line < rows.length {
+        let bytes: [u8; 192] = rows[line].bytes;
+        let count: u64 = rows[line].count;
+        transition {
+            count <= 192 -> validate(@bytes[..count], text),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine validate(actual: @[u8], text: @[u8]) {
+        let valid: bool = equal(actual, text, 0);
+        transition {
+            valid -> done(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine done() {}
+}
+
+// The output uses NUL as a frame separator. Keep it out of source text.
+machine validate(bytes: @[u8], count: u64) reaches |exit|::ProcessExit {
+    transition {
+        count > 0 && count <= bytes.length -> scan(@bytes[..count]),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine scan(row: @[u8]) {
+        transition {
+            row.length > 0 -> inspect(row),
+            _ -> done()
+        }
+    }
+
+    machine inspect(row: @[u8]) requires row.length > 0 {
+        transition {
+            row[0] == 0 || row[0] == 13 -> |exit|::ProcessExit::exit_process(65),
+            _ -> scan(@row[1..])
+        }
+    }
+    machine done() {}
+}

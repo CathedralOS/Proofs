@@ -5,28 +5,8 @@ import json
 import os
 
 import joint
-from joint import AXIOMS, HERE, PIN, ROOT, TARGET, compile_graph, count, reports, verify
+from joint import AXIOMS, BASELINES, CANDIDATES, PIN, ROOT, compile_graph, count, reports, verify
 from measure import reachable
-
-BASELINES = ["primitive", "both"]
-CANDIDATES = {
-    "sharedStrip": ("Reflection.zeros_on_line h", "Shared.viaStrip h strip"),
-    "sharedReflection": ("Shared.strip h", "Shared.zeta h"),
-    "direct": ("Direct.strip h", "Direct.zeta h"),
-}
-
-
-def bundle(name):
-    strip, zeta = CANDIDATES[name]
-    return f"""
-theorem Joint.{name} (h : DirichletLNonvanishingRightOfHalf) :
-    {TARGET} := by
-  have strip : DirichletLZerosOnLine := {strip}
-  have zeta : RiemannHypothesis := {zeta}
-  exact ⟨zeta, zeta, h, strip, fun N _ χ _ => strip N χ⟩
-
-#print axioms Joint.{name}
-"""
 
 
 def source(routes):
@@ -34,40 +14,13 @@ def source(routes):
     if all(name in joint.ROUTES for name in routes):
         return joint.source(routes)
     (name,) = routes
-    # The 'both' prelude contains both translated proofs and the original
-    # reflection adapters. Stop before any of the old zeta specializations.
-    base = joint.source(["both"]).decode()
-    shared = (HERE / "Shared.lean").read_text()
-    if name == "direct":
-        prelude, _ = base.split("namespace Reflection", 1)
-        body = (HERE / "Direct.lean").read_text()
-    elif name == "sharedStrip":
-        prelude, _ = base.split("namespace OmegaProofs.Riemann", 1)
-        body, _ = shared.split("/-- Share the argument", 1)
-        body += "end Shared\n"
-    elif name == "sharedReflection":
-        prelude, _ = base.split("/-- Right-half-plane nonvanishing restricted", 1)
-        prelude += "end Reflection\n"
-        head, rest = shared.split("/-- Use the common hypothesis", 1)
-        _, tail = rest.split("/-- Share the argument", 1)
-        body = head + "/-- Share the argument" + tail
-    else:
+    if name not in CANDIDATES:
         raise ValueError(f"Unknown route: {name}")
-    return (prelude + "\n" + body + bundle(name)).encode()
+    return joint.assemble(joint.inputs())[name]
 
 
 def program():
-    text = joint.source(BASELINES).decode() + "\n" + (HERE / "Shared.lean").read_text()
-    text += "\n" + (HERE / "Direct.lean").read_text()
-    for name in CANDIDATES:
-        text += bundle(name)
-    for name in [*BASELINES, *CANDIDATES]:
-        text += f"""
-example : DirichletLNonvanishingRightOfHalf →
-    RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧
-    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine := Joint.{name}
-"""
-    return text.encode()
+    return joint.assemble(joint.inputs())["program"]
 
 
 def closure(graph, name, full):

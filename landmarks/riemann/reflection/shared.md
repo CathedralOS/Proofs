@@ -105,6 +105,8 @@ Omega proof itself has the same size in both.
 
 From the Proofs root with the [pinned sources and tools](../README.md#reproduce),
 run the local check, the transitive check and the isolated builds.
+The [Omega formatter](sources/) assembles the Lean inputs. The host
+checks the input and output digests before timing starts.
 
 ```sh
 python -B landmarks/riemann/reflection/shared.py
