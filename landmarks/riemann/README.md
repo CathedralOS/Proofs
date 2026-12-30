@@ -21,6 +21,9 @@ bounds. Three reductions narrow the remaining work on the systems.
    covolume with two loss terms where the earlier proof used three.
    The final prime remainder bound is unchanged.
 
+[The p-adic specialization](inequality/places/) constructs normalized places
+over every prime. Its integrality hypotheses concern every permitted twist.
+
 Constructing the systems, realizing the group action, spanning the
 source with short forms and verifying the local, pairing and height
 estimates remain open. To replay every stage, [prepare the imports](inequality/covolume/#reproduce)
