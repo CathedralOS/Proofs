@@ -56,7 +56,9 @@ def main (args : List String) : IO Unit := do
   let lean ← IO.appPath
   let common := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
       "FromOrbits", "OrbitChecks"]
-  let extra := if args.isEmpty then [] else ["FreePoints", "Scalars", "FromPoints", "PointChecks", "LocalCost", "Routes"]
+  let extra := if args.isEmpty then [] else
+    ["FreePoints", "Scalars", "FromPoints", "PointChecks", "Residues", "FromResidues",
+      "ResidueChecks", "LocalCost", "Routes"]
   for name in common ++ extra do
     let dir := if name == "LocalCost" then root / "landmarks/riemann/inequality/short"
       else if extra.contains name then src / "points" else src
@@ -73,4 +75,4 @@ def main (args : List String) : IO Unit := do
     let reference := root / "landmarks/riemann/criterion/reports/routes.json"
     unless (← IO.FS.readBinFile (work / "routes.json")) == (← IO.FS.readBinFile reference) do
       throw <| IO.userError "Changed point-route dependency inventory"
-    IO.println "Verified six conditional statement and cost records"
+    IO.println "Verified seven conditional statement and cost records"

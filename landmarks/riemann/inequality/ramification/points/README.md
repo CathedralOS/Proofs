@@ -29,6 +29,28 @@ projection hypotheses](../RealizeCut.lean) and [Hecke data](../../places/hecke/)
 are also required. This is a conditional reduction in Lean using the
 saved Omega proof of the restriction.
 
+
+## Residue-field input
+
+[Criterion.fromResidues](FromResidues.lean) further specializes this
+argument to a product of unit groups. Supply $f$ fields of cardinality
+$N$ and a free action of the product on evaluation points. For each
+place $i$ the cut equation sums over **every nonzero element** in the
+field at $i$, acting trivially in the other coordinates.
+
+[Residues.lean](Residues.lean) chooses a primitive unit at each place.
+The one-place inclusion is injective, so the order remains $N-1$ in
+the product. Its first $N-1$ powers enumerate the units without
+repetition. Reindexing the sum gives the cycle equation used above.
+[ResidueChecks](ResidueChecks.lean) verifies both cases in the field
+of five elements. Powers of 2 visit every unit, while −1 has fourth
+power one and misses 2.
+
+The [upstream scaling argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L599-L650)
+also passes to local integral units and norm-one ideles. Identifying
+the actual places, descending their action to the residue product and
+realizing the equations on arithmetic forms remain open here.
+
 ## Check the route
 
 Complete the [adaptive replay](../../adaptive/#replay), keeping its
@@ -63,6 +85,7 @@ reproduce the weighted entry in the [earlier inventory](../../../criterion/repor
 | fromAdaptive | HeckeEstimates | 1,669 | 200,813 | 1,368,732 | 48 |
 | fromOrbits | OrbitEstimates | 1,775 | 224,829 | 1,397,323 | 51 |
 | fromPoints | PointEstimates | 1,808 | 233,717 | 1,431,911 | 51 |
+| fromResidues | ResidueEstimates | 1,833 | 239,118 | 1,442,870 | 51 |
 
 Only compare compression within a shared premise. Including imported
 dependencies, the [comparison pair](../../places/comparison/#nine-units-for-the-height)

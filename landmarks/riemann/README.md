@@ -1,11 +1,11 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromPoints](inequality/ramification/points/FromPoints.lean)
+**Conditional result.** [Criterion.fromResidues](inequality/ramification/points/FromResidues.lean)
 derives the five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
-Each record needs a system of forms with free translations on evaluation
+Each record needs a system of forms with free residue-unit translations on evaluation
 points and the specified arithmetic estimates. Its [compiled proof](criterion/reports/routes.json)
-reaches 51 saved Omega definitions among 1,808 local Lean declarations.
+reaches 51 saved Omega definitions among 1,833 local Lean declarations.
 Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the
@@ -52,7 +52,7 @@ group action and proving the local and height estimates remain open.
 Start with the [covolume replay](inequality/covolume/#reproduce), then
 [check the seven routes](inequality/short/#replay) and compare their
 [local proof costs](inequality/short/#local-proof-costs). Continue with the
-[six operator and translation routes](inequality/ramification/points/#dependency-inventory).
+[seven operator and translation routes](inequality/ramification/points/#dependency-inventory).
 
 ```mermaid
 flowchart TD

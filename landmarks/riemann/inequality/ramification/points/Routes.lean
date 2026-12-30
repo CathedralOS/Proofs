@@ -1,4 +1,4 @@
-import PointChecks
+import ResidueChecks
 import LocalCost
 import Lean.Util.CollectAxioms
 
@@ -10,7 +10,7 @@ private def modules := #[
   `ComparisonBounds, `FromComparison, `HeightCost, `Recover, `TestPairs, `MainRatio,
   `Exchange, `HeckeSystem, `FromHecke, `VariableWeight, `AdaptiveFamily, `AdaptiveCost,
   `Adaptive, `ReceiveOrbit, `Orbit, `Differences, `Level, `Cut, `RealizeCut, `FromOrbits,
-  `FreePoints, `Scalars, `FromPoints]
+  `FreePoints, `Scalars, `FromPoints, `Residues, `FromResidues]
 
 -- Use an exact syntactic substitution at the premise, keeping the
 -- quantified cutoff and all five conclusions fixed.
@@ -38,7 +38,8 @@ run_cmd do
     ← route ``Criterion.fromHecke ``Projection.HeckeEstimates,
     ← route ``Criterion.fromAdaptive ``Projection.HeckeEstimates,
     ← route ``Criterion.fromOrbits ``Projection.OrbitEstimates,
-    ← route ``Criterion.fromPoints ``Projection.PointEstimates]
+    ← route ``Criterion.fromPoints ``Projection.PointEstimates,
+    ← route ``Criterion.fromResidues ``Projection.ResidueEstimates]
   let some dir := (System.FilePath.mk (← getFileName)).parent | throwError "No output directory"
   IO.FS.writeFile (dir / "routes.json") ((toJson routes).pretty ++ "\n")
 
