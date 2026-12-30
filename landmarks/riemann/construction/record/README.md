@@ -71,6 +71,8 @@ places in the readable edition. It replaces the principality argument,
 checks the three affected callers and recovers the original eventual
 existence theorem. Its statement has no additional field assumptions.
 The upstream main inequality is a separate obligation.
+[Direct splitting](splitting/) reaches the same conclusion by working
+with ideals throughout the prime-pair argument.
 
 ## Native adapter
 

@@ -102,6 +102,8 @@ the full dependency graph of this splitting lemma. Both graphs use
 `propext`, `Classical.choice` and `Quot.sound`. A larger argument might
 already need the same residue-degree lemmas elsewhere, so this figure
 does not predict the saving across GRH.
+[The record construction](../record/splitting/) uses this argument
+inside the full existence proof.
 
 [The comparison](compare.py) reuses the [compiled dependency visitor](../../../../tools/dependencies/).
 It checks the Omega source and its round trip, then compiles both

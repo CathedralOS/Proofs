@@ -78,6 +78,9 @@ compile_record() {
 for module in Rebuild Receive Supply; do compile_record "$module"; done
 ```
 
+[Direct splitting](../splitting/) replaces the finite-place argument
+while preserving the same record statement.
+
 ## Project the actual records
 
 [Prepare.lean](Prepare.lean) keeps the generated definitions and proofs
