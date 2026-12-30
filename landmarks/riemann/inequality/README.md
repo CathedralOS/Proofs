@@ -7,6 +7,9 @@ and the [full source dimension](dimension/) to reach coefficient 10.
 [A lower threshold](threshold/) gives 5.00001 under the same hypotheses.
 [A weighted projection](weighted/) gives 3.00001 on those inputs.
 The [replay](short/#replay) checks the intermediate comparisons as well.
+With [Hecke data](places/hecke/), the [adaptive bound](adaptive/) reaches
+$2+10^{-50}$. The [translation route](ramification/points/) derives the
+coordinate and dimension hypotheses from a free scalar action.
 
 [Comparison.lean](Comparison.lean) proves the projected
 [main inequality][main] from the finite-dimensional hypotheses in

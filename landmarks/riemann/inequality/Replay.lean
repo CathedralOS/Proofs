@@ -135,6 +135,7 @@ def main (args : List String) : IO Unit := do
   compile reach "Reach"
   for name in ["Energy", "Preimage", "Deficit", "Family", "AllowanceWeighted", "Weighted"] do
     compile (src / "weighted") name
+  compile (src / "short") "LocalCost"
   IO.FS.writeFile (short / "ChainChecks.lean") (← IO.FS.readFile (src / "short/ChainChecks.lean"))
   compile short "ChainChecks"
   let result := short / "chain.json"
