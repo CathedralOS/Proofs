@@ -1,0 +1,21 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Eliminate an entry by adding a multiple of the pivot row.
+// Membership is tested after the rows act on the family.
+public let shear_row<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, A: |proof|::Type<u>, V: |proof|::Type<u>>(
+    add: A -> A -> A, scale: R -> A -> A, apply: A -> V,
+    plus: V -> V -> V, act: R -> V -> V,
+    same: V -> V -> |proof|::Strict<p>, inside: V -> |proof|::Strict<p>,
+    transfer: (x: V) -> (y: V) -> same(x,y) -> inside(y) -> inside(x),
+    add_map: (r: A) -> (s: A) -> same(apply(add(r,s)),plus(apply(r),apply(s))),
+    scale_map: (c: R) -> (r: A) -> same(apply(scale(c,r)),act(c,apply(r))),
+    closed: (x: V) -> (y: V) -> inside(x) -> inside(y) -> inside(plus(x,y)),
+    stable: (c: R) -> (x: V) -> inside(x) -> inside(act(c,x)),
+    row: A, pivot: A, coeff: R, good: inside(apply(row)), base: inside(apply(pivot))
+): inside(apply(add(row,scale(coeff,pivot)))) =
+    transfer(apply(add(row,scale(coeff,pivot))),plus(apply(row),apply(scale(coeff,pivot))),
+        add_map(row,scale(coeff,pivot)),
+        closed(apply(row),apply(scale(coeff,pivot)),good,
+            transfer(apply(scale(coeff,pivot)),act(coeff,apply(pivot)),
+                scale_map(coeff,pivot),stable(coeff,apply(pivot),base))));

@@ -65,6 +65,17 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--colength"] =>
+    return {
+      name := "colength", source := src / "colength", terms := "eliminate.json"
+      proof := ⟨"eliminate.omg", "scale_map(coeff,pivot)", "scale_map(coeff,row)", "shear_row"⟩
+      files := [(src / "colength", ["ReceiveElimination", "RowRemoval", "FamilyExtension",
+        "ColengthChecks", "BasisColength", "LatticeProbes", "PullbackFree", "GaugePresentation",
+        "FromPresentation", "PresentationChecks"])]
+      baseline := "arithmetic-frames.json"
+      report := some "presentation.json"
+      detour := some ⟨"ReceiveElimination", "scale_map coeff pivot",
+        "Inequality.Ramification.Reference.shear_row"⟩ }
   | ["--prices"] =>
     return {
       name := "prices", source := src / "prices", terms := "charge.json"
@@ -169,7 +180,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir
