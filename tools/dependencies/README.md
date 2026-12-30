@@ -169,6 +169,8 @@ and their exclusive dependencies can overlap. Prove the replacement,
 then [measure the two complete graphs](#compare-two-theorem-statements)
 at the same root statement. The index by itself checks neither proof
 validity nor axiom dependencies.
+See the [70-theorem scan](../../landmarks/riemann/construction/record/cost/)
+for an example with measured savings from direct splitting.
 
 ## Inspect a different proof
 

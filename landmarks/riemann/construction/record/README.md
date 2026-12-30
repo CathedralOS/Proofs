@@ -112,7 +112,7 @@ applying them. It stops at every reference outside these five files.
 
 The sphere proof saves 1,910 nodes inside the direct construction.
 Direct splitting adds local work because the finite-place argument
-imports much of its number theory. Use [the full graph](../../../../tools/dependencies/)
+imports much of its number theory. Use [the full graph](cost/)
 to study the effect of imported proofs. The last column follows values
 alone, so an occurrence confined to a theorem statement does not count.
 
