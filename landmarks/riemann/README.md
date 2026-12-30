@@ -1,11 +1,11 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromResidues](inequality/ramification/points/FromResidues.lean)
-derives the five pinned conclusions from one remaining premise. Some
+**Conditional result.** [Criterion.fromLevelClasses](inequality/ramification/classes/FromLevelClasses.lean)
+derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
-Each record needs a system of forms with free residue-unit translations on evaluation
-points and the specified arithmetic estimates. Its [compiled proof](criterion/reports/routes.json)
-reaches 51 saved Omega definitions among 1,833 local Lean declarations.
+The [double-coset argument](inequality/ramification/classes/) uses the
+[actual residue fields](construction/residues/). Its [compiled proof](criterion/reports/classes.json)
+reaches 54 saved Omega definitions among 1,980 local Lean declarations.
 Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the

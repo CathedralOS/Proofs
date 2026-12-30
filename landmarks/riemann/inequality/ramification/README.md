@@ -8,6 +8,8 @@ single [restriction](Cut.lean). The [model](RealizeCut.lean) uses the
 same inclusion for selection, the local index and the short vectors.
 [Free translations](points/) construct every chart from a single
 evaluation map and use the sharper adaptive estimate.
+[Forms on double cosets](classes/) derive the evaluation map and
+free action under explicit level and scalar hypotheses.
 
 ## What the restriction costs
 
