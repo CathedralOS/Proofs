@@ -159,7 +159,7 @@ def check_dependencies(work, lean):
     }
 
 
-def main(work):
+def main(work, replay=None):
     lean = pinned_tools()
     verify.lean_toolchain()
     if verify.run(["git", "rev-parse", "HEAD"], cwd=MATHLIB).strip() != (ROOT / "mathlib-revision").read_text().strip():
@@ -195,7 +195,15 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
         raise RuntimeError("Omega accepted divisibility of the wrong factor")
     transport = translated(source, work)
     omega_controls(source, work)
-    imports = compile_lean("Background", background(work), build=True)
+    original = background(work)
+    compiled = original
+    if replay:
+        from certificate import substitute
+        receiver = verify.build_executable("definitions", "--locked", "--manifest-path",
+                                           ROOT / "receiver/Cargo.toml", "--example", "definitions")
+        for name in ("reflect_zero", "impossible"):
+            compiled = substitute(lean, receiver, name, replay / name / f"{name}.certificate", compiled)
+    imports = compile_lean("Background", compiled, build=True)
     if not {"'Transported.weighted_sum' does not depend on any axioms",
             "'Transported.interpolate' does not depend on any axioms",
             "'Transported.floor_loss' does not depend on any axioms"}.issubset(imports.splitlines()):
@@ -218,6 +226,11 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
         raise RuntimeError(report)
     print(*expected, sep="\n")
     dependencies = check_dependencies(work, lean)
+    if replay:
+        # Record both input hashes. Only the generated module containing
+        # the independently replayed definitions is expected to differ.
+        dependencies["replayed_background_sha256"] = dependencies["source_sha256"]["Background"]
+        dependencies["source_sha256"]["Background"] = hashlib.sha256(original.encode()).hexdigest()
 
     # Merely carrying a zero to the induced character proves a different conclusion.
     head, _ = source.split("): F = criterion(")
@@ -232,10 +245,17 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--record", action="store_true", help="replace the checked dependency report")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--replay", type=Path, help="use the evidence directory from receiver/definitions.py")
+    mode.add_argument("--record", action="store_true", help="replace the checked dependency report")
     args = parser.parse_args()
     with TemporaryDirectory(dir=ROOT / ".out") as directory:
-        report = main(Path(directory))
+        report = main(Path(directory), args.replay)
+    if args.replay:
+        digest = report.pop("replayed_background_sha256")
+        if digest == report["source_sha256"]["Background"]:
+            raise SystemExit("Replayed definitions did not change the generated module")
+        print(f"Replayed Background SHA-256 {digest}")
     path = HERE / "dependencies.json"
     if args.record:
         path.write_text(json.dumps(report, indent=2) + "\n")

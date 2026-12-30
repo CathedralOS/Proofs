@@ -33,6 +33,11 @@ impl Target {
                 statement: reflect_zero,
             },
             Self {
+                name: "impossible",
+                levels: 2,
+                statement: impossible,
+            },
+            Self {
                 name: "avoid",
                 levels: 4,
                 statement: avoid,
@@ -138,5 +143,111 @@ fn avoid(goal: Goal) -> Type {
             ("same", same),
         ],
         Var("F"),
+    )
+}
+
+// The algebraic core of Euler factor nonvanishing. A vanishing factor
+// 1 - a * b⁻¹ identifies a small value with a large one.
+fn impossible(goal: Goal) -> Type {
+    let carrier = || Var("X");
+    let binary = || arrow(carrier(), arrow(carrier(), carrier()));
+    let predicate = || arrow(carrier(), Strict(1));
+    let pair = |body| forall([("x", carrier()), ("y", carrier())], body);
+    let triple = |body| pair(bind("z", carrier(), body));
+    let same = |a, b| App("same", vec![a, b]);
+    let mul = |a, b| App("mul", vec![a, b]);
+    let sub = |a, b| App("sub", vec![a, b]);
+    let inverse = |a| App("inverse", vec![a]);
+    let small = |x| App("small", vec![x]);
+    let large = |x| App("large", vec![x]);
+    let nz = |x| App("nz", vec![x]);
+    let x = || Var("x");
+    let y = || Var("y");
+    let z = || Var("z");
+    let one = || Var("one");
+    let zero = || Var("zero");
+    let failure = || Var("F");
+    let unit = mul(Var("a"), inverse(Var("b")));
+    let factor = match goal {
+        Goal::Required => sub(one(), unit),
+        Goal::Changed => sub(one(), mul(Var("a"), Var("b"))),
+    };
+    forall(
+        [
+            ("X", Carrier(0)),
+            ("zero", carrier()),
+            ("one", carrier()),
+            ("sub", binary()),
+            ("mul", binary()),
+            ("inverse", arrow(carrier(), carrier())),
+            ("same", arrow(carrier(), predicate())),
+            ("nz", predicate()),
+            ("small", predicate()),
+            ("large", predicate()),
+            ("F", Strict(1)),
+            (
+                "transitive",
+                triple(arrow(same(x(), y()), arrow(same(y(), z()), same(x(), z())))),
+            ),
+            (
+                "right",
+                triple(arrow(same(x(), y()), same(mul(x(), z()), mul(y(), z())))),
+            ),
+            (
+                "left",
+                triple(arrow(same(x(), y()), same(mul(z(), x()), mul(z(), y())))),
+            ),
+            (
+                "assoc",
+                triple(same(mul(mul(x(), y()), z()), mul(x(), mul(y(), z())))),
+            ),
+            (
+                "left_unit",
+                bind("x", carrier(), same(x(), mul(one(), x()))),
+            ),
+            (
+                "right_unit",
+                bind("x", carrier(), same(mul(x(), one()), x())),
+            ),
+            (
+                "cancel",
+                bind(
+                    "x",
+                    carrier(),
+                    arrow(nz(x()), same(mul(inverse(x()), x()), one())),
+                ),
+            ),
+            (
+                "difference",
+                pair(arrow(same(sub(x(), y()), zero()), same(x(), y()))),
+            ),
+            (
+                "nonzero",
+                bind(
+                    "x",
+                    carrier(),
+                    arrow(arrow(same(x(), zero()), failure()), nz(x())),
+                ),
+            ),
+            (
+                "transport",
+                pair(arrow(same(x(), y()), arrow(small(y()), small(x())))),
+            ),
+            (
+                "disjoint",
+                bind(
+                    "x",
+                    carrier(),
+                    arrow(small(x()), arrow(large(x()), failure())),
+                ),
+            ),
+            ("bottom", small(zero())),
+            ("a", carrier()),
+            ("b", carrier()),
+            ("bounded", small(Var("a"))),
+            ("grows", large(Var("b"))),
+            ("vanish", same(factor, zero())),
+        ],
+        failure(),
     )
 }

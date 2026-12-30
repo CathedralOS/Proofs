@@ -77,7 +77,7 @@ Lean supplies the arithmetic, ordered-field facts and Mathlib's
 `LFunction_changeLevel` formula. The translated Omega terms are axiom-free.
 The concrete implication reports `propext`, `Classical.choice` and
 `Quot.sound`. The analytic premises and native Omega proofs of the concrete
-inputs remain outstanding. This check performs no Psi replay.
+inputs remain outstanding. By default the checker reads Omega source.
 
 ## Reproduce
 
@@ -110,3 +110,22 @@ only lifts a zero checks in both languages but must fail the nonvanishing
 challenge. [Controls.lean](Controls.lean) proves why substituting a one-third
 saving, using the class 1 for the prime or closing the upper strip at 1
 cannot supply the respective proof steps.
+
+## Replay the Euler and reflection arguments
+
+Use the directory printed by the first command in place of `DIR`.
+
+```sh
+python -B receiver/definitions.py
+python -B landmarks/riemann/criterion/check.py --replay DIR
+```
+
+The [receiver](../../../receiver/) checks two certificates against
+independent targets. The [translator](../../../tools/correspondence/certificate.py)
+reads the verified bodies of `separate`, `cancel`, `impossible` and
+`reflect_zero`. It compares their compiled Lean terms with the corresponding
+source translations, rejecting even an extra application of `id`. It then
+uses the four saved bodies in the proof of all five statements. The checker
+requires the same dependency report and records the changed module hash in
+the run output. The remaining 13 translated Omega lemmas still come from
+source. Neither route supplies the four analytic premises.

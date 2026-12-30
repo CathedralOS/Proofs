@@ -21,14 +21,22 @@ class Example:
     invalid_body: str
     helper: str | None = None
 
+    def slice(self, name):
+        # Include the selected definition and all earlier helpers. Its
+        # callers are outside the saved certificate's dependency slice.
+        source = (ROOT / self.path).read_text()
+        key = f"let {name}<"
+        before, rest = source.split(key)
+        body, end, _ = rest.partition(";")
+        if not end:
+            raise ValueError(f"unterminated declaration: {name}")
+        return before + key + body + end + "\n"
+
     def variants(self, name):
         source = (ROOT / self.path).read_text()
-        # These examples end in the selected public definition. Keep the
-        # original parameters and change only its conclusion and proof.
-        before, definition = source.split(f"public let {name}<")
-        header, body = definition.rsplit("): ", 1)
-        if body.count(";") != 1:
-            raise ValueError(f"{name} must be the last definition")
+        before, definition = self.slice(name).split(f"let {name}<")
+        before = before.removesuffix("public ")
+        header, _ = definition.rsplit("): ", 1)
         prefix = before + f"public let {name}<" + header + "): "
         weaker = prefix + self.weaker + ";\n"
         # Damage either the selected declaration or an earlier helper.
@@ -45,6 +53,8 @@ EXAMPLES = {
                        "rows(a, a) -> rows(a, a) -> F = forward(a)", "p", "refute"),
     "reflect_zero": Example("landmarks/riemann/reflection/primitive.omg",
                             "Upper = direct(descend(zero))", "zero"),
+    "impossible": Example("landmarks/riemann/reflection/factors/product.omg",
+                          "small(a) = bounded", "bounded"),
     "avoid": Example("landmarks/poincare/avoid.omg", "piece(index, path(t)) = inside", "inside"),
 }
 

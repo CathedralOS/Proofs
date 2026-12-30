@@ -46,10 +46,11 @@ Certificate bytes exclude the compiler, kernel, carrier and Lean caller.
 
 For existing artifacts from `python -B receiver/definitions.py`, substitute
 the printed directory for `DIR` in the following command. The supported
-targets are `missing`, `reflect_zero` and `avoid`.
+targets are `missing`, `reflect_zero`, `impossible` and `avoid`.
 
 ```sh
 python -B tools/correspondence/certificate.py avoid DIR/avoid/avoid.certificate
+python -B tools/correspondence/certificate.py impossible DIR/impossible/impossible.certificate
 ```
 
 This comparison covers explicit applications, dependent function types,

@@ -1,7 +1,8 @@
 """The certificate renderer accepts only a scoped, level-separated fragment."""
 import unittest
 
-from certificate import saved_module
+from certificate import definitions, saved_module
+from dependent import parse_omega, render
 
 
 def definition(index, levels, ty, body):
@@ -43,3 +44,24 @@ class CertificateTest(unittest.TestCase):
         first = definition(4, 1, ["strict", 0], ["strict", 0])
         with self.assertRaisesRegex(ValueError, "ordered declaration"):
             saved_module([first, first])
+
+    def test_extract_just_the_saved_prefix(self):
+        example = definitions.EXAMPLES["impossible"]
+        prefix = parse_omega(example.slice("impossible"))
+        source, omitted, weaker, invalid = example.variants("impossible")
+        self.assertEqual([d.signature.name for d in prefix], ["separate", "cancel", "impossible"])
+        self.assertEqual(prefix, parse_omega(source)[:3])
+        self.assertEqual(parse_omega(omitted), prefix[:2])
+        self.assertEqual(parse_omega(weaker)[:2], prefix[:2])
+        self.assertNotEqual(parse_omega(weaker)[2].signature, prefix[2].signature)
+        self.assertEqual(parse_omega(invalid)[3:], parse_omega(source)[3:])
+
+    def test_each_receiver_slice_matches_a_unique_translated_prefix(self):
+        for name, example in definitions.EXAMPLES.items():
+            with self.subTest(name=name):
+                prefix = parse_omega(example.slice(name))
+                source, _, _, _ = example.variants(name)
+                self.assertEqual(prefix[-1].signature.name, name)
+                module = render(parse_omega(source), True)
+                body = render(prefix, True).split("namespace Transported", 1)[1].rsplit("end Transported", 1)[0]
+                self.assertEqual(module.count(body), 1)
