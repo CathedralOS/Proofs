@@ -1,0 +1,212 @@
+"""Measure and replay all Omega modules used in Criterion.fromMoments as one Psi."""
+import argparse
+import hashlib
+import json
+
+from compress import names
+from saved import HERE, ROOT, evidence, tools, verify
+from certificate import definitions, saved_module
+from dependent import FOUNDATION, parse_omega, render
+from inline import compact
+from module_replay import emit_psi
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def report(name):
+    return json.loads((HERE / "reports" / f"{name}.json").read_text())
+
+
+def inputs(pin):
+    systems, places, moments = report("systems-saved"), report("places"), report("moments")
+    smaller = report("compact")
+    for data in (systems, smaller):
+        if data["omega"] != pin or data["lean"] != verify.LEAN_COMMIT:
+            raise ValueError("Changed compiler pins")
+    if (systems["generated_sha256"] != places["system_modules_sha256"]
+            or places["model_sha256"] != moments["model_sha256"]):
+        raise ValueError("Inconsistent replay reports")
+    modules = {**systems["proofs"], **places["projection"], **moments["selection"]}
+    terms = sorted("Transported." + n for r in modules.values() for n in r["definitions"])
+    if (moments["root"] != "Criterion.fromMoments" or moments["omega_translations"] != terms
+            or len(set(terms)) != len(terms)):
+        raise ValueError("Changed compiled dependencies")
+    # Independent certificates retain all earlier declarations. Put their modules first.
+    order = sorted(modules, key=lambda p: not modules[p]["independent_targets"])
+    return {p: modules[p] for p in order}, smaller["changes"]
+
+
+def standalone(receiver, work, source, record):
+    """Rebuild the baseline. Check the exact bytes and the saved Lean interpretation."""
+    source_hash = digest(source.encode())
+    if source_hash != record["source_sha256"]:
+        raise ValueError(f"Source changed for {record['definitions']}")
+    psi = emit_psi(work / source_hash / "main.omg", source)
+    if digest(psi.read_bytes()) != record["psi_sha256"] or psi.stat().st_size != record["psi_bytes"]:
+        raise ValueError(f"Standalone Psi changed for {record['definitions']}")
+    rows = json.loads(definitions.receive(receiver, "module", psi))
+    if digest(saved_module(rows).encode()) != record["lean_sha256"]:
+        raise ValueError(f"Changed standalone interpretation for {record['definitions']}")
+    return rows
+
+
+def relocate(rows, indices):
+    """Change only the declaration numbers. A reference outside this module is an error."""
+    mapping = dict(zip((r["index"] for r in rows), indices, strict=True))
+
+    def term(node):
+        tag, *args = node
+        if tag == "const":
+            key, levels = args
+            return [tag, mapping[key], levels]
+        if tag in ("apply", "lambda", "pi"):
+            return [tag, *map(term, args)]
+        return node
+
+    return [{**r, "index": mapping[r["index"]], "type": term(r["type"]), "body": term(r["body"])}
+            for r in rows]
+
+
+def layout(modules):
+    return [[path, data["definitions"]] for path, data in modules.items()]
+
+
+def check_members(index, rows, modules, references):
+    """Recover the original file boundaries and match every kernel term in each slice."""
+    if index != layout(modules):
+        raise ValueError("Changed module index")
+    groups = {}
+    for path, exported in index:
+        group, rows = rows[:len(exported)], rows[len(exported):]
+        original = references[path]
+        if relocate(group, [r["index"] for r in original]) != original:
+            raise ValueError(f"Changed kernel terms for {path}")
+        groups[path] = group
+    if rows:
+        raise ValueError("Unindexed proofs")
+    return groups
+
+
+def check_archive(manifest, rows, modules, references):
+    index = json.loads(manifest.read_bytes())
+    groups = check_members(index, rows, modules, references)
+    # Each control still has a valid Psi signature. Damage only the module assignment.
+    for damaged, terms in [(index[::-1], rows), (index, rows[:-1]), (index, rows + rows[:1])]:
+        try:
+            check_members(damaged, terms, modules, references)
+        except ValueError:
+            continue
+        raise ValueError("Accepted a changed index, omitted proof or extra proof")
+    return groups
+
+
+def check_targets(receiver, psi, modules, groups):
+    sizes = {}
+    for path, data in modules.items():
+        for name in data["independent_targets"]:
+            if definitions.EXAMPLES[name].path != path:
+                raise ValueError(f"Changed independent target {name}")
+            cert = psi.with_name(f"{name}.certificate")
+            definitions.receive(receiver, name, "extract", psi, cert)
+            definitions.receive(receiver, name, "controls", cert)
+            reached = json.loads(definitions.receive(receiver, name, "terms", cert))
+            end = data["definitions"].index(name) + 1
+            if reached != groups[path][:end]:
+                raise ValueError(f"Changed independent proof of {name}")
+            sizes[name] = cert.stat().st_size
+    if set(sizes) != {"impossible", "reflect_zero"}:
+        raise ValueError("Missing independent targets")
+    return sizes
+
+
+def check_lean(lean, directory, programs, removed, groups):
+    """Match the batch directly with the original, unshortened source declarations."""
+    lib = ROOT / "tools/correspondence"
+    source = (lib / "Compare.lean").read_text() + (lib / "Inline.lean").read_text()
+    pairs, rows = [], []
+    for path, original in programs.items():
+        source += render(original, True).removeprefix("import Init.Prelude")
+        retained = [n for n in names(original) if n not in removed]
+        for row, name in zip(groups[path], retained, strict=True):
+            pairs.append((f"Saved.d{row['index']}", f"Transported.{name}"))
+            rows.append(row)
+    invocation = "\nrun_meta Compare.check [" + ", ".join(f"(`{a}, `{b})" for a, b in pairs) + "]"
+    deleted = ", ".join(f"`Transported.{n}" for n in removed)
+    expansion = f" (Compare.expand [{deleted}])" if removed else ""
+
+    def run(file, expand, wrap_root, status):
+        saved = saved_module(rows, wrap_root=wrap_root).removeprefix("import Init.Prelude")
+        file.write_text(source + saved + invocation + expand + "\n")
+        return verify.run([lean, "-j1", file], cwd=directory, expected=(status,))
+
+    checked = run(directory / "Compare.lean", expansion, False, 0)
+    if not all(f"matched {a} with {b}" in checked.splitlines() for a, b in pairs):
+        raise ValueError(checked)
+    # Both controls still have the right statement. Body comparison must detect the changes.
+    rejected = run(directory / "Control.lean", "", not removed, 1)
+    if "different compiled proof body" not in rejected:
+        raise ValueError(rejected)
+
+
+def batch(lean, receiver, directory, programs, modules, references, removed):
+    blocks = []
+    for path, data in modules.items():
+        program = programs[path]
+        if removed:
+            program = compact(program, keep=data["independent_targets"])
+        if names(program) != data["definitions"]:
+            raise ValueError(f"Changed interfaces for {path}")
+        blocks.append(render(program, False).removeprefix(FOUNDATION))
+    psi = emit_psi(directory / "main.omg", FOUNDATION + "".join(blocks))
+    manifest = directory / "index.json"
+    manifest.write_text(json.dumps(layout(modules), separators=(",", ":")) + "\n")
+    rows = json.loads(definitions.receive(receiver, "module", psi))
+    groups = check_archive(manifest, rows, modules, references)
+    sizes = check_targets(receiver, psi, modules, groups)
+    check_lean(lean, directory, programs, removed, groups)
+    return {"declarations": len(rows), "inlined": removed,
+            "standalone_psi_bytes": sum(r["psi_bytes"] for r in modules.values()),
+            "psi_bytes": psi.stat().st_size, "psi_sha256": digest(psi.read_bytes()),
+            "index_bytes": manifest.stat().st_size, "index_sha256": digest(manifest.read_bytes()),
+            "total_bytes": psi.stat().st_size + manifest.stat().st_size,
+            "extracted_certificate_bytes": sizes}
+
+
+def measure(work):
+    lean, pin, receiver = tools()
+    modules, changes = inputs(pin)
+    programs, references = {}, {}
+    for path, data in modules.items():
+        source = (ROOT / path).read_text()
+        programs[path] = parse_omega(source)
+        references[path] = standalone(receiver, work, source, data)
+    print(f"Rebuilt {len(programs)} standalone modules", flush=True)
+    original = batch(lean, receiver, work / "original", programs, modules, references, [])
+    print(f"Checked {original['declarations']} declarations without inlining", flush=True)
+    removed = []
+    for path, change in changes.items():
+        smaller = compact(programs[path], keep=modules[path]["independent_targets"])
+        deleted = [n for n in names(programs[path]) if n not in names(smaller)]
+        if deleted != change["removed"]:
+            raise ValueError(f"Changed inlining in {path}")
+        removed.extend(deleted)
+        modules[path] = change["compact"]
+        references[path] = standalone(receiver, work, render(smaller, False), modules[path])
+    reduced = batch(lean, receiver, work / "compact", programs, modules, references, removed)
+    return {"omega": pin, "lean": verify.LEAN_COMMIT, "root": "Criterion.fromMoments",
+            "modules": len(programs), "original": original, "compact": reduced}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="verify the recorded measurement")
+    args = parser.parse_args()
+    directory = evidence("batch-")
+    result = measure(directory)
+    (directory / "report.json").write_text(json.dumps(result, indent=2) + "\n")
+    if args.check and result != report("batch"):
+        raise SystemExit("Changed batch measurement")
+    print(f"{result['original']['standalone_psi_bytes']} standalone bytes, "
+          f"{result['original']['total_bytes']} batched, {result['compact']['total_bytes']} with inlining.")

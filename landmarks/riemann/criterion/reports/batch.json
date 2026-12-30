@@ -1,0 +1,38 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "root": "Criterion.fromMoments",
+  "modules": 15,
+  "original": {
+    "declarations": 34,
+    "inlined": [],
+    "standalone_psi_bytes": 57578,
+    "psi_bytes": 30672,
+    "psi_sha256": "2873e5142de7ddd9157ef74c77fe96e2ebfd7505d9b8e8ad3597889fa59123e2",
+    "index_bytes": 1212,
+    "index_sha256": "e8efe58bdaa03479acdc2133f567729181dd498f7bbb5bb2e3ca23a1086154cf",
+    "total_bytes": 31884,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 4363
+    }
+  },
+  "compact": {
+    "declarations": 31,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance"
+    ],
+    "standalone_psi_bytes": 55345,
+    "psi_bytes": 29079,
+    "psi_sha256": "3ab3d34c4bdcb8242c373f1ae9261fa001f57572f4bbe396df322f1e2d647d77",
+    "index_bytes": 1180,
+    "index_sha256": "a1ebf25bd179a1fd16e166e7cb0596b2a9ac63f8732b96a362b4b89a2c1cfe07",
+    "total_bytes": 30259,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322
+    }
+  }
+}

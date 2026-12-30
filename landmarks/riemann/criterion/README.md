@@ -274,3 +274,7 @@ only the deleted names in the original proof and structurally compares all
 remaining types and bodies. Comparing without expansion must fail. The
 [measurements](reports/compact.json) use recorded sizes for the ten unchanged
 files and fresh compilations for the three changed files.
+
+The [batch experiment](batch.md) measures all 15 files used by
+`Criterion.fromMoments`. It separates the benefit of sharing a single
+Psi file and its index from the additional benefit of inlining.

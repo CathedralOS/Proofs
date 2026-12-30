@@ -69,3 +69,8 @@ A separate [Omega inlining experiment](landmarks/riemann/criterion/#how-much-doe
 reduced the total size of 13 saved Psi files from 52,207 to 49,974 bytes
 (4.28%). Lean checked that the surviving terms match after expanding three
 helpers. This measures the saved Omega modules in the conditional proof.
+
+Across [all 15 modules of the moment argument](landmarks/riemann/criterion/batch.md),
+sharing one Psi file and including the module index reduces storage from
+57,578 to 31,884 bytes. Inlining three helpers brings it to 30,259 bytes
+(47.45% smaller). Most of that saving comes from sharing the file format.
