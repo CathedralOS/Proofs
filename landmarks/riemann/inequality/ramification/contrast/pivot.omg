@@ -1,0 +1,19 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Two zero-sum lines agree at the omitted point if they agree everywhere else.
+// The type I indexes only the other entries, and can be empty.
+public let pivot<u: |proof|::Level, p: |proof|::Level, A: |proof|::Type<u>, I: |proof|::Type<u>>(
+    add: A -> A -> A, zero: A, sum: (I -> A) -> A, eq: A -> A -> |proof|::Strict<p>,
+    chain: (a: A) -> (b: A) -> (c: A) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    reverse: (a: A) -> (b: A) -> eq(a,b) -> eq(b,a),
+    left: (a: A) -> (b: A) -> (c: A) -> eq(b,c) -> eq(add(a,b),add(a,c)),
+    cancel: (a: A) -> (b: A) -> (c: A) -> eq(add(a,c),add(b,c)) -> eq(a,b),
+    congr: (f: I -> A) -> (g: I -> A) -> ((i: I) -> eq(f(i),g(i))) -> eq(sum(f),sum(g)),
+    x: A, y: A, f: I -> A, g: I -> A,
+    hx: eq(add(x,sum(f)),zero), hy: eq(add(y,sum(g)),zero),
+    agree: (i: I) -> eq(f(i),g(i))
+): eq(x,y) =
+    cancel(x,y,sum(g),
+        chain(add(x,sum(g)),add(x,sum(f)),add(y,sum(g)),
+            left(x,sum(g),sum(f),reverse(sum(f),sum(g),congr(f,g,agree))),
+            chain(add(x,sum(f)),zero,add(y,sum(g)),hx,reverse(add(y,sum(g)),zero,hy))));

@@ -27,6 +27,7 @@ exact dimension of the full space of forms.
 [Symmetric powers](symmetric/) construct unitary actions on multisets.
 [Source weights](weights/) select the degrees and embeddings for the source group.
 [One-row Schur matrices](schur/) relate normalized coefficients to products of minors.
+[Signed differences](contrast/) give a basis, exact dimension and squared norms on the restricted space.
 
 ## What the restriction costs
 
