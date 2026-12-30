@@ -37,6 +37,10 @@ The [correspondence check](induction/) supplies the general rule with a
 saved Omega proof from structural induction and the empty and insertion
 equations. The original benchmark below retains Mathlib's
 `Finset.prod_induction`. Both use Lean for equality, field laws and order facts.
+
+[Native recursion](traversal/) constructs the product together with its
+proof in Omega. Lean identifies the computed value with the product over
+the finite set and supplies the field and order arguments.
 For the actual `Reflection.factors` it takes S to be the prime divisors
 of N, a(p) = ψ(p) and b(p) = pˢ. The character norm is at most one, and
 ‖pˢ‖ = p^(Re s) > 1 for a prime p and Re s > 0. Lean also rewrites

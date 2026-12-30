@@ -20,6 +20,7 @@ to prove that no function from a type to its power set can be surjective.
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
+| A recursive Omega definition | [Euler traversal](../../landmarks/riemann/reflection/factors/traversal/) | Check the list recursor and restore both definitions to prove nonvanishing of the finite product |
 | A checked Omega module | [Receive.lean](Receive.lean) with the [Euler example](examples/ReceiveEuler.lean) | Kernel-checked Lean declarations directly from receiver JSON |
 | Saved Omega certificate | [certificate.py](certificate.py) | Lean proof reconstructed from the verified certificate |
 | A small implication proof in either language | [translate.py](translate.py) `--claim FILE` | Proof in the other language checked against an independent claim |

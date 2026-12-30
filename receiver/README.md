@@ -87,6 +87,12 @@ The receiver checks this statement independently at two universe levels.
 The saved body uses both `separate` and `cancel`. Later declarations,
 including finite-product induction, are outside this certificate.
 
+The [recursive traversal](../landmarks/riemann/reflection/factors/traversal/)
+has a separate [receiver](examples/traversal.rs). It authenticates the list
+family, both constructors and the dependent recursor before interpreting
+any occurrence as Lean list recursion. The ordinary definition receiver
+keeps its existing term language.
+
 Run the [conditional check](../landmarks/riemann/criterion/) with
 `--replay DIR` to substitute these three proof bodies and the saved
 reflection proof into the chain to all five endpoints. Use the directory
