@@ -43,6 +43,8 @@ size estimates to signed columns. [Clearing probe denominators](away/)
 would supply identity matrices outside the prime support. The
 [linear probe tests](clearance/) reduce that condition to short
 columns and residue corrections on the full source.
+[Joint probes](probes/) reduce an infinite intersection of twist lattices
+to at most one test per target dimension under a determinant condition.
 
 ## What the restriction costs
 
