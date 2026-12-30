@@ -43,7 +43,7 @@ for input in windows quadratic/conjugate; do
   (cd "$dir" && "$omega" --emit-psi proof.psi main.omg)
   receiver/target/debug/examples/definitions module "$dir/proof.psi" > "$dir/terms.json"
 done
-mkdir "$work/inputs" "$work/results"
+mkdir "$work/inputs"
 {
   cat "$construction"/quadratic/{Split,Realize}.lean "$construction/Levels.lean"
   sed -n '310,331p' "$ref/src/New/Reduction/Data/Existence.lean"

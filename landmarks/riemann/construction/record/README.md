@@ -74,6 +74,28 @@ The upstream main inequality is a separate obligation.
 [Direct splitting](splitting/) reaches the same conclusion by working
 with ideals throughout the prime-pair argument.
 
+### Use both arguments
+
+[The sphere proof](sphere/) rules out a nontrivial weighted mean
+among three points on the same integer sphere. The upstream proof
+uses that fact to produce a large set with no forbidden three-term
+relation, then a sparse set of places.
+
+[Combined.lean](Combined.lean) rechecks the callers along this chain.
+It substitutes the new sparse-set proof into the admissibility theorem
+that already uses direct splitting. Both arguments must occur in the
+proof body. The result has the original type of
+`New.eventually_exists_data`.
+
+Run the [direct replay](splitting/#replay) followed by the first Bash
+block in the [sphere replay](sphere/#replay) in the same work directory.
+Then run
+
+```bash
+cp landmarks/riemann/construction/record/Combined.lean "$work/"
+compile_record Combined
+```
+
 ## Native adapter
 
 The generator also emits the same [projection](Projection.lean) against
