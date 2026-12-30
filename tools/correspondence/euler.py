@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 import sys
 
+import authored
 from certificate import ROOT, definitions, verify
-from dependent import FOUNDATION, declarations, parse_omega, render
+from dependent import parse_omega, render
 from inline import compact
 from landmarks import MATHLIB, pinned_mathlib
-from lower import lower_extracted
 from module_replay import evidence, extract, tools
 from translate import check_omega
 
@@ -35,30 +35,11 @@ def product_source():
 
 
 def interfaces_only():
-    """Erase all Omega bodies before translating in the Lean-first direction."""
-    return FOUNDATION + "\n" + "\n".join(
-        f"{sig.omega} ?;" for sig, _ in declarations(NATIVE.read_text()))
+    return authored.interfaces_only(NATIVE.read_text())
 
 
 def from_lean(lean, work, source, interfaces, *, theorems=THEOREMS):
-    # Read signatures only. The proof arguments are extracted from Lean by position.
-    signatures = {sig.name: sig for sig, _ in declarations(interfaces)}
-    header, body = source.split("\n", 1)
-    if header != "import Init.Prelude":
-        raise ValueError("Unexpected Euler imports")
-    module = [(HERE / "Extract.lean").read_text(), body, "open Euler"]
-    for theorem, name in theorems.items():
-        sig = signatures[name]
-        read = "extractValue" if sig.lean.startswith("def ") else "extract"
-        module.extend([f"example : {sig.lean_type} := @{theorem}",
-                       f"run_meta ReadProof.{read} `{theorem} {len(sig.variables)}"])
-    path = work / "Source.lean"
-    path.write_text("\n".join(module))
-    report = verify.run([lean, "-j1", path], cwd=work)
-    program = lower_extracted(report, theorems, signatures)
-    if parse_omega(render(program, False)) != program:
-        raise ValueError("Serialization changed the proof applications")
-    return program
+    return authored.extract_program(lean, work, source, interfaces, theorems, namespace="Euler")
 
 
 def digest(path):
