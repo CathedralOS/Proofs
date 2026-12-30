@@ -5,12 +5,14 @@ from **topological Poincaré alone**. It supplies compactness and simple
 connectivity from the homotopy equivalence. [Reductions.lean](Reductions.lean)
 also gives a route from two remaining hypotheses, smoothing of topological
 three-manifolds and smooth Poincaré. [Smoothing.lean](Smoothing.lean) further
-reduces smoothing to two piecewise-linear (PL) results. The classification
-proof remains open here.
+reduces smoothing to two piecewise-linear (PL) results.
+[Classification.lean](Classification.lean) reduces smooth Poincaré to
+three inputs about a labelled system of connected sums. Constructing
+the system and proving these five inputs remain open here.
 
-Omega supplies four lemmas used in the Lean arguments below. Lean checks
-direct proof-body references along the paths from `Poincare.from_PLManifold` to
-the translated Omega terms. The four translated proofs are axiom-free.
+Omega supplies six lemmas used in the Lean arguments below. Lean checks
+direct proof-body references along the paths from `Poincare.from_reconstruction`
+to the translated Omega terms. The six translated proofs are axiom-free.
 The combined reduction reports only `propext`, `Classical.choice` and
 `Quot.sound`.
 
@@ -93,7 +95,7 @@ lemmas. [The open-set reduction](https://github.com/qinz1yang/differential-geome
 turns the source and target of a partial homeomorphism into charted spaces.
 It applies approximation on these manifolds and checks compatibility in the
 original charts. This supplies the `PLApproximation 3` input to
-`Poincare.from_PL`. Three hypotheses of `Poincare.from_PLManifold` remain.
+`Poincare.from_PL`. The theorem `Poincare.from_PLManifold` takes three inputs.
 
 - [PLApproximationManifold 3](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/Manifold.lean#L164)
   approximates a homeomorphism between PL three-manifolds by a PL
@@ -102,6 +104,51 @@ original charts. This supplies the `PLApproximation 3` input to
   gives a homeomorphism to a smooth model for each compact PL three-manifold.
 - [Smooth](Reductions.lean) classifies compact simply connected smooth
   three-manifolds up to diffeomorphism.
+
+## Classifying the smooth factors
+
+The [smooth endgame](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Topology/ExtinctionReconstruction.lean#L20)
+reconstructs a finite connected sum after extinction and then
+[classifies the summands](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/PoincareStandardClassification.lean#L17).
+Our Lean proof works with an abstract `Sums` system. A label names a
+connected Hausdorff space charted in ℝ³ and can retain extra information
+such as orientation. The system gives an empty sum and a binary operation.
+`Sums.smooth_of_binary` uses three hypotheses about that **same** system.
+
+| Input | What remains to prove for the intended connected sums |
+| --- | --- |
+| `BinaryVanKampen` | The fundamental group of a binary sum is isomorphic to the free product of the two groups at arbitrary basepoints. |
+| `SphereLaws` | The empty sum is diffeomorphic to S³. Gluing two copies of S³ up to diffeomorphism again gives S³. |
+| `Reconstruction` | Each manifold under the smooth Poincaré hypotheses is diffeomorphic to a finite sum of factors, each admitting a local diffeomorphism from S³ or homeomorphic to S² × S¹. |
+
+The [runner](classification.py) extracts the two
+[free-product equivalences](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/FiniteFundamentalGroup.lean#L20)
+and supporting lemmas from v1.0.0. Lean proves the indexed free-product
+formula by induction, including the empty sum and change of basepoint
+for a single factor. Each factor group embeds into the fundamental group
+of the sum, which is trivial by simple connectivity.
+
+- A circle retract of S² × S¹ would inject its fundamental group into
+  that trivial group. The winding-number isomorphism with ℤ rules this out.
+- A local diffeomorphism from S³ is a covering by compactness. Its image
+  is open and closed, hence all of the connected target. Join two points of
+  one fiber by a path. The projected loop moves the first point to the
+  second by monodromy. Its image in the group of the sum is the identity,
+  so it acts as the constant loop. The points coincide. The bijective
+  local diffeomorphism is a diffeomorphism.
+
+[action_descends.omg](action_descends.omg) proves the group-action step.
+If `φ(g) = φ(h)`, then `g / h` lies in the kernel. If the kernel acts
+trivially, applying `g / h` to `h • x` gives both `g • x` and `h • x`.
+Omega must reject reversing this quotient. Lean also checks that the
+kernel condition is essential using the regular action of the group of
+order two.
+
+The [pinned factors](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/StandardFactors.lean#L561)
+carry orientation and quotient data. We use just the indicated local
+diffeomorphism or homeomorphism. The concrete oriented construction,
+controlled extinction and reconstruction of the sum have yet to be linked
+to these interfaces.
 
 ## Composition at the smooth endpoint
 
@@ -165,6 +212,8 @@ python -B tools/correspondence/landmarks.py poincare
 python -B landmarks/poincare/sphere.py
 python -B landmarks/poincare/compactness.py
 python -B landmarks/poincare/smoothing.py
+python -B landmarks/poincare/classification.py
+python -B landmarks/poincare/classification.py --full
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -186,6 +235,13 @@ outputs are checked against build fingerprints on later runs. Use
 The smoothing check runs independently. It reuses those 29 modules,
 adds five for PL charts and atlas transport, and writes the full argument
 to `.out/poincare/homology/Smoothing.lean`. Use `--rebuild` to recompile all 34.
+
+The classification check alone compiles two upstream modules plus the
+selected source fragments. With `--full` it assembles the reduction from
+all five hypotheses to the frozen target at
+`.out/poincare/homology/Reconstruction.lean` using 35 upstream modules.
+It rechecks the four Omega files on that path, their round trips and the
+negative mutations.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source

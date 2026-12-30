@@ -49,14 +49,19 @@ def combine(release, compactness, metric):
     return imports + compactness + "\n" + script
 
 
+def smoothing():
+    lean, release, omega, compactness = reduction()
+    metric = sphere.transport(omega, "inverse_bound", ("moved, outside", "moved, triangle(x, y, z)"))
+    return lean, release, omega, combine(release, compactness, metric)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild", action="store_true", help="recompile all local Lean dependencies")
     args = parser.parse_args()
-    lean, release, omega, compactness = reduction()
-    metric = sphere.transport(omega, "inverse_bound", ("moved, outside", "moved, triangle(x, y, z)"))
+    lean, release, _, source = smoothing()
     script = OUT / "Smoothing.lean"
-    script.write_text(combine(release, compactness, metric), encoding="utf-8")
+    script.write_text(source, encoding="utf-8")
     project, env = build(lean, release, args.rebuild, roots=ROOTS, mathlib=EXTRA)
     result = verify.run([lean, "-j1", "-DwarningAsError=true", script], cwd=project, env=env)
     check_reports(result, extra_pure=("Transported.distance_lt_double", "Transported.inverse_bound"),

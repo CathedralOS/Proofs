@@ -37,8 +37,8 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from [two prime remainder bounds](landmarks/riemann/estimate/) and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove the three analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | [Reduce the homotopy-sphere statement](landmarks/poincare/Smoothing.lean) to piecewise-linear approximation, a smoothing model and smooth Poincaré. Lean uses Omega lemmas in chart gluing, compactness and simple connectivity. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from [the integer prime remainder estimate](landmarks/riemann/estimate/) and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove the two analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | [Identify the standard factors](landmarks/poincare/Classification.lean) using fundamental groups and covering spaces. Six Omega lemmas contribute to the combined Lean reduction. | Construct the connected sums and prove the gluing, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?
 
