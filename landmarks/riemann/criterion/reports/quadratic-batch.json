@@ -1,0 +1,75 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "root": "Criterion.fromQuadratic",
+  "modules": 17,
+  "original": {
+    "declarations": 38,
+    "inlined": [],
+    "standalone_psi_bytes": 63093,
+    "psi_bytes": 32484,
+    "psi_sha256": "fd16492cb61b27d8a92f38faf92d92f0ad4d10194e152158b2beab1728b1dd56",
+    "index_bytes": 1386,
+    "index_sha256": "d5eb0fcf71569147c23e7b8c6a85d1afea75428b49bd446dd31963dd6e60b391",
+    "total_bytes": 33870,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 4363
+    }
+  },
+  "compact": {
+    "declarations": 34,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance",
+      "subtract_pair"
+    ],
+    "standalone_psi_bytes": 60643,
+    "psi_bytes": 30710,
+    "psi_sha256": "66e98683c4b57105ff727388c9744f681e0fc9755a19f0940c668e4d7a526518",
+    "index_bytes": 1338,
+    "index_sha256": "b5c7bd464a51fa2ae33e257bd7ffe894551edcab5dd8b8f59d9cf2dc1be77a23",
+    "total_bytes": 32048,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322
+    }
+  },
+  "three_inlined": {
+    "declarations": 35,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance"
+    ],
+    "standalone_psi_bytes": 60860,
+    "psi_bytes": 30900,
+    "psi_sha256": "84b8c0d686e4d76c8d9b28d4392785a40bd5b2f51b35d7c7effb0758db0d15d8",
+    "index_bytes": 1354,
+    "index_sha256": "2955ad898b8b8a88b7c81f339df96a1ae900e0fee3c38255866299e6c9a9cffe",
+    "total_bytes": 32254,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322
+    }
+  },
+  "additional_inlining": {
+    "landmarks/riemann/construction/quadratic/conjugate.omg": {
+      "removed": [
+        "subtract_pair"
+      ],
+      "compact": {
+        "definitions": [
+          "keep",
+          "conjugate_difference"
+        ],
+        "independent_targets": [],
+        "source_sha256": "607ea60e103d2a3576a363329a388418218b1c537749c1d9e27e30a327ec5266",
+        "psi_sha256": "4e39bc0fe8cb397379e60da57a9342a198a75c238d7134aca0e16b377586f513",
+        "psi_bytes": 2345,
+        "lean_sha256": "8c7d85b36a9dbc5f558426d97c4e233a18b79ea22c656d21a8d52ad50ecda245"
+      }
+    }
+  }
+}

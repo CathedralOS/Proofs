@@ -1,4 +1,4 @@
-"""Measure and replay all Omega modules used in Criterion.fromMoments as one Psi."""
+"""Replay the Omega modules of the moment or quadratic-field argument as one Psi."""
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ from saved import HERE, ROOT, evidence, tools, verify
 from certificate import definitions, saved_module
 from dependent import FOUNDATION, parse_omega, render
 from inline import compact
-from module_replay import emit_psi
+from module_replay import emit_psi, extract
 
 
 def digest(data):
@@ -19,7 +19,14 @@ def report(name):
     return json.loads((HERE / "reports" / f"{name}.json").read_text())
 
 
-def inputs(pin):
+def check_endpoint(modules, data, root):
+    terms = sorted("Transported." + n for r in modules.values() for n in r["definitions"])
+    if (data["root"] != root or data["omega_translations"] != terms
+            or len(set(terms)) != len(terms)):
+        raise ValueError(f"Changed compiled dependencies for {root}")
+
+
+def inputs(pin, *, quadratic=False):
     systems, places, moments = report("systems-saved"), report("places"), report("moments")
     smaller = report("compact")
     for data in (systems, smaller):
@@ -29,10 +36,19 @@ def inputs(pin):
             or places["model_sha256"] != moments["model_sha256"]):
         raise ValueError("Inconsistent replay reports")
     modules = {**systems["proofs"], **places["projection"], **moments["selection"]}
-    terms = sorted("Transported." + n for r in modules.values() for n in r["definitions"])
-    if (moments["root"] != "Criterion.fromMoments" or moments["omega_translations"] != terms
-            or len(set(terms)) != len(terms)):
-        raise ValueError("Changed compiled dependencies")
+    check_endpoint(modules, moments, "Criterion.fromMoments")
+    if quadratic:
+        previous = moments
+        for name, link, root in (
+            ("stabilizers", "averaging_sha256", "Criterion.fromStabilizers"),
+            ("quadratic", "stabilizers_sha256", "Criterion.fromQuadratic"),
+        ):
+            stage = report(name)
+            if previous[link] != stage[link] or modules.keys() & stage[name].keys():
+                raise ValueError(f"Inconsistent {name} extension")
+            modules.update(stage[name])
+            check_endpoint(modules, stage, root)
+            previous = stage
     # Independent certificates retain all earlier declarations. Put their modules first.
     order = sorted(modules, key=lambda p: not modules[p]["independent_targets"])
     return {p: modules[p] for p in order}, smaller["changes"]
@@ -133,20 +149,25 @@ def check_lean(lean, directory, programs, removed, groups):
             pairs.append((f"Saved.d{row['index']}", f"Transported.{name}"))
             rows.append(row)
     invocation = "\nrun_meta Compare.check [" + ", ".join(f"(`{a}, `{b})" for a, b in pairs) + "]"
-    deleted = ", ".join(f"`Transported.{n}" for n in removed)
-    expansion = f" (Compare.expand [{deleted}])" if removed else ""
 
-    def run(file, expand, wrap_root, status):
+    def run(file, unfold, wrap_root, status):
+        deleted = ", ".join(f"`Transported.{n}" for n in unfold)
+        expand = f" (Compare.expand [{deleted}])" if unfold else ""
         saved = saved_module(rows, wrap_root=wrap_root).removeprefix("import Init.Prelude")
         file.write_text(source + saved + invocation + expand + "\n")
         return verify.run([lean, "-j1", file], cwd=directory, expected=(status,))
 
-    checked = run(directory / "Compare.lean", expansion, False, 0)
+    checked = run(directory / "Compare.lean", removed, False, 0)
     if not all(f"matched {a} with {b}" in checked.splitlines() for a, b in pairs):
         raise ValueError(checked)
     # Both controls still have the right statement. Body comparison must detect the changes.
-    rejected = run(directory / "Control.lean", "", not removed, 1)
-    if "different compiled proof body" not in rejected:
+    conjugation = "subtract_pair" in removed
+    partial = [n for n in removed if n != "subtract_pair"] if conjugation else []
+    rejected = run(directory / "Control.lean", partial, not removed, 1)
+    failed = "different compiled proof body"
+    if conjugation:
+        failed += " for Transported.conjugate_difference"
+    if failed not in rejected:
         raise ValueError(rejected)
 
 
@@ -154,7 +175,7 @@ def batch(lean, receiver, directory, programs, modules, references, removed):
     blocks = []
     for path, data in modules.items():
         program = programs[path]
-        if removed:
+        if set(removed).intersection(names(program)):
             program = compact(program, keep=data["independent_targets"])
         if names(program) != data["definitions"]:
             raise ValueError(f"Changed interfaces for {path}")
@@ -174,9 +195,9 @@ def batch(lean, receiver, directory, programs, modules, references, removed):
             "extracted_certificate_bytes": sizes}
 
 
-def measure(work):
+def measure(work, *, quadratic=False):
     lean, pin, receiver = tools()
-    modules, changes = inputs(pin)
+    modules, changes = inputs(pin, quadratic=quadratic)
     programs, references = {}, {}
     for path, data in modules.items():
         source = (ROOT / path).read_text()
@@ -187,26 +208,51 @@ def measure(work):
     print(f"Checked {original['declarations']} declarations without inlining", flush=True)
     removed = []
     for path, change in changes.items():
-        smaller = compact(programs[path], keep=modules[path]["independent_targets"])
-        deleted = [n for n in names(programs[path]) if n not in names(smaller)]
-        if deleted != change["removed"]:
-            raise ValueError(f"Changed inlining in {path}")
+        program = programs[path]
+        smaller = compact(program, keep=modules[path]["independent_targets"])
+        deleted = [n for n in names(program) if n not in names(smaller)]
+        if (deleted != change["removed"] or change["compact"]["independent_targets"]
+                != modules[path]["independent_targets"]):
+            raise ValueError(f"Changed inlining or receiver targets in {path}")
         removed.extend(deleted)
         modules[path] = change["compact"]
         references[path] = standalone(receiver, work, render(smaller, False), modules[path])
+
+    if quadratic:
+        # Isolate the marginal saving of the conjugation lemma on this same endpoint.
+        prior = batch(lean, receiver, work / "three", programs, modules, references, removed.copy())
+        path, = report("quadratic")["quadratic"]
+        smaller = compact(programs[path], keep=modules[path]["independent_targets"])
+        deleted = [n for n in names(programs[path]) if n not in names(smaller)]
+        record, (_, rows, _) = extract(lean, receiver, work, ROOT / path, source=render(smaller, False))
+        if (deleted != ["subtract_pair"] or names(smaller) != ["keep", "conjugate_difference"]
+                or record["independent_targets"] != modules[path]["independent_targets"]
+                or record["psi_bytes"] >= modules[path]["psi_bytes"]):
+            raise ValueError("Changed conjugation inlining or no standalone saving")
+        removed.extend(deleted)
+        modules[path], references[path] = record, rows
+
     reduced = batch(lean, receiver, work / "compact", programs, modules, references, removed)
-    return {"omega": pin, "lean": verify.LEAN_COMMIT, "root": "Criterion.fromMoments",
-            "modules": len(programs), "original": original, "compact": reduced}
+    root = "Criterion.fromQuadratic" if quadratic else "Criterion.fromMoments"
+    result = {"omega": pin, "lean": verify.LEAN_COMMIT, "root": root,
+              "modules": len(programs), "original": original, "compact": reduced}
+    if quadratic:
+        if prior["total_bytes"] <= reduced["total_bytes"]:
+            raise ValueError("Conjugation inlining did not reduce the batch")
+        result["three_inlined"] = prior
+        result["additional_inlining"] = {path: {"removed": deleted, "compact": record}}
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quadratic", action="store_true", help="include the stabilizer and field proofs")
     parser.add_argument("--check", action="store_true", help="verify the recorded measurement")
     args = parser.parse_args()
     directory = evidence("batch-")
-    result = measure(directory)
+    result = measure(directory, quadratic=args.quadratic)
     (directory / "report.json").write_text(json.dumps(result, indent=2) + "\n")
-    if args.check and result != report("batch"):
+    if args.check and result != report("quadratic-batch" if args.quadratic else "batch"):
         raise SystemExit("Changed batch measurement")
     print(f"{result['original']['standalone_psi_bytes']} standalone bytes, "
           f"{result['original']['total_bytes']} batched, {result['compact']['total_bytes']} with inlining.")

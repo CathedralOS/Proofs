@@ -65,12 +65,19 @@ For the [five pinned conclusions together](landmarks/riemann/reflection/shared.m
 
 The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
 
-A separate [Omega inlining experiment](landmarks/riemann/criterion/#how-much-does-inlining-save)
-reduced the total size of 13 saved Psi files from 52,207 to 49,974 bytes
-(4.28%). Lean checked that the surviving terms match after expanding three
-helpers. This measures the saved Omega modules in the conditional proof.
+### Saved Omega proofs
 
-Across [all 15 modules of the moment argument](landmarks/riemann/criterion/batch.md),
-sharing one Psi file and including the module index reduces storage from
-57,578 to 31,884 bytes. Inlining three helpers brings it to 30,259 bytes
-(47.45% smaller). Most of that saving comes from sharing the file format.
+Across the 17 modules of the [number-field argument](landmarks/riemann/criterion/batch.md#the-quadratic-field-argument-with-17-modules),
+sharing one Psi file accounts for most of the saving. Inlining four helpers
+saves another 1,822 bytes. Lean checks the recovered bodies against the
+originals after expanding those helpers.
+
+| Storage for the same argument | Bytes | Reduction |
+| --- | ---: | ---: |
+| Separate Psi files | 63,093 | — |
+| Shared Psi file and module index | 33,870 | 46.32% |
+| Shared file and index with four helpers inlined | 32,048 | 49.21% |
+
+These sizes cover the Omega portion of a conditional derivation. They exclude
+the surrounding Lean mathematics. Reproduce the comparison with
+`python -B landmarks/riemann/criterion/batch.py --quadratic --check`.
