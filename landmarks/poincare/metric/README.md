@@ -27,7 +27,8 @@ and the extinction time argument.
    consumed by `WidthObservation`.
 
 [Scalar comparison](../minimum/) proves the lower bound on one slab
-from an evolution inequality at negative spatial minima.
+from an evolution inequality at negative spatial minima. The
+[propagation proof](../barrier/) extends the comparison across all cuts.
 
 ## Geometry still required
 

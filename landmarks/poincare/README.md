@@ -37,7 +37,11 @@ route are controlled extinction, PL approximation and compact PL smoothing.
 
 [The width comparison](width/) derives controlled extinction from finite
 observations with uniform estimates. [Omega](events/) carries the bound
-through every event and the final interval.
+through every event and the final interval. The [metric construction](metric/)
+supplies a smooth initial metric and a uniform scalar bound at time zero.
+[Propagation through surgery](barrier/) proves the later bounds from the
+scalar equation and local cut data. Constructing histories with these
+properties and proving the local width estimates remain open.
 
 ## A transported step in the proof for S³
 
