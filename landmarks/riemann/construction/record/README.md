@@ -64,12 +64,20 @@ following proof bodies alone. The audit checks both endpoint signatures,
 including their open premises, and excludes imported Mathlib declarations
 from these counts.
 
+## Recheck the original number fields
+
+[The upstream replay](supply/) uses the actual class group and finite
+places in the readable edition. It replaces the principality argument,
+checks the three affected callers and recovers the original eventual
+existence theorem. Its statement has no additional field assumptions.
+The upstream main inequality is a separate obligation.
+
 ## Native adapter
 
 The generator also emits the same [projection](Projection.lean) against
 the original Lean 4.35 modules, using their actual `New.Data`,
 `New.eventually_exists_data` and `New.star_inequality`. This path requires
-the native grh-lean build. This adapter has not yet been
+the native grh-lean build. The final joint theorem has not yet been
 checked against those compiled modules.
 After building the upstream modules with their own toolchain, run
 
