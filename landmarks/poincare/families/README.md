@@ -94,3 +94,21 @@ for result in smooth target; do
     LC_ALL=C sort | diff -u - "$families/$result.txt"
 done
 ```
+
+## Paths through all imports
+
+The [target audit](target.json) follows every compiled import. The graph
+contains 74,162 declarations and 28,635,181 expression nodes. Each of the
+36 saved Omega declarations is reachable through proof bodies, including
+the three from the family comparison. No other declaration under
+`Transported` occurs solely through a type or structural dependency.
+
+After the replay above use the [audit walker](../../../tools/dependencies/#check-a-list-of-proof-dependencies)
+in `build`. This checks the exact list and emits the paths.
+
+```sh
+set -eu
+"$build/closure" "$PWD/$families" FamilyEndpoints --audit Poincare.Width.Minmax.target \
+  Transported "$families/target.txt" > "$families/target.json"
+cmp landmarks/poincare/families/target.json "$families/target.json"
+```

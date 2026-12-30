@@ -75,3 +75,23 @@ cmp "$reports/witnesses.json" "$out/witnesses.json"
 "$build/closure" "$out" FromWitnesses --summary Criterion.fromWitnesses > "$out/witnesses-full.json"
 cmp "$reports/witnesses-full.json" "$out/witnesses-full.json"
 ```
+
+## Paths through all imports
+
+The [full audit](../../../criterion/reports/witnesses-paths.json) checks
+the 79 names in the local list against every compiled import and records
+one shortest proof path to each. All 79 occur through values alone.
+There are no further `Transported` dependencies reached only through
+statements or structural links. These checks supplement the saved term
+comparisons and leave the estimates in the theorem statement open.
+
+Use the [audit walker](../../../../../tools/dependencies/#check-a-list-of-proof-dependencies)
+with the paths above. Here `jq` reads the names from the local report.
+
+```sh
+set -eu
+jq -r '.saved_omega[]' "$reports/witnesses.json" > "$out/witnesses.txt"
+"$build/closure" "$out" FromWitnesses --audit Criterion.fromWitnesses Transported \
+  "$out/witnesses.txt" > "$out/witnesses-paths.json"
+cmp "$reports/witnesses-paths.json" "$out/witnesses-paths.json"
+```
