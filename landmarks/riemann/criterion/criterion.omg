@@ -1,0 +1,28 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Transport the estimated exponent for each prime, retaining the class proof.
+let change_exponent<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    Prime: |proof|::Type<u>, Exponent: |proof|::Type<w>>(
+    given: Exponent, required: Exponent,
+    matches: Prime -> |proof|::Strict<v>, bound: Prime -> Exponent -> |proof|::Strict<v>,
+    transport: (test: Exponent -> |proof|::Strict<v>) -> test(given) -> test(required),
+    estimate: (d: Prime) -> matches(d) -> bound(d, given),
+    d: Prime, congruent: matches(d)
+): bound(d, required) = transport(bound(d), estimate(d, congruent));
+
+// A zero below one gives a zero at the larger modulus. Exclude it by
+// supplying the entire family of bounds at the exponent of the criterion.
+public let exclude_zero<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    Prime: |proof|::Type<u>, Exponent: |proof|::Type<w>>(
+    given: Exponent, required: Exponent,
+    matches: Prime -> |proof|::Strict<v>, bound: Prime -> Exponent -> |proof|::Strict<v>,
+    Below: |proof|::Strict<v>, Away: |proof|::Strict<v>, Zero: |proof|::Strict<v>,
+    InducedZero: |proof|::Strict<v>, F: |proof|::Strict<v>,
+    transport: (test: Exponent -> |proof|::Strict<v>) -> test(given) -> test(required),
+    estimate: (d: Prime) -> matches(d) -> bound(d, given),
+    criterion: ((d: Prime) -> matches(d) -> bound(d, required)) -> Away -> InducedZero -> F,
+    off_pole: Below -> Away, lift: Away -> Zero -> InducedZero,
+    below: Below, zero: Zero
+): F = criterion(
+    change_exponent::<u, w, v, Prime, Exponent>(given, required, matches, bound, transport, estimate),
+    off_pole(below), lift(off_pole(below), zero));

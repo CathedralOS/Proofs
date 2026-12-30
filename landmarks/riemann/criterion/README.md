@@ -1,0 +1,77 @@
+# From the prime remainder to nonvanishing
+
+**Two open premises.** [Primitive.lean](Primitive.lean) derives the
+[primitive bound](../reflection/Primitive.lean) from the following statements.
+It then applies the existing reflection and strip proofs to obtain all five
+[pinned endpoints](../Endpoints.lean) under those same premises.
+
+1. [The one-sided estimate](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/OneSidedBound.lean#L200-L202)
+   bounds the remainder from above by $y^{-1/2+ε}$ for all sufficiently large
+   real $y$, for every $ε>0$, every positive modulus $Q$ divisible by 18480
+   and each prime $d≡Q/2-1\pmod Q$.
+2. [The zero criterion](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/Criterion.lean#L37-L42)
+   takes any positive $Q$ divisible by 8, any $D≡7\pmod 8$ coprime to $Q$,
+   and any $β>1/2$. An eventual bound by $x^{β-1}$ for each prime
+   $d≡D\pmod Q$ implies nonvanishing for every character modulo $Q$ at
+   $s≠1$ with $\operatorname{Re}s>β$. The threshold may depend on the prime.
+
+[inputs.py](inputs.py) reads those theorem headers from the pinned Git tree,
+turns their binders into universal quantifiers and omits both proofs. It also
+reads the [remainder](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/PrimeError.lean#L32-L66)
+and [character definitions](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/General/NumberTheory/ImaginaryQuadraticField.lean#L46-L69).
+This keeps the von Mangoldt weight on the class 1, the Legendre twist, both
+finite sums, the logarithmic term and the constant $\operatorname{Re}G_Q(1)$.
+The checker takes the quadratic character, residue class and two character
+instances from the [pinned Mathlib](../../../mathlib-revision) sources.
+It compiles these excerpts against the local cache with Lean 4.36.0. The
+upstream Lean 4.35.0 project remains unbuilt here.
+
+The generated inputs draw on the [Apache-2.0 sources of Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE)
+and [Mathlib](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/LICENSE).
+The line ranges in [inputs.py](inputs.py) refer to those exact revisions.
+
+## Proof
+
+For a primitive character χ modulo $q$ and $1/2<\operatorname{Re}s<1$, choose
+$1/2<β<\operatorname{Re}s$. Put $Q=18480q$, $D=Q/2-1$ and $ε=β-1/2$.
+Then $D≡7\pmod 8$, and $D$ is coprime to $Q=2(D+1)$ since $D$ is odd.
+The two exponents agree. This is the modulus choice in the
+[upstream half-plane argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/OneSidedBound.lean#L239-L268).
+
+[The Omega proof](criterion.omg) applies the exponent equality to the
+bound for each prime, retaining its class witness. Partial application
+supplies this family to the criterion. A zero at level $q$ lifts to one
+at level $Q$, contradicting the criterion. The upper strip bound provides
+$s≠1$ for both induction and the criterion. The final half-plane endpoint
+retains its original exception for the principal character at 1.
+
+Lean supplies the arithmetic, ordered-field facts and Mathlib's
+`LFunction_changeLevel` formula. The translated Omega terms are axiom-free.
+The concrete implication reports `propext`, `Classical.choice` and
+`Quot.sound`. The analytic premises and native Omega proofs of the concrete
+inputs remain outstanding. This check performs no Psi replay.
+
+## Reproduce
+
+Use the [pinned checkouts](../README.md#reproduce) and the compiler and
+Mathlib cache prepared for the [strip check](../check.py). From the Proofs
+root, inspect the exact inputs and run the challenge.
+
+```sh
+python -B landmarks/riemann/criterion/inputs.py
+python -B landmarks/riemann/criterion/check.py
+```
+
+[The checker](check.py) runs Omega on each original and its Lean round trip,
+then applies the generated proofs to the concrete statements. It inspects
+compiled dependencies through both local Lean modules, stopping at imported
+Mathlib declarations. It checks that the remainder definitions and translated
+proofs occur in the endpoint's dependencies. The local closure has 60
+declarations on these pins. It excludes the proofs of both hypotheses and
+cannot measure their cost.
+
+Omega must reject skipping exponent transport or induction. A proof that
+only lifts a zero checks in both languages but must fail the nonvanishing
+challenge. [Controls.lean](Controls.lean) proves why substituting a one-third
+saving, using the class 1 for the prime or closing the upper strip at 1
+cannot supply the respective proof steps.
