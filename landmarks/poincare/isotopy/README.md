@@ -49,8 +49,9 @@ inputs, all explicit in the statement.
 3. PL approximation in dimension three.
 4. Compact PL smoothing in dimension three.
 
-For a homeomorphism conclusion, [cone extension](../cone/) gives
-a separate reduction using only the exterior of the far summand.
+For a homeomorphism conclusion, [recognition](../recognition/) proves
+the induction with the last three inputs alone. It preserves one smooth
+patch and uses a [cone](../cone/) to correct the attaching map.
 
 Here the smooth geometry and the induction are Lean proofs.
 `Isotopy.along` reaches sixteen saved Omega declarations. The
