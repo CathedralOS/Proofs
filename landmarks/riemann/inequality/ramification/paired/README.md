@@ -86,3 +86,37 @@ grep 'different theorem statements' "$out/different.log"
   > "$out/same-tower-full.json"
 for name in two-twists same-tower; do cmp "$reports/$name-full.json" "$out/$name-full.json"; done
 ```
+
+## Independent kernel replay
+
+All three graphs passed [replay in fresh kernel environments](../../../../../tools/dependencies/).
+Each run started empty, even for declarations shared across the two tower
+proofs. The new route checks 61 declarations outside the shared graph,
+compared with 309 for the original. The separate selected theorem uses a
+different hypothesis and is excluded from this saving.
+
+| Root in Criterion | Kernel wall time | Process user CPU | Process system CPU |
+| --- | ---: | ---: | ---: |
+| fromTower | 2,636.860 s | 1,805.121 s | 71.690 s |
+| sameTower | 2,405.689 s | 1,752.235 s | 70.376 s |
+| fromSelected | 2,621.168 s | unmeasured | unmeasured |
+
+These are single observations under concurrent load on a four-CPU quota.
+CPU times include loading and counting. Kernel wall time covers only
+the replay call. Use the reproducible node counts to compare proof size.
+This checks the conditional theorems, leaving the tower inputs open.
+
+After the fast checks above, keep the same environment and run each root
+in a separate process. Compare the returned summaries byte for byte.
+The preceding `--compare` check also verifies equality of the tower statements.
+
+```sh
+set -eu
+for name in fromTower sameTower; do
+  time "$build/closure" "$out" SameTower --replay "Criterion.$name" > "$out/$name-kernel.json"
+  "$build/closure" "$out" SameTower --summary "Criterion.$name" | cmp "$out/$name-kernel.json" -
+done
+cmp "$reports/tower-full.json" "$out/fromTower-kernel.json"
+time "$build/closure" "$out" FromSelected --replay Criterion.fromSelected > "$out/selected-kernel.json"
+cmp "$reports/two-twists-full.json" "$out/selected-kernel.json"
+```
