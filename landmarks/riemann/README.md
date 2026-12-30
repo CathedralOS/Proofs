@@ -10,6 +10,8 @@ The [conditional proof](criterion/reports/forms.json) reaches 65 saved Omega
 definitions among 2,608 local Lean declarations. The coefficient representation
 and analytic and Hecke estimates remain open.
 Lean supplies the surrounding number theory and analysis.
+Including imports, the [full graph](inequality/ramification/grid/#full-dependency-counts)
+contains 97,165 declarations and 37,624,099 expression nodes.
 
 The [number-field construction](construction/quadratic/) supplies the
 integer rings, conjugations, class group, prime splitting and discriminant

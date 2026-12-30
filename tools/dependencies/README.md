@@ -31,6 +31,22 @@ translated proof costs four more nodes than Mathlib, the native one 29
 more. These numbers measure the resulting Lean terms. The Omega proof
 artifacts have [separate sizes and digests](../correspondence/examples/cantor.json).
 
+## Measure one theorem
+
+For a compiled module in `DIR`, with dependencies on `LEAN_PATH`, run
+
+```sh
+lean --run tools/dependencies/Closure.lean DIR MODULE --summary THEOREM
+```
+
+This returns one JSON object containing the number of distinct reachable
+declarations, nodes in their types and bodies, the total and the axiom names.
+The walker follows imports, opaque bodies and structural dependencies. It
+rejects a missing root, a non-theorem root and any path to `sorryAx`.
+Other axioms are reported for the caller to check. These are counts of
+Lean expressions, independent of source formatting. For a full-sized
+example, see the [class number and conditional Riemann measurements](../../landmarks/riemann/inequality/ramification/grid/#full-dependency-counts).
+
 ## Compare two theorem statements
 
 Run `lean --run tools/dependencies/Closure.lean DIR MODULE --compare FIRST SECOND`
