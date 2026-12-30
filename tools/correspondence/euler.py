@@ -1,15 +1,15 @@
-"""Reconstruct the Euler-factor contradiction from Lean and replay both saved proofs."""
+"""Compare native, inlined and Lean-derived Euler-factor certificates."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import sys
 
-from carriers import CarrierLowering
 from certificate import ROOT, definitions, verify
 from dependent import declarations, parse_omega, render
 from inline import compact
-from landmarks import MATHLIB
+from landmarks import MATHLIB, pinned_mathlib
+from lower import lower_extracted
 from module_replay import evidence, extract, tools
 
 RIEMANN = ROOT / "landmarks/riemann"
@@ -37,12 +37,7 @@ def from_lean(lean, work, source, interfaces):
     path = work / "Source.lean"
     path.write_text("\n".join(module))
     report = verify.run([lean, "-j1", path], cwd=work)
-    lowering = CarrierLowering()
-    for theorem, name in THEOREMS.items():
-        prefix = f"proof-term {theorem} "
-        tree, = [json.loads(line[len(prefix):]) for line in report.splitlines() if line.startswith(prefix)]
-        lowering.theorem(theorem, signatures[name], tree)
-    program = tuple(lowering.program)
+    program = lower_extracted(report, THEOREMS, signatures)
     if parse_omega(render(program, False)) != program:
         raise ValueError("Serialization changed the proof applications")
     return program
@@ -122,9 +117,7 @@ run_cmd do
 
 def main(work):
     lean, omega_pin, receiver = tools()
-    mathlib_pin = (ROOT / "mathlib-revision").read_text().strip()
-    if verify.run(["git", "rev-parse", "HEAD"], cwd=MATHLIB).strip() != mathlib_pin:
-        raise ValueError("Expected the pinned Mathlib checkout")
+    mathlib_pin = pinned_mathlib()
 
     source = NATIVE.read_text()
     translated_prefix = from_lean(lean, work, LEAN.read_text(), source)

@@ -28,18 +28,24 @@ def tools():
     return lean, pin, receiver
 
 
+def emit_psi(path, source):
+    """Emit one source root with the extra carrier used by the definition receiver."""
+    path.parent.mkdir()
+    artifact = path.with_name("proof.psi")
+    path.write_text(source + definitions.CARRIER)
+    omega = verify.COMPILER / "target/debug/omega"
+    verify.run(["mbx", "exec", omega, "--emit-psi", artifact, path.name], cwd=path.parent,
+               env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    return artifact
+
+
 def extract(lean, receiver, work, path, *, source=None):
     if source is None:
         source = path.read_text()
     program = parse_omega(source)
     name = program[-1].signature.name
     directory = work / name
-    directory.mkdir()
-    artifact = directory / "proof.psi"
-    (directory / "main.omg").write_text(source + definitions.CARRIER)
-    omega = verify.COMPILER / "target/debug/omega"
-    verify.run(["mbx", "exec", omega, "--emit-psi", artifact, "main.omg"], cwd=directory,
-               env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    artifact = emit_psi(directory / "main.omg", source)
     rows = json.loads(definitions.receive(receiver, "module", artifact))
     saved = compare(lean, rows, source, name)
     (directory / "Saved.lean").write_text(saved)
