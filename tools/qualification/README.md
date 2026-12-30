@@ -33,6 +33,7 @@ qualification.
 | --- | --- | --- |
 | `c891eae498eab8d6ab3ee430391c3a6ff5e4a381` debug | accepted | refused with `TypeMismatch` |
 | `880393fcec1771ca45caa7750ebfd85cbb1ed369` release | accepted | **incorrectly accepted** |
+| Source of `6b5cecdffe413213d2f70f379d09a5d33e9941c8` with release optimizations disabled | accepted | refused with `TypeMismatch` |
 
 The [specification](https://github.com/CathedralOS/Omega/blob/880393fcec1771ca45caa7750ebfd85cbb1ed369/wiki/spec/proofs/mathematical_bindings.md#named-mathematical-definitions)
 requires a checked term definition. This probe concerns source acceptance.
@@ -55,5 +56,9 @@ python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug
 python -B tools/qualification/proof_terms.py ../Omega
 ```
 
-The Proofs pin accepts all ten originals and refuses all 21 mutations.
+The Proofs pin and the PR candidate both accepted the ten originals and
+refused all 21 mutations. The candidate build used the source subsequently
+committed as `6b5cecdf`, with `CARGO_PROFILE_RELEASE_OPT_LEVEL=0` and
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128` in a separate target directory.
+This result covers the listed proof fragment. The compiler pin stays unchanged.
 These are source checks. Use the landmark checkers for the interpretations in Lean.
