@@ -1,21 +1,27 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromIntegralFrames](inequality/ramification/arithmetic/)
-constructs the small spanning vectors for the source. For conductor $N$
-and $x$ equal to the number of complex places times the matrix width,
-[the basis construction](inequality/ramification/short/) gives an entry
-bound $4Nx\sqrt{x}$ at every embedding, at most half the budgeted radius.
-[The local tests](inequality/ramification/gauges/) hold at every finite place.
-Constructing the lift, showing its system accepts the restricted lattice,
-and proving the signed-column and Hecke estimates remain open.
+**Conditional result.** [Criterion.fromPresentation](inequality/ramification/colength/)
+reduces the local determinant tests on arbitrary finite families to
+**one matrix per place** on a fixed integral basis. A single matrix
+must work for every permitted twist and translate. The [row operation](inequality/ramification/colength/eliminate.omg)
+in the elimination proof is written in Omega. Lean supplies the matrix
+algebra, number theory and analysis.
 
-The [local report](criterion/reports/arithmetic-frames.json) reaches 68
-saved Omega definitions in 3,279 declarations. The [full graph](criterion/reports/arithmetic-frames-full.json)
-contains 98,209 declarations and 38,572,549 expression nodes. These figures
-include a large body of Lean mathematics. The improved radius measures
-the size of basis entries, independently of the size of the proof.
+The lift, the local matrices and probe estimates, the signed-column
+bounds and the Hecke data [remain open](inequality/ramification/#remaining-estimates).
+The [local report](criterion/reports/presentation.json) reaches 69
+saved Omega definitions among 3,410 declarations. The [full graph](criterion/reports/presentation-full.json)
+contains 98,365 declarations and 38,771,707 expression nodes.
 
 ## Earlier sufficient conditions
+
+[Criterion.fromIntegralFrames](inequality/ramification/arithmetic/)
+constructs small spanning vectors satisfying the [finite-place gauge](inequality/ramification/gauges/).
+For conductor $N$ and $x$ equal to the number of complex places times
+the matrix width, [the basis construction](inequality/ramification/short/)
+gives an entry bound $4Nx\sqrt{x}$ at every embedding, at most half
+the budgeted radius. This measures the size of basis entries separately
+from the size of the proof.
 
 [Criterion.fromSource](inequality/ramification/symmetric/FromSource.lean)
 derives all five pinned conclusions from one remaining premise. Some
