@@ -126,6 +126,10 @@ lean -j1 -DwarningAsError=true --run tools/dependencies/Closure.lean "$work" Exi
 cmp landmarks/riemann/construction/record/local.json "$work/local.json"
 ```
 
+[Continue to the critical line](../../conditional/) using the combined
+proof and the original analytic criterion. This route takes the main
+inequality as a hypothesis.
+
 ## Native adapter
 
 The generator also emits the same [projection](Projection.lean) against

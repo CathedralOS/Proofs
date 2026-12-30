@@ -1,0 +1,59 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+use {proof_lines}/lines.omg as text;
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable rows: [|text|::Row; 335];
+    block |text|::read(@mutable rows[..], 334);
+    block |text|::finish();
+    anchors(@rows[..]);
+    assemble(@rows[..]);
+}
+
+machine anchors(rows: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(rows, 1, "import New.Reduction.Data.Existence\n");
+    |text|::expect(rows, 2, "import New.Reduction.MainInequality\n");
+    |text|::expect(rows, 23, "open DirichletCharacter Filter Finset Real ZMod\n");
+    |text|::expect(rows, 33, "lemma Data.primeRemainder_le {P : Parameters} (D : Data P) :\n");
+    |text|::expect(rows, 51, "    (le_div_iff₀' hm).2 (star_inequality D)\n");
+    |text|::expect(rows, 79, "  filter_upwards [eventually_exists_data P hε hε_lt, h_two, eventually_ge_atTop 1]\n");
+    |text|::expect(rows, 125, "lemma eventually_primeRemainder_natCast_le (P : Parameters) {ε : ℝ} (hε : 0 < ε)\n");
+    |text|::expect(rows, 149, "        D.logB * |primeRemainder P.d 1 D.x₁| := D.primeRemainder_le\n");
+    |text|::expect(rows, 200, "theorem eventually_primeRemainder_le_rpow {q₀ : ℕ} [NeZero q₀] (hq₀ : 18480 ∣ q₀) {d : ℕ}\n");
+    |text|::expect(rows, 219, "    tendsto_nat_floor_atTop.eventually (eventually_primeRemainder_natCast_le P hδ hδ_lt)\n");
+    |text|::expect(rows, 239, "theorem grh : DirichletLNonvanishingRightOfHalf := by\n");
+    |text|::expect(rows, 262, "    exact eventually_primeRemainder_le_rpow (dvd_mul_right 18480 q) hd (sub_pos.2 hβ)\n");
+    |text|::expect(rows, 269, "end New\n");
+    |text|::expect(rows, 270, "import New.Reduction.OneSidedBound\n");
+}
+
+machine assemble(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("import Combined");
+    |io|::Console::write_line("import Projected");
+    |text|::lines(rows, 3, 22);
+    // Confine the open ZMod namespace to the one-sided argument.
+    |io|::Console::write_line("section");
+    |text|::lines(rows, 23, 32);
+    |io|::Console::write_line("lemma Data.primeRemainder_le {P : Parameters} (D : Data P) (bound : Projection.Main) :");
+    |text|::lines(rows, 34, 50);
+    |io|::Console::write_line("    (le_div_iff₀' hm).2 (bound D)");
+    |text|::lines(rows, 52, 78);
+    |io|::Console::write_line("  filter_upwards [Combined.records P hε hε_lt, h_two, eventually_ge_atTop 1]");
+    |text|::lines(rows, 80, 124);
+    |io|::Console::write_line("lemma eventually_primeRemainder_natCast_le (bound : Projection.Main) (P : Parameters) {ε : ℝ} (hε : 0 < ε)");
+    |text|::lines(rows, 126, 148);
+    |io|::Console::write_line("        D.logB * |primeRemainder P.d 1 D.x₁| := D.primeRemainder_le bound");
+    |text|::lines(rows, 150, 199);
+    |io|::Console::write_line("theorem eventually_primeRemainder_le_rpow (bound : Projection.Main) {q₀ : ℕ} [NeZero q₀] (hq₀ : 18480 ∣ q₀) {d : ℕ}");
+    |text|::lines(rows, 201, 218);
+    |io|::Console::write_line("    tendsto_nat_floor_atTop.eventually (eventually_primeRemainder_natCast_le bound P hδ hδ_lt)");
+    |text|::lines(rows, 220, 238);
+    |io|::Console::write_line("theorem conditional_grh (bound : Projection.Main) : DirichletLNonvanishingRightOfHalf := by");
+    |text|::lines(rows, 240, 261);
+    |io|::Console::write_line("    exact eventually_primeRemainder_le_rpow bound (dvd_mul_right 18480 q) hd (sub_pos.2 hβ)");
+    |text|::lines(rows, 263, 269);
+    |io|::Console::write_line("end");
+    |text|::lines(rows, 271, 334);
+}

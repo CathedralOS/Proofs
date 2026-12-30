@@ -16,6 +16,9 @@ characters organizes these steps. It applies the two bounds and combines
 them. Lean supplies the complex identities, side conditions and final
 real arithmetic. The 1,977-byte Psi file contains the generic argument.
 
+[The conditional reduction](../../conditional/) supplies the half-plane
+argument from the main inequality.
+
 ## Replay
 
 Use the [upstream replay](../../construction/record/supply/#replay)
