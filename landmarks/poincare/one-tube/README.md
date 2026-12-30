@@ -21,8 +21,8 @@ global connectedness or decomposition theorem is assumed. The
 [extinction split](../extinction/Trace.lean) still requires a smooth
 diffeomorphism to the canonical connected sum. In particular, we have
 not proved that the piecewise radial maps are smooth across seams or
-matched the oriented charts. Multiple tubes on one component also
-remain open.
+matched the oriented charts. The [leaf decomposition](../leaf/) handles a single split with any
+positive number of tubes on the component.
 
 ## Argument
 
