@@ -15,11 +15,19 @@ python -B verify.py --port Function.cantor_surjective
 python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 ```
 
-The second command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
+To [replay the Cantor proof](receiver/README.md), run `python -B receiver/cantor.py`. The receiver extracts a 1,012-byte certificate for the Omega diagonal lemma from an augmented Psi file. A separate process checks its body against an independently written statement and refuses any axiom. This uses Omega's kernel. Lean separately connects the lemma to the power-set theorem. Run `python -B receiver/definitions.py` to replay the reflection and path-avoidance lemmas too and check all twelve substitutions across the three targets.
+
+The second `verify.py` command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
 
 Each successful run writes `report.json` beside the compiler logs. The index distinguishes source checks, execution and independent replay. It records the revisions, refusals, hashes of declared inputs at the end of the run and hashes of saved artifacts. Keep the source tree fixed during verification.
 
 ## Check the translation
+
+Run `python -B tools/correspondence/roundtrip.py --check` to start with both
+the handwritten Lean and native Omega proofs of Cantor’s diagonal lemma.
+The [round trip](tools/correspondence/#compare-saved-bodies-with-source)
+recovers each saved proof, compares the compiled terms with the source
+translation and proves the power-set theorem in Lean from the saved body.
 
 ```sh
 python -B tools/correspondence/landmarks.py cantor
@@ -29,23 +37,25 @@ python -B tools/correspondence/landmarks.py poincare
 
 Each command translates an Omega proof to Lean, substitutes it into a separately written statement and translates the term back to Omega. The reverse direction needs the original signatures to recover universe information. The [translation guide](tools/correspondence/) includes a Lean-first example and the supported syntax.
 
+Start with a handwritten Lean theorem using `python -B tools/correspondence/from_lean.py cantor` or `python -B tools/correspondence/from_lean.py strip`. The extractor reads the elaborated proof and uses the Omega interface to restore universe information.
+
 ## Research targets
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Reduce all five statements](landmarks/riemann/reflection/) to nonvanishing for primitive characters in the right half of the open strip. | Prove that bound and the analytic dependencies in Omega. Measure any compression over the whole dependency graph. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | Trace the smooth and topological statements and a separate homotopy-sphere formulation. Use an Omega step in the Lean proof of simple connectivity of the 3-sphere. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from [the integer prime remainder estimate](landmarks/riemann/estimate/) and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove the two analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | [Identify the standard factors](landmarks/poincare/Classification.lean) using fundamental groups and covering spaces. Six Omega lemmas contribute to the combined Lean reduction. | Construct the connected sums and prove the gluing, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?
 
-Starting with the same half-plane nonvanishing hypothesis, both arguments put every Dirichlet L-function zero in the open strip on the critical line. Staying at the conductor removes two steps from the argument. [Reproduce the comparison](landmarks/riemann/reflection/comparison.md) or inspect the [recorded counts](landmarks/riemann/reflection/measurement.json).
+For the [five pinned conclusions together](landmarks/riemann/reflection/shared.md), the shortest route we measured shares a single reflection argument. It handles ζ as the modulus-one character and treats the other characters at their conductors. Every route starts with the same half-plane nonvanishing assumption. Proving that assumption remains open in Omega.
 
-| Compiled Lean expression nodes | Upstream | Via the primitive character | Reduction |
+| Compiled Lean expression nodes | Upstream | Shared reflection | Reduction |
 | --- | ---: | ---: | ---: |
-| Local to this implication | 8,378 | 4,580 | 45.33% |
-| Including transitive dependencies | 17,090,462 | 17,070,116 | 0.119% |
+| Local to the conditional argument | 12,001 | 4,740 | 60.50% |
+| Including transitive dependencies | 17,098,077 | 17,074,303 | 0.139% |
 
-Both measurements leave the proof of the common hypothesis open. The [Cantor comparison](tools/dependencies/) shows why we measure dependencies too. In that case the shortest final term leads to a larger total proof.
+The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
 
 ## Reading the results
 

@@ -27,3 +27,4 @@ class Port:
     inventory_module: str = ""
     compiled_integer_form: str = ""
     saved_caller: str = "main.omg"
+    local_reference: bool = False

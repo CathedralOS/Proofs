@@ -20,13 +20,13 @@ CASES = {
 }
 
 
-def probe(checkout, profile, cases):
+def probe(checkout, profile, cases, binary=None):
     root = checkout.resolve()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-    compiler = root / "target" / profile / "omega"
+    compiler = binary.resolve() if binary else root / "target" / profile / "omega"
     library = root / "source/library"
     foundation = "proof/foundation" if (library / "core/proof/foundation.omg").is_file() else "foundation"
-    print(f"{root} at {revision} ({profile})")
+    print(f"{root} at {revision} ({compiler})")
     valid = True
     for name in cases:
         print(f"  {name}")
@@ -42,7 +42,7 @@ def check_pair(compiler, library, foundation, template):
                       + template.replace("RESULT", result) + "\n")
             (Path(temp) / "give.omg").write_text(source)
             run = subprocess.run(
-                [compiler, "--check", "give.omg"], cwd=temp, timeout=60,
+                [compiler, "--check", "give.omg"], cwd=temp, timeout=60, stdin=subprocess.DEVNULL,
                 env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(library)),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             )
@@ -63,16 +63,19 @@ def main():
     parser.add_argument("--checkout", type=Path, help="probe only this Omega checkout")
     parser.add_argument("--profile", choices=("debug", "release"), default="release")
     parser.add_argument("--case", action="append", choices=CASES, help="Select a pair of controls. Default is all.")
+    parser.add_argument("--binary", type=Path, help="Override the selected checkout's executable")
     args = parser.parse_args()
+    if args.binary and not args.checkout:
+        parser.error("--binary requires --checkout")
     targets = [(args.checkout, args.profile)] if args.checkout else [
         (ROOT / ".omega", "debug"), (ROOT.parent / "Omega", "release"),
     ]
     success = True
     for checkout, profile in targets:
         try:
-            success &= probe(checkout, profile, args.case or CASES)
+            success &= probe(checkout, profile, args.case or CASES, args.binary)
         except (OSError, subprocess.SubprocessError) as error:
-            print(f"FAIL {checkout} ({profile}): {error}", file=sys.stderr)
+            print(f"FAIL {checkout} ({compiler}): {error}", file=sys.stderr)
             success = False
     return 0 if success else 1
 

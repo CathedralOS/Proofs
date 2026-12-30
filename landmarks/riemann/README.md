@@ -1,8 +1,8 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Given `DirichletLZerosOnLine`, Lean checks all five
-pinned endpoints together using proofs translated from Omega. The premise
-itself remains open here. These checks neither build the upstream proof nor
+**Conditional result.** Lean checks all five pinned endpoints together from
+the [integer estimate](estimate/) and [zero criterion](criterion/),
+using proofs translated from Omega. Those two inputs remain open here. The [floor error](estimate/Floor.lean) is proved for the pinned prime remainder. These checks neither build the upstream proof nor
 establish RH or GRH unconditionally.
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
@@ -19,7 +19,7 @@ The [reflection experiment](reflection/) derives the entire strip
 statement from nonvanishing for **primitive** characters with
 1/2 < Re s < 1. Descending to the conductor once lets us use the same
 bound twice. This premise is equivalent to the pinned half-plane statement
-and remains unproved here.
+and remains unproved here. The [one-sided reduction](criterion/) connects this target to two earlier open analytic obligations, using the weighted prime remainder from the pinned source.
 
 ## One strip hypothesis, five endpoints
 
@@ -81,7 +81,7 @@ The compact edition uses about a quarter of the source bytes, yet its
 longest import chain grows by one. To claim a mathematical simplification,
 compare reachable declaration bodies, axiom closure, exported proof bytes,
 check time and peak memory for identical endpoints on one frozen toolchain.
-Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication. Full-proof savings remain unknown.
+Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication and the five endpoints together. The [best measured route](reflection/shared.md) treats ζ and Dirichlet characters with the same reflection lemma. Full-proof savings remain unknown.
 
 ## Reproduce
 

@@ -1,0 +1,69 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "platform": "Linux x86_64",
+  "lean_workers": 1,
+  "samples": [
+    {
+      "route": "upstream",
+      "source_sha256": "b47aca470d93ce43b892ce408ed0df7b8c8d6128729c3655d2eb063b91e7a5f4",
+      "source_bytes": 8826,
+      "module_bytes": 335488,
+      "wall_seconds": 24.233,
+      "user_seconds": 12.763,
+      "system_seconds": 3.299,
+      "peak_rss_kib": 3984328
+    },
+    {
+      "route": "sharedStrip",
+      "source_sha256": "144054fa05dcf996dadc67ee0c3d24d87a05cc50602b42b15bcfffac140a0111",
+      "source_bytes": 8938,
+      "module_bytes": 212408,
+      "wall_seconds": 20.978,
+      "user_seconds": 10.174,
+      "system_seconds": 2.572,
+      "peak_rss_kib": 3968448
+    },
+    {
+      "route": "sharedReflection",
+      "source_sha256": "a65939c54cf0c820b2e99da7de377a56b9ceefc3c2c5b1aa77e064c51eef3521",
+      "source_bytes": 5841,
+      "module_bytes": 143056,
+      "wall_seconds": 19.701,
+      "user_seconds": 5.242,
+      "system_seconds": 2.338,
+      "peak_rss_kib": 3957460
+    },
+    {
+      "route": "sharedReflection",
+      "source_sha256": "a65939c54cf0c820b2e99da7de377a56b9ceefc3c2c5b1aa77e064c51eef3521",
+      "source_bytes": 5841,
+      "module_bytes": 143056,
+      "wall_seconds": 17.716,
+      "user_seconds": 5.533,
+      "system_seconds": 1.454,
+      "peak_rss_kib": 3956552
+    },
+    {
+      "route": "sharedStrip",
+      "source_sha256": "144054fa05dcf996dadc67ee0c3d24d87a05cc50602b42b15bcfffac140a0111",
+      "source_bytes": 8938,
+      "module_bytes": 212408,
+      "wall_seconds": 17.672,
+      "user_seconds": 5.22,
+      "system_seconds": 1.327,
+      "peak_rss_kib": 3968088
+    },
+    {
+      "route": "upstream",
+      "source_sha256": "b47aca470d93ce43b892ce408ed0df7b8c8d6128729c3655d2eb063b91e7a5f4",
+      "source_bytes": 8826,
+      "module_bytes": 335488,
+      "wall_seconds": 16.881,
+      "user_seconds": 7.744,
+      "system_seconds": 1.449,
+      "peak_rss_kib": 3985028
+    }
+  ]
+}

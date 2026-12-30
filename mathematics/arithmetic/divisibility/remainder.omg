@@ -1,0 +1,15 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// If d*b = m*a + r, every common divisor of d and m divides r.
+// Fix that divisor and write D(x) for divisibility by it.
+public let common_divides_remainder<u: |proof|::Level, v: |proof|::Level, N: |proof|::Type<u>>(
+    add: N -> N -> N, mul: N -> N -> N,
+    eq: N -> N -> |proof|::Strict<v>, D: N -> |proof|::Strict<v>,
+    multiply: (x: N) -> (y: N) -> D(x) -> D(mul(x, y)),
+    transport: (x: N) -> (y: N) -> eq(x, y) -> D(x) -> D(y),
+    cancel: (x: N) -> (y: N) -> D(x) -> D(add(x, y)) -> D(y),
+    d: N, b: N, m: N, a: N, r: N,
+    equation: eq(mul(d, b), add(mul(m, a), r)), left: D(d), right: D(m)
+): D(r) =
+    cancel(mul(m, a), r, multiply(m, a, right),
+        transport(mul(d, b), add(mul(m, a), r), equation, multiply(d, b, left)));

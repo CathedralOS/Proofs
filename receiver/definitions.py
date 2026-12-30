@@ -1,0 +1,137 @@
+"""Recover and replay saved mathematical definitions, then try exchanging their artifacts."""
+
+import argparse
+from dataclasses import dataclass
+from itertools import permutations
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+from verify import COMPILER, build_executable, run
+
+
+@dataclass(frozen=True)
+class Example:
+    path: str
+    weaker: str
+    invalid_body: str
+    helper: str | None = None
+
+    def variants(self, name):
+        source = (ROOT / self.path).read_text()
+        # These examples end in the selected public definition. Keep the
+        # original parameters and change only its conclusion and proof.
+        before, definition = source.split(f"public let {name}<")
+        header, body = definition.rsplit("): ", 1)
+        if body.count(";") != 1:
+            raise ValueError(f"{name} must be the last definition")
+        prefix = before + f"public let {name}<" + header + "): "
+        weaker = prefix + self.weaker + ";\n"
+        # Damage either the selected declaration or an earlier helper.
+        key = f"let {self.helper or name}<"
+        start, rest = source.split(key)
+        signature, rest = rest.split(" = ", 1)
+        _, end = rest.split(";", 1)
+        invalid = start + key + signature + " = " + self.invalid_body + ";" + end
+        return source, before, weaker, invalid
+
+
+EXAMPLES = {
+    "missing": Example("mathematics/logic/diagonal/cantor.omg",
+                       "rows(a, a) -> rows(a, a) -> F = forward(a)", "p", "refute"),
+    "reflect_zero": Example("landmarks/riemann/reflection/primitive.omg",
+                            "Upper = direct(descend(zero))", "zero"),
+    "avoid": Example("landmarks/poincare/avoid.omg", "piece(index, path(t)) = inside", "inside"),
+}
+
+# The recursive field makes the record mathematical. Its carrier in the
+# saved artifact retains the definitions preceding it in the signature.
+CARRIER = """
+data Stamp { case Start; case Next(value: Stamp); }
+data ProofEnvelope { marker: Stamp; }
+machine envelope(x: ProofEnvelope) ensures |proof|::Identity::<ProofEnvelope>(x, x) { }
+"""
+
+
+def receive(receiver, name, *args, expected=(0,)):
+    return run(["mbx", "exec", receiver, name, *args], cwd=COMPILER, expected=expected)
+
+
+def refuse_psi(receiver, name, path):
+    output = path.with_suffix(f".as-{name}.certificate")
+    refusal = receive(receiver, name, "extract", path, output, expected=(1,))
+    if "no declaration with the exact target" not in refusal or output.exists():
+        raise RuntimeError(f"Unexpected extraction result for {path}: {refusal}")
+
+
+def check_example(receiver, omega, work, name):
+    example = EXAMPLES[name]
+    source, omitted, weaker, invalid = example.variants(name)
+    env = dict(os.environ, OMEGA_LIBRARY_ROOT=str(COMPILER / "source/library"))
+
+    def emit(label, text, expected=(0,)):
+        # Omega can read siblings. Give each specimen its own source root.
+        directory = work / label
+        directory.mkdir()
+        (directory / "main.omg").write_text(text)
+        return run(["mbx", "exec", omega, "--emit-psi", work / f"{label}.psi", "main.omg"],
+                   cwd=directory, env=env, expected=expected)
+
+    print(f"Checking {name}", flush=True)
+    emit(name, source + CARRIER)
+    psi = work / f"{name}.psi"
+    cert = work / f"{name}.certificate"
+    print(receive(receiver, name, "extract", psi, cert), end="")
+    print(receive(receiver, name, "verify", cert), end="")
+    print(receive(receiver, name, "controls", cert), end="", flush=True)
+
+    for label, text in [("bare", source), ("omitted", omitted + CARRIER),
+                        ("weaker", weaker + CARRIER)]:
+        emit(label, text)
+        refuse_psi(receiver, name, work / f"{label}.psi")
+        print(f"Refused {label}.psi because it has no matching declaration.")
+
+    refusal = emit("invalid", invalid + CARRIER, expected=(1,))
+    damaged = example.helper or name
+    if (f"declaration `{damaged}`" not in refusal or "TypeMismatch" not in refusal
+            or (work / "invalid.psi").exists()):
+        raise RuntimeError(f"Unexpected invalid proof result: {refusal}")
+    print(f"Omega refused the invalid {damaged} body before publication.", flush=True)
+    return psi, cert
+
+
+def replay(selected=None):
+    revision = (ROOT / "omega-revision").read_text().strip()
+    if run(["git", "rev-parse", "HEAD"], cwd=COMPILER).strip() != revision:
+        raise RuntimeError("Expected the pinned Omega checkout.")
+    omega = COMPILER / "target/debug/omega"
+    if not omega.is_file():
+        raise RuntimeError("Prepare the pinned compiler with verify.py first.")
+    receiver = build_executable("definitions", "--locked", "--manifest-path", HERE / "Cargo.toml",
+                                "--example", "definitions")
+    prefix = "cantor" if selected == "missing" else selected or "definitions"
+    work = Path(tempfile.mkdtemp(prefix=f"{prefix}-", dir=HERE / "target"))
+    print(f"Omega {revision}, evidence in {work}", flush=True)
+    artifacts = {}
+    for name in ([selected] if selected else EXAMPLES):
+        directory = work if selected else work / name
+        directory.mkdir(exist_ok=True)
+        artifacts[name] = check_example(receiver, omega, directory, name)
+
+    for requested, supplied in permutations(artifacts, 2):
+        psi, cert = artifacts[supplied]
+        refuse_psi(receiver, requested, psi)
+        refusal = receive(receiver, requested, "verify", cert, expected=(1,))
+        if "different judgment" not in refusal:
+            raise RuntimeError(f"Unexpected certificate refusal: {refusal}")
+        print(f"Refused both {supplied} artifacts for {requested}.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", nargs="?", choices=EXAMPLES, help="default: all, with substitutions")
+    replay(parser.parse_args().target)

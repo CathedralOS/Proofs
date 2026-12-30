@@ -80,6 +80,13 @@ def qualified_sources(name, supplied=None):
     program = parse_lean(lean, [d.signature for d in schema])
     if supplied is None and program != schema:
         raise ValueError("Lean rendering changed the proof")
+    return qualify_program(name, program, lean, original if supplied is None else None)
+
+
+def qualify_program(name, program, lean, original=None):
+    """Check a transported program in both languages and apply the independent caller."""
+    if parse_lean(lean, [d.signature for d in program]) != program:
+        raise ValueError("Lean rendering changed the proof")
     omega = render(program, False)
     if parse_omega(omega) != program:
         raise ValueError("Omega rendering changed the proof")
@@ -89,7 +96,7 @@ def qualified_sources(name, supplied=None):
 
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)
-        if supplied is None:
+        if original is not None:
             check_omega(original, path)
         check_omega(omega, path)
         reports = [f"#print axioms Transported.{d.signature.name}" for d in program]

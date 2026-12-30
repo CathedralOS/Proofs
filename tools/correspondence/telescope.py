@@ -6,7 +6,9 @@ import re
 
 class Reader:
     def __init__(self, text):
-        self.parts = re.findall(r"[A-Za-z0-9_]+|\|proof\||::|:=|->|\S", text)
+        tokens = list(re.finditer(r"[A-Za-z0-9_]+|\|proof\||::|:=|->|\S", text))
+        self.parts = [token.group() for token in tokens]
+        self.ends = [token.end() for token in tokens]
         self.index = 0
 
     def peek(self, offset=0):
@@ -139,6 +141,9 @@ class Signature:
     scope: frozenset
     omega: str
     lean: str
+    variables: tuple = ()
+    lean_type: str = ""
+    parameter_ends: tuple = ()
 
     @classmethod
     def parse(cls, header, helpers):
@@ -150,15 +155,19 @@ class Signature:
             raise ValueError(f"ambiguous declaration name {name}")
         generic = Generics.parse(reader)
         scope = set(generic.carriers)
+        variables = list(generic.carriers)
         binders = [f"(x_{k} : Type u_{v})" for k, v in generic.carriers.items()]
         reader.expect("(")
+        ends = [reader.ends[reader.index - 1]]
         while True:
             key = reader.name()
             if key in scope or key in generic.levels or key in helpers:
                 raise ValueError(f"ambiguous binder {key}")
             reader.expect(":")
             binders.append(f"(x_{key} : {read_type(reader, scope, generic, helpers)})")
+            ends.append(reader.ends[reader.index - 1])
             scope.add(key)
+            variables.append(key)
             if reader.accept(")"):
                 break
             reader.expect(",")
@@ -171,4 +180,5 @@ class Signature:
         universes = ".{" + ", ".join(used) + "}" if used else ""
         kind = "def" if result in {"x_" + t for t in generic.carriers} else "theorem"
         lean = f"{kind} {name}{universes}\n    " + "\n    ".join(binders) + f" : {result} :="
-        return cls(name, generic, frozenset(scope), header, lean)
+        return cls(name, generic, frozenset(scope), header, lean,
+                   tuple(variables), f"∀ {' '.join(binders)}, {result}", tuple(ends))

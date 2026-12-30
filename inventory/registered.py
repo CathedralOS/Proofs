@@ -26,7 +26,8 @@ def report(inventories):
     targets = {port.name: SPECIALIZATIONS.get(port.name, port.name) for port in PORTS}
     if len(targets) != len(PORTS):
         raise ValueError("The registry contains duplicate port names")
-    requested = set(targets.values())
+    local = sorted(port.name for port in PORTS if port.local_reference)
+    requested = {targets[port.name] for port in PORTS if not port.local_reference}
     declarations = defaultdict(list)
     for path in inventories:
         with path.open(encoding="utf-8") as stream:
@@ -39,6 +40,8 @@ def report(inventories):
     ports = []
     unresolved = []
     for port in sorted(PORTS, key=lambda entry: entry.name):
+        if port.local_reference:
+            continue
         name = targets[port.name]
         locations = declarations[name]
         if port.inventory_module:
@@ -64,6 +67,7 @@ def report(inventories):
     counts = {key: len({port["upstream"] for port in ports if port["visibility"] == key})
               for key in ("exported", "private")}
     return {"registered_ports": len(ports),
+            "local_references": local,
             "distinct_upstream_declarations": len(requested),
             "distinct_by_visibility": counts,
             "specialized_entries": sum(row["specialization"] for row in ports),

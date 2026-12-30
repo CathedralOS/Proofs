@@ -1,11 +1,20 @@
 # Three-dimensional Poincaré
 
-[Reductions.lean](Reductions.lean) checks the smooth-to-topological and
-topological-to-MathDB implications with the [Proofs mathlib revision](../../mathlib-revision).
-[The sphere check](sphere.py) supplies simple connectivity of the standard
-three-sphere in Lean. Smoothing, smooth Poincaré and compactness of a
-homotopy sphere remain inputs. Both reductions and the sphere proof report
-`propext`, `Classical.choice` and `Quot.sound`.
+[The combined check](Compactness.lean) derives the frozen MathDB problem
+from **topological Poincaré alone**. It supplies compactness and simple
+connectivity from the homotopy equivalence. [Reductions.lean](Reductions.lean)
+also gives a route from two remaining hypotheses, smoothing of topological
+three-manifolds and smooth Poincaré. [Smoothing.lean](Smoothing.lean) further
+reduces smoothing to two piecewise-linear (PL) results.
+[Classification.lean](Classification.lean) reduces smooth Poincaré to
+three inputs about a labelled system of connected sums. Constructing
+the system and proving these five inputs remain open here.
+
+Omega supplies six lemmas used in the Lean arguments below. Lean checks
+direct proof-body references along the paths from `Poincare.from_reconstruction`
+to the translated Omega terms. The six translated proofs are axiom-free.
+The combined reduction reports only `propext`, `Classical.choice` and
+`Quot.sound`.
 
 ## A transported step in the proof for S³
 
@@ -24,11 +33,122 @@ one deprecated Mathlib name. Lean checks the combined argument and its
 application to the MathDB reduction. The translated lemma reports no axioms.
 The surrounding geometry still comes from the upstream Lean project.
 
-Compactness needs a separate argument. The adapter's
-[positive-dimension proof](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
-compares vanishing top homology of noncompact manifolds with nonvanishing
-top homology of the sphere. Its source imports reach 36 project modules,
-including seven upstream Mathlib compatibility modules.
+## Compactness from top homology
+
+For a connected noncompact three-manifold without boundary, top singular
+homology vanishes. A homotopy equivalence with S³ gives an isomorphism
+from the same homology object to the integer coefficients. Those coefficients
+are nonzero, so the manifold must be compact.
+
+[retract_unique.omg](retract_unique.omg) proves that a retract of a singleton
+is a singleton. Given a retraction `f` with section `p`, transport a test
+of `x` to `f(p(x))`, then use uniqueness at `p(x)` with the test pulled back
+along `f`. [Lean](Compactness.lean) applies this twice to the sets of maps
+into and out of an object isomorphic to zero. This gives `Poincare.zero_of_iso`
+and supplies the contradiction in the homology proof. Omega must reject a
+mutation omitting transport along the section law. A separate control restores
+Mathlib's valid zero-object argument and requires the proof-body check to
+detect that the transferred lemma is no longer used.
+
+The [runner](compactness.py) checks that the [adapter's positive-dimensional proof](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
+matches [upstream v1.0.0](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
+after namespace changes. It substitutes the new zero-object proof for
+`IsZero.of_iso` and rebuilds the sphere argument with `Transported.avoid`.
+The dependencies come from v1.0.0, which uses the [Proofs mathlib pin](../../mathlib-revision)
+and Lean 4.36.0. Its import closure for this argument is 29 local modules.
+The adapter's corresponding 36 modules include seven compatibility modules.
+
+The runner verifies SHA-256 hashes of the frozen problem and its Euclidean
+notation file. It replaces the umbrella import `MathDBUtil` with that notation
+and relies on the existing Mathlib imports. Lean checks `Problem.Target =
+Poincare.MathDB` by reflexivity and rejects a change to dimension two.
+
+## Gluing charts and smoothing
+
+The [gluing argument](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/ChartGluing.lean#L33)
+modifies one PL atlas so that its charts are compatible with another.
+When the overlap has nonempty complement, a homeomorphism of the overlap
+moves each point by less than half its distance to that complement.
+Extending by the identity requires continuity of both the map and its
+inverse at the boundary.
+
+[inverse_bound.omg](inverse_bound.omg) proves the needed estimates. Write
+`y = f(x)` and let `z` lie outside the overlap. The displacement bound and
+triangle inequality give
+
+```
+d(x,y) + d(x,y) < distance to complement ≤ d(x,z) ≤ d(x,y) + d(y,z).
+```
+
+Cancel the common summand to get `d(x,y) < d(y,z)`. Another application of
+the triangle inequality gives `d(x,z) < d(y,z) + d(y,z)`. This controls the
+inverse at the boundary. The forward direction uses the same short-leg
+lemma. Omega rejects replacing the clearance bound with the triangle
+inequality. Lean checks that the strict estimate fails with weak clearance
+at `x = 0`, `y = 1`, `z = 2` on the real line.
+
+[The runner](smoothing.py) checks the entire two-atlas gluing proof,
+finite-subcover induction and pullback of a smooth atlas from a model.
+It extracts the definitions and relevant proofs from the same v1.0.0
+release and replaces the two boundary estimates with the translated
+lemmas. [The open-set reduction](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/ApproximationManifold.lean#L118)
+turns the source and target of a partial homeomorphism into charted spaces.
+It applies approximation on these manifolds and checks compatibility in the
+original charts. This supplies the `PLApproximation 3` input to
+`Poincare.from_PL`. The theorem `Poincare.from_PLManifold` takes three inputs.
+
+- [PLApproximationManifold 3](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/Manifold.lean#L164)
+  approximates a homeomorphism between PL three-manifolds by a PL
+  homeomorphism within a prescribed positive continuous error.
+- [PLSmoothingModelCompact 3](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/PLSmoothingCompact.lean#L4634)
+  gives a homeomorphism to a smooth model for each compact PL three-manifold.
+- [Smooth](Reductions.lean) classifies compact simply connected smooth
+  three-manifolds up to diffeomorphism.
+
+## Classifying the smooth factors
+
+The [smooth endgame](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Topology/ExtinctionReconstruction.lean#L20)
+reconstructs a finite connected sum after extinction and then
+[classifies the summands](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/PoincareStandardClassification.lean#L17).
+Our Lean proof works with an abstract `Sums` system. A label names a
+connected Hausdorff space charted in ℝ³ and can retain extra information
+such as orientation. The system gives an empty sum and a binary operation.
+`Sums.smooth_of_binary` uses three hypotheses about that **same** system.
+
+| Input | What remains to prove for the intended connected sums |
+| --- | --- |
+| `BinaryVanKampen` | The fundamental group of a binary sum is isomorphic to the free product of the two groups at arbitrary basepoints. |
+| `SphereLaws` | The empty sum is diffeomorphic to S³. Gluing two copies of S³ up to diffeomorphism again gives S³. |
+| `Reconstruction` | Each manifold under the smooth Poincaré hypotheses is diffeomorphic to a finite sum of factors, each admitting a local diffeomorphism from S³ or homeomorphic to S² × S¹. |
+
+The [runner](classification.py) extracts the two
+[free-product equivalences](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/FiniteFundamentalGroup.lean#L20)
+and supporting lemmas from v1.0.0. Lean proves the indexed free-product
+formula by induction, including the empty sum and change of basepoint
+for a single factor. Each factor group embeds into the fundamental group
+of the sum, which is trivial by simple connectivity.
+
+- A circle retract of S² × S¹ would inject its fundamental group into
+  that trivial group. The winding-number isomorphism with ℤ rules this out.
+- A local diffeomorphism from S³ is a covering by compactness. Its image
+  is open and closed, hence all of the connected target. Join two points of
+  one fiber by a path. The projected loop moves the first point to the
+  second by monodromy. Its image in the group of the sum is the identity,
+  so it acts as the constant loop. The points coincide. The bijective
+  local diffeomorphism is a diffeomorphism.
+
+[action_descends.omg](action_descends.omg) proves the group-action step.
+If `φ(g) = φ(h)`, then `g / h` lies in the kernel. If the kernel acts
+trivially, applying `g / h` to `h • x` gives both `g • x` and `h • x`.
+Omega must reject reversing this quotient. Lean also checks that the
+kernel condition is essential using the regular action of the group of
+order two.
+
+The [pinned factors](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/StandardFactors.lean#L561)
+carry orientation and quotient data. We use just the indicated local
+diffeomorphism or homeomorphism. The concrete oriented construction,
+controlled extinction and reconstruction of the sum have yet to be linked
+to these interfaces.
 
 ## Composition at the smooth endpoint
 
@@ -90,6 +210,10 @@ Run from the repository root using the [Proofs toolchain](../../lean-toolchain).
 python -B landmarks/poincare/check.py
 python -B tools/correspondence/landmarks.py poincare
 python -B landmarks/poincare/sphere.py
+python -B landmarks/poincare/compactness.py
+python -B landmarks/poincare/smoothing.py
+python -B landmarks/poincare/classification.py
+python -B landmarks/poincare/classification.py --full
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -99,7 +223,25 @@ python -B landmarks/poincare/inventory.py --fetch
 endpoint, swapped inverse evidence and a missing pullback step. Lean must
 reject replacing the composite with an arbitrary homeomorphism of the same
 type. The sphere check obtains the pinned MathDB checkout if missing and
-uses a single source file. No full DifferentialGeometry build is required.
+uses a single source file.
+
+The combined check also downloads the pinned v1.0.0 checkout and two frozen
+MathDB files on first use. It builds only the 29 modules above, sequentially
+with `lean -j1`. Allow several minutes on a cold cache. Inspect the assembled
+proof at `.out/poincare/homology/Compactness.lean`. Cached local module
+outputs are checked against build fingerprints on later runs. Use
+`python -B landmarks/poincare/compactness.py --rebuild` to recompile them.
+
+The smoothing check runs independently. It reuses those 29 modules,
+adds five for PL charts and atlas transport, and writes the full argument
+to `.out/poincare/homology/Smoothing.lean`. Use `--rebuild` to recompile all 34.
+
+The classification check alone compiles two upstream modules plus the
+selected source fragments. With `--full` it assembles the reduction from
+all five hypotheses to the frozen target at
+`.out/poincare/homology/Reconstruction.lean` using 35 upstream modules.
+It rechecks the four Omega files on that path, their round trips and the
+negative mutations.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source

@@ -1,6 +1,6 @@
 # Lean and Omega proof correspondence
 
-Both tools translate explicit proof applications and require the source
+These tools translate explicit proof applications and require the source
 and destination to pass their respective compilers. They transport terms
 within restricted fragments. Each landmark also has an independent Lean
 statement or caller that checks what the transported proof establishes.
@@ -9,6 +9,105 @@ Run the commands from the Proofs root with the pinned Lean on `PATH` (or
 set `LEAN`) and the compiler built by [verify.py](../../verify.py) in
 `.omega/target/debug/`. The landmark checks use the pinned Mathlib checkout
 in `.out/upstream/mathlib4` and the modules used by their reference files.
+
+## Compare saved bodies with source
+
+Run `python -B tools/correspondence/roundtrip.py --check` from the Proofs root.
+The [Cantor experiment](roundtrip.py) builds two proofs of the same Omega
+statement. One starts in [Omega](../../mathematics/logic/diagonal/cantor.omg).
+The other starts with the elaborated proof of `OmegaProofs.Cantor.missing`
+in [Lean](../../lean/Cantor.lean). It uses the Omega interface to recover
+universe information and lifts a local function to a helper definition.
+
+| Starting proof | Reachable definitions | Saved certificate bytes |
+| --- | ---: | ---: |
+| Native Omega | 3 | 1,012 |
+| Translated from Lean | 2 | 806 |
+
+Both routes emit Psi with the [receiver's extra carrier](../../receiver/README.md).
+The receiver requires the exact polymorphic goal, rechecks the saved body
+and rejects assumptions. Its [exporter](../../receiver/examples/support/terms.rs)
+follows helper references from that body. [certificate.py](certificate.py)
+builds a fresh Lean module using only this export. The independent Cantor
+caller uses that module to prove non-surjectivity with no axioms.
+
+The [Lean comparison](Compare.lean) walks both the compiled type and the
+proof body of every reached definition, matching the saved module against
+the separate source translation. It compares binder positions, applications,
+sorts, helper references and universe arguments. Wrapping the root in the
+identity function still gives a proof of the same type. The structural
+comparison must detect the changed term.
+
+The printed directory contains both source files, Psi files, certificates,
+generated Lean modules and a report. The optional `--check` also compares
+against the [recorded sizes and hashes](examples/cantor.json). Two fresh
+directories reproduced all the hashes on the pinned Linux toolchain.
+Certificate bytes exclude the compiler, kernel, carrier and Lean caller.
+
+For existing artifacts from `python -B receiver/definitions.py`, substitute
+the printed directory for `DIR` in the following command. The supported
+targets are `missing`, `reflect_zero` and `avoid`.
+
+```sh
+python -B tools/correspondence/certificate.py avoid DIR/avoid/avoid.certificate
+```
+
+This comparison covers explicit applications, dependent function types,
+lambdas, variables, parameter universes and transparent earlier helpers.
+It interprets a separate Omega `Strict` universe as Lean `Prop`. It checks
+agreement after this interpretation and cannot recover the original names
+or establish general compiler correctness.
+
+## Start from a human-written Lean theorem
+
+```sh
+d=tools/correspondence
+python -B "$d/from_lean.py" cantor
+python -B "$d/from_lean.py" strip
+python -B "$d/from_lean.py" cantor --source lean/Cantor.lean --emit lean
+```
+
+The first command takes the actual tactic proof of
+[`missing`](../../lean/Cantor.lean). Its `intro`, `have` and `exact` steps
+elaborate to lambdas, a local function and applications. The translator
+lifts the local `refute` function to a private Omega helper. The generated
+`missing` calls that helper directly and passes it to `backward`. This
+differs from the hand-written Omega proof that factors out `diagonal`.
+The independent Lean caller checks `Missing rows` and derives
+non-surjectivity without axioms.
+
+The second command extracts [`excludeBoundary` and `fromStrip`](../../landmarks/riemann/FromStrip.lean).
+Their application trees match the first two definitions in
+[`from_strip.omg`](../../landmarks/riemann/from_strip.omg). The Lean
+application to zeta still takes the all-character strip hypothesis.
+
+Each command prints the checked Omega module by default. Use `--emit lean`
+for the re-rendered Lean proof, or `--source FILE` for a trusted replacement
+file with the same named theorems. Lean files can execute code. The runner
+compiles the file with `import Lean` and an appended inspection command.
+
+1. [from_lean.py](from_lean.py) takes the ordered signatures, visibility and
+   universe metadata from the selected Omega example. Lean must accept the
+   source theorem at the full interpreted type. For Cantor this wraps the
+   row predicate in `Set.ofPred`. The independent caller converts it back
+   by membership.
+2. [Extract.lean](Extract.lean) checks for axioms, opens the elaborated
+   theorem and exports local variables by position. Renaming binders or
+   using tactics is fine if the elaborated proof fits this fragment.
+3. [lower.py](lower.py) translates applications, substitutes local bindings
+   and lifts unary local lambdas. Their arguments and results must have
+   types expressible as applications after head reduction. Captures include
+   the outer parameters through the last one used. Earlier mapped helpers
+   may take proposition parameters. Nested lambdas, arbitrary constants,
+   other projections and calls requiring helper carrier arguments are
+   unsupported.
+4. The same checks used below reparse both renderings, run both compilers
+   and apply the generated terms to the independent Lean challenge.
+
+The selected proofs must be axiom-free. The checks cover these named
+interfaces and the stated interpretation of sets. They do not translate
+the surrounding Mathlib developments or prove a general equivalence between
+Lean and Omega.
 
 ## Dependent proofs
 
@@ -53,7 +152,7 @@ python -B tools/correspondence/landmarks.py cantor --lean "$work/Transported.lea
   diagonal claim accepted in isolation by both compilers and refused
   when applied to `Missing rows`.
 
-The inverse accepts the emitted Lean grammar with replacement proof terms.
+The `landmarks.py --lean` inverse accepts the emitted Lean grammar with replacement proof terms.
 It cannot interpret arbitrary Lean tactics or recover the erased proposition
 universe without the supplied signatures. The independent Lean checks
 establish the stated specializations. General equivalence of the two

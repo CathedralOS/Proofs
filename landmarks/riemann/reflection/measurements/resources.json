@@ -1,0 +1,89 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "platform": "Linux x86_64",
+  "lean_workers": 1,
+  "samples": [
+    {
+      "route": "upstream",
+      "source_sha256": "b47aca470d93ce43b892ce408ed0df7b8c8d6128729c3655d2eb063b91e7a5f4",
+      "source_bytes": 8826,
+      "module_bytes": 335488,
+      "wall_seconds": 17.892,
+      "user_seconds": 7.99,
+      "system_seconds": 1.78,
+      "peak_rss_kib": 3987240
+    },
+    {
+      "route": "sharedZeta",
+      "source_sha256": "19df65b39c4097d35bfdc96712a68a39ad1708237ea9a80f2e5dc5a1f02ebed5",
+      "source_bytes": 11275,
+      "module_bytes": 311016,
+      "wall_seconds": 22.272,
+      "user_seconds": 6.337,
+      "system_seconds": 1.595,
+      "peak_rss_kib": 3985236
+    },
+    {
+      "route": "primitive",
+      "source_sha256": "1957fac00455cb88fa4b6422dadf52012b05ce4d6490f6d00383356e677a6bbc",
+      "source_bytes": 7232,
+      "module_bytes": 229752,
+      "wall_seconds": 11.003,
+      "user_seconds": 4.753,
+      "system_seconds": 1.548,
+      "peak_rss_kib": 3976008
+    },
+    {
+      "route": "both",
+      "source_sha256": "f8494cfba4a48c2e45756221a78fd10de5da8926ac6536552d14e5f40e24e4bb",
+      "source_bytes": 8946,
+      "module_bytes": 192888,
+      "wall_seconds": 13.801,
+      "user_seconds": 6.36,
+      "system_seconds": 1.438,
+      "peak_rss_kib": 3969532
+    },
+    {
+      "route": "both",
+      "source_sha256": "f8494cfba4a48c2e45756221a78fd10de5da8926ac6536552d14e5f40e24e4bb",
+      "source_bytes": 8946,
+      "module_bytes": 192888,
+      "wall_seconds": 20.261,
+      "user_seconds": 10.419,
+      "system_seconds": 1.589,
+      "peak_rss_kib": 3969912
+    },
+    {
+      "route": "primitive",
+      "source_sha256": "1957fac00455cb88fa4b6422dadf52012b05ce4d6490f6d00383356e677a6bbc",
+      "source_bytes": 7232,
+      "module_bytes": 229752,
+      "wall_seconds": 21.466,
+      "user_seconds": 9.879,
+      "system_seconds": 2.156,
+      "peak_rss_kib": 3974844
+    },
+    {
+      "route": "sharedZeta",
+      "source_sha256": "19df65b39c4097d35bfdc96712a68a39ad1708237ea9a80f2e5dc5a1f02ebed5",
+      "source_bytes": 11275,
+      "module_bytes": 311016,
+      "wall_seconds": 15.165,
+      "user_seconds": 6.946,
+      "system_seconds": 1.554,
+      "peak_rss_kib": 3985476
+    },
+    {
+      "route": "upstream",
+      "source_sha256": "b47aca470d93ce43b892ce408ed0df7b8c8d6128729c3655d2eb063b91e7a5f4",
+      "source_bytes": 8826,
+      "module_bytes": 335488,
+      "wall_seconds": 24.567,
+      "user_seconds": 10.893,
+      "system_seconds": 2.109,
+      "peak_rss_kib": 3987160
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "source_sha256": "cec69659fef43412787e156a313574254f4ebe3fc9852405428fc560e47ca35c",
+  "axioms_per_root": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "routes": {
+    "upstream": {
+      "local": {
+        "declarations": 16,
+        "type_nodes": 806,
+        "body_nodes": 11195
+      },
+      "full": {
+        "declarations": 57350,
+        "type_nodes": 4589025,
+        "body_nodes": 12509052
+      }
+    },
+    "sharedZeta": {
+      "local": {
+        "declarations": 16,
+        "type_nodes": 892,
+        "body_nodes": 8714
+      },
+      "full": {
+        "declarations": 60453,
+        "type_nodes": 4998449,
+        "body_nodes": 13848365
+      }
+    },
+    "primitive": {
+      "local": {
+        "declarations": 17,
+        "type_nodes": 534,
+        "body_nodes": 7669
+      },
+      "full": {
+        "declarations": 57256,
+        "type_nodes": 4581304,
+        "body_nodes": 12496427
+      }
+    },
+    "both": {
+      "local": {
+        "declarations": 17,
+        "type_nodes": 620,
+        "body_nodes": 5188
+      },
+      "full": {
+        "declarations": 60364,
+        "type_nodes": 4990908,
+        "body_nodes": 13836446
+      }
+    }
+  }
+}

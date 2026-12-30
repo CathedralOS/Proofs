@@ -14,27 +14,28 @@ from dependent import parse_lean, parse_omega, render
 REFERENCE = "DifferentialGeometry/Topology/Sphere/SphereSimplyConnected.lean"
 
 
-def transport(omega):
-    source = (HERE / "avoid.omg").read_text(encoding="utf-8")
+def transport(omega, name="avoid", mutation=("same(piece(index), inside)", "inside")):
+    filename = f"{name}.omg"
+    source = (HERE / filename).read_text(encoding="utf-8")
     declarations = parse_omega(source)
     lean = render(declarations, True)
     restored = parse_lean(lean, [d.signature for d in declarations])
     rebuilt = render(restored, False)
     if declarations != restored or declarations != parse_omega(rebuilt):
-        raise RuntimeError("Round trip changed the avoidance proof")
+        raise RuntimeError(f"Round trip changed the proof of {name}")
     env = dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library"))
-    bad = change(source, "same(piece(index), inside)", "inside")
+    bad = change(source, *mutation)
     for text in (source, rebuilt, bad):
         with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "avoid.omg").write_text(text, encoding="utf-8")
-            output = verify.run(["mbx", "exec", omega, "--check", "avoid.omg"], cwd=tmp,
+            Path(tmp, filename).write_text(text, encoding="utf-8")
+            output = verify.run(["mbx", "exec", omega, "--check", filename], cwd=tmp,
                                 env=env, expected=(1,) if text == bad else (0,))
         if text == bad:
-            if "mathematical declaration `avoid`" not in output or "ArgumentTypeMismatch" not in output:
+            if f"mathematical declaration `{name}`" not in output or "ArgumentTypeMismatch" not in output:
                 raise RuntimeError(output)
         elif "compiled " not in output:
             raise RuntimeError(output)
-    print("Omega checked both forms and rejected omission of equality transport.")
+    print(f"Omega checked both forms of {name} and rejected its mutation.")
     return lean
 
 
@@ -84,7 +85,7 @@ end Poincare
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "Sphere.lean")
         path.write_text(script, encoding="utf-8")
-        result = verify.run([lake, "env", lean, "-DwarningAsError=true", path], cwd=project, env=env)
+        result = verify.run([lake, "env", lean, "-j1", "-DwarningAsError=true", path], cwd=project, env=env)
     for line in ("'Transported.avoid' does not depend on any axioms",
                  "'Poincare.sphere' depends on axioms: [propext, Classical.choice, Quot.sound]",
                  "'Poincare.mathDB_of_compactness' depends on axioms: [propext, Classical.choice, Quot.sound]"):

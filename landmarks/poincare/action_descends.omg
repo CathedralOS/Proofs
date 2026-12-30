@@ -1,0 +1,37 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// If two group elements have the same image, their quotient has image one.
+let quotient_one<u: |proof|::Level, v: |proof|::Level, r: |proof|::Level,
+    G: |proof|::Type<u>, H: |proof|::Type<v>>(
+    image: G -> H, quotient: G -> G -> G, divide: H -> H -> H, one: H,
+    same: H -> H -> |proof|::Strict<r>,
+    chain: (a: H) -> (b: H) -> (c: H) -> same(a, b) -> same(b, c) -> same(a, c),
+    map: (a: G) -> (b: G) -> same(image(quotient(a, b)), divide(image(a), image(b))),
+    change: (a: H) -> (b: H) -> (c: H) -> same(a, b) -> same(divide(a, c), divide(b, c)),
+    cancel: (a: H) -> same(divide(a, a), one),
+    g: G, h: G, agree: same(image(g), image(h))
+): same(image(quotient(g, h)), one) =
+    chain(image(quotient(g, h)), divide(image(g), image(h)), one, map(g, h),
+        chain(divide(image(g), image(h)), divide(image(h), image(h)), one,
+            change(image(g), image(h), image(h), agree), cancel(image(h))));
+
+// An action descends through a homomorphism if its kernel acts trivially.
+// Apply g/h to h.x. The action law gives g.x, while the kernel fixes h.x.
+public let action_descends<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    r: |proof|::Level, G: |proof|::Type<u>, H: |proof|::Type<v>, X: |proof|::Type<w>>(
+    image: G -> H, quotient: G -> G -> G, divide: H -> H -> H, one: H,
+    same: H -> H -> |proof|::Strict<r>,
+    chain: (a: H) -> (b: H) -> (c: H) -> same(a, b) -> same(b, c) -> same(a, c),
+    map: (a: G) -> (b: G) -> same(image(quotient(a, b)), divide(image(a), image(b))),
+    change: (a: H) -> (b: H) -> (c: H) -> same(a, b) -> same(divide(a, c), divide(b, c)),
+    cancel: (a: H) -> same(divide(a, a), one),
+    act: G -> X -> X, eq: X -> X -> |proof|::Strict<r>,
+    join: (a: X) -> (b: X) -> (c: X) -> eq(a, b) -> eq(b, c) -> eq(a, c),
+    undo: (a: G) -> (b: G) -> (y: X) -> eq(act(a, y), act(quotient(a, b), act(b, y))),
+    fixed: (a: G) -> (y: X) -> same(image(a), one) -> eq(act(a, y), y),
+    g: G, h: G, x: X, agree: same(image(g), image(h))
+): eq(act(g, x), act(h, x)) =
+    join(act(g, x), act(quotient(g, h), act(h, x)), act(h, x), undo(g, h, x),
+        fixed(quotient(g, h), act(h, x),
+            quotient_one::<u, v, r, G, H>(image, quotient, divide, one, same,
+                chain, map, change, cancel, g, h, agree)));

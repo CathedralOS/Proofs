@@ -1,0 +1,29 @@
+use {omega}/language/core/foundation.omg as proof;
+use law.omg as nat;
+
+// d = 2a + 1, m = 2(d + 1). The identity d² = ma + 1 rules out
+// every nontrivial common divisor of d and m.
+machine odd(a: |nat|::Nat) -> |nat|::Nat
+{
+    transition { _ -> |nat|::Nat::Succ { prev: |nat|::add(a, a) } }
+}
+
+machine next(a: |nat|::Nat) -> |nat|::Nat
+{
+    transition { _ -> |nat|::Nat::Succ { prev: odd(a) } }
+}
+
+machine modulus(a: |nat|::Nat) -> |nat|::Nat
+{
+    transition { _ -> (|nat|::add(next(a), next(a))) }
+}
+
+public machine odd_square(a: |nat|::Nat)
+ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(odd(a), odd(a)), |nat|::Nat::Succ { prev: |nat|::mul(modulus(a), a) })
+{
+    |nat|::mul_succ(odd(a), |nat|::add(a, a));
+    |nat|::mul_add(odd(a), a, a);
+    |nat|::add_mul(next(a), next(a), a);
+    |nat|::succ_mul(odd(a), a);
+    |nat|::add_add_add_comm(|nat|::mul(odd(a), a), |nat|::mul(odd(a), a), a, a);
+}

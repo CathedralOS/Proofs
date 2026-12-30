@@ -7,6 +7,11 @@ by `verify.py`.
 python3 -B inventory/scan.py .out/lean-theorems.jsonl
 ```
 
+The registry also accepts independently authored Lean references such as
+[the odd-square identity](../lean/OddSquare.lean). The reconciliation
+report lists them in `local_references` and excludes them from upstream
+theorem counts. Each check's evidence index records its reference kind.
+
 Each JSON line describes one compiled module and lists its theorem names.
 The scanner checks the Lean commit, enumerates every `.olean` under the
 compiler's library root, and reads its module data with Lean. For split

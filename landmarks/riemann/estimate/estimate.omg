@@ -1,0 +1,27 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Transfer the integer remainder and the rounding error separately.
+// The only multiplicative monotonicity needed is at C and at y^t.
+public let interpolate<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, add: R -> R -> R, mul: R -> R -> R,
+    trans: (x: R) -> (y: R) -> (z: R) -> le(x, y) -> le(y, z) -> le(x, z),
+    plus: (a: R) -> (b: R) -> (c: R) -> (d: R) -> le(a, b) -> le(c, d) ->
+        le(add(a, c), add(b, d)),
+    actual: R, floored: R, cost: R, C: R, K: R, two: R,
+    floor_power: R, power: R, slack: R, target: R,
+    scale: (x: R) -> (y: R) -> le(x, y) -> le(mul(C, x), mul(C, y)),
+    expand: (x: R) -> (y: R) -> le(x, y) -> le(mul(x, power), mul(y, power)),
+    gap: le(actual, add(floored, cost)), integer: le(floored, mul(C, floor_power)),
+    rounding: le(floor_power, mul(two, power)), error: le(cost, mul(K, power)),
+    collect: le(add(mul(C, mul(two, power)), mul(K, power)), mul(add(mul(two, C), K), power)),
+    absorb: le(add(mul(two, C), K), slack), finish: le(mul(slack, power), target)
+): le(actual, target) =
+    trans(actual, add(floored, cost), target, gap,
+    trans(add(floored, cost), add(mul(C, mul(two, power)), mul(K, power)), target,
+        plus(floored, mul(C, mul(two, power)), cost, mul(K, power),
+            trans(floored, mul(C, floor_power), mul(C, mul(two, power)), integer,
+                scale(floor_power, mul(two, power), rounding)), error),
+    trans(add(mul(C, mul(two, power)), mul(K, power)), mul(add(mul(two, C), K), power),
+        target, collect,
+    trans(mul(add(mul(two, C), K), power), mul(slack, power), target,
+        expand(add(mul(two, C), K), slack, absorb), finish))));
