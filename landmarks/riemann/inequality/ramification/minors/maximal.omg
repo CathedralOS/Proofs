@@ -1,0 +1,34 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A maximal minor pays for its inverse. The same positive determinant
+// cancels in every Cramer ratio, including the coordinate columns.
+let entry_bound<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, I: |proof|::Type<u>>(
+    mul: R -> R -> R, one: R, le: R -> R -> |proof|::Strict<p>,
+    chain: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    cancel: (d: R) -> (x: R) -> (y: R) -> le(one,d) -> le(mul(d,x),mul(d,y)) -> le(x,y),
+    unit: (d: R) -> le(d,mul(d,one)),
+    det: R, entry: I -> R, replaced: I -> R, identity: le(one,det),
+    cramer: (i: I) -> le(mul(det,entry(i)),replaced(i)),
+    maximum: (i: I) -> le(replaced(i),det), i: I
+): le(entry(i),one) =
+    cancel(det,entry(i),one,identity,
+        chain(mul(det,entry(i)),replaced(i),mul(det,one),cramer(i),
+            chain(replaced(i),det,mul(det,one),maximum(i),unit(det))));
+
+public let maximal_inverse<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, I: |proof|::Type<u>, Goal: |proof|::Strict<p>>(
+    mul: R -> R -> R, one: R, le: R -> R -> |proof|::Strict<p>,
+    chain: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    cancel: (d: R) -> (x: R) -> (y: R) -> le(one,d) -> le(mul(d,x),mul(d,y)) -> le(x,y),
+    unit: (d: R) -> le(d,mul(d,one)),
+    det: R, fee: R, cost: R, entry: I -> R, replaced: I -> R,
+    identity: le(one,det),
+    budget: le(mul(det,fee),one),
+    inverse: le(one,mul(det,cost)),
+    cramer: (i: I) -> le(mul(det,entry(i)),replaced(i)),
+    maximum: (i: I) -> le(replaced(i),det),
+    accept: le(fee,cost) -> ((i: I) -> le(entry(i),one)) -> Goal
+): Goal = accept(
+    cancel(det,fee,cost,identity,chain(mul(det,fee),one,mul(det,cost),budget,inverse)),
+    entry_bound::<u,p,R,I>(mul,one,le,chain,cancel,unit,det,entry,replaced,identity,cramer,maximum));
