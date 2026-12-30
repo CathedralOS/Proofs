@@ -22,7 +22,9 @@ It works in three steps.
 Thus `from_filling` proves [Isotopy.Binary](../isotopy/) given
 `Filling P`, existence of such a homeomorphism for every smooth
 attaching map at a single pole P. This input remains explicit.
-The chart normalization itself uses no such premise.
+The [Euclidean shell](../shell/) suffices for the filling. Orthogonal
+attaching maps satisfy it directly. The chart normalization itself uses
+no filling premise.
 
 ## Replay
 
