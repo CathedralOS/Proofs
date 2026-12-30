@@ -37,7 +37,7 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from the one-sided prime remainder estimate and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove both analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from [two prime remainder bounds](landmarks/riemann/estimate/) and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove the three analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
 | [Three-dimensional Poincaré](landmarks/poincare/) | [Reduce the homotopy-sphere statement](landmarks/poincare/Smoothing.lean) to piecewise-linear approximation, a smoothing model and smooth Poincaré. Lean uses Omega lemmas in chart gluing, compactness and simple connectivity. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
 
 ### How much shorter is the Riemann reduction?

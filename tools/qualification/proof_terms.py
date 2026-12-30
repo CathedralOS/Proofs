@@ -29,6 +29,9 @@ TERMS = {
     "landmarks/riemann/reflection/primitive.omg": {
         "reflect_zero": ("direct(descend(zero))", "direct(zero)"),
     },
+    "landmarks/riemann/estimate/estimate.omg": {
+        "interpolate": ("scale(floor_power, mul(two, power), rounding)", "rounding"),
+    },
     "landmarks/riemann/criterion/criterion.omg": {
         "change_exponent": ("transport(bound(d), estimate(d, congruent))", "estimate(d, congruent)"),
         "exclude_zero": ("lift(off_pole(below), zero)", "zero"),

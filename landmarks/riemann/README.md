@@ -1,8 +1,8 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Given `DirichletLZerosOnLine`, Lean checks all five
-pinned endpoints together using proofs translated from Omega. The premise
-itself remains open here. These checks neither build the upstream proof nor
+**Conditional result.** Lean checks all five pinned endpoints together from
+the [integer estimate and floor error](estimate/) and [zero criterion](criterion/),
+using proofs translated from Omega. Those inputs remain open here. These checks neither build the upstream proof nor
 establish RH or GRH unconditionally.
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)

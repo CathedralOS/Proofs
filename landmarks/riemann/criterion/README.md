@@ -1,6 +1,6 @@
 # From the prime remainder to nonvanishing
 
-**Two open premises.** [Primitive.lean](Primitive.lean) derives the
+**Two premises at this step.** [Primitive.lean](Primitive.lean) derives the
 [primitive bound](../reflection/Primitive.lean) from the following statements.
 It then applies the existing reflection and strip proofs to obtain all five
 [pinned endpoints](../Endpoints.lean) under those same premises.
@@ -29,6 +29,14 @@ upstream Lean 4.35.0 project remains unbuilt here.
 The generated inputs draw on the [Apache-2.0 sources of Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE)
 and [Mathlib](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/LICENSE).
 The line ranges in [inputs.py](inputs.py) refer to those exact revisions.
+
+## Earlier inputs
+
+The [integer-to-real estimate](../estimate/) supplies the first premise.
+`Criterion.fromInteger` then derives all five endpoints assuming only the
+integer bound, the error from taking the floor and the zero criterion.
+All three remain open. Lean checks that the proof uses the translated
+Omega interpolation, the even-modulus lemma and the common-divisor proof.
 
 ## Proof
 
@@ -70,7 +78,8 @@ root, inspect the exact inputs and run the challenge.
 
 ```sh
 python -B verify.py --port OmegaProofs.oddSquare
-python -B landmarks/riemann/criterion/inputs.py
+python -B landmarks/riemann/estimate/premises.py
+python -B landmarks/riemann/estimate/check.py
 python -B landmarks/riemann/criterion/check.py
 ```
 
@@ -78,7 +87,7 @@ python -B landmarks/riemann/criterion/check.py
 then applies the generated proofs to the concrete statements. It inspects
 compiled dependencies through both local Lean modules, stopping at imported
 Mathlib declarations. It checks that the remainder definitions and translated
-proofs occur in the endpoint's dependencies. The reported count excludes the proofs of both hypotheses and
+proofs occur in the endpoint's dependencies. The local graph of `Criterion.fromInteger` contains 90 declarations. It excludes the proofs of the three hypotheses and
 cannot measure their cost.
 
 Omega must reject skipping exponent transport or induction. A proof that

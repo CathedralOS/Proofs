@@ -8,6 +8,7 @@ from inputs import HERE, MATHLIB, ROOT, inputs
 
 sys.path[:0] = [str(ROOT / "tools/correspondence"), str(ROOT / "tools/dependencies"), str(ROOT)]
 from baseline import sources
+from estimate.premises import premises
 from dependent import parse_lean, parse_omega, render
 from landmarks import challenge_source
 from measure import graph_from_lines
@@ -44,7 +45,10 @@ def background(work):
     if not reference.startswith(header + "\n"):
         raise ValueError("The zeta and reflection proofs require different imports")
     statements = sources("grh")["Statements"].decode().removeprefix("import Mathlib\n")
-    return "\n".join([inputs(), reference.removeprefix(header), primitive, body, statements,
+    estimate = riemann / "estimate"
+    interpolation = translated((estimate / "estimate.omg").read_text(), work)
+    return "\n".join([inputs(), premises(), interpolation, (estimate / "Estimate.lean").read_text(),
+                       reference.removeprefix(header), primitive, body, statements,
                        (riemann / "Endpoints.lean").read_text(),
                        (reflection / "Equivalence.lean").read_text()])
 
@@ -71,7 +75,7 @@ def check_dependencies(work, lean):
         raw = verify.run([lean, "-j1", "--run", ROOT / "tools/dependencies/Closure.lean",
                           work, module, "--local"])
         graph.update(graph_from_lines(raw))
-    todo, reached = ["Criterion.endpoints"], set()
+    todo, reached = ["Criterion.fromInteger"], set()
     while todo:
         name = todo.pop()
         if name not in graph or name in reached:
@@ -81,14 +85,16 @@ def check_dependencies(work, lean):
         if row["kind"] == "axiom":
             raise RuntimeError(f"Unexpected local axiom {name}")
         todo.extend(row["type_refs"] + row["body_refs"] + row["structure_refs"])
-    required = {"New.OneSided", "New.ZeroCriterion", "New.primeRemainder", "New.logDerivMean",
+    required = {"New.IntegerEstimate", "New.FloorDifference", "Estimate.oneSided",
+                "Estimate.evenClass", "Transported.interpolate", "Criterion.endpoints",
+                "New.OneSided", "New.ZeroCriterion", "New.primeRemainder", "New.logDerivMean",
                 "New.lambdaKResidueClass", "New.quadTwist", "Criterion.primitive", "OmegaProofs.oddSquare",
                 "Transported.common_divides_remainder", "Criterion.common_divides_remainder",
                 "Transported.change_exponent", "Transported.exclude_zero", "Transported.reflect_zero",
                 "Transported.from_strip", "Transported.right_of_half", "Transported.primitive_strip"}
     if required - reached:
         raise RuntimeError(f"Missing compiled dependencies: {sorted(required - reached)}")
-    print(f"Checked {len(reached)} local declarations reachable from Criterion.endpoints.")
+    print(f"Checked {len(reached)} local declarations reachable from Criterion.fromInteger.")
 
 
 def main(work):
@@ -120,7 +126,9 @@ def main(work):
         raise RuntimeError("Omega accepted divisibility of the wrong factor")
     transport = translated(source, work)
     omega_controls(source, work)
-    compile_lean("Background", background(work), build=True)
+    imports = compile_lean("Background", background(work), build=True)
+    if "'Transported.interpolate' does not depend on any axioms" not in imports.splitlines():
+        raise RuntimeError(imports)
     # The natural-number argument is an independent Lean reference for a
     # source-checked Omega identity. It is not a transported proof.
     odd_square = (ROOT / "lean/OddSquare.lean").read_text()
@@ -132,6 +140,7 @@ def main(work):
                 "'Transported.change_exponent' does not depend on any axioms",
                 "'Transported.exclude_zero' does not depend on any axioms",
                 "'Criterion.primitive' depends on axioms: [propext, Classical.choice, Quot.sound]",
+                "'Criterion.fromInteger' depends on axioms: [propext, Classical.choice, Quot.sound]",
                 "'Criterion.endpoints' depends on axioms: [propext, Classical.choice, Quot.sound]"]
     if not set(expected).issubset(report.splitlines()):
         raise RuntimeError(report)

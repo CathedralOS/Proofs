@@ -62,3 +62,11 @@ theorem Criterion.endpoints (estimate : New.OneSided) (criterion : New.ZeroCrite
 #print axioms Transported.exclude_zero
 #print axioms Criterion.primitive
 #print axioms Criterion.endpoints
+
+theorem Criterion.fromInteger (integer : New.IntegerEstimate)
+    (difference : New.FloorDifference) (criterion : New.ZeroCriterion) :
+    RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧
+    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine :=
+  Criterion.endpoints (Estimate.oneSided integer difference) criterion
+
+#print axioms Criterion.fromInteger
