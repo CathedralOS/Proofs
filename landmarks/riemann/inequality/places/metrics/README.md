@@ -6,6 +6,8 @@ evaluations. It proves positivity and invariance of the base matrix,
 injectivity of the base lift, nonsingularity and local integrality of
 the twisted forms, and the volume identity. It also expresses the size
 test as a sum of squared absolute values of ordinary coefficients.
+[Using the tower](Tower.md) fixes the target in a presentation and
+constructs local linear probes for the resulting lattices.
 
 ## Which metric?
 
