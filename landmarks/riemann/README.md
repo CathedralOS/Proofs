@@ -1,27 +1,30 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [One joint theorem](construction/quadratic/Realize.lean)
-derives all five pinned conclusions from a single remaining premise. For some
-fixed cutoff depending on the parameters, the [local estimates](criterion/Stabilizers.lean)
-must hold on every admissible record with $\log b ≥ 45$. This includes
-building the systems of forms, bounding the group action and proving
-the short-form, index and long-form estimates.
+**Conditional result.** [One joint theorem](criterion/Covolume.lean)
+derives all five pinned conclusions from a single remaining premise.
+For some fixed cutoff, every admissible record with $\log b ≥ 45$ must
+have a system of forms with the specified estimates. The
+[compiled argument](criterion/reports/covolume.json) reaches 43 saved
+Omega definitions among 1,346 local Lean declarations. Lean supplies
+the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the
 integer rings, conjugations, class group, prime splitting and discriminant
-bounds. The [replay](criterion/reports/quadratic.json) reaches 38 saved
-Omega definitions among 1,047 local Lean declarations. Lean supplies the
-surrounding number theory and analysis.
+bounds. Three reductions narrow the remaining work on the systems.
 
-A [further reduction](criterion/Projectors.lean) derives near-isometry
-from [two local factors](inequality/isometry/). It still requires an
-arithmetic realization of the action and estimates for both factors.
-The [compiled argument](criterion/reports/projectors.json) reaches 40
-saved Omega definitions across 1,159 local declarations. Two
-[operator laws](inequality/isometry/product.omg) prove that the product
-is idempotent and self-adjoint. Both have independent receiver targets. Run
-`python -B landmarks/riemann/criterion/saved.py --projectors --check`
-with the [replay prerequisites](criterion/#replay-every-translated-definition).
+1. [Two local projections](inequality/isometry/) yield near-isometry.
+   Their product is idempotent and self-adjoint. Both [Omega laws](inequality/isometry/product.omg)
+   have independent receiver targets.
+2. [Local matrices](inequality/divisibility/) give the index bound from
+   estimates on the source and the scalar used for normalization.
+3. [Determinant heights](inequality/covolume/) give a lower bound for the
+   covolume with two loss terms where the earlier proof used three.
+   The final prime remainder bound is unchanged.
+
+Constructing the systems, realizing the group action, spanning the
+source with short forms and verifying the local, pairing and height
+estimates remain open. To replay every stage, [prepare the imports](inequality/covolume/#reproduce)
+and run `python -B landmarks/riemann/criterion/saved.py --covolume --check`.
 
 ```mermaid
 flowchart TD

@@ -1,0 +1,31 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A twist changes the determinant by a volume ratio. Pay separately for
+// the scaled determinant, the inverse scale and the ratio. No division
+// by the determinant is needed.
+public let recover_height<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    Family: |proof|::Type<u>, Cost: |proof|::Type<w>>(
+    mul: Family -> Family -> Family, add: Cost -> Cost -> Cost,
+    same: Family -> Family -> |proof|::Strict<v>,
+    height: Family -> Cost -> |proof|::Strict<v>,
+    combine: (x: Family) -> (y: Family) -> (a: Cost) -> (b: Cost) ->
+        height(x, a) -> height(y, b) -> height(mul(x, y), add(a, b)),
+    replace: (x: Family) -> (y: Family) -> (a: Cost) ->
+        same(x, y) -> height(x, a) -> height(y, a),
+    undo: (x: Family) -> (y: Family) -> (z: Family) ->
+        same(mul(x, y), z) -> (t: Family) -> same(mul(x, mul(y, t)), mul(z, t)),
+    one: Family, unit: (x: Family) -> same(mul(one, x), x),
+    scale: Family, inverse: Family, twisted: Family, ratio: Family, original: Family,
+    index: Cost, denominator: Cost, volume: Cost,
+    cancels: same(mul(inverse, scale), one),
+    change: same(mul(twisted, ratio), original),
+    integral: height(mul(scale, twisted), index),
+    price: height(inverse, denominator), comparison: height(ratio, volume)
+): height(original, add(add(denominator, index), volume)) =
+    replace(mul(twisted, ratio), original, add(add(denominator, index), volume), change,
+        combine(twisted, ratio, add(denominator, index), volume,
+            replace(mul(one, twisted), twisted, add(denominator, index), unit(twisted),
+                replace(mul(inverse, mul(scale, twisted)), mul(one, twisted), add(denominator, index),
+                    undo(inverse, scale, one, cancels, twisted),
+                    combine(inverse, mul(scale, twisted), denominator, index, price, integral))),
+            comparison));
