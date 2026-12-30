@@ -31,6 +31,7 @@ exact dimension of the full space of forms.
 [Column estimates](columns/) reduce the size test to that basis for each translate and twist.
 [Integral forms](integral/) give an invariant module with an exact integer rank.
 [Balanced forms](balanced/) compute the restricted rank and bound the index of integral differences.
+[Arithmetic generators](generators/) give an explicit uniform bound in terms of a common denominator.
 
 ## What the restriction costs
 
