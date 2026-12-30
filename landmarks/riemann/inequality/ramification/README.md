@@ -79,7 +79,7 @@ zero-sum equations on the constructed space.
 
 ## Remaining estimates
 
-[Criterion.fromTower](tower/) fixes the source lattice and
+[Criterion.fromSelected](paired/) fixes the source lattice and
 the map from its two projection factors. It uses [short arithmetic frames](arithmetic/)
 and needs **one cutoff** that works for every admissible record with
 $\log b≥45$. The following estimates must hold for the same lift.
@@ -87,13 +87,14 @@ $\log b≥45$. The following estimates must hold for the same lift.
 | Obligation | What to construct or prove |
 | --- | --- |
 | [Lift](colength/GaugePresentation.lean) | Supply the projection factors, moment estimates and prime budget. |
-| [Supported primes](probes/) | Prove discreteness of the sizes of joint determinants and weighted minor bounds on the pullback basis. |
-| [Other primes](clearance/) | Prove clearance of divided generator values for each scaled auxiliary dual basis. |
+| [Every place](selection/) | Prove the weighted minor bounds for both selected twists on the fixed pullback basis. |
 | [Column estimates](columns/) | Bound the base coefficient energy of every translated signed column under each field automorphism. |
 | [Twisted metrics](../places/metrics/) | Give the evaluations, compatible gauges, auxiliary vectors, analytic chains, stage operators and spectral identities. |
 
 The class set is finite and the full form space has [positive dimension](symmetric/SourceAction.lean).
-The remaining estimates are open.
+The remaining estimates are open. [The earlier tower route](tower/)
+uses discrete [joint probes](probes/) and [generator clearance](clearance/)
+to supply the new local test.
 
 ## Replay
 

@@ -1,0 +1,15 @@
+{"shared_declarations": 99049,
+ "before":
+ {"type_nodes": 10533529,
+  "total_nodes": 39640649,
+  "root": "Criterion.fromTower",
+  "declarations": 99358,
+  "body_nodes": 29107120,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 10387424,
+  "total_nodes": 39272270,
+  "root": "Criterion.sameTower",
+  "declarations": 99110,
+  "body_nodes": 28884846,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}
