@@ -1,8 +1,9 @@
 # Riemann and Dirichlet L-functions
 
-**Status** — Omega checks an abstract strip reduction. Lean checks a concrete
-interpretation conditional on the all-character strip theorem. Proofs of the
-five endpoints in Omega remain open. These checks do not build the upstream proof.
+**Conditional result.** Given `DirichletLZerosOnLine`, Lean checks all five
+pinned endpoints together using proofs translated from Omega. The premise
+itself remains open here. These checks neither build the upstream proof nor
+establish RH or GRH unconditionally.
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
 give two editions of a proof based on Levent Alpöge's work. Their
@@ -12,37 +13,51 @@ with the pole exception, and zeros on the line in the open strip for all
 characters and for primitive characters. Keep all five targets when comparing
 approaches. Start with the [reading guide](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/GUIDE.md).
 
-## One argument to share
+## A smaller target for the proof
 
-A nontrivial zeta zero must belong to the open critical strip. The
-L-function of the character of modulus one is ζ. So once the all-character
-strip theorem is proved, specializing it there also proves RH. This avoids
-a second functional-equation argument in the joint proof.
+The [reflection experiment](reflection/) derives the entire strip
+statement from nonvanishing for **primitive** characters with
+1/2 < Re s < 1. Descending to the conductor once lets us use the same
+bound twice. This premise is equivalent to the pinned half-plane statement
+and remains unproved here.
 
-[The Omega term](from_strip.omg) works for arbitrary points, characters and
-predicates. Its [caller](challenge.omg) fixes the implication separately.
-[The Lean proof](FromStrip.lean) interprets the same argument in `Prop` and
-then specializes it to complex numbers and characters paired with their
-positive moduli. The following correspondence needs human review.
+## One strip hypothesis, five endpoints
 
-| Omega input | Lean interpretation |
+Assume every Dirichlet L-function zero with 0 < Re s < 1 has Re s = 1/2,
+for every character of positive modulus. [The Omega terms](from_strip.omg)
+work for arbitrary points, characters and predicates. [Separate callers](challenge.omg)
+fix their required conclusions.
+
+| Upstream endpoint | How the proof uses the hypothesis |
 | --- | --- |
-| `F` | False |
-| `left` | Nonpositive real part forces a zeta zero to be trivial |
-| `right` | ζ has no zero with real part ≥ 1 |
-| `specialize` | A zeta zero is a zero of the L-function at modulus one |
-| `strip` | Any character's L-function zero with 0 < Re s < 1 has Re s = 1/2 |
+| `RiemannHypothesis` | `from_strip` uses the zeta boundary lemmas to put a nontrivial zero in the strip. The L-function at modulus one is ζ. |
+| `RiemannZetaZerosOnLine` | The same proof has this type by definition. |
+| `DirichletLNonvanishingRightOfHalf` | `right_of_half` rules out a zero above 1/2 using the boundary at 1 and the strip hypothesis. |
+| `DirichletLZerosOnLine` | This is the input itself. |
+| `PrimitiveDirichletLZerosOnLine` | `primitive_strip` restricts the input to primitive characters. The primitivity witness is intentionally unused. |
 
-All four laws are parameters in Omega. Mathlib supplies the first three
-in Lean. The fourth is the outstanding GRH premise. There is no automated
-translation, Psi replay or Omega proof of the analytic inputs here.
+For `right_of_half`, suppose L(χ, s) = 0 with Re s > 1/2 and **χ ≠ 1 or s ≠ 1**.
+Mathlib's `DirichletCharacter.LFunction_ne_zero_of_one_le_re` rules out
+Re s ≥ 1 using that pole exception. The zero now lies in the open strip.
+The hypothesis gives Re s = 1/2, a contradiction.
 
-[The check](check.py) tests both conditional zeta conclusions against the
-pinned upstream definitions. Lean's abstract proof uses no axioms. Its
-specialization uses `propext`, `Classical.choice`, and `Quot.sound`. Lean
-must reject a switch to 1/3. Omega must reject skipping specialization,
-using the wrong boundary, and substituting a well-typed proof that only
-repeats the zero premise.
+[The checker](check.py) translates the Omega terms into Lean with the
+[dependent application translator](../../tools/correspondence/). It replaces
+the abstract proof in [FromStrip.lean](FromStrip.lean), keeping the zeta
+specialization. [Endpoints.lean](Endpoints.lean) applies the other translated
+terms and checks the conjunction against the upstream statement definitions.
+The checker supplies those definitions and the translation before this file.
+
+The interpretation sends strict predicates to `Prop`, the contradiction
+result `F` to `False`, and the strip bounds to negations of closed inequalities.
+Analytic boundary facts are parameters in Omega and Mathlib theorems in Lean.
+The translated proofs use no axioms. The concrete conjunction reports
+`propext`, `Classical.choice` and `Quot.sound`. The interpretation still needs
+human review. Psi replay and Omega proofs of the analytic inputs remain open.
+
+Omega must refuse four argument errors and three well-typed replacements
+that only repeat a premise. Lean must reject a switch to 1/3 and the use of
+`True` in place of the pole exception.
 
 The experiment uses **Proofs' Lean 4.36.0 and Mathlib pin**. Upstream uses
 Lean 4.35.0 and Mathlib `56a00585`. The left boundary lemma is available in
@@ -88,4 +103,8 @@ imports using the repository verifier.
 
 ```sh
 python -B landmarks/riemann/check.py
+python -B tools/correspondence/landmarks.py strip
 ```
+
+The first command checks all five endpoints and the negative controls. The
+second checks the Omega → Lean → Omega round trip and the zeta specialization.
