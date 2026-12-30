@@ -54,7 +54,9 @@ repairs, including their displacement estimates.
 This covers every odd power starting with the radial cubic.
 [A single affine crease](crease/) allows a whole plane of singular points.
 The replacement agrees with the original embedding near each protected
-point. The general embedding problem remains open.
+point. [The saved crossing argument](crease/crossing/) derives the
+sign of the normal slope from injectivity. The general embedding
+problem remains open.
 
 The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove
