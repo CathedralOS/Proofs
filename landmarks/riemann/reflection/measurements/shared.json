@@ -1,0 +1,71 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "source_sha256": "26d57586d1b98dd09d9debea3d9322a77a0fd2b2319ffe6172e27edca854d211",
+  "axioms_per_root": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "routes": {
+    "primitive": {
+      "local": {
+        "declarations": 17,
+        "type_nodes": 534,
+        "body_nodes": 7669
+      },
+      "full": {
+        "declarations": 57256,
+        "type_nodes": 4581304,
+        "body_nodes": 12496427
+      }
+    },
+    "both": {
+      "local": {
+        "declarations": 17,
+        "type_nodes": 620,
+        "body_nodes": 5188
+      },
+      "full": {
+        "declarations": 60364,
+        "type_nodes": 4990908,
+        "body_nodes": 13836446
+      }
+    },
+    "sharedStrip": {
+      "local": {
+        "declarations": 19,
+        "type_nodes": 624,
+        "body_nodes": 6195
+      },
+      "full": {
+        "declarations": 57258,
+        "type_nodes": 4581394,
+        "body_nodes": 12494953
+      }
+    },
+    "sharedReflection": {
+      "local": {
+        "declarations": 14,
+        "type_nodes": 552,
+        "body_nodes": 4188
+      },
+      "full": {
+        "declarations": 57254,
+        "type_nodes": 4581364,
+        "body_nodes": 12492939
+      }
+    }
+  },
+  "unique_to_both_vs_primitive": {
+    "declarations": 3115,
+    "type_nodes": 409898,
+    "body_nodes": 1343466
+  },
+  "of_which_closed_half_plane": {
+    "declarations": 1478,
+    "type_nodes": 117610,
+    "body_nodes": 389502
+  }
+}

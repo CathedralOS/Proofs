@@ -12,7 +12,8 @@ import tempfile
 import time
 
 from comparison import PIN, ROOT, verify
-from joint import ROUTES, reports, source
+from joint import ROUTES, reports
+from shared import CANDIDATES, source
 
 
 def sample(lean, checkout, env, directory, name):
@@ -69,7 +70,7 @@ def measure(routes, rounds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=2)
-    parser.add_argument("--route", choices=ROUTES, action="append")
+    parser.add_argument("--route", choices=[*ROUTES, *CANDIDATES], action="append")
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("--rounds must be positive")

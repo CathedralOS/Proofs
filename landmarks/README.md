@@ -28,7 +28,7 @@ A theorem should have one owner. Move reusable laws into the shared library when
 
 Fix the same endpoints, dependency versions, definitions and assumption policy for both runs. First compare the arguments on a common set of hypotheses. Then include the proofs of those hypotheses. Count shared declarations once, follow dependencies of statements as well as bodies, and report work moved into imported libraries. Measure source size, distinct lemmas, proof term and certificate bytes, wall time and peak memory separately.
 
-The [first comparison](riemann/reflection/comparison.md) stays at the conductor when reflecting zeros. Its local improvement is much larger than its saving across all transitive dependencies. The [joint experiment](riemann/reflection/joint.py) includes the zeta endpoint and counts shared lemmas once, including the lemmas used at the two boundaries of the strip.
+The [first comparison](riemann/reflection/comparison.md) stays at the conductor when reflecting zeros. Its local improvement is much larger than its saving across all transitive dependencies. The [joint experiment](riemann/reflection/joint.py) includes the zeta endpoint and counts shared lemmas once, including the lemmas used at the two boundaries of the strip. [Sharing the reflection step](riemann/reflection/shared.md) gives the smallest local and transitive totals measured so far.
 
 ## Next proof obligations
 

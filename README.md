@@ -42,16 +42,14 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 ### How much shorter is the Riemann reduction?
 
-Starting with the same half-plane nonvanishing hypothesis, both arguments put every Dirichlet L-function zero in the open strip on the critical line. Staying at the conductor removes two steps from the argument. [Reproduce the comparison](landmarks/riemann/reflection/comparison.md) or inspect the [recorded counts](landmarks/riemann/reflection/measurements/strip.json).
+For the [five pinned conclusions together](landmarks/riemann/reflection/shared.md), the shortest route we measured shares a single reflection argument. It handles ζ as the modulus-one character and treats the other characters at their conductors. Every route starts with the same half-plane nonvanishing assumption. Proving that assumption remains open in Omega.
 
-| Compiled Lean expression nodes | Upstream | Via the primitive character | Reduction |
+| Compiled Lean expression nodes | Upstream | Shared reflection | Reduction |
 | --- | ---: | ---: | ---: |
-| Local to this implication | 8,378 | 4,580 | 45.33% |
-| Including transitive dependencies | 17,090,462 | 17,070,116 | 0.119% |
+| Local to the conditional argument | 12,001 | 4,740 | 60.50% |
+| Including transitive dependencies | 17,098,077 | 17,074,303 | 0.139% |
 
-Across [all five endpoints together](landmarks/riemann/reflection/comparison.md#five-endpoints-together), reflecting at the conductor saved 31.65% locally and 0.119% including dependencies. Sharing the strip argument with zeta as well saved **51.60% locally** but **increased the total by 10.11%**. These comparisons leave the common hypothesis open.
-
-The [Cantor comparison](tools/dependencies/) shows why we measure dependencies too. In that case the shortest final term leads to a larger total proof.
+The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
 
 ## Reading the results
 

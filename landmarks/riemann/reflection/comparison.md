@@ -79,6 +79,10 @@ This measurement used
 
 ## Five endpoints together
 
+A [second experiment](shared.md) uses the common nonvanishing premise to
+avoid the extra cost of unconditional boundary theorems. It improves on
+all four totals below.
+
 The cheapest of the four routes **including imports** uses the primitive
 character for the strip and keeps the upstream zeta argument. Sharing the
 strip proof with zeta saves more local work but increases the total. The
