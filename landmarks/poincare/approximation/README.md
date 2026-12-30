@@ -63,3 +63,20 @@ cmp "$secants/from_secants.txt" "$W/target_of_extinction.txt"
 cat "$secants/from_secants.txt" "$secants/smooth_of_families.txt" |
   LC_ALL=C sort -u | cmp - "$W/target.txt"
 ```
+
+## Check the full proof paths
+
+The [family endpoint](target.json) uses 74,753 declarations and
+29,300,071 expression nodes including imported mathematics. The
+[walker](../../../tools/dependencies/#check-a-list-of-proof-dependencies)
+found all 37 expected Omega declarations in proof bodies. No additional
+`Transported` declaration occurs through types or structural references.
+Retain `W` and `LEAN_PATH` and use the compiled walker in `build`.
+
+```sh
+set -eu
+atlas=$W
+"$build/closure" "$PWD/$atlas" AtlasEndpoints --audit Poincare.Approximation.target \
+  Transported "$atlas/target.txt" > "$atlas/target.json"
+cmp landmarks/poincare/approximation/target.json "$atlas/target.json"
+```
