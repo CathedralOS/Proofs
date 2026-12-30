@@ -262,9 +262,10 @@ the surviving caps. [Iterating the topological step](prune/) yields
 exactly k replacements ending at one original capped component.
 [Every stage](stages/) preserves simple connectivity, including discarded
 components, given trivial fundamental groups at the start.
-[Intermediate atlases](patches/) make each next cap map smooth with its
-original parametrization. Immersion, orientation and the smooth connected
-sum identification remain open. The
+[Intermediate atlases](patches/) let us [embed every replacement ball](embedding/)
+smoothly with its original parametrization, including at the boundary.
+Agreement across the seam, orientation and the smooth connected sum
+identification remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting
