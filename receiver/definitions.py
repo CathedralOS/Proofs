@@ -105,6 +105,9 @@ def check_example(receiver, omega, work, name):
         refuse_psi(receiver, name, work / f"{label}.psi")
         print(f"Refused {label}.psi because it has no matching declaration.")
 
+    absent = receive(receiver, "module", work / "bare.psi", expected=(1,))
+    if "no definition-bearing carrier" not in absent:
+        raise RuntimeError(f"Unexpected empty module verdict: {absent}")
     refusal = emit("invalid", invalid + CARRIER, expected=(1,))
     damaged = example.helper or name
     if (f"declaration `{damaged}`" not in refusal or "TypeMismatch" not in refusal

@@ -159,6 +159,16 @@ universe without the supplied signatures. The independent Lean checks
 establish the stated specializations. General equivalence of the two
 foundations and independent replay of Psi artifacts remain separate work.
 
+## Recover whole Omega modules
+
+[The module receiver](../../receiver/#match-a-complete-module) also
+exports definitions that have no standalone certificate. For every
+module [module_replay.py](module_replay.py) compares all types and
+bodies with the source translation. [The Riemann replay](../../landmarks/riemann/criterion/#replay-every-translated-definition)
+replaces each translated module with its saved terms in the concrete Lean
+argument. The final dependency check starts at the conditional theorem
+and requires a path to every replaced body.
+
 ## Small implication examples
 
 These examples only need the Lean prelude and Omega's bundled library.
