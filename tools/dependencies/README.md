@@ -50,6 +50,12 @@ imported declarations and use ordinary dotted Lean names. Use `--mathlib`
 for imports from the prepared Mathlib checkout. Standard output is JSON.
 Compiler diagnostics go to standard error.
 
+For a full Mathlib traversal the tool compiles [Closure.lean](Closure.lean)
+with the pinned Lean and `leanc` in the temporary directory when available.
+It discards the executable after the run. Local measurements and toolchains
+without `leanc` run the same walker through `lean --run`. Neither mode
+changes elaboration of the measured proof.
+
 The default axiom allowance is empty. Pass `--allow-axiom NAME` once per
 permitted declaration. The report lists all reached axioms and exits
 nonzero on any refusal. It always refuses `sorryAx`. The tests intentionally

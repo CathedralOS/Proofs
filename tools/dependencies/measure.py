@@ -53,11 +53,22 @@ def compile_graph(source, roots, mathlib=False, *, local=False, required_reports
         missing = set(required_reports) - set(logs.splitlines())
         if missing:
             raise ValueError(f"Missing compiler reports: {sorted(missing)}")
+        walker = [tools / "lean", "--run", HERE / "Closure.lean"]
         if local:
-            command = [tools / "lean"]
             roots = ["--local"]
-        raw = verify.run([*command, "--run", HERE / "Closure.lean", directory, "Measured", *roots],
-                         cwd=work, env=env)
+        elif mathlib:
+            # Full Mathlib closures visit millions of expressions. Compile only
+            # the walker, never the measured proof, to native code. Rebuild from
+            # the reviewed source each run and discard it with the temporary tree.
+            if (tools / "leanc").is_file():
+                c_file = directory / "Closure.c"
+                binary = directory / "closure"
+                verify.run([tools / "lean", "-R", HERE, "-c", c_file, HERE / "Closure.lean"],
+                           cwd=ROOT, env=env)
+                verify.run([tools / "leanc", "-O2", "-o", binary, c_file], cwd=directory, env=env)
+                walker = [binary]
+            walker = [tools / "lake", "env", *walker]
+        raw = verify.run([*walker, directory, "Measured", *roots], cwd=work, env=env)
         return graph_from_lines(raw)
 
 
