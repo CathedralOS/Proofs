@@ -257,7 +257,9 @@ fundamental group and k tubes gives exactly k + 1 capped components.
 For k ≥ 1 the graph has a leaf on each side of every tube. Lean proves
 that gluing the punctured leaf to a connected remainder along the
 attaching sphere recovers the source up to homeomorphism. Recapping
-the remainder smoothly and iterating this step remain open.
+the remainder smoothly and iterating this step remain open. The
+[saved descent proof](descent/) traces both the count and gluing theorem
+to seven Omega definitions.
 
 ## Composition at the smooth endpoint
 

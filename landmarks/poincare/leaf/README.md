@@ -35,6 +35,9 @@ reduced surgery system and identification with the oriented connected
 sum. The [one-tube proof](../one-tube/) gives a more symmetric description
 when k = 1.
 
+[Replay with Omega](../descent/) to replace the descent argument in
+`Terminal.lean` with five checked definitions from a Psi file.
+
 ## Replay
 
 From the repository root after the [separation replay](../separation/),
