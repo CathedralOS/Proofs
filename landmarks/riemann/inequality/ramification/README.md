@@ -45,6 +45,8 @@ would supply identity matrices outside the prime support. The
 columns and residue corrections on the full source.
 [Joint probes](probes/) reduce an infinite intersection of twist lattices
 to at most one test per target dimension under a determinant condition.
+[Two selected twists](selection/) give the largest local domain
+compatible with the two inclusions in the covolume estimate.
 
 ## What the restriction costs
 

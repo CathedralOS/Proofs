@@ -1,0 +1,35 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// At the opposite place, the other test recovers the original twist.
+public let opposite_test<u: |proof|::Level, p: |proof|::Level,
+    P: |proof|::Type<u>, V: |proof|::Type<u>>(
+    opposite: P -> P, same: P -> P -> |proof|::Strict<p>,
+    passes: P -> V -> |proof|::Strict<p>,
+    member: P -> P -> V -> |proof|::Strict<p>,
+    undo: (v: P) -> same(opposite(opposite(v)),v),
+    transfer: (v: P) -> (q: P) -> (r: P) -> (x: V) ->
+        same(q,r) -> member(v,q,x) -> member(v,r,x),
+    second: (v: P) -> (x: V) -> passes(v,x) -> member(v,opposite(v),x),
+    v: P, x: V, h: passes(opposite(v),x)
+): member(opposite(v),v,x) =
+    transfer(opposite(v),opposite(opposite(v)),v,x,undo(v),second(opposite(v),x,h));
+
+// Every family that suffices on both sides passes the selected tests.
+public let largest_family<u: |proof|::Level, p: |proof|::Level,
+    P: |proof|::Type<u>, V: |proof|::Type<u>>(
+    opposite: P -> P, same: P -> P -> |proof|::Strict<p>,
+    source: P -> V -> |proof|::Strict<p>,
+    member: P -> P -> V -> |proof|::Strict<p>,
+    selected: P -> V -> |proof|::Strict<p>,
+    undo: (v: P) -> same(opposite(opposite(v)),v),
+    transfer: (q: P) -> (r: P) -> (x: V) -> same(q,r) -> source(r,x) -> source(q,x),
+    transfer_member: (q: P) -> (r: P) -> (v: P) -> (x: V) ->
+        same(q,r) -> member(q,v,x) -> member(r,v,x),
+    left: (v: P) -> (x: V) -> source(opposite(v),x) -> member(opposite(v),v,x),
+    right: (v: P) -> (x: V) -> source(v,x) -> member(v,v,x),
+    both: (v: P) -> (x: V) -> member(v,v,x) -> member(v,opposite(v),x) -> selected(v,x),
+    v: P, x: V, h: source(v,x)
+): selected(v,x) =
+    both(v,x,right(v,x,h),
+        transfer_member(opposite(opposite(v)),v,opposite(v),x,undo(v),
+            left(opposite(v),x,transfer(opposite(opposite(v)),v,x,undo(v),h))));

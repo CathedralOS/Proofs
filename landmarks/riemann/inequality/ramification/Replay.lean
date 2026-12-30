@@ -65,6 +65,15 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--selection"] =>
+    return {
+      name := "selection", source := src / "selection", terms := "selected.json"
+      proof := ⟨"selected.omg", "second(opposite(v),x,h)", "second(v,x,h)", "opposite_test"⟩
+      files := [(src / "selection", ["ReceiveSelection", "SelectedPlaces", "LargestFamily",
+        "PairTests", "PairTestsChecks"])]
+      baseline := "tower.json"
+      detour := some ⟨"ReceiveSelection", "second (opposite v) x h",
+        "Inequality.Ramification.Reference.opposite_test"⟩ }
   | ["--probes"] =>
     return {
       name := "probes", source := src / "probes", terms := "span.json"
@@ -199,7 +208,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir
