@@ -95,3 +95,12 @@ sources and 12 invalid generator inputs before the compiler checks.
 This covers the listed proof fragment. The [compiler pin](../../omega-revision)
 stays unchanged. Use the [landmark checkers](../../landmarks/) for
 the interpretations in Lean.
+
+## Diagnosing a refusal
+
+[Omega #30505](https://github.com/CathedralOS/Omega/issues/30505) records a
+dependent argument mismatch on both the pin and the merged source-checker
+fix. A call requires `P(x)` but receives `P(y)`. Both builds reject the
+call and accept the corrected premise. The error reports internal arena
+handles. Match the declaration and error kind in regression tests. The
+handle numbers vary across builds.

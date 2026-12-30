@@ -172,7 +172,10 @@ named export for a standalone mathematical `let`. The
 [publication code](https://github.com/CathedralOS/Omega/blob/c891eae498eab8d6ab3ee430391c3a6ff5e4a381/source-rust/subsystems/compiler/source-to-psi/pipeline/06_lowered-program-to-checked-program/src/publication/mathematics.rs)
 writes the carrier table. The [Psi specification](https://github.com/CathedralOS/Omega/blob/c891eae498eab8d6ab3ee430391c3a6ff5e4a381/wiki/spec/terminal-psi/product.md#publication-and-separate-consumption)
 permits reuse of trusted producer judgments without mandatory replay.
-A stable named export for this use would be an additional capability.
+[Omega #30501](https://github.com/CathedralOS/Omega/issues/30501) proposes a
+named export and gives a four-case reproduction. A rename changes no
+extracted terms in that example. An unrelated earlier definition changes
+the recovered prefix.
 
 The runner exercises eight controls per target, in addition to the
 substitutions. Each source specimen gets its own directory.
