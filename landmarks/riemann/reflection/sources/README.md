@@ -36,7 +36,7 @@ the Proofs root. This checks the combined and isolated source hashes
 without building Lean.
 
 ```sh
-python -B -m unittest landmarks/riemann/test_reflection.py
+python -B -m unittest discover -s landmarks/riemann -p test_reflection.py
 ```
 
 For a fresh check of the formatter and its controls, use Bash. The sparse
