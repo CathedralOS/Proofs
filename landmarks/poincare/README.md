@@ -28,7 +28,8 @@ A [second route through extinction](isotopy/) proves smoothness of the
 leaf gluings and uses reverse induction. It reaches 27 saved Omega
 declarations. For arbitrary attachment, [smooth extension across a
 Euclidean shell](shell/) suffices alongside controlled extinction and
-the two PL results. Orthogonal attachments have a direct proof. The [topological argument](recognition/)
+the two PL results. [Compact planar isotopy](extension/) suffices for
+the shell. Orthogonal attachments have a direct proof. The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove
 the ball exterior property at the next step. Its conditional proof
 reaches 28 saved Omega declarations. The remaining assumptions on this

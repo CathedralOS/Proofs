@@ -25,7 +25,7 @@ has exactly the conclusion quantified in `Shell`. The replay checks the
 source digest and keeps the theorem as an explicit input. The source
 proof is outside this replay.
 
-A smaller input for a future replay is
+The [planar reduction](../extension/) proves this shell theorem from
 `Topology/Manifold/CompactPlanarIsotopy.lean:14–21`, existence of a
 uniformly compactly supported smooth isotopy of a compactly supported
 plane diffeomorphism to the identity. It is used at
