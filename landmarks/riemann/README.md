@@ -1,21 +1,21 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Lean derives all five pinned statements from two
-hypotheses on the same numerical data. For each modulus and prime in the
-theorem, suitable data must exist at all sufficiently large scales. Every
-admissible choice must satisfy the main inequality. Both remain open,
-including the construction relating these data to number fields.
+**Conditional result.** Lean derives all five pinned statements under
+[explicit bounds on a system of forms](criterion/#what-remains).
+The [scale construction](construction/Construction.lean) and
+[main inequality](inequality/) now use the same projected data. The
+number-field realization and four required properties of the system
+remain open. This does not establish RH or GRH unconditionally.
 
-[The combined proof](criterion/Analytic.lean) now supplies both the
-[weighted prime number theorem](tauberian/PNT.md) and the
-[zero criterion](criterion/zeros/). The [compiled dependency report](criterion/analytic.json)
-counts 443 local declarations. Proof bodies reach 29 translated Omega
-definitions, including the [character algebra](criterion/characters/),
-[residue argument](criterion/zeros/residue.omg) and [Euler factors](reflection/factors/).
-Lean supplies the surrounding analysis, including proofs from the pinned
-upstream source. The result does not establish RH or GRH unconditionally.
+The argument includes the [weighted prime number theorem](tauberian/PNT.md)
+and the [zero criterion](criterion/zeros/). The [compiled dependency
+report](criterion/systems.json) counts 654 local declarations. Proof bodies
+reach 32 translated Omega definitions, including [character algebra](criterion/characters/),
+[residue cancellation](criterion/zeros/residue.omg) and
+[finite Euler products](reflection/factors/). Lean supplies the surrounding
+analysis, including proofs from the pinned upstream source.
 
-Run `python -B landmarks/riemann/criterion/check.py --analytic` after
+Run `python -B landmarks/riemann/criterion/check.py --systems` after
 [preparing the dependencies](criterion/#reproduce).
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
@@ -42,7 +42,7 @@ The [reflection experiment](reflection/) derives the entire strip
 statement from nonvanishing for **primitive** characters with
 1/2 < Re s < 1. Descending to the conductor once lets us use the same
 bound twice. This premise is equivalent to the pinned half-plane statement
-and remains unproved here. The [one-sided reduction](criterion/) connects this target to the two remaining arithmetic obligations, using the weighted prime remainder from the pinned source.
+and remains unproved here. The [one-sided reduction](criterion/) connects this target to the arithmetic inputs, using the weighted prime remainder from the pinned source.
 
 ## One strip hypothesis, five endpoints
 

@@ -5,7 +5,7 @@ We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) an
 | What to inspect | Evidence |
 | --- | --- |
 | [A complete proof](tools/correspondence/#compare-saved-bodies-with-source) | Start with Cantor in Lean or Omega. Replay the saved diagonal argument and prove the power-set theorem in Lean. |
-| [A long conditional proof](landmarks/riemann/criterion/) | Trace 29 translated Omega definitions through 443 local declarations to five Riemann and Dirichlet statements. Both remaining hypotheses are explicit. |
+| [A long conditional proof](landmarks/riemann/criterion/) | Trace 32 translated Omega definitions through 654 local declarations to five Riemann and Dirichlet statements. Inspect the remaining bounds on systems of forms. |
 | [Library coverage](verification/) | 1,624 registrations, 2,548 refused mutations and 30 saved-proof replays in the registered library. |
 
 ## Try Cantor’s diagonal argument
@@ -57,7 +57,7 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). The [compiled proof](landmarks/riemann/criterion/analytic.json) uses 29 translated Omega definitions. | Construct admissible number-field data and prove the main inequality for those data. Measure compression across the full proof. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). Prove the main inequality from [bounds on forms](landmarks/riemann/inequality/). | Construct the required number-field systems and prove their four bounds. Measure compression across the full proof. |
 | [Three-dimensional Poincaré](landmarks/poincare/) | [Compute the fundamental group of the oriented connected sum](landmarks/poincare/#the-oriented-quotient-and-its-fundamental-group) given smooth gluing data and identify the standard factors. Eight translated Omega lemmas contribute to the Lean reduction. | Supply smooth gluing, the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?

@@ -2,7 +2,7 @@
 
 [Estimate.lean](Estimate.lean) proves the [one-sided estimate](../criterion/)
 from two bounds on the same prime remainder. The integer bound
-depends on [three inputs](#deriving-the-integer-bound). The [weighted prime number theorem](../tauberian/PNT.md) is proved. Data existence and the main inequality remain open. [premises.py](premises.py)
+depends on [three inputs](#deriving-the-integer-bound). The [weighted prime number theorem](../tauberian/PNT.md) is proved. The [scale construction](../construction/) supplies projected data. The [main inequality](../inequality/) follows from four outstanding bounds on one system of forms for those data. [premises.py](premises.py)
 extracts both headers and the [parameter structure](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/FieldsAndPlaces.lean#L64-L80)
 from the pinned upstream sources.
 

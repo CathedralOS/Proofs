@@ -1,10 +1,33 @@
 # From the prime remainder to nonvanishing
 
-**The combined result is conditional.** [Analytic.lean](Analytic.lean) reaches
-the five statements from `Estimate.Existence A` and `Estimate.Star A`. Both
-use the same predicate `A` on admissible data. The [compiled proof](analytic.json)
-includes the weighted prime number theorem and the zero criterion. The two
-remaining inputs concern number-field data and the main inequality.
+**Conditional result.** [Systems.lean](Systems.lean) reaches all five pinned
+statements under the [system bounds](../inequality/README.md). It includes
+the [weighted prime number theorem](../tauberian/PNT.md), the
+[zero criterion](zeros/) and the [scale construction](../construction/Construction.lean).
+The proof uses pinned Lean arguments and 32 translated Omega definitions.
+
+## What remains
+
+Fix a [context](../construction/Context.lean) giving a bound and a positive
+number of classes for each set of parameters. `Construction.available`
+constructs data at every sufficiently large scale. They satisfy the integer
+constraints and carry witnesses for the sparse set and prime windows.
+
+For **each** supported projection, `Inequality.Bounds` asks for a system
+of linear maps, integral vectors, Gram matrices and index witnesses with
+[four properties](../inequality/Forms.lean).
+
+1. Short integral vectors span the source.
+2. A controlled number of translated images spans almost all the target.
+3. The index contribution of each translate obeys the stated budget.
+4. Independent families of sufficient size satisfy the lower bound relating
+   their covolume and index to the main amount.
+
+Constructing these systems, including the number fields and local matrix
+witnesses, is open. The [comparison](../inequality/Comparison.lean) shows
+how the four properties imply the required main inequality on the very
+same data. Its error bound is $45fa(\log b)^4$ for $\log b≥45$.
+The constructed projections have $\log b≥128$.
 
 ## From a one-sided estimate to the strip
 
@@ -84,8 +107,8 @@ retains its original exception for the principal character at 1.
 Lean supplies the arithmetic, ordered-field facts and Mathlib's
 `LFunction_changeLevel` formula. The translated Omega terms are axiom-free.
 The concrete implication reports `propext`, `Classical.choice` and
-`Quot.sound`. The two arithmetic premises and native Omega proofs of the
-concrete analytic inputs remain outstanding. By default the checker reads
+`Quot.sound`. Proving the system bounds and porting the concrete
+analytic inputs to Omega remain outstanding. By default the checker reads
 Omega source.
 
 ## Reproduce
@@ -107,14 +130,17 @@ For the larger checks, prepare the caches for the [character](characters/),
 [weighted prime number theorem](../tauberian/PNT.md#reproduce) and
 [zero criterion](zeros/) proofs. Run the checker with the desired depth.
 
-| Arguments | Checked conclusion | Inputs besides the data predicate | Local declarations | Translated Omega definitions |
+| Arguments | Checked conclusion | Premises | Local declarations | Translated Omega definitions |
 | --- | --- | --- | ---: | ---: |
 | [Default](dependencies.json) | `Criterion.fromScales` | Existence, main inequality, weighted PNT, zero criterion | 173 | 17 |
 | [`--pnt`](primes.json) | [`Criterion.fromData`](Primes.lean) | Existence, main inequality, zero criterion | 272 | 25 |
 | [`--analytic`](analytic.json) | [`Criterion.fromArithmetic`](Analytic.lean) | Existence, main inequality | 443 | 29 |
+| [`--systems`](systems.json) | [`Criterion.fromSystems`](Systems.lean) | System bounds for the chosen context | 654 | 32 |
 
 ```sh
 python -B landmarks/riemann/criterion/check.py --analytic
+# Include the additional caches listed in construction/ and inequality/ for this run.
+python -B landmarks/riemann/criterion/check.py --systems
 ```
 
 [The checker](check.py) runs Omega on each original and its Lean round trip.

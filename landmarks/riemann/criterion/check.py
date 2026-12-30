@@ -10,13 +10,13 @@ from tempfile import TemporaryDirectory
 from inputs import HERE, MATHLIB, ROOT, inputs
 
 sys.path[:0] = [str(ROOT / "tools/correspondence"), str(ROOT / "tools/dependencies"), str(ROOT)]
-from baseline import PIN, sources
+from baseline import sources
 from reflection.factors.check import replace_factors
 from estimate.premises import premises
 from estimate.scales import scales
 from dependent import parse_lean, parse_omega, render
 from landmarks import challenge_source
-from measure import graph_from_lines
+from criterion.audit import Depth, check_dependencies
 from translate import check_omega, pinned_tools
 import verify
 
@@ -92,113 +92,16 @@ def analytic_source(work):
                       (HERE / "Analytic.lean").read_text()])
 
 
-def check_dependencies(work, lean, pnt=False, analytic=False):
-    """Check both types and bodies up to the boundary of the imported Mathlib modules."""
-    graph = {}
-    modules = ["Background", "Positive"]
-    if analytic:
-        modules.append("Analytic")
-    for module in modules:
-        raw = verify.run([lean, "-j1", "--run", ROOT / "tools/dependencies/Closure.lean",
-                          work, module, "--local"])
-        part = graph_from_lines(raw)
-        if part.keys() & graph.keys():
-            raise RuntimeError("Ambiguous declaration names across modules")
-        graph.update(part)
-    root = "Criterion.fromData" if pnt else "Criterion.fromScales"
-    if analytic:
-        root = "Criterion.fromArithmetic"
-    todo, reached = [root], set()
-    while todo:
-        name = todo.pop()
-        if name not in graph or name in reached:
-            continue
-        reached.add(name)
-        row = graph[name]
-        if row["kind"] == "axiom":
-            raise RuntimeError(f"Unexpected local axiom {name}")
-        todo.extend(row["type_refs"] + row["body_refs"] + row["structure_refs"])
-    required = {"Estimate.integer", "Estimate.available", "Estimate.exponential", "Estimate.remainderBound",
-                "Estimate.integerAtScales", "Transported.weighted_sum", "Criterion.fromInteger",
-                "New.IntegerEstimate", "New.FloorDifference", "Estimate.oneSided",
-                "Estimate.floorDifference", "Estimate.floorSix", "Transported.floor_loss",
-                "Estimate.evenClass", "Transported.interpolate", "Criterion.endpoints",
-                "New.OneSided", "New.ZeroCriterion", "New.primeRemainder", "New.logDerivMean",
-                "New.lambdaKResidueClass", "New.quadTwist", "Criterion.primitive", "OmegaProofs.oddSquare",
-                "Transported.common_divides_remainder", "Criterion.common_divides_remainder",
-                "Reflection.factors", "Reflection.finiteProduct", "Transported.product_nonzero",
-                "Transported.at_index", "Transported.impossible", "Transported.cancel",
-                "Transported.separate", "Transported.factor",
-                "Transported.change_exponent", "Transported.exclude_zero", "Transported.reflect_zero",
-                "Transported.from_strip", "Transported.right_of_half", "Transported.primitive_strip"}
-    if pnt:
-        required.update({"Transported.clipped_shift", "Transported.weighted_contrast",
-                         "Transported.negative_value", "Transported.exclude_fixed",
-                         "Transported.contrast", "Transported.weight", "Transported.difference",
-                         "Transported.term"})
-    if analytic:
-        required.update({"Transported.restore", "Transported.count_zero",
-                         "Transported.order_zero", "Transported.detect"})
-    if required - reached:
-        raise RuntimeError(f"Missing compiled dependencies: {sorted(required - reached)}")
-    print(f"Checked {len(reached)} local declarations reachable from {root}.")
-    # Require proof edges independently of types. A statement that merely
-    # mentions the right name must not pass as use of an Omega proof.
-    def bodies(root):
-        pending, used = [root], set()
-        while pending:
-            name = pending.pop()
-            if name in graph and name not in used:
-                used.add(name)
-                pending.extend(graph[name]["body_refs"])
-        return used
-
-    path = bodies(root)
-    terms = {n for n in required if n.startswith("Transported.")}
-    if terms - path:
-        raise RuntimeError(f"Missing proof-body dependencies: {sorted(terms - path)}")
-    milestones = ["Estimate.exponential", "Estimate.available", "Estimate.remainderBound",
-                  "Estimate.integer", "Estimate.floorDifference", "Estimate.oneSided", "Criterion.primitive",
-                  "Reflection.factors", "Reflection.strip", "Criterion.endpoints", "Criterion.fromInteger", root]
-    if pnt:
-        milestones = ["New.LSeries_lambdaKResidueClass_eq_add_logDerivMean",
-                      "New.integral_primeRemainder", "New.ofReal_re_logDerivMean_one",
-                      "Remainder.localBound", "Remainder.weighted", "Remainder.primeNumber",
-                      *milestones[:-1], "Criterion.fromScales", root]
-    if analytic:
-        milestones = [*milestones[:-1], "Criterion.fromData", "New.nonzero_of_residue",
-                      "New.LFunction_ne_zero_of_primeRemainder_le", "New.certifiedZeroCriterion", root]
-    if set(milestones) - path:
-        raise RuntimeError(f"Missing proof milestones: {sorted(set(milestones) - path)}")
-    assumptions = {"Estimate.Existence", "Estimate.Star", "Estimate.WeightedPNT", "New.ZeroCriterion"}
-    if pnt:
-        assumptions.remove("Estimate.WeightedPNT")
-    if analytic:
-        assumptions.remove("New.ZeroCriterion")
-    target = {"Estimate.Admissible", "RiemannHypothesis", "RiemannZetaZerosOnLine",
-              "DirichletLNonvanishingRightOfHalf", "DirichletLZerosOnLine",
-              "PrimitiveDirichletLZerosOnLine", "And"}
-    actual = set(graph[root]["type_refs"])
-    if actual != assumptions | target:
-        raise RuntimeError(f"Unexpected endpoint references: {sorted(actual ^ (assumptions | target))}")
-    return {
-        "root": root,
-        "parameter": "Estimate.Admissible",
-        "open_premises": sorted(actual - target),
-        "grh_commit": PIN, "lean_commit": verify.LEAN_COMMIT,
-        "mathlib_commit": (ROOT / "mathlib-revision").read_text().strip(),
-        "source_sha256": {m: hashlib.sha256((work / f"{m}.lean").read_bytes()).hexdigest()
-                          for m in modules},
-        "reachable_local_declarations": len(reached),
-        "proof_body_dependencies": {
-            n: {"local_declarations_including_root": len(bodies(n)),
-                "omega_translations": sorted(t for t in bodies(n) if t.startswith("Transported."))}
-            for n in milestones},
-    }
+def systems_source(work):
+    from construction import replay
+    from inequality import check as inequality
+    proof = translated((HERE.parent / "construction/windows.omg").read_text(), work)
+    return "\n".join(["import Analytic", replay.imports(), inequality.imports(),
+                      replay.assembled(proof), inequality.body(work), (HERE / "Systems.lean").read_text()])
 
 
-def main(work, replay=None, pnt=False, analytic=False):
-    pnt = pnt or analytic
+def main(work, replay=None, depth=Depth.SCALES, restore=None):
+    pnt = depth >= Depth.PRIMES
     lean = pinned_tools()
     verify.lean_toolchain()
     if verify.run(["git", "rev-parse", "HEAD"], cwd=MATHLIB).strip() != (ROOT / "mathlib-revision").read_text().strip():
@@ -206,6 +109,8 @@ def main(work, replay=None, pnt=False, analytic=False):
     env = dict(os.environ, LEAN_PATH=str(work))
 
     def compile_lean(name, text, *, build=False, refusal=()):
+        if build and restore is not None:
+            text = restore(name, text)
         path = work / f"{name}.lean"
         path.write_text(text)
         out = ["-o", path.with_suffix(".olean")] if build else []
@@ -268,13 +173,15 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
     if not set(expected).issubset(report.splitlines()):
         raise RuntimeError(report)
     print(*expected, sep="\n")
-    if analytic:
-        output = compile_lean("Analytic", analytic_source(work), build=True)
-        check = "'Criterion.fromArithmetic' depends on axioms: [propext, Classical.choice, Quot.sound]"
-        if check not in output.splitlines():
-            raise RuntimeError(output)
-        print(check)
-    dependencies = check_dependencies(work, lean, pnt, analytic)
+    for stage, module, source in [(Depth.ANALYTIC, "Analytic", analytic_source),
+                                  (Depth.SYSTEMS, "Systems", systems_source)]:
+        if depth >= stage:
+            output = compile_lean(module, source(work), build=True)
+            check = f"'{stage.theorem}' depends on axioms: [propext, Classical.choice, Quot.sound]"
+            if check not in output.splitlines():
+                raise RuntimeError(output)
+            print(check)
+    dependencies = check_dependencies(work, lean, depth)
     if replay:
         # Record both input hashes. Only the generated module containing
         # the independently replayed definitions is expected to differ.
@@ -295,22 +202,25 @@ example (N : Type u) : OmegaProofs.RemainderLaw N :=
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     depth = parser.add_mutually_exclusive_group()
-    depth.add_argument("--analytic", action="store_true", help="prove both analytic inputs")
-    depth.add_argument("--pnt", action="store_true", help="include the weighted prime number theorem proof")
+    parser.set_defaults(depth=Depth.SCALES)
+    depth.add_argument("--systems", dest="depth", action="store_const", const=Depth.SYSTEMS,
+                       help="construct the scales and reduce the main inequality to bounds on forms")
+    depth.add_argument("--analytic", dest="depth", action="store_const", const=Depth.ANALYTIC,
+                       help="prove both analytic inputs")
+    depth.add_argument("--pnt", dest="depth", action="store_const", const=Depth.PRIMES,
+                       help="include the weighted prime number theorem proof")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--replay", type=Path, help="use the evidence directory from receiver/definitions.py")
     mode.add_argument("--record", action="store_true", help="replace the checked dependency report")
     args = parser.parse_args()
     with TemporaryDirectory(dir=ROOT / ".out") as directory:
-        report = main(Path(directory), args.replay, args.pnt, args.analytic)
+        report = main(Path(directory), args.replay, args.depth)
     if args.replay:
         digest = report.pop("replayed_background_sha256")
         if digest == report["source_sha256"]["Background"]:
             raise SystemExit("Replayed definitions did not change the generated module")
         print(f"Replayed Background SHA-256 {digest}")
-    path = HERE / ("primes.json" if args.pnt else "dependencies.json")
-    if args.analytic:
-        path = HERE / "analytic.json"
+    path = HERE / args.depth.report
     if args.record:
         path.write_text(json.dumps(report, indent=2) + "\n")
     elif report != json.loads(path.read_text()):
