@@ -92,7 +92,9 @@ $\log b≥45$. The following estimates must hold for the same lift.
 | [Twisted metrics](../places/metrics/) | Give the evaluations, compatible gauges, auxiliary vectors, analytic chains, stage operators and spectral identities. |
 
 The class set is finite and the full form space has [positive dimension](symmetric/SourceAction.lean).
-The remaining estimates are open. [The earlier tower route](tower/)
+The remaining estimates are open. [Criterion.fromWitnesses](witnesses/)
+reduces the local minor test to single-column replacements and spectral
+transfer to power traces through the dimension. [The earlier tower route](tower/)
 uses discrete [joint probes](probes/) and [generator clearance](clearance/)
 to supply the new local test.
 
