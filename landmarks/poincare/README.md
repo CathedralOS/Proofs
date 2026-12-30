@@ -35,10 +35,12 @@ The loop therefore lies in a punctured sphere, where it contracts.
 [avoid.omg](avoid.omg) proves the membership step for arbitrary paths and
 indexed families. The [runner](sphere.py) translates the proof to Lean,
 translates it back with the same signature, checks both Omega forms and
-requires Omega to refuse a version that drops equality transport. It then
-replaces that step in a temporary copy of the pinned sphere proof and updates
-one deprecated Mathlib name. Lean checks the combined argument and its
-application to the MathDB reduction. The translated lemma reports no axioms.
+requires Omega to refuse a version that drops equality transport.
+The [Omega source reader](sphere/) inserts that step in the pinned proof,
+updates one deprecated Mathlib name and supplies the same proof body to the
+[compactness reduction](Compactness.lean). Lean checks the combined argument
+and its [application at dimension three](sphere/Goal.lean).
+The translated lemma reports no axioms.
 The surrounding geometry still comes from the upstream Lean project.
 
 ## Compactness from top homology
