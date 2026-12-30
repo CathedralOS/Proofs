@@ -1,6 +1,7 @@
 """Require a compiler to check the actual proof terms and refuse damaged variants."""
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -10,40 +11,71 @@ from mathematical_definition import ROOT
 
 # The declaration must fail in the mathematical kernel. Import errors,
 # unimplemented language features, and unrelated diagnostics are failures.
-TERMS = (
-    ("mathematics/logic/diagonal/cantor.omg", "refute", "forward(p, p)", "p"),
-    ("landmarks/riemann/from_strip.omg", "from_strip", "specialize(s, zero));", "zero);"),
-    ("landmarks/riemann/reflection/primitive.omg", "reflect_zero", "direct(descend(zero))", "direct(zero)"),
-    ("landmarks/riemann/criterion/criterion.omg", "change_exponent",
-     "transport(bound(d), estimate(d, congruent))", "estimate(d, congruent)"),
-    ("landmarks/poincare/avoid.omg", "avoid", "same(piece(index), inside)", "inside"),
-    ("landmarks/poincare/retract_unique.omg", "retract_unique", "lift(x, test, initial)", "initial"),
-    ("landmarks/poincare/composition.omg", "compose_left",
-     "inner(f(x), pullback::<B, A, Y>(p, test), initial)", "initial"),
-)
+TERMS = {
+    "mathematics/logic/diagonal/cantor.omg": {
+        "refute": ("forward(p, p)", "p"),
+        "diagonal": ("backward(refute::<v>(rows(a, a), F, forward))", "forward"),
+        "missing": ("forward(a), backward(a)", "backward(a), forward(a)"),
+    },
+    "landmarks/riemann/from_strip.omg": {
+        "exclude": ("classify(on_boundary)", "on_boundary"),
+        "from_strip": ("specialize(s, zero));", "zero);"),
+        "right_of_half": ("boundary(c, s, away, zero)", "positive(s, above)"),
+        "primitive_strip": ("lower, upper, zero", "upper, lower, zero"),
+    },
+    "landmarks/riemann/reflection/primitive.omg": {
+        "reflect_zero": ("direct(descend(zero))", "direct(zero)"),
+    },
+    "landmarks/riemann/criterion/criterion.omg": {
+        "change_exponent": ("transport(bound(d), estimate(d, congruent))", "estimate(d, congruent)"),
+        "exclude_zero": ("lift(off_pole(below), zero)", "zero"),
+    },
+    "landmarks/poincare/avoid.omg": {
+        "avoid": ("same(piece(index), inside)", "inside"),
+    },
+    "landmarks/poincare/retract_unique.omg": {
+        "precompose": ("test(f(a))", "test(a)"),
+        "retract_unique": ("lift(x, test, initial)", "initial"),
+    },
+    "landmarks/poincare/composition.omg": {
+        "pullback": ("test(f(x));", "test(x);"),
+        "compose_left": ("inner(f(x), pullback::<B, A, Y>(p, test), initial)", "initial"),
+        "compose_right": ("(q, g, p, f, holds, outer, inner,", "(q, g, p, f, holds, inner, outer,"),
+        "continuous_comp": ("cg(t, opened)", "opened"),
+    },
+}
 
 
-def check(compiler, library, path, name, step, substitution):
+def variants(original, changes):
+    declarations = re.findall(r"^(?:public )?let (\w+)", original, re.MULTILINE)
+    if declarations != list(changes):
+        raise ValueError(f"Expected one control per definition in order, found {declarations}")
+    yield None, original
+    for name, (step, substitution) in changes.items():
+        if original.count(step) != 1 or step == substitution:
+            raise ValueError(f"Expected a unique mutation site for {name}")
+        yield name, original.replace(step, substitution)
+
+
+def check(compiler, library, path, changes):
     original = (ROOT / path).read_text()
     if (library / "core/proof/foundation.omg").exists():
         original = original.replace("/core/foundation.omg", "/core/proof/foundation.omg")
-    if original.count(step) != 1:
-        raise ValueError(f"Expected a unique mutation site in {path}")
     good = True
-    for variant in (original, original.replace(step, substitution)):
+    for name, variant in variants(original, changes):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "proof.omg").write_text(variant)
             process = subprocess.run(
                 [compiler, "--check", "proof.omg"], cwd=directory, stdin=subprocess.DEVNULL,
                 timeout=120, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                 env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(library)))
-        if variant == original:
+        if name is None:
             passed = process.returncode == 0 and "compiled " in process.stdout
             kind = "original"
         else:
             passed = (process.returncode == 1 and f"declaration `{name}`" in process.stdout
                       and "TypeMismatch" in process.stdout)
-            kind = "mutation"
+            kind = f"mutation of {name}"
         print("PASS" if passed else "FAIL", path, kind, flush=True)
         if not passed:
             print(process.stdout.strip(), flush=True)
@@ -60,7 +92,7 @@ def main():
     compiler = (args.binary or checkout / "target/release/omega").resolve()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout, text=True)
     print(revision.strip(), compiler)
-    results = [check(compiler, checkout / "source/library", *term) for term in TERMS]
+    results = [check(compiler, checkout / "source/library", *term) for term in TERMS.items()]
     return 0 if all(results) else 1
 
 

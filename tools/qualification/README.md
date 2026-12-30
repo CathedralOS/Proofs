@@ -10,7 +10,8 @@ python -B tools/qualification/mathematical_definition.py --checkout ../Omega --p
 
 Build the compiler for each checkout first. The script uses its bundled
 library, prints the checkout's HEAD and runs `omega --check give.omg` in
-fresh directories. It assumes the binaries match the checkouts.
+fresh directories. Use `--binary PATH` with `--checkout` for a custom target directory.
+It assumes the binaries match the checkouts.
 
 ```omega
 use {omega}/language/core/proof/foundation.omg as proof;
@@ -43,8 +44,8 @@ before considering a pin change.
 
 ## Exercise the mathematical library
 
-[proof_terms.py](proof_terms.py) checks seven complete Omega files and seven
-damaged proofs. It adapts the bundled foundation import for the selected
+[proof_terms.py](proof_terms.py) checks seven complete Omega files. It requires
+a separate negative control for every declaration, including private helpers. It adapts the bundled foundation import for the selected
 checkout and changes one proof step in a fresh copy. A passing negative
 control requires a type mismatch in the expected declaration. A parser error
 or missing library fails qualification.
@@ -54,5 +55,5 @@ python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug
 python -B tools/qualification/proof_terms.py ../Omega
 ```
 
-The Proofs pin accepts all seven originals and refuses all seven mutations.
+The Proofs pin accepts all seven originals and refuses all 17 mutations.
 These are source checks. Use the landmark checkers for the interpretations in Lean.
