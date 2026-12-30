@@ -34,12 +34,12 @@ def checked_admission(lean, omega, out):
     if expected != observed:
         raise RuntimeError("Lean and the production single-actual receiver disagree. See lean.log and rust.log.")
     env = dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source" / "library"))
-    for kind, port in [("bool", "Eq.symm.Bool"), ("integer", "UInt64.le_trans")]:
+    for kind, port in [("bool", "logic/equality/symm_bool"), ("integer", "arithmetic/fixed_width/uint64/le_trans")]:
         trusted = out / (kind + "-reference.psi")
         received = out / (kind + "-received.psi")
         for artifact in (trusted, received):
             verify.run(["mbx", "exec", omega, "--emit-psi", artifact, "main.omg"],
-                       env=env, cwd=ROOT / "proofs" / port)
+                       env=env, cwd=ROOT / "mathematics" / port)
         report = verify.run(receiver + [kind, received, trusted])
         (out / (kind + "-batch.log")).write_text(report, encoding="utf-8")
     print(f"Admission passed four Lean theorems, 64 single-actual policy cases, "

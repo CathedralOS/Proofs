@@ -37,8 +37,8 @@ def native_probe(omega, compiler, out):
     )
     env = dict(os.environ, OMEGA_LIBRARY_ROOT=str(compiler / "source/library"))
     laws = [
-        (ROOT / "proofs" / port / "law.omg").read_text()
-        for port in ["Eq.symm.Bool", "Bool.and_comm"]
+        (ROOT / "mathematics" / port / "law.omg").read_text()
+        for port in ["logic/equality/symm_bool", "logic/boolean/and_comm"]
     ]
     (directory / "law.omg").write_text("\n".join(laws), encoding="utf-8")
     (directory / "main.omg").write_text(

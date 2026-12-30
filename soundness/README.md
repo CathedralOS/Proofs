@@ -107,7 +107,7 @@ compiled Rust and its toolchain on the recorded inputs.
    derivation along every API that claims theorem verification. Separately
    trace each compiler proof-success path from its authored declaration to
    the checked judgment. The compiler now checks the generic list double-reversal
-   proof with its element type left arbitrary. [Source proof and controls](../proofs/List.reverse_reverse/)
+   proof with its element type left arbitrary. [Source proof and controls](../mathematics/collections/list/reverse_reverse/)
 
 Run `python -B verify_soundness.py` from the proof repository with the same
 Lean and mbx setup as the theorem ports, and the pinned Verus executable

@@ -1,0 +1,21 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// If a proposition implies its own negation, it implies the chosen conclusion.
+let refute<v: |proof|::Level>(
+    P: |proof|::Strict<v>, F: |proof|::Strict<v>,
+    forward: P -> P -> F, p: P
+): F = forward(p, p);
+
+// Row a cannot represent the predicate x ↦ (rows(x, x) -> F).
+// Only the two directions of agreement at column a are needed.
+public let diagonal<u: |proof|::Level, v: |proof|::Level, A: |proof|::Type<u>>(
+    rows: A -> A -> |proof|::Strict<v>, F: |proof|::Strict<v>, a: A,
+    forward: rows(a, a) -> rows(a, a) -> F,
+    backward: (rows(a, a) -> F) -> rows(a, a)
+): F = refute::<v>(rows(a, a), F, forward, backward(refute::<v>(rows(a, a), F, forward)));
+
+public let missing<u: |proof|::Level, v: |proof|::Level, A: |proof|::Type<u>>(
+    rows: A -> A -> |proof|::Strict<v>, F: |proof|::Strict<v>, a: A,
+    forward: (x: A) -> rows(a, x) -> rows(x, x) -> F,
+    backward: (x: A) -> (rows(x, x) -> F) -> rows(a, x)
+): F = diagonal::<u, v, A>(rows, F, a, forward(a), backward(a));

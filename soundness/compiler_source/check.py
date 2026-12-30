@@ -204,7 +204,7 @@ def check(compiler, out):
         or verify.run(["git", "rev-parse", "HEAD"], cwd=compiler).strip() != pin
     ):
         raise ValueError("The source trace requires the pinned proof-port compiler.")
-    source_dir = ROOT / "proofs/Eq.trans.Bool"
+    source_dir = ROOT / "mathematics/logic/equality/trans_bool"
     law = (source_dir / "law.omg").read_text(encoding="utf-8")
     main = (source_dir / "main.omg").read_text(encoding="utf-8")
     omega = verify.prepare_compiler()
@@ -319,7 +319,7 @@ machine main() {
 """,
         replay_error="the saved program carries no named theorem citation",
     )
-    nat = (ROOT / "proofs/Nat.add_comm/law.omg").read_text(encoding="utf-8")
+    nat = (ROOT / "mathematics/arithmetic/natural/add_comm/law.omg").read_text(encoding="utf-8")
     for name, authored, code, needle in [
         ("induction", nat, 0, None),
         (

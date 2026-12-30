@@ -65,7 +65,7 @@ def product_function_equalities():
         yield Port(f"Prod.{theorem}", "ProductFunctionEqualities", f"ProductFunctions.{theorem}",
                    [NegativeControl(original, wrong, (f"the mathematical declaration `{machine}` is not well formed", "TypeMismatch"))],
                    axiom_dependencies=("Quot.sound",) if theorem == "swap_swap_eq" else (),
-                   source_directory="Prod", source_name="function_maps.omg", source_dependencies=("operations.omg",),
+                   source_directory="data/product", source_name="function_maps.omg", source_dependencies=("operations.omg",),
                    replay=False)
 
 
@@ -81,7 +81,7 @@ def product_ports():
         controls = [NegativeControl(before, after, (f"cannot prove ensures contract for `{name}`",
                                                      "no available equality proves the stated Identity"))
                     for before, after in changes]
-        return Port(f"Prod.{name}", "ProdLaws", f"Products.{name}", controls, source_directory="Prod",
+        return Port(f"Prod.{name}", "ProdLaws", f"Products.{name}", controls, source_directory="data/product",
                     source_name=f"{name}.omg", source_dependencies=("operations.omg",), replay=False)
 
     # An arbitrary endomorphism can alter a component even when its type stays the same.
@@ -135,7 +135,7 @@ def product_projection_ports():
         yield Port(f"Prod.{name}", "ProdProjections", f"ProductProjections.{wrapper}", [
             NegativeControl(original, wrong, (failure + " in the case `Mk`", reason)),
             NegativeControl(case + split, case, (failure + ":", reason)),
-        ], source_directory="Prod", source_name="projections.omg", source_dependencies=("operations.omg",), replay=False)
+        ], source_directory="data/product", source_name="projections.omg", source_dependencies=("operations.omg",), replay=False)
 
 
 def mathlib_option_eliminator_ports():
@@ -143,7 +143,7 @@ def mathlib_option_eliminator_ports():
         reason = "no available equality proves the stated Identity"
         return Port(f"Option.elim'_{name}", "MathlibOptionEliminators", f"OptionEliminators.{wrapper}",
                     [NegativeControl(old, new, (f"cannot prove ensures contract for `{machine}`", reason))
-                     for old, new in changes], source_name="eliminators.omg", source_directory="Option.map_equations",
+                     for old, new in changes], source_name="eliminators.omg", source_directory="data/option/map_equations",
                     source_dependencies=("definitions.omg",), mathlib_module="Mathlib.Data.Option.Defs",
                     axiom_dependencies=axioms, replay=False)
 
@@ -187,7 +187,7 @@ def option_fallback_ports():
             controls.append(NegativeControl(end_of_law(right), end_of_law(wrong),
                                             (refusal, "no available equality proves the stated Identity")))
         return Port(f"Option.{name}", "OptionFallback", f"OptionFallback.{name}", controls,
-                    source_directory="Option.map_equations", source_name="fallback.omg",
+                    source_directory="data/option/map_equations", source_name="fallback.omg",
                     source_dependencies=("definitions.omg", "bind_operations.omg"),
                     axiom_dependencies=axioms, replay=False)
 
@@ -233,7 +233,7 @@ def option_consumer_ports():
                 ))
         return Port(
             f"Option.{name}", "OptionConsumers", f"OptionConsumers.{name}", controls,
-            source_directory="Option.map_equations", source_name=f"{group}.omg",
+            source_directory="data/option/map_equations", source_name=f"{group}.omg",
             source_dependencies=("definitions.omg", "bind_operations.omg"),
             axiom_dependencies=axioms, replay=False,
         )
@@ -352,7 +352,7 @@ def sum_ports():
                     for other_type, replacement in mutations]
         if case_parameters:
             controls.extend(missing_sum_cases(name, case_parameters))
-        return Port(f"Sum.{name}", "SumLaws", f"SumLaws.{wrapper}", controls, source_directory="Sum",
+        return Port(f"Sum.{name}", "SumLaws", f"SumLaws.{wrapper}", controls, source_directory="data/sum",
                     source_name="laws.omg", source_dependencies=("operations.omg",), replay=False)
 
     for ctor, opposite, var, payload, level, map_type, func in [
@@ -371,7 +371,7 @@ def sum_ports():
         yield Port(f"Sum.{swap}", "SumLaws", "SumLaws.swap" + ctor.title(),
                    [NegativeControl(original, same_tag, (f"cannot prove ensures contract for `{swap}`",
                                                          "no available equality proves the stated Identity"))],
-                   source_directory="Sum", source_name="laws.omg", source_dependencies=("operations.omg",),
+                   source_directory="data/sum", source_name="laws.omg", source_dependencies=("operations.omg",),
                    replay=False)
         yield law(f"map_{ctor}", "map" + ctor.title(), maps, "C, D", f"|sum|::map::<A, B, C, D>(f, g, {value})",
                   f"|sum|::{ctor}::<C, D>({func}({var}))", [(map_type, f"|sum|::{opposite}::<C, D>(other)")])
@@ -405,7 +405,7 @@ def sum_observer_ports():
             if case == "swap":
                 controls.extend(missing_sum_cases(name, "A, B"))
             yield Port(f"Sum.is{side.title()}_{case}", "SumObservers", f"SumObservers.{side}{case.title()}",
-                       controls, source_directory="Sum", source_name="is_laws.omg",
+                       controls, source_directory="data/sum", source_name="is_laws.omg",
                        source_dependencies=("observations.omg", "operations.omg"), replay=False)
 
 
@@ -423,7 +423,7 @@ def sum_eliminator_ports():
 
     def port(name, wrapper, controls):
         return Port(f"Sum.{name}", "SumEliminators", f"SumEliminators.{wrapper}", controls,
-                    source_directory="Sum", source_name="eliminators.omg", source_dependencies=("operations.omg",),
+                    source_directory="data/sum", source_name="eliminators.omg", source_dependencies=("operations.omg",),
                     replay=False)
 
     for ctor, wrapper, argument, domain, function in [
@@ -480,7 +480,7 @@ def sum_map_observation_ports():
                     f">({function}, {observation})", f">(other, {observation})")
                 controls.append(NegativeControl(statement, changed, refusal))
             controls.extend(missing_sum_cases(name, "A, B, C, D"))
-            yield Port(upstream, "SumObservers", f"SumObservers.{lean}", controls, source_directory="Sum",
+            yield Port(upstream, "SumObservers", f"SumObservers.{lean}", controls, source_directory="data/sum",
                        source_name="map_observations.omg", source_dependencies=("operations.omg", "observations.omg"),
                        replay=False)
 
@@ -517,7 +517,7 @@ def sum_getter_ports():
             if case == "swap":
                 controls.extend(missing_sum_cases(name, "A, B"))
             yield Port(f"Sum.get{side.title()}?_{case}", "SumGetters", f"SumGetters.{side}{case.title()}", controls,
-                       source_directory="Sum", source_name="get_laws.omg",
+                       source_directory="data/sum", source_name="get_laws.omg",
                        source_dependencies=("observations.omg", "operations.omg"), replay=False)
 
 
@@ -548,7 +548,7 @@ def mathlib_product_map_ports():
         header = f"ensures {machine}_statement::<{args}>(p)\n{{\n"
         controls.append(NegativeControl(header + "    transition p { |prod|::Pair::Mk { first, second } -> {} }",
                                         header, (f"cannot prove ensures contract for `{machine}`:", reason)))
-        yield Port(name, "MathlibProductMaps", f"MathlibProductMaps.{wrapper}", controls, source_directory="Prod",
+        yield Port(name, "MathlibProductMaps", f"MathlibProductMaps.{wrapper}", controls, source_directory="data/product",
                    source_name="mathlib_map.omg", source_dependencies=("operations.omg",), mathlib_module=module,
                    axiom_dependencies=axioms, replay=False)
 
@@ -604,7 +604,7 @@ def boolean_ports():
                 else:
                     axioms = ()
                 yield Port(
-                    f"Bool.{name}", "BoolConnectives", name, controls, source_directory="Bool.connectives",
+                    f"Bool.{name}", "BoolConnectives", name, controls, source_directory="logic/boolean/connectives",
                     source_name=source, compiled_boolean_form="equation", replay=False,
                     axiom_dependencies=axioms,
                 )
@@ -616,7 +616,7 @@ def boolean_ports():
         ("contrapositive", "and_or_inj_left_iff and_or_inj_right_iff"),
     ):
         for name in names.split():
-            yield Port(f"Bool.{name}", "BoolConnectives", name, [], source_directory="Bool.connectives",
+            yield Port(f"Bool.{name}", "BoolConnectives", name, [], source_directory="logic/boolean/connectives",
                        source_name="implications.omg", compiled_boolean_form=form, replay=False)
 
 
@@ -675,7 +675,7 @@ def list_prefix_port(source, name, wrapper, machine, changes, axioms):
     lean_file, module = source
     controls = [NegativeControl(before, after, (f"cannot prove ensures contract for `{machine}`",))
                 for before, after in changes]
-    return Port(f"List.{name}", lean_file, wrapper, controls, source_directory="Mathlib.List.takeD",
+    return Port(f"List.{name}", lean_file, wrapper, controls, source_directory="collections/list/take_default",
                 mathlib_module=module, axiom_dependencies=axioms, replay=False)
 
 
@@ -724,7 +724,7 @@ def list_boolean_quantifier_ports():
         ("any_of_mem", "anyOfMember", [scan, found]),
     ]:
         yield Port("List." + name, "MathlibListBooleanQuantifiers", "ListBooleanQuantifiers." + wrapper,
-                   controls, mathlib_module="Mathlib.Data.Bool.AllAny", source_directory="List.map",
+                   controls, mathlib_module="Mathlib.Data.Bool.AllAny", source_directory="collections/list/map",
                    source_name="quantifiers.omg", source_dependencies=("law.omg",),
                    axiom_dependencies=("propext", "Quot.sound"), replay=False)
 
@@ -737,7 +737,7 @@ def list_fold_duality_ports():
                  "fold_duality.omg": ("law.omg", "folds.omg", "fold_fusion.omg")}
         axioms = ("propext", "Quot.sound") if theorem == "reverse" else ("propext",)
         return Port("List." + name, "MathlibListFoldDuality", "ListFoldDuality." + theorem, checks,
-                    mathlib_module="Mathlib.Data.List.Fold", source_directory="List.map", source_name=source,
+                    mathlib_module="Mathlib.Data.List.Fold", source_directory="collections/list/map", source_name=source,
                     source_dependencies=group[source], axiom_dependencies=axioms, replay=False)
     last = ", reverse_from::<A>(xs,|seq|::nil::<A>())) ="
     yield port("foldl_cons_nil", "reverse", "fold_reverse.omg", [
@@ -784,7 +784,7 @@ def list_map_ports():
                 NegativeControl(call, call.replace("(tail)", "(xs)"), ("not a field of the dispatched case",)),
             ))
         return Port(f"List.{name}", "ListMap", f"ListMap.{name}", controls,
-                    source_directory="List.map", axiom_dependencies=axioms, replay=False)
+                    source_directory="collections/list/map", axiom_dependencies=axioms, replay=False)
 
     yield equation(
         "map_nil",
@@ -824,7 +824,7 @@ def list_map_consumer_ports():
                 NegativeControl(citation, "", (f"{refusal} in the case `Cons`",)),
                 NegativeControl(citation, citation.replace("(tail)", "(xs)"), ("not a field of the dispatched case",)),
             ))
-        yield Port(f"List.{name}", "ListMap", f"ListMap.{wrapper}", controls, source_directory="List.map",
+        yield Port(f"List.{name}", "ListMap", f"ListMap.{wrapper}", controls, source_directory="collections/list/map",
                    source_name="consumers.omg", source_dependencies=("law.omg",), axiom_dependencies=axioms,
                    replay=False)
 
@@ -833,7 +833,7 @@ def list_flatten_ports():
     def law(name, wrapper, changes, axioms=("propext",)):
         controls = [NegativeControl(before, after, (f"cannot prove ensures contract for `{name}`",))
                     for before, after in changes]
-        return Port(f"List.{name}", "ListFlatten", wrapper, controls, source_directory="List.flatten",
+        return Port(f"List.{name}", "ListFlatten", wrapper, controls, source_directory="collections/list/flatten",
                     axiom_dependencies=axioms, replay=False)
 
     yield law("flatten_nil", "flattenNil", [
@@ -914,7 +914,7 @@ def list_slice_ports():
 
 def list_interval_port(name, wrapper, controls, axioms=("propext",)):
     return Port(f"List.Ico.{name}", "MathlibListIntervals", wrapper, controls,
-                source_directory="Mathlib.List.Ico", mathlib_module="Mathlib.Data.List.Intervals",
+                source_directory="collections/list/ico", mathlib_module="Mathlib.Data.List.Intervals",
                 axiom_dependencies=axioms, replay=False)
 
 
@@ -977,7 +977,7 @@ def natural_product_port(name, lean_theorem, original, false_conclusion, citatio
     return Port(
         f"Nat.{name}", "NatMultiplication", lean_theorem,
         [NegativeControl(original, false_conclusion, diagnostic), NegativeControl(citation, "", diagnostic)],
-        source_directory="Nat.multiplication", axiom_dependencies=axioms, replay=False,
+        source_directory="arithmetic/natural/multiplication", axiom_dependencies=axioms, replay=False,
     )
 
 
@@ -990,7 +990,7 @@ def natural_power_port(name, wrapper, operands, citation=None, axioms=()):
     controls = [NegativeControl(original, false, diagnostic)]
     if citation:
         controls.append(NegativeControl(citation, "", diagnostic))
-    return Port(f"Nat.{name}", "NatPowers", wrapper, controls, source_directory="Nat.multiplication",
+    return Port(f"Nat.{name}", "NatPowers", wrapper, controls, source_directory="arithmetic/natural/multiplication",
                 axiom_dependencies=axioms, replay=False)
 
 
@@ -1008,7 +1008,7 @@ def natural_add_cancellation_ports():
         return NegativeControl(original, replacement, (f"cannot prove ensures contract for `{machine}`", reason))
     def port(name, wrapper, controls, axioms=()):
         return Port(f"Nat.{name}", "NatAddCancellation", wrapper, controls, source_name="add_cancel.omg",
-                    source_directory="Nat.multiplication", source_dependencies=("law.omg", "subtraction.omg"),
+                    source_directory="arithmetic/natural/multiplication", source_dependencies=("law.omg", "subtraction.omg"),
                     axiom_dependencies=axioms, replay=False)
 
     one = succ(zero)
@@ -1061,7 +1061,7 @@ def natural_equivalence_ports():
                                (f"cannot prove ensures contract for `{machine}`", "no available equality proves"))
     def port(name, wrapper, controls):
         return Port("Equiv." + name, "MathlibNaturalEquivalences", "NaturalEquivalences." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="natural_equivalences.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="natural_equivalences.omg",
                     source_dependencies=("law.omg",), mathlib_module="Mathlib.Logic.Equiv.Nat",
                     axiom_dependencies=("propext", "Quot.sound"), replay=False)
 
@@ -1112,7 +1112,7 @@ def integer_associated_port():
     controls.append(changed(reverse, "ensures " + magnitudes + "\n{\n    magnitude_from_parts",
                             "ensures " + equal("a", "|nat|::Nat::Succ { prev: b }") + "\n{\n    magnitude_from_parts"))
     return Port("Int.natAbs_eq_iff_associated", "MathlibIntAssociated", "IntAssociated.magnitudeIff", controls,
-                source_directory="Nat.multiplication", source_name="integer_associated.omg",
+                source_directory="arithmetic/natural/multiplication", source_name="integer_associated.omg",
                 source_dependencies=("law.omg",), mathlib_module="Mathlib.Data.Int.Associated",
                 axiom_dependencies=("propext", "Classical.choice"), replay=False)
 
@@ -1219,7 +1219,7 @@ def natural_square_root_ports():
         if "." in suffix:
             name = f"_private.{module}.0.{name}"
         machines = methods.split()
-        directory = "Nat.multiplication"
+        directory = "arithmetic/natural/multiplication"
         source = "natural_square_roots.omg"
         dependencies = ("law.omg", "subtraction.omg", "integer_sqrt.omg", "square_order.omg")
         if machines[0] in gap_controls:
@@ -1228,7 +1228,7 @@ def natural_square_root_ports():
             dependencies += ("natural_square_roots.omg",)
         elif machines[0] in order_controls:
             selected = [order_controls[m] for m in machines]
-            directory, source, dependencies = "LinearOrder.complement", "law.omg", ()
+            directory, source, dependencies = "order/complement", "law.omg", ()
         else:
             selected = [controls[m] for m in machines]
         axioms = ("propext", "Classical.choice", "Quot.sound")
@@ -1334,7 +1334,7 @@ def partial_subtraction_ports():
     def port(name, wrapper, methods, axioms):
         upstream = f"_private.{module}.0.Nat.{name}" if "._proof_" in name else "Nat." + name
         return Port(upstream, "MathlibPartialSubtraction", "PartialSubtraction." + wrapper,
-                    [checks[m] for m in methods.split()], source_directory="Nat.multiplication",
+                    [checks[m] for m in methods.split()], source_directory="arithmetic/natural/multiplication",
                     source_name="partial_subtraction.omg", source_dependencies=("law.omg", "subtraction.omg"),
                     mathlib_module=module, axiom_dependencies=axioms, replay=False)
     yield port("ppred_eq_none", "ppred_eq_none", "pred_is_none none_is_pred", ('propext',))
@@ -1366,7 +1366,7 @@ def partial_subtraction_ports():
                 NegativeControl(proof_clause, proof_clause.replace("): q =", "): p(a) ="),
                                 ("mathematical declaration `reverse_proof`", "TypeMismatch"))]
     yield Port(f"_private.{module}.0.Nat.{symmetric}", "MathlibPartialSubtraction",
-               "PartialSubtraction.psub_eq_some_simp_1_3", controls, source_directory="Equality.transport",
+               "PartialSubtraction.psub_eq_some_simp_1_3", controls, source_directory="logic/equality/transport",
                mathlib_module=module, axiom_dependencies=("propext",), replay=False)
 
 
@@ -1382,7 +1382,7 @@ def integer_square_order_ports():
         return NegativeControl(old, new, (f"cannot prove ensures contract for `{machine}`", reason))
     def port(name, wrapper, controls):
         return Port("Int." + name, "MathlibIntegerSquareOrder", "IntegerSquareOrder." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="square_order.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="square_order.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "integer_sqrt.omg"),
                     mathlib_module="Mathlib.Data.Int.Order.Lemmas",
                     axiom_dependencies=("propext", "Classical.choice", "Quot.sound"), replay=False)
@@ -1476,7 +1476,7 @@ def integer_unit_product_ports():
     def port(name, wrapper, checks, axioms, private=False):
         upstream = ("_private." + module + ".0." if private else "") + "Int." + name
         return Port(upstream, "MathlibIntegerUnitProducts", "IntegerUnitProducts." + wrapper, checks,
-                    source_directory="Nat.multiplication", source_name="unit_product.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="unit_product.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "add_cancel.omg", "units.omg",
                                          "integer_associated.omg", "integer_sqrt.omg", "unit_classification.omg"),
                     mathlib_module=module, axiom_dependencies=axioms, replay=False)
@@ -1535,7 +1535,7 @@ def integer_unit_classification_ports():
     for name, wrapper, controls in [("units_eq_one_or", "twoValues", classify),
                                     ("units_ne_iff_eq_neg", "different", classify + [wrong_sign])]:
         yield Port("Int." + name, "MathlibIntegerUnitClassification", "IntegerUnitClassification." + wrapper,
-                   controls, source_directory="Nat.multiplication", source_name="unit_classification.omg",
+                   controls, source_directory="arithmetic/natural/multiplication", source_name="unit_classification.omg",
                    source_dependencies=("law.omg", "units.omg", "subtraction.omg", "add_cancel.omg", "integer_associated.omg"),
                    mathlib_module=module, axiom_dependencies=("propext", "Classical.choice"), replay=False)
 
@@ -1547,7 +1547,7 @@ def integer_unit_classification_ports():
                                ("mathematical declaration `value_projection`", "TypeMismatch"))]
     for prefix, wrapper in [("units_eq_one_or", "valueEquality"), ("units_ne_iff_eq_neg", "negativeValueEquality")]:
         yield Port(f"_private.{module}.0.Int.{prefix}._simp_1_1", "MathlibIntegerUnitClassification",
-                   "IntegerUnitClassification." + wrapper, generic, source_directory="Monoid.units_ext",
+                   "IntegerUnitClassification." + wrapper, generic, source_directory="algebra/monoid/units_ext",
                    mathlib_module=module, axiom_dependencies=("propext",), replay=False)
 
 
@@ -1566,7 +1566,7 @@ def integer_ordered_unit_ports():
     def port(name, controls, quotient=False):
         axioms = ("propext", "Classical.choice") + (("Quot.sound",) if quotient else ())
         return Port("Int." + name, "MathlibIntegerOrderedUnits", "IntegerOrderedUnits." + name, controls,
-                    source_directory="Nat.multiplication", source_name="integer_unit_order.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="integer_unit_order.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "integer_associated.omg", "integer_sqrt.omg", "square_order.omg"),
                     mathlib_module="Mathlib.Data.Int.Order.Units", axiom_dependencies=axioms, replay=False)
 
@@ -1620,7 +1620,7 @@ def integer_sqrt_ports():
         return f"|proof|::Identity::<|nat|::Nat>({a}, {b})"
     def port(name, wrapper, controls, axioms=()):
         return Port("Int." + name, "MathlibIntegerSqrt", "IntegerSqrt." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="integer_sqrt.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="integer_sqrt.omg",
                     source_dependencies=("law.omg", "subtraction.omg"), mathlib_module="Mathlib.Data.Int.Sqrt",
                     axiom_dependencies=axioms, replay=False)
     algebra = ("propext", "Classical.choice", "Quot.sound")
@@ -1665,7 +1665,7 @@ def positive_interval_ports():
         return NegativeControl(old, new, (f"cannot prove ensures contract for `{machine}`", reason))
     def port(name, wrapper, controls):
         return Port("PNat." + name, "MathlibPositiveIntervals", "PositiveIntervals." + wrapper, controls,
-                    source_directory="Mathlib.List.Ico", source_name="positive_intervals.omg",
+                    source_directory="collections/list/ico", source_name="positive_intervals.omg",
                     source_dependencies=("law.omg",), mathlib_module="Mathlib.Data.PNat.Interval",
                     axiom_dependencies=("propext", "Classical.choice", "Quot.sound"), replay=False)
 
@@ -1715,7 +1715,7 @@ def positive_nonzero_ports():
         if private:
             name = f"_private.{module}.0.{name}"
         return Port(name, "MathlibNonzeroDivisors", "NonzeroDivisors." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="nonzero_divisors.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="nonzero_divisors.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "positive_naturals.omg"),
                     mathlib_module=module, axiom_dependencies=axioms, replay=False)
 
@@ -1778,7 +1778,7 @@ def positive_coercion_ports():
         if private:
             upstream = f"_private.{module}.0.{upstream}"
         return Port(upstream, "MathlibPositiveCoercions", "PositiveCoercions." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="positive_coercions.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="positive_coercions.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "positive_naturals.omg"), mathlib_module=module,
                     axiom_dependencies=("propext", "Classical.choice", "Quot.sound") if arithmetic else ("propext",),
                     replay=False)
@@ -1827,7 +1827,7 @@ def positive_natural_ports():
     def port(name, wrapper, controls):
         equiv = name.startswith("Equiv.")
         return Port(name, "MathlibPositiveNaturals", "PositiveNaturals." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="positive_naturals.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="positive_naturals.omg",
                     source_dependencies=("law.omg", "subtraction.omg"),
                     mathlib_module="Mathlib.Data.PNat.Equiv" if equiv else "Mathlib.Order.SuccPred.PNat",
                     axiom_dependencies=("Quot.sound",) if equiv else ("propext",), replay=False)
@@ -1870,7 +1870,7 @@ def first_prime_ports():
                    f"FirstPrimes.rank{words[rank].title()}", [
                        NegativeControl(statement, statement.replace(number, numeral(composite)), refused),
                        NegativeControl(statement, statement.removesuffix(index + ")") + numeral(rank+1) + ")", refused),
-                   ], source_directory="Nat.multiplication", source_name="prime_ranks.omg",
+                   ], source_directory="arithmetic/natural/multiplication", source_name="prime_ranks.omg",
                    source_dependencies=("law.omg",), mathlib_module="Mathlib.Data.Nat.Prime.Nth",
                    axiom_dependencies=("propext", "Classical.choice", "Quot.sound"), replay=False)
 
@@ -1882,7 +1882,7 @@ def integer_nat_abs_ports():
         return NegativeControl(old, new, (f"cannot prove ensures contract for `{machine}`", reason))
     def port(name, wrapper, controls, axioms):
         return Port(name, "MathlibIntNatAbs", "IntNatAbs." + wrapper, controls,
-                    source_directory="Nat.multiplication", source_name="integer_absolute.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="integer_absolute.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "distance.omg"),
                     mathlib_module=module, axiom_dependencies=axioms, replay=False)
 
@@ -1914,7 +1914,7 @@ def natural_unit_ports():
         return f"|proof|::Identity::<|nat|::Nat>({x}, {y})"
     def port(name, wrapper, controls):
         return Port(f"Nat.{name}", "MathlibNatUnits", f"NatUnits.{wrapper}", controls,
-                    source_directory="Nat.multiplication", source_name="units.omg",
+                    source_directory="arithmetic/natural/multiplication", source_name="units.omg",
                     source_dependencies=("law.omg", "subtraction.omg", "add_cancel.omg"),
                     mathlib_module="Mathlib.Algebra.Group.Nat.Units", axiom_dependencies=("propext",), replay=False)
     def refusal(machine, old, new, reason="no available equality proves the stated Identity"):
@@ -1955,7 +1955,7 @@ def product_projection_control(field, carrier, cast):
 def product_integer_cast_ports():
     def port(name, theorem, source, controls):
         return Port("Prod." + name, "MathlibProductIntegerCast", "ProductIntegerCast." + theorem,
-                    controls, mathlib_module="Mathlib.Data.Int.Cast.Prod", source_directory="Prod",
+                    controls, mathlib_module="Mathlib.Data.Int.Cast.Prod", source_directory="data/product",
                     source_name=source, source_dependencies=("operations.omg",),
                     axiom_dependencies=("propext", "Quot.sound"), replay=False)
     # The projection law accepts either integer or natural casts as its two functions.
@@ -1992,7 +1992,7 @@ def product_natural_cast_ports():
         return NegativeControl(old, new, ("TypeMismatch",))
     def port(name, theorem, controls):
         return Port("Prod." + name, "MathlibProductNaturalCast", "ProductNaturalCast." + theorem,
-                    controls, mathlib_module="Mathlib.Data.Nat.Cast.Prod", source_directory="Prod",
+                    controls, mathlib_module="Mathlib.Data.Nat.Cast.Prod", source_directory="data/product",
                     source_name="natural_cast.omg", source_dependencies=("operations.omg",),
                     axiom_dependencies=("propext", "Quot.sound"), replay=False)
     for proj, field, carrier, cast in [("fst", "first", "A", "ca"), ("snd", "second", "B", "cb")]:
@@ -2031,7 +2031,7 @@ def nonzero_natural_cast_ports():
         (f"_private.{module}.0.NeZero.one_le._proof_1_1", "private_one_le", [positive, stronger_bound], order_axioms),
     ]:
         yield Port(name, "MathlibNonzeroNaturalCast", "NonzeroNaturalCast." + wrapper, controls,
-                   mathlib_module=module, source_directory="Nat.nonzero_cast", source_name="law.omg",
+                   mathlib_module=module, source_directory="arithmetic/natural/nonzero_cast", source_name="law.omg",
                    axiom_dependencies=axioms, replay=False)
 
 
@@ -2065,7 +2065,7 @@ def dependent_function_cast_ports():
         ]:
             sum_elim = theorem == "sumCast"
             yield Port(name, "Mathlib" + wrapper, wrapper + "." + theorem, controls,
-                       mathlib_module=module, source_directory="Sum",
+                       mathlib_module=module, source_directory="data/sum",
                        source_name="cast_eliminator.omg" if sum_elim else "function_cast.omg",
                        source_dependencies=("operations.omg", "eliminators.omg") if sum_elim else (),
                        axiom_dependencies=("Quot.sound",) if sum_elim else (), replay=False)
@@ -2094,7 +2094,7 @@ def boolean_set_ports():
     ]:
         for upstream, theorem in [(name, wrapper), (f"_private.{module}.0.{name}._proof_1_1", private_wrapper)]:
             yield Port(upstream, "MathlibBooleanSets", "BooleanSets." + theorem, controls,
-                       mathlib_module=module, source_directory="Bool.sets", source_name=source,
+                       mathlib_module=module, source_directory="logic/boolean/sets", source_name=source,
                        axiom_dependencies=("propext", "Classical.choice", "Quot.sound"), replay=False)
 
 
@@ -2109,7 +2109,7 @@ def natural_type_tag_ports():
         why = (f"cannot prove ensures contract for `{machine}`", "no available equality proves the stated Identity")
         yield Port(f"Nat.{name}", "MathlibNatTypeTags", f"NatTypeTags.{wrapper}", [
             NegativeControl(original, false, why), NegativeControl(citation, "", why),
-        ], source_name="type_tags.omg", source_directory="Nat.multiplication",
+        ], source_name="type_tags.omg", source_directory="arithmetic/natural/multiplication",
            source_dependencies=("law.omg",), mathlib_module=module, axiom_dependencies=("propext", "Quot.sound"), replay=False)
 
 
@@ -2122,7 +2122,7 @@ def superfactorial_ports():
         why = (f"cannot prove ensures contract for `{machine}`", "no available equality proves the stated Identity")
         return Port(f"Nat.{upstream}", "MathlibSuperFactorial", f"SuperFactorial.{wrapper}",
                     [NegativeControl(old, new, why) for old, new in changes], source_name="superfactorial.omg",
-                    source_directory="Nat.multiplication", source_dependencies=("law.omg",),
+                    source_directory="arithmetic/natural/multiplication", source_dependencies=("law.omg",),
                     mathlib_module="Mathlib.Data.Nat.Factorial.SuperFactorial",
                     inventory_module="Mathlib.Data.Nat.Factorial.SuperFactorial", axiom_dependencies=axioms, replay=False)
 
@@ -2215,7 +2215,7 @@ def private_distance_ports():
             controls.append(NegativeControl(f"requires {premise}\n", "",
                                             (failure, "a cited law's premise is not established")))
         yield Port(prefix + name + "._proof_1_1", "MathlibNatDistancePrivate", f"PrivateDistance.{wrapper}", controls,
-                   source_name="distance_private.omg", source_directory="Nat.multiplication",
+                   source_name="distance_private.omg", source_directory="arithmetic/natural/multiplication",
                    source_dependencies=("law.omg", "subtraction.omg", "add_cancel.omg", "distance.omg",
                                         "distance_bounds.omg", "distance_extrema.omg"),
                    mathlib_module="Mathlib.Data.Nat.Dist", axiom_dependencies=("propext", "Classical.choice", "Quot.sound"),
@@ -2231,7 +2231,7 @@ def natural_distance_scale_ports():
         return Port(f"Nat.{name}", "MathlibNatDistanceScale", f"MathlibNatDistanceScale.{wrapper}",
                     [NegativeControl(old, new, diagnostic) for old, new in changes] + list(extra_controls),
                     source_name=source,
-                    source_directory="Nat.multiplication", source_dependencies=("law.omg", "subtraction.omg", "distance.omg"),
+                    source_directory="arithmetic/natural/multiplication", source_dependencies=("law.omg", "subtraction.omg", "distance.omg"),
                     mathlib_module="Mathlib.Data.Nat.Dist", axiom_dependencies=axioms, replay=False)
 
     source = "distance_scale.omg"
@@ -2281,7 +2281,7 @@ def natural_distance_bound_ports():
         return f"ensures |proof|::Identity::<|nat|::Nat>(|difference|::sub({x}, {y}), {zero})"
     def port(name, wrapper, controls):
         return Port(f"Nat.{name}", "MathlibNatDistanceBounds", f"MathlibNatDistanceBounds.{wrapper}", controls,
-                    source_name="distance_bounds.omg", source_directory="Nat.multiplication",
+                    source_name="distance_bounds.omg", source_directory="arithmetic/natural/multiplication",
                     source_dependencies=("law.omg", "subtraction.omg", "distance.omg", "add_cancel.omg"),
                     mathlib_module="Mathlib.Data.Nat.Dist", axiom_dependencies=("propext", "Classical.choice", "Quot.sound"),
                     replay=False)
@@ -2353,7 +2353,7 @@ def natural_distance_ports():
             controls.append(NegativeControl(f"requires {proof}({premise})\n", "", diagnostic))
         controls.extend(NegativeControl(f"    {call}\n", "", diagnostic) for call in citations)
         yield Port(f"Nat.{name}", "MathlibNatDistance", f"MathlibNatDistance.{wrapper}", controls,
-                   source_name="distance.omg", source_directory="Nat.multiplication",
+                   source_name="distance.omg", source_directory="arithmetic/natural/multiplication",
                    source_dependencies=("law.omg", "subtraction.omg"), mathlib_module="Mathlib.Data.Nat.Dist",
                    axiom_dependencies=axioms, replay=False)
 
@@ -2369,7 +2369,7 @@ def natural_subtraction_port(name, wrapper, left, right, citation=None, axioms=(
     if citation:
         controls.append(NegativeControl(citation, "", diagnostic))
     return Port(f"Nat.{name}", "NatSubtraction", wrapper, controls, source_name="subtraction.omg",
-                source_directory="Nat.multiplication", source_dependencies=("law.omg",),
+                source_directory="arithmetic/natural/multiplication", source_dependencies=("law.omg",),
                 axiom_dependencies=axioms, replay=False)
 
 
@@ -2412,7 +2412,7 @@ def fixed_width_comparison_ports():
             yield Port(constant, "FixedWidthOrder", constant, [
                 NegativeControl(constant_header + f"0{scalar} < 1{scalar}", constant_header + f"1{scalar} < 0{scalar}",
                                 ("cannot prove ensures contract for exit from zero_lt_one",)),
-            ], source_directory="FixedWidth.order", source_name=f"{scalar}.omg",
+            ], source_directory="arithmetic/fixed_width/order", source_name=f"{scalar}.omg",
                 axiom_dependencies=("propext",), lean_type="0 < 1", replay=False)
             for name, variables, premises, goal, false_goal in shapes:
                 parameters = ", ".join(f"{var}: {scalar}" for var in variables)
@@ -2443,7 +2443,7 @@ def fixed_width_comparison_ports():
                 binders = " ".join(variables) + f" : {carrier}"
                 binders = f"({binders})" if name in ("le_refl", "le_total", "lt_or_le", "le_or_lt") else f"{{{binders}}}"
                 lean_type = f"∀ {binders}, " + " → ".join(lean_relation(clause) for clause in (*premises, goal))
-                yield Port(declaration, "FixedWidthOrder", declaration, controls, source_directory="FixedWidth.order",
+                yield Port(declaration, "FixedWidthOrder", declaration, controls, source_directory="arithmetic/fixed_width/order",
                            source_name=f"{scalar}.omg", axiom_dependencies=axioms, lean_type=lean_type, replay=False)
 
 
@@ -2482,7 +2482,7 @@ def fixed_width_order_equivalences():
                 else:
                     axioms = ("propext", "Quot.sound")
                 yield Port(declaration, "FixedWidthOrder", declaration, controls,
-                           source_directory="FixedWidth.order", source_name=f"{scalar}.omg",
+                           source_directory="arithmetic/fixed_width/order", source_name=f"{scalar}.omg",
                            axiom_dependencies=axioms, lean_type=f"∀ {{x y : {carrier}}}, {statement}",
                            replay=False)
 
@@ -2500,7 +2500,7 @@ def fixed_width_min_max_ports():
                             for wrong in (contract(right, right), contract(left, left))]
                 declaration = f"{carrier}.{name}"
                 yield Port(declaration, "FixedWidthMinMax", declaration, controls,
-                           source_directory="FixedWidth.min_max", source_name=f"{scalar}.omg",
+                           source_directory="arithmetic/fixed_width/min_max", source_name=f"{scalar}.omg",
                            lean_type=f"∀ {{a b : {carrier}}}, {operation} a b = if a ≤ b then {left} else {right}",
                            replay=False, run_source=operation == "min" and scalar in ("i8", "u64"))
 
@@ -2536,7 +2536,7 @@ def fixed_width_mask_order_ports():
             declaration = f"{carrier}.{name}"
             replay = width in (8, 64) and name in ("and_le_left", "left_le_or")
             yield Port(declaration, "FixedWidthMaskOrder", declaration, controls,
-                       source_directory="FixedWidth.mask_order", source_name=f"{scalar}.omg",
+                       source_directory="arithmetic/fixed_width/mask_order", source_name=f"{scalar}.omg",
                        axiom_dependencies=("propext", "Quot.sound"), lean_type=lean_statement, replay=replay,
                        saved_caller=f"{scalar}_{name}_caller.omg" if replay else "main.omg")
 
@@ -2555,7 +2555,7 @@ def fixed_width_ring_ports():
     signed = (((), "mul_comm zero_sub"), (("propext", "Quot.sound"), "sub_sub"))
     unsigned = ((("propext",), "mul_comm zero_sub"), ((), "neg_one_eq"),
                 (("propext", "Quot.sound"), "sub_eq_add_mul"))
-    yield from fixed_width_equation_ports("FixedWidth.ring", common, signed, unsigned)
+    yield from fixed_width_equation_ports("arithmetic/fixed_width/ring", common, signed, unsigned)
 
 
 def fixed_width_bitwise_ports():
@@ -2568,12 +2568,12 @@ def fixed_width_bitwise_ports():
          "neg_mul_not_eq_add_mul neg_one_and neg_one_or neg_one_xor not_and_self "
          "not_eq_neg_sub not_not not_or_self not_xor or_neg_one or_not_self xor_neg_one xor_not"),
     )
-    for port in fixed_width_equation_ports("FixedWidth.bitwise", common, ((choice, "not_eq_neg_add"),), ()):
+    for port in fixed_width_equation_ports("arithmetic/fixed_width/bitwise", common, ((choice, "not_eq_neg_add"),), ()):
         scalar = Path(port.source_name).stem
         if scalar in ("i8", "u16") and port.lean_theorem in ("and_comm", "or_comm", "xor_self"):
             port = replace(port, replay=True, saved_caller=f"{scalar}_{port.lean_theorem}_caller.omg")
         yield port
-    yield from fixed_width_implication_ports("FixedWidth.bitwise", (
+    yield from fixed_width_implication_ports("arithmetic/fixed_width/bitwise", (
         (choice, "not_eq_comm not_inj"),
         (quot, "xor_eq_zero_iff xor_left_inj xor_right_inj"),
     ))
@@ -2590,7 +2590,7 @@ def fixed_width_bitwise_extrema_ports():
                 ("zero_ne_one", "disequality", ("propext",)),
             ):
                 yield Port(f"{carrier}.{theorem}", "FixedWidthEquations", theorem, [], replay=False,
-                           source_directory="FixedWidth.bitwise", source_name=f"{scalar}_extrema.omg",
+                           source_directory="arithmetic/fixed_width/bitwise", source_name=f"{scalar}_extrema.omg",
                            source_dependencies=(f"{scalar}.omg",), axiom_dependencies=axioms,
                            compiled_integer_form=form)
 
@@ -2612,7 +2612,7 @@ def fixed_width_cancellation_ports():
          "left_eq_add right_eq_add sub_eq_iff_eq_add sub_left_inj"),
         (("propext", "Quot.sound"), "neg_inj neg_ne_zero sub_right_inj"),
     )
-    yield from fixed_width_implication_ports("FixedWidth.ring", laws)
+    yield from fixed_width_implication_ports("arithmetic/fixed_width/ring", laws)
 
 
 def fixed_width_implication_ports(directory, laws):
@@ -2715,7 +2715,7 @@ def fixed_width_bound_ports():
                     axioms = ("propext", "Quot.sound")
                 declaration = f"{owner}.{name}"
                 yield Port(declaration, "FixedWidthBounds", declaration, controls, source_name=f"{scalar}.omg",
-                           source_directory="FixedWidth.bounds", lean_type=f"∀ {binder}, {proposition}",
+                           source_directory="arithmetic/fixed_width/bounds", lean_type=f"∀ {binder}, {proposition}",
                            axiom_dependencies=axioms, replay=False)
 
 
@@ -2742,10 +2742,18 @@ def integer_order_ports(theorem, relation, suffix):
             if carrier == "UInt64" and theorem == "le_trans":
                 wrapper = "UInt64LeTrans"
             yield Port(f"{carrier}.{theorem}", wrapper, f"{carrier.lower()}{suffix}",
-                       controls, axiom_dependencies=("propext",))
+                       controls, source_directory=f"arithmetic/fixed_width/{carrier.lower()}/{theorem}",
+                       axiom_dependencies=("propext",))
 
 
 PORTS = (
+    Port("Function.cantor_surjective", "Cantor", "Cantor.cantor", [
+        NegativeControl("forward(p, p)", "p", (
+            "the mathematical declaration `refute` is not well formed", "TypeMismatch")),
+        NegativeControl("forward(a), backward(a)", "forward(a), forward(a)", (
+            "the mathematical declaration `missing` is not well formed", "ArgumentTypeMismatch")),
+    ], source_directory="logic/diagonal", source_name="cantor.omg",
+        mathlib_module="Mathlib.Logic.Function.Basic", replay=False),
     *boolean_ports(),
     Port(
         "Eq.symm", "EqSymm", "eqSymm",
@@ -2758,6 +2766,7 @@ PORTS = (
                 "!|proof|::Identity::<T>($y, $x).", "the goal is false",
             )),
         ],
+        source_directory="logic/equality/symm",
         source_name="generic.omg",
         replay=False,
     ),
@@ -2771,6 +2780,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from eq_symm", "y == x",
             )),
         ],
+        source_directory="logic/equality/symm_bool",
     ),
     *option_consumer_ports(),
     *option_fallback_ports(),
@@ -2789,7 +2799,7 @@ PORTS = (
                         ("`project_refl` is not well formed", "TypeMismatch")),
         NegativeControl("): r(a, a) = reflexive(a);", "): r(a, a) = a;",
                         ("`use_refl` is not well formed", "TypeMismatch")),
-    ], source_directory="Std.IsPreorder", source_name="le_refl.omg",
+    ], source_directory="order/preorder", source_name="le_refl.omg",
          source_dependencies=("operations.omg",), replay=False),
     Port("Std.IsPreorder.le_trans", "StdPreorder", "StdPreorder.transitivity", [
         NegativeControl("): r(a, c) = order", "): r(c, a) = order",
@@ -2798,7 +2808,7 @@ PORTS = (
                         ("`use_trans` is not well formed", "ArgumentTypeMismatch")),
         NegativeControl("bc: r(b, c)\n): r(a, c) = order", "bc: r(c, b)\n): r(a, c) = order",
                         ("`project_trans` is not well formed", "ArgumentTypeMismatch")),
-    ], source_directory="Std.IsPreorder", source_name="le_trans.omg",
+    ], source_directory="order/preorder", source_name="le_trans.omg",
          source_dependencies=("operations.omg",), replay=False),
     Port(
         "Option.map_none", "OptionMap", "optionMapNone",
@@ -2809,7 +2819,7 @@ PORTS = (
             "        |opt|::map::<A, B>(f, x), |opt|::none::<B>());",
             ("cannot prove ensures contract for `map_none`", "no available equality proves the stated Identity"),
         )],
-        source_directory="Option.map_equations", source_name="map_none.omg",
+        source_directory="data/option/map_equations", source_name="map_none.omg",
         source_dependencies=("definitions.omg",), replay=False,
     ),
     Port(
@@ -2818,7 +2828,7 @@ PORTS = (
             "|opt|::some::<B>(f(a)));", "|opt|::none::<B>());",
             ("cannot prove ensures contract for `map_some`", "no available equality proves the stated Identity"),
         )],
-        source_directory="Option.map_equations", source_name="map_some.omg",
+        source_directory="data/option/map_equations", source_name="map_some.omg",
         source_dependencies=("definitions.omg",), replay=False,
     ),
     Port(
@@ -2838,7 +2848,7 @@ PORTS = (
                 ("match over `Option` does not cover `Option::Some`",),
             ),
         ],
-        source_directory="Option.map_equations", source_name="map_id_apply.omg",
+        source_directory="data/option/map_equations", source_name="map_id_apply.omg",
         source_dependencies=("definitions.omg",), axiom_dependencies=("propext", "Quot.sound"),
         replay=False,
     ),
@@ -2859,6 +2869,7 @@ PORTS = (
                 ("match over `Option` does not cover `Option::Some`",),
             ),
         ],
+        source_directory="data/option/map_map",
         axiom_dependencies=("propext",), replay=False,
     ),
     Port(
@@ -2871,6 +2882,7 @@ PORTS = (
                 "cannot prove ensures contract for `append_nil` in the case", "::Cons`", "no available equality",
             )),
         ],
+        source_directory="collections/list/append_nil",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -2885,6 +2897,7 @@ PORTS = (
                 "cannot prove ensures contract for `append_assoc` in the case", "::Cons`",
             )),
         ],
+        source_directory="collections/list/append_assoc",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -2898,7 +2911,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from mul_assoc", "no available equality",
             )),
         ],
-        source_directory="Mathlib.mul_assoc", mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
+        source_directory="algebra/semigroup/associativity", mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
     ),
     Port(
         "mul_left_comm", "MathlibSemigroup", "mathlibMulLeftComm",
@@ -2916,7 +2929,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from mul_left_comm", "no available equality",
             )),
         ],
-        source_directory="Mathlib.mul_left_comm", mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
+        source_directory="algebra/semigroup/left_commutativity", mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
     ),
     Port(
         "mul_left_comm.Bool", "MathlibSemigroup", "andMulLeftComm",
@@ -2931,7 +2944,7 @@ PORTS = (
                 "no available equality proves the stated Identity",
             )),
         ],
-        source_directory="Mathlib.mul_left_comm", source_name="boolean.omg",
+        source_directory="algebra/semigroup/left_commutativity", source_name="boolean.omg",
         source_dependencies=("law.omg", "and.omg", "left_projection.omg"),
         mathlib_module="Mathlib.Algebra.Group.Basic", replay=False, run_source=True,
     ),
@@ -2940,7 +2953,7 @@ PORTS = (
         [NegativeControl("Ops::mul(Ops::mul($a, $c), $b))", "Ops::mul(Ops::mul($a, $c), $a))", (
             "cannot prove ensures contract for exit from mul_right_comm at statement", "no available equality",
         ))],
-        source_directory="Mathlib.mul_left_comm", source_name="permutations.omg", source_dependencies=("law.omg",),
+        source_directory="algebra/semigroup/left_commutativity", source_name="permutations.omg", source_dependencies=("law.omg",),
         mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
     ),
     Port(
@@ -2948,7 +2961,7 @@ PORTS = (
         [NegativeControl("Ops::mul(Ops::mul($b, $c), $a))", "Ops::mul(Ops::mul($b, $c), $c))", (
             "cannot prove ensures contract for exit from mul_rotate at statement", "no available equality",
         ))],
-        source_directory="Mathlib.mul_left_comm", source_name="permutations.omg", source_dependencies=("law.omg",),
+        source_directory="algebra/semigroup/left_commutativity", source_name="permutations.omg", source_dependencies=("law.omg",),
         mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
         axiom_dependencies=("propext",),
     ),
@@ -2957,7 +2970,7 @@ PORTS = (
         [NegativeControl("Ops::mul($b, Ops::mul($c, $a)))", "Ops::mul($b, Ops::mul($c, $c)))", (
             "cannot prove ensures contract for exit from mul_rotate_right at statement", "no available equality",
         ))],
-        source_directory="Mathlib.mul_left_comm", source_name="permutations.omg", source_dependencies=("law.omg",),
+        source_directory="algebra/semigroup/left_commutativity", source_name="permutations.omg", source_dependencies=("law.omg",),
         mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
         axiom_dependencies=("propext",),
     ),
@@ -2966,7 +2979,7 @@ PORTS = (
         [NegativeControl("Ops::mul(Ops::mul(Ops::mul($a, $c), $b), $d))", "Ops::mul(Ops::mul(Ops::mul($a, $c), $b), $b))", (
             "cannot prove ensures contract for exit from mul_mul_mul_comm_left at statement", "no available equality",
         ))],
-        source_directory="Mathlib.mul_left_comm", source_name="permutations.omg", source_dependencies=("law.omg",),
+        source_directory="algebra/semigroup/left_commutativity", source_name="permutations.omg", source_dependencies=("law.omg",),
         mathlib_module="Mathlib.Algebra.Group.Basic", replay=False,
         axiom_dependencies=("propext", "Classical.choice", "Quot.sound"),
     ),
@@ -3010,7 +3023,7 @@ PORTS = (
             )),
         ],
         axiom_dependencies=("propext",),
-        source_directory="Mathlib.List.replicate_add",
+        source_directory="collections/list/replicate_add",
         mathlib_module="Mathlib.Data.List.Basic",
         replay=False,
     ),
@@ -3032,6 +3045,7 @@ PORTS = (
                 "cannot prove ensures contract for `length_append` in the case", "::Cons`",
             )),
         ],
+        source_directory="collections/list/length_append",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3052,6 +3066,7 @@ PORTS = (
                 "cannot prove ensures contract for `length_append` in the case `List::Cons`",
             )),
         ],
+        source_directory="collections/list/length_append_bool",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3067,7 +3082,7 @@ PORTS = (
                 ("cannot prove ensures contract for `zero_add`", "no available equality"),
             ),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3082,7 +3097,7 @@ PORTS = (
                 ("cannot prove ensures contract for `succ_add`", "no available equality"),
             ),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3097,7 +3112,7 @@ PORTS = (
                 ("cannot prove ensures contract for `add_assoc`", "no available equality"),
             ),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3112,7 +3127,7 @@ PORTS = (
                 ("cannot prove ensures contract for `add_left_comm`", "no available equality"),
             ),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3127,7 +3142,7 @@ PORTS = (
                 ("cannot prove ensures contract for `add_right_comm`", "no available equality"),
             ),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3142,7 +3157,7 @@ PORTS = (
                 ("cannot prove ensures contract for `add_add_add_comm`", "no available equality"),
             ),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3159,7 +3174,7 @@ PORTS = (
                 "cannot prove ensures contract for `mul_add` in the case `Nat::Succ`",
             )),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         replay=False,
     ),
     Port(
@@ -3175,7 +3190,7 @@ PORTS = (
                 "cannot prove ensures contract for `mul_assoc` in the case `Nat::Succ`",
             )),
         ],
-        source_directory="Nat.multiplication",
+        source_directory="arithmetic/natural/multiplication",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3186,7 +3201,7 @@ PORTS = (
                 "cannot prove ensures contract for `mul_zero`",
             )),
         ],
-        source_directory="Nat.multiplication", replay=False,
+        source_directory="arithmetic/natural/multiplication", replay=False,
     ),
     Port(
         "Nat.mul_succ", "NatMultiplication", "natMulSucc",
@@ -3195,7 +3210,7 @@ PORTS = (
                 "cannot prove ensures contract for `mul_succ`",
             )),
         ],
-        source_directory="Nat.multiplication", replay=False,
+        source_directory="arithmetic/natural/multiplication", replay=False,
     ),
     Port(
         "Nat.zero_mul", "NatMultiplication", "natZeroMul",
@@ -3207,7 +3222,7 @@ PORTS = (
                 "cannot prove ensures contract for `zero_mul` in the case `Nat::Succ`",
             )),
         ],
-        source_directory="Nat.multiplication", replay=False,
+        source_directory="arithmetic/natural/multiplication", replay=False,
     ),
     Port(
         "Nat.one_mul", "NatMultiplication", "natOneMul",
@@ -3219,7 +3234,7 @@ PORTS = (
                 "cannot prove ensures contract for `one_mul` in the case `Nat::Succ`",
             )),
         ],
-        source_directory="Nat.multiplication", replay=False,
+        source_directory="arithmetic/natural/multiplication", replay=False,
     ),
     Port(
         "Nat.mul_one", "NatMultiplication", "natMulOne",
@@ -3231,7 +3246,7 @@ PORTS = (
                 "cannot prove ensures contract for `mul_one` in the case `Nat::Succ`",
             )),
         ],
-        source_directory="Nat.multiplication", replay=False,
+        source_directory="arithmetic/natural/multiplication", replay=False,
     ),
     Port(
         "Nat.mul_two", "NatMultiplication", "natMulTwo",
@@ -3244,7 +3259,7 @@ PORTS = (
                 "cannot prove ensures contract for `mul_two`",
             )),
         ],
-        source_directory="Nat.multiplication", replay=False,
+        source_directory="arithmetic/natural/multiplication", replay=False,
     ),
     natural_product_port(
         "succ_mul", "natSuccMul",
@@ -3453,6 +3468,7 @@ PORTS = (
                 "cannot prove ensures contract for `add_comm` in the case `Nat::Succ`",
             )),
         ],
+        source_directory="arithmetic/natural/add_comm",
         replay=False,
     ),
     Port(
@@ -3465,7 +3481,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from not_and",
             )),
         ],
-        source_directory="Bool.algebra",
+        source_directory="logic/boolean/algebra",
         replay=False,
     ),
     Port(
@@ -3478,7 +3494,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from not_or",
             )),
         ],
-        source_directory="Bool.algebra",
+        source_directory="logic/boolean/algebra",
         replay=False,
     ),
     Port(
@@ -3491,7 +3507,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from and_or_distrib_left",
             )),
         ],
-        source_directory="Bool.algebra",
+        source_directory="logic/boolean/algebra",
         replay=False,
     ),
     Port(
@@ -3504,7 +3520,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from and_or_distrib_right",
             )),
         ],
-        source_directory="Bool.algebra",
+        source_directory="logic/boolean/algebra",
         replay=False,
     ),
     Port(
@@ -3517,7 +3533,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from or_and_distrib_left",
             )),
         ],
-        source_directory="Bool.algebra",
+        source_directory="logic/boolean/algebra",
         replay=False,
     ),
     Port(
@@ -3530,7 +3546,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from or_and_distrib_right",
             )),
         ],
-        source_directory="Bool.algebra",
+        source_directory="logic/boolean/algebra",
         replay=False,
     ),
     Port(
@@ -3540,6 +3556,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from and_comm", "x && y == y || x",
             )),
         ],
+        source_directory="logic/boolean/and_comm",
     ),
     Port(
         "Bool.and_assoc", "BoolAndAssoc", "boolAndAssoc",
@@ -3548,6 +3565,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from and_assoc", "x && y && z == x && y || z",
             )),
         ],
+        source_directory="logic/boolean/and_assoc",
     ),
     Port(
         "Eq.trans", "EqTrans", "eqTrans",
@@ -3557,6 +3575,7 @@ PORTS = (
                 "no available equality proves the stated Identity",
             )),
         ],
+        source_directory="logic/equality/trans",
         source_name="generic.omg",
         replay=False,
     ),
@@ -3570,6 +3589,7 @@ PORTS = (
                 "cannot prove ensures contract for exit from eq_trans", "x == z",
             )),
         ],
+        source_directory="logic/equality/trans_bool",
     ),
     Port(
         "List.length_reverse", "ListLengthReverse", "listLengthReverseType",
@@ -3592,6 +3612,7 @@ PORTS = (
                 "cannot prove ensures contract for `length_reverse_aux` in the case", "::Cons`",
             )),
         ],
+        source_directory="collections/list/length_reverse",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3616,6 +3637,7 @@ PORTS = (
                 "cannot prove ensures contract for `reverse_append`", "no available equality",
             )),
         ],
+        source_directory="collections/list/reverse_append",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3629,7 +3651,7 @@ PORTS = (
                 "cannot prove ensures contract for `aux_suffix` in the case", "::Cons`",
             )),
         ],
-        source_directory="List.reverse_laws", axiom_dependencies=("propext",), replay=False,
+        source_directory="collections/list/reverse_laws", axiom_dependencies=("propext",), replay=False,
     ),
     Port(
         "List.reverse_cons", "ListReverseLaws", "listReverseCons",
@@ -3642,7 +3664,7 @@ PORTS = (
                 "cannot prove ensures contract for `reverse_cons`", "no available equality",
             )),
         ],
-        source_directory="List.reverse_laws", axiom_dependencies=("propext",), replay=False,
+        source_directory="collections/list/reverse_laws", axiom_dependencies=("propext",), replay=False,
     ),
     Port(
         "List.reverse_singleton", "ListReverseLaws", "listReverseSingleton",
@@ -3652,7 +3674,7 @@ PORTS = (
                 "cannot prove ensures contract for `reverse_singleton`", "no available equality",
             )),
         ],
-        source_directory="List.reverse_laws", axiom_dependencies=("propext",), replay=False,
+        source_directory="collections/list/reverse_laws", axiom_dependencies=("propext",), replay=False,
     ),
     Port(
         "List.reverse_concat", "ListReverseLaws", "listReverseConcat",
@@ -3665,7 +3687,7 @@ PORTS = (
                 "cannot prove ensures contract for `reverse_concat`", "no available equality",
             )),
         ],
-        source_directory="List.reverse_laws", axiom_dependencies=("propext",), replay=False,
+        source_directory="collections/list/reverse_laws", axiom_dependencies=("propext",), replay=False,
     ),
     Port(
         "List.reverseAux_reverseAux_nil", "ListReverseLaws", "listReverseAuxReverseAuxNil",
@@ -3677,7 +3699,7 @@ PORTS = (
                 "cannot prove ensures contract for `aux_twice` in the case", "::Cons`",
             )),
         ],
-        source_directory="List.reverse_reverse", axiom_dependencies=("propext",), replay=False,
+        source_directory="collections/list/reverse_reverse", axiom_dependencies=("propext",), replay=False,
     ),
     Port(
         "List.reverse_nil", "ListReverseLaws", "listReverseNil",
@@ -3688,7 +3710,7 @@ PORTS = (
                 ("cannot prove ensures contract for `reverse_nil`", "no available equality"),
             ),
         ],
-        source_directory="List.reverse_laws", replay=False,
+        source_directory="collections/list/reverse_laws", replay=False,
     ),
     Port(
         "List.reverse_reverse", "ListReverseReverse", "listReverseReverseType",
@@ -3703,6 +3725,7 @@ PORTS = (
                 "cannot prove ensures contract for `reverse_reverse`", "no available equality",
             )),
         ],
+        source_directory="collections/list/reverse_reverse",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3722,6 +3745,7 @@ PORTS = (
                 "cannot prove ensures contract for `demand_u64`", "no available equality",
             )),
         ],
+        source_directory="collections/list/reverse_reverse_instances",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3737,6 +3761,7 @@ PORTS = (
                 "no available equality proves the stated Identity",
             )),
         ],
+        source_directory="collections/list/reverse_reverse_uint64",
         axiom_dependencies=("propext",),
         replay=False,
     ),
@@ -3903,7 +3928,7 @@ def report_progress(message):
 
 
 def verify_port(port, lean, version, omega, out, mathlib=None, lean_reports=None, positive_checks=None, receiver=None, *, lean_lock=None):
-    source = ROOT / "proofs" / (port.source_directory or port.name) / port.source_name
+    source = ROOT / "mathematics" / (port.source_directory or port.name) / port.source_name
     wrapper = ROOT / "lean" / f"{port.lean_file}.lean"
     if lean_reports is None:
         lean_reports = {}
@@ -4000,19 +4025,34 @@ def source_batches(ports, jobs):
     return batches
 
 
-def verify(omega_revision=None, jobs=1):
+def select_ports(names):
+    if names is None:
+        return PORTS
+    requested = set(names)
+    if not requested:
+        raise ValueError("Select at least one port")
+    missing = requested.difference(port.name for port in PORTS)
+    if missing:
+        raise ValueError("Unknown port: " + ", ".join(sorted(missing)))
+    return tuple(port for port in PORTS if port.name in requested)
+
+
+def verify(omega_revision=None, jobs=1, names=None):
+    selected = select_ports(names)
+    if names is not None:
+        print(f"Focused run of {len(selected)} ports. Full-corpus artifact substitutions are omitted.", flush=True)
     lean, version = lean_toolchain()
     omega = prepare_compiler(omega_revision)
-    receiver = prepare_receiver()
-    receiver_identity = executable_identity(receiver)
-    modules = {port.mathlib_module for port in PORTS if port.mathlib_module}
+    receiver = prepare_receiver() if any(p.replay for p in selected) else None
+    receiver_identity = executable_identity(receiver) if receiver else None
+    modules = {port.mathlib_module for port in selected if port.mathlib_module}
     mathlib = prepare_mathlib(lean, modules) if modules else None
     output_base = ROOT / ".out"
     output_base.mkdir(exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="verification-", dir=output_base))
-    batches = source_batches(PORTS, jobs)
+    batches = source_batches(selected, jobs)
     # One lock per wrapper lets independent Lean modules compile concurrently.
-    upstream = {name: ({}, Lock()) for name in {port.lean_file for port in PORTS}}
+    upstream = {name: ({}, Lock()) for name in {port.lean_file for port in selected}}
     checks = [PositiveSourceChecks(omega, COMPILER / "source" / "library") for _ in batches]
 
     def check_batch(ports, positive_checks):
@@ -4029,8 +4069,9 @@ def verify(omega_revision=None, jobs=1):
         with ThreadPoolExecutor(max_workers=len(batches)) as workers:
             list(workers.map(check_batch, batches, checks))
 
-    verify_artifact_substitutions(out, receiver)
-    if executable_identity(receiver) != receiver_identity:
+    if names is None:
+        verify_artifact_substitutions(out, receiver)
+    if receiver and executable_identity(receiver) != receiver_identity:
         raise RuntimeError(f"The proof receiver changed during verification: {receiver}")
     for cache in checks:
         cache.finish()
@@ -4078,11 +4119,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--omega-revision", metavar="COMMIT",
                         help="Check this full Omega commit hash instead of the repository pin")
+    parser.add_argument("--port", action="append", help="Check one exact port name. Repeat to combine ports.")
     parser.add_argument("--jobs", type=int, default=1, help="Number of proof batches to check concurrently")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     try:
-        verify(args.omega_revision, args.jobs)
-    except (OSError, RuntimeError) as error:
+        verify(args.omega_revision, args.jobs, args.port)
+    except (OSError, RuntimeError, ValueError) as error:
         sys.exit(str(error))

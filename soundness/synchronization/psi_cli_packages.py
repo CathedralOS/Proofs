@@ -27,7 +27,9 @@ DISPATCH = ("let dispatch_tests: TestGroup = builder.tests.group::<|etest|::Engi
             '|etest|::with_engine_bufs>(); TestGroup::tag(dispatch_tests, "psisync");')
 
 
-def parse(text, packages=PACKAGES):
+def parse(text, packages=None):
+    if packages is None:
+        packages = PACKAGES
     source = " ".join(s for line in text.splitlines()
                       if (s := line.strip()) and not s.startswith("//"))
     head, sep, body = source.partition("machine build( builder: @mutable BuildPlan ) { ")

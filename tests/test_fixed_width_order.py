@@ -16,7 +16,7 @@ class FixedWidthOrderTest(unittest.TestCase):
             root = Path(tmp)
             (root / "lean").mkdir()
             (root / "lean" / f"{port.lean_file}.lean").touch()
-            proofs = root / "proofs" / port.source_directory
+            proofs = root / "mathematics" / port.source_directory
             proofs.mkdir(parents=True)
             # Both scalar types satisfy this law. Only the unsigned source establishes this entry.
             (proofs / port.source_name).write_text(port.controls[0].original.replace(": u16", ": i16") + "}")

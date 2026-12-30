@@ -1,0 +1,65 @@
+"""Require an Omega compiler to distinguish P from an unrelated Q."""
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def probe(checkout, profile):
+    root = checkout.resolve()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    compiler = root / "target" / profile / "omega"
+    library = root / "source/library"
+    foundation = "proof/foundation" if (library / "core/proof/foundation.omg").is_file() else "foundation"
+    print(f"{root} at {revision} ({profile})")
+    valid = True
+    for result in ("P", "Q"):
+        with tempfile.TemporaryDirectory() as temp:
+            source = (
+                "use {omega}/language/core/" + foundation + ".omg as proof;\n"
+                "public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): "
+                + result + " = p;\n"
+            )
+            (Path(temp) / "give.omg").write_text(source)
+            run = subprocess.run(
+                [compiler, "--check", "give.omg"], cwd=temp, timeout=60,
+                env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(library)),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            if result == "P":
+                passed = run.returncode == 0 and "compiled " in run.stdout
+            else:
+                passed = (run.returncode == 1 and "declaration `give`" in run.stdout
+                          and "TypeMismatch" in run.stdout)
+            print(f"  {'PASS' if passed else 'FAIL'}  p : {result}  exit {run.returncode}")
+            if not passed:
+                print(run.stdout.strip())
+            valid &= passed
+    return valid
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkout", type=Path, help="probe only this Omega checkout")
+    parser.add_argument("--profile", choices=("debug", "release"), default="release")
+    args = parser.parse_args()
+    targets = [(args.checkout, args.profile)] if args.checkout else [
+        (ROOT / ".omega", "debug"), (ROOT.parent / "Omega", "release"),
+    ]
+    success = True
+    for checkout, profile in targets:
+        try:
+            success &= probe(checkout, profile)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"FAIL {checkout} ({profile}): {error}", file=sys.stderr)
+            success = False
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
