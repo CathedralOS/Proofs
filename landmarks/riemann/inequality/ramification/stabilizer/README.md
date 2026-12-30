@@ -8,7 +8,7 @@ The rational stabilizer is trivial and the scalar reduction is surjective.
 ## Why the trace suffices
 
 Put $d=r+1-m$, and let $π$ be the image of the chosen conjugate generator
-for the two auxiliary primes. [PrincipalSize](PrincipalSize.lean) computes
+for the two auxiliary primes, using the [chosen conjugate](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Derivatives/Field/ChosenPlaces.lean#L62-L81). [PrincipalSize](PrincipalSize.lean) computes
 $|σπ|^2$ as the product of those primes. For every complex embedding $σ$
 and $\log b≥45$ this gives $|σπ|>2d$.
 
@@ -62,7 +62,7 @@ and requires rejection of an extra application of `id`.
 [PrincipalChecks](PrincipalChecks.lean) recomputes the prior inventory,
 checks the body paths and axiom limits, and regenerates
 [the report](../../../criterion/reports/principal.json). It counts 2,105
-local declarations with 298,403 type nodes and 1,584,168 body nodes.
+local declarations with 298,403 type nodes and 1,584,362 body nodes.
 The 58 saved Omega definitions include four additions from the trace,
 norm-one and fraction proofs. The surrounding Lean argument uses
 `propext`, `Classical.choice` and `Quot.sound`.

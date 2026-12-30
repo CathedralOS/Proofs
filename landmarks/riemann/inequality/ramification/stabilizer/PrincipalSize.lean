@@ -8,7 +8,7 @@ variable {P : Parameters} {cutoff : Parameters → ℝ} (D : @Data P (fields cut
 
 /-- Image of the principal generator from the quadratic base. -/
 def principal : E D :=
-  let a : Integers P := @Data.piMBar P (fields cutoff) D
+  let a : Integers P := star (@Data.piMBar P (fields cutoff) D)
   algebraMap (QuadField P.d) (E D) a.val
 
 abbrev width : ℕ :=
@@ -18,10 +18,12 @@ abbrev auxiliary (i : Fin 2) := @Data.levelPrime P (fields cutoff) D i
 
 theorem norm_principal (σ : E D →+* ℂ) :
     ‖σ (principal D)‖ ^ 2 = (auxiliary D 0 : ℝ) * auxiliary D 1 := by
-  let a : Integers P := @Data.piMBar P (fields cutoff) D
+  let a : Integers P := star (@Data.piMBar P (fields cutoff) D)
   let φ := σ.comp (algebraMap (QuadField P.d) (E D))
-  have eq : a * star a = (auxiliary D 0 : Integers P) * auxiliary D 1 :=
-    @Data.piMBar_mul_star P (fields cutoff) D
+  have eq : a * star a = (auxiliary D 0 : Integers P) * auxiliary D 1 := by
+    unfold a
+    rw [star_star, mul_comm]
+    exact @Data.piMBar_mul_star P (fields cutoff) D
   have conj : φ ((star a : Integers P) : QuadField P.d) = starRingEnd ℂ (φ a) :=
     IsCMField.complexEmbedding_complexConj _ φ a
   have mapped := congrArg (fun x : Integers P => φ x) eq
