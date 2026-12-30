@@ -32,6 +32,13 @@ the two PL results. [Compact planar isotopy](extension/) suffices for
 the shell. The [secant proof](secants/) now establishes planar isotopy
 without any further input. [SmoothConclusion](secants/SmoothConclusion.lean)
 derives smooth Poincaré from controlled extinction alone.
+[Compact overlaps](approximation/) reduce the remaining atlas problem to
+straightening coordinates near a compact set in one Euclidean chart.
+The [combined endpoint](approximation/AtlasEndpoints.lean) assumes this
+local result, the compact PL smoothing model and either controlled
+extinction or the [family construction](families/). The family route
+reaches 37 saved Omega declarations.
+
 The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove
 the ball exterior property at the next step. Its conditional proof

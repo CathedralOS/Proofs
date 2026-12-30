@@ -35,6 +35,6 @@ The [first comparison](riemann/reflection/comparison.md) stays at the conductor 
 | Goal | What would count as progress |
 | --- | --- |
 | [Riemann and GRH](riemann/) | Construct [systems of forms](riemann/inequality/) over the [concrete number fields](riemann/construction/quadratic/) and verify the [remaining estimates](riemann/criterion/Covolume.lean). |
-| [Poincaré](poincare/) | Construct [finite surgery histories and uniform width estimates](poincare/width/) for the [regular patch induction](poincare/recognition/), then supply the [two PL hypotheses](poincare/Smoothing.lean). |
+| [Poincaré](poincare/) | Construct [the geometric families](poincare/families/), prove [straightening on compact overlaps](poincare/approximation/) and construct [the compact PL smoothing model](poincare/Smoothing.lean). |
 | [Correspondence](../tools/correspondence/) | Extend [Omega product induction](riemann/reflection/factors/induction/) to a native finite-set representation. The [Lean adapter](riemann/reflection/factors/induction/Finset.lean) still supplies structural induction and both product equations. |
 | [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing, path avoidance and [two projection laws](riemann/inequality/isometry/). Add more independent targets for the [saved arithmetic proofs](riemann/criterion/#replay-every-translated-definition) and check how concrete arguments bind each hypothesis. |
