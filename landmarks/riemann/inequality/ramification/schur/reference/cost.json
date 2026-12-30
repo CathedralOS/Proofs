@@ -1,0 +1,15 @@
+{"shared_declarations": 20763,
+ "before":
+ {"type_nodes": 2567853,
+  "total_nodes": 8918503,
+  "root": "Reference.schur_unique",
+  "declarations": 34266,
+  "body_nodes": 6350650,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 1278387,
+  "total_nodes": 4571898,
+  "root": "Reference.same_shape",
+  "declarations": 20766,
+  "body_nodes": 3293511,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}
