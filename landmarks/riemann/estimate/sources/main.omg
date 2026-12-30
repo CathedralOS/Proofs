@@ -2,8 +2,8 @@ use {omega}/language/core/process_authority.omg as streams;
 use {omega}/language/core/process_exit.omg as exit;
 use {system}/console.omg as io;
 
-// The input is the ordered list of Git ranges in premises.py. Emit both
-// projections together, separated by a single NUL. Discard output on failure.
+// Read the ordered Git ranges. Emit the two estimate projections, the
+// criterion and the construction headers, separated by single NULs.
 machine entry_start()
 reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
     |io|::Console::write_line("section\n");
@@ -66,8 +66,60 @@ reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessEx
     block bound("lemma Data.primeRemainder_le ", "def RemainderBound (A : Admissible) : Prop := ∀ ");
     block copy(1);
     block result();
-    block finish();
     |io|::Console::write_line("end Estimate\nend");
+    |io|::Console::write_byte(0);
+    block criterion();
+    |io|::Console::write_byte(0);
+    block construction();
+    block finish();
+}
+
+// Recover only the definitions and instances used by the criterion.
+machine criterion() {
+    |io|::Console::write_line("import Mathlib.NumberTheory.LSeries.Nonvanishing\n");
+    |io|::Console::write_line("import Mathlib.FieldTheory.Finite.Basic\n");
+    |io|::Console::write_line("import Mathlib.Algebra.Group.EvenFunction\n");
+    |io|::Console::write_line("import Mathlib.NumberTheory.LegendreSymbol.ZModChar\n");
+    block section("section Define", 91);
+    |io|::Console::write_line("\nend quadraticChar\n");
+    block section("namespace ArithmeticFunction.vonMangoldt", 10);
+    |io|::Console::write_line("\nend ArithmeticFunction.vonMangoldt\n");
+    block section("namespace MulChar", 4);
+    |io|::Console::write_line("\nend MulChar\n");
+    block section("namespace DirichletCharacter", 4);
+    |io|::Console::write_line("\nend DirichletCharacter\n\nnoncomputable section\nopen scoped Classical\n");
+    block section("namespace New", 12);
+    |io|::Console::write_line("");
+    block copy(8);
+    |io|::Console::write_line("\nend Characters\nend New\nend\n");
+    block section("noncomputable section", 34);
+    |io|::Console::write_line("\nend New\nend\n");
+    |io|::Console::write_line("namespace New\nopen Filter Nat\nset_option linter.unusedVariables false\n");
+
+    // Preserve the complete telescopes. Only the last binder ends in " :".
+    block edit("theorem eventually_primeRemainder_le_rpow ", "", "def OneSided : Prop := ∀ ", "");
+    block edit("", " :", "", ",");
+    block result();
+    block edit("theorem New.LFunction_ne_zero_of_primeRemainder_le ", "", "def ZeroCriterion : Prop := ∀ ", "");
+    block copy(3);
+    block edit("", " :", "", ",");
+    block result();
+    |io|::Console::write_line("end New");
+}
+
+machine section(header: @[u8], following: u64) requires following > 0 {
+    block edit(header, "", header, "");
+    block copy(following);
+}
+
+// Repeat the two data headers without projecting away their number fields.
+machine construction() {
+    block edit("theorem eventually_exists_data ", " :", "def Projection.Supply : Prop := ∀ ", ",");
+    let witness_line: @[u8] = "    ∀ᶠ x : ℕ in atTop, ∃ D : Data P,";
+    block section(witness_line, 6);
+    block result();
+    block edit("theorem star_inequality ", "(D : Data P) :", "def Projection.Main : Prop := ∀ ", "(D : Data P),");
+    block edit("", " := by", "", "");
 }
 
 // The existential and both bounds must refer to the same predicate A.
@@ -138,9 +190,17 @@ machine validate(text: @[u8]) reaches |exit|::ProcessExit {
         _ -> done()
     }
     machine inspect(text: @[u8]) requires text.length > 0 {
+        transition {
+            text[0] == 0 || text[0] == 13 -> |exit|::ProcessExit::exit_process(65),
+            text[0] == 226 -> check_witness(text),
+            _ -> validate(@text[1..])
+        }
+    }
+    // Only test for a second existential at the leading byte of ∃.
+    machine check_witness(text: @[u8]) requires text.length > 0 {
         let extra: bool = starts(text, "∃ D : Data P,", 0);
         transition {
-            extra || text[0] == 0 || text[0] == 13 -> |exit|::ProcessExit::exit_process(65),
+            extra -> |exit|::ProcessExit::exit_process(65),
             _ -> validate(@text[1..])
         }
     }

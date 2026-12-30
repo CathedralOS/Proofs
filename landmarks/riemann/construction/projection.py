@@ -1,10 +1,9 @@
 """Check projection of the pinned data record or emit a native upstream adapter."""
 if __package__:
-    from .replay import HERE, ADMISSIBLE, EXISTS, FIELDS, lines
+    from .replay import HERE, ADMISSIBLE, FIELDS, lines
 else:
-    from replay import HERE, ADMISSIBLE, EXISTS, FIELDS, lines
-from estimate.premises import scales
-from inputs import hypothesis
+    from replay import HERE, ADMISSIBLE, FIELDS, lines
+from inputs import fragments
 
 RECORD = HERE / "record"
 SUMS = "New/Reduction/PrimeSums"
@@ -69,20 +68,17 @@ def sums():
 
 
 def adapter(*, native=False):
-    supply = hypothesis(lines(EXISTS, 898, 906), "eventually_exists_data")
-    main = hypothesis(lines("New/Reduction/MainInequality", 87, 88), "star_inequality")
     return "\n\n".join([
         "section\nopen New Filter Real\nset_option linter.unusedVariables false",
         "" if native else "variable [Construction.Fields]",
-        "def Projection.Supply : Prop := " + supply,
-        "def Projection.Main : Prop := " + main,
+        fragments().construction,
         (RECORD / "Projection.lean").read_text(), "end",
     ])
 
 
 def native():
     # The original project already defines towerDeg and q₁.
-    _, projected = scales().split("namespace Estimate")
+    _, projected = fragments().scales.split("namespace Estimate")
     return "\n\n".join([
         "import New.Reduction.Data.Existence\nimport New.Reduction.MainInequality",
         "noncomputable section\nopen Real Filter Set New\nnamespace Estimate" + projected,
