@@ -1,6 +1,23 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromSource](inequality/ramification/symmetric/FromSource.lean)
+**Conditional result.** [Criterion.fromIntegralFrames](inequality/ramification/arithmetic/)
+constructs the small spanning vectors for the source. For conductor $N$
+and $x$ equal to the number of complex places times the matrix width,
+[the basis construction](inequality/ramification/short/) gives an entry
+bound $4Nx\sqrt{x}$ at every embedding, at most half the budgeted radius.
+[The local tests](inequality/ramification/gauges/) hold at every finite place.
+Constructing the lift, showing its system accepts the restricted lattice,
+and proving the signed-column and Hecke estimates remain open.
+
+The [local report](criterion/reports/arithmetic-frames.json) reaches 68
+saved Omega definitions in 3,279 declarations. The [full graph](criterion/reports/arithmetic-frames-full.json)
+contains 98,209 declarations and 38,572,549 expression nodes. These figures
+include a large body of Lean mathematics. The improved radius measures
+the size of basis entries, independently of the size of the proof.
+
+## Earlier sufficient conditions
+
+[Criterion.fromSource](inequality/ramification/symmetric/FromSource.lean)
 derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
 The [standard unitary group](inequality/ramification/unitary/) supplies
@@ -62,8 +79,8 @@ small generators of the full lattice, stable translations and the lift
 and projection estimates. [Stopping the selection earlier](inequality/threshold/)
 lowers the conditional coefficient from 10 to 5.00001 with those same
 inputs. [Testing two projections together](inequality/weighted/) lowers it
-again to 3.00001. The scalar action is constructed. Building the lift,
-finding small lattice generators and proving the local and height estimates
+again to 3.00001. The [arithmetic source](inequality/ramification/arithmetic/) supplies
+small generators and stable translations. The lift and the local and height estimates
 [remain open](inequality/ramification/#remaining-estimates).
 Start with the [covolume replay](inequality/covolume/#reproduce), then
 [check the seven routes](inequality/short/#replay) and compare their

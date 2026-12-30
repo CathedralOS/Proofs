@@ -32,6 +32,12 @@ exact dimension of the full space of forms.
 [Integral forms](integral/) give an invariant module with an exact integer rank.
 [Balanced forms](balanced/) compute the restricted rank and bound the index of integral differences.
 [Arithmetic generators](generators/) give an explicit uniform bound in terms of a common denominator.
+[The frame budget](prices/) also allows a construction that avoids a common denominator.
+[The trace dual](pairing/) supplies the lower bound needed by the
+[covering theorem](covering/). Together they give [short frames](short/).
+The [resulting generators](localize/) pass the [local integrality tests](gauges/)
+at every finite place. The [arithmetic criterion](arithmetic/) uses
+this lattice and reduces the remaining size estimates to signed columns.
 
 ## What the restriction costs
 
@@ -64,17 +70,16 @@ zero-sum equations on the constructed space.
 
 ## Remaining estimates
 
-[Criterion.fromSource](symmetric/FromSource.lean) fixes the space, the
-coefficient representation and the inclusion of the restricted subspace.
+[Criterion.fromIntegralFrames](arithmetic/) constructs a lattice
+invariant under translations and a small spanning set for [Criterion.fromSource](symmetric/FromSource.lean).
 It needs **one cutoff** that works for every admissible record with
-$\log b≥45$. Given the class bound, the isometric translations and
-the injectivity of that inclusion, [Estimates](classes/FromClasses.lean)
-asks for three parts of the same construction.
+$\log b≥45$. [Arithmetic.Inputs](arithmetic/ArithmeticInputs.lean) asks for
+three parts of the same construction.
 
 | Obligation | What to construct or prove |
 | --- | --- |
-| [Model](RealizeCut.lean) | The lift and two projection factors with the moment and range bounds. A stable lattice with small spanning generators. The normalized maps, local divisibility chains and prime budget. |
-| [Short.Estimates](../short/Projection.lean) | Bound the evaluations of short vectors along the lift chain. Turn those bounds into size estimates for every projected translate. |
+| [Lift](columns/ColumnModel.lean) | The two projection factors with moment and range bounds, normalized maps, local divisibility chains and prime budget. The system must admit every restricted vector whose image belongs to the gauge lattice. |
+| [Column estimates](columns/) | Prove the weighted size bound on the signed basis for every translate and twist of this lift. |
 | [Hecke.SystemData](../places/hecke/HeckeSystem.lean) | The positive pairing, injective lift, short auxiliary vectors, Hecke chains and determinant comparisons for those same systems. |
 
 The class set is finite and the full form space has [positive dimension](symmetric/SourceAction.lean).

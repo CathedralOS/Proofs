@@ -274,8 +274,11 @@ collar. [The two flanks](flanks/) extend smoothness to the open annuli
 and both complements. For this affine map, smooth gluing is equivalent
 to matching at the two original ports. A [derivative test](flanks/Speed.lean)
 constrains the speeds of a transverse crossing if one exists with the
-specified coordinates. Matching, orientation and the canonical connected
-sum identification remain open. The
+specified coordinates. [Radial reparametrization](radial/) allows
+independent speeds in $(0,4/3]$, including unit speed, and gives a
+global diffeomorphism when both ports admit the matching charts.
+Constructing these charts from the capping data, handling orientation
+and identifying the canonical connected sum remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting

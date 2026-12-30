@@ -24,8 +24,8 @@ $m^2/\rho$ strictly for $m>1$. The comparison concerns radii only.
    verifies that a smaller universal factor would fail for general covering
    sets, using $\{0\}\cup\{x\in\mathbb R: |x|\ge2\}$ with radius one.
 
-Applying this to [arithmetic frames](../frames/) still requires the
-dual minimum and a comparison between real and number-field spans.
+The [dual minimum](../pairing/) and the [real to number-field span
+comparison](../short/) apply this estimate to the moved lattice.
 
 ## Source and replay
 

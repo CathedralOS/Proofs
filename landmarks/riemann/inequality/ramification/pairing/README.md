@@ -37,9 +37,10 @@ to $Nz$. One embedding contributes squared length at least one.
 
 ## Replay
 
-Keep the individual modules from [prices](../prices/#replay) and
-[covering](../covering/#replay) on `LEAN_PATH` with their prerequisites.
-Run from the repository root.
+Run [covering](../covering/#source-and-replay) in a separate shell since
+it resets `LEAN_PATH`. Keep its printed output directory. In the shell
+from [prices](../prices/#replay), prepend both evidence directories to
+`LEAN_PATH`, retaining the generator modules. Run from the repository root.
 
 ```bash
 set -eu

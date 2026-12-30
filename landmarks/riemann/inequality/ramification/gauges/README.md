@@ -48,8 +48,8 @@ to $E$-valued raw coefficients, one-row weights and zero determinant
 twists. We do not identify the subgroup with the upstream construction
 on arbitrary complex values or prove the reverse implication from
 natural denominator tests. Existence of some frame bound suffices for
-the rank. The short source still requires a bound satisfying the
-[numerical budget](../prices/).
+the rank. The [short basis construction](../short/) meets the
+[numerical budget](../prices/) used by the [arithmetic criterion](../arithmetic/).
 
 ## Replay
 
