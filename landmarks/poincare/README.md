@@ -41,7 +41,8 @@ through every event and the final interval. The [metric construction](metric/)
 supplies a smooth initial metric and a uniform scalar bound at time zero.
 [Propagation through surgery](barrier/) proves the later bounds from the
 scalar equation and local cut data. Constructing histories with these
-properties and proving the local width estimates remain open.
+properties remains open. [Deformations of families](families/) suffice for
+the local width estimates. The geometric deformations remain open.
 
 ## A transported step in the proof for S³
 
