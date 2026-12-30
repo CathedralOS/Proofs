@@ -1,0 +1,30 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// D v = base v + spike (read v), read (D v) = scale (read v).
+// Equal outputs recover the scalar first, then the common summand cancels.
+// No additive or linear structure is needed beyond right cancellation.
+public let rank_one<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    V: |proof|::Type<u>, R: |proof|::Type<v>>(
+    D: V -> V, base: V -> V, add: V -> V -> V, spike: R -> V,
+    read: V -> R, scale: R -> R,
+    equal: V -> V -> |proof|::Strict<p>, same: R -> R -> |proof|::Strict<p>,
+    replaceV: (a: V) -> (b: V) -> (c: V) -> (d: V) ->
+        equal(a, b) -> equal(c, d) -> equal(a, c) -> equal(b, d),
+    replaceR: (a: R) -> (b: R) -> (c: R) -> (d: R) ->
+        same(a, b) -> same(c, d) -> same(a, c) -> same(b, d),
+    observe: (a: V) -> (b: V) -> equal(a, b) -> same(read(a), read(b)),
+    lift: (a: R) -> (b: R) -> same(a, b) -> equal(spike(a), spike(b)),
+    cancel: (a: V) -> (b: V) -> (c: V) -> (d: V) ->
+        equal(add(a, c), add(b, d)) -> equal(c, d) -> equal(a, b),
+    expand: (a: V) -> equal(D(a), add(base(a), spike(read(a)))),
+    project: (a: V) -> same(read(D(a)), scale(read(a))),
+    scalar: (a: R) -> (b: R) -> same(scale(a), scale(b)) -> same(a, b),
+    vector: (a: V) -> (b: V) -> equal(base(a), base(b)) -> equal(a, b),
+    x: V, y: V, point: equal(D(x), D(y))
+): equal(x, y) =
+    vector(x, y, cancel(base(x), base(y), spike(read(x)), spike(read(y)),
+        replaceV(D(x), add(base(x), spike(read(x))), D(y), add(base(y), spike(read(y))),
+            expand(x), expand(y), point),
+        lift(read(x), read(y), scalar(read(x), read(y),
+            replaceR(read(D(x)), scale(read(x)), read(D(y)), scale(read(y)),
+                project(x), project(y), observe(D(x), D(y), point))))));

@@ -11,13 +11,18 @@ three inputs about a labelled system of connected sums.
 [Oriented.lean](sums/Oriented.lean) fixes the actual quotient, proves its
 fundamental-group formula given smooth gluing data and supplies the
 empty sum. [The atlas](atlas/README.md) supplies the smooth gluing data.
-Five geometric hypotheses remain open in the combined reduction.
+[Sphere transport and filling](transport/README.md) discharge both sphere
+laws for this atlas. The full reduction still needs **three hypotheses**,
+namely standard presentations of the smooth manifolds, PL approximation
+and compact PL smoothing.
 
-Omega supplies ten lemmas used in the Lean arguments below. Lean checks
-direct proof-body references along the paths from `Poincare.from_atlas`
-to the translated Omega terms. The ten translated proofs are axiom-free.
-The combined reduction reports only `propext`, `Classical.choice` and
-`Quot.sound`.
+Omega supplies eleven lemmas and one helper function in seven files.
+[The atlas replay](atlas/saved.py) follows Lean proof bodies from
+`Poincare.from_atlas` back to eleven saved Omega definitions. The
+[transport runner](transport/check.py) also traces the sphere filling
+to the translated `rank_one` proof. The translated terms are axiom-free.
+The combined Lean reduction reports only `propext`, `Classical.choice`
+and `Quot.sound`.
 
 ## A transported step in the proof for S³
 
@@ -195,14 +200,23 @@ used to match the orientation of the right exterior to the collar.
 attachment must reverse orientation. [Lean](atlas/Canonical.lean)
 identifies our finite sums with the release's `finiteConnectedSum`.
 
-The full reduction `from_atlas` still requires both PL inputs above and
-the following geometric results for the fixed connected sum.
+## Sphere transport and filling
 
-| Input | Remaining obligation |
-| --- | --- |
-| `SphereTransport` | [Transport](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/PoincareStandardOriented.lean#L109) the sum of two manifolds diffeomorphic to S³ to the sum of two lifted standard spheres. |
-| `SphereUnit` | Show [S³ # S³ is diffeomorphic to S³](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/SphereCapFillingIsometry.lean#L964). |
-| `Reconstruction` | Produce the finite sum of standard factors for each input manifold. Controlled extinction and its reconstruction argument remain open here. |
+[The next step](transport/SphereLaws.lean) discharges `SphereTransport`
+and `SphereUnit` in `from_atlas`. A reflection on S³ repairs any reversed
+orientation before the chart transport theorem is applied. To show
+S³ # S³ is diffeomorphic to S³, the release fills a punctured sphere
+with a ball. [Omega](transport/rank_one.omg) proves the injectivity
+argument for the rank-one perturbation in the radial derivative.
+[Lean](transport/RankOne.lean) checks both required nonzero multipliers
+by giving counterexamples when either vanishes.
+
+[The presentation bridge](transport/Presentation.lean) uses the release's
+`isPoincareStandard` predicate for reconstruction. The full endpoint
+`Poincare.from_presentation` still needs these presentations for smooth
+compact simply connected three-manifolds and the two PL inputs above.
+Controlled extinction and reconstruction from the surgery history remain
+open here. [Details and proof boundaries](transport/README.md).
 
 ## Composition at the smooth endpoint
 
@@ -272,6 +286,10 @@ python -B landmarks/poincare/sums/check.py
 python -B landmarks/poincare/sums/check.py --full
 python -B landmarks/poincare/atlas/check.py
 python -B landmarks/poincare/atlas/check.py --full
+python -B landmarks/poincare/atlas/saved.py --check
+python -B landmarks/poincare/transport/check.py --rank-only
+python -B landmarks/poincare/transport/check.py
+python -B landmarks/poincare/transport/check.py --full
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -307,6 +325,11 @@ whole reduction in `.out/poincare/homology/OrientedTarget.lean` using
 72 upstream modules and five Omega files. The atlas check uses a sixth
 Omega file and generates the [atlas modules](atlas/README.md) under
 `.out/poincare/atlas/`. Its `--full` mode writes `AtlasTarget.lean` there.
+
+The full transport check uses 166 unmodified release modules and 49
+locally generated modules, including the atlas. It checks all seven
+Omega files, the round trips and their mutations. The final source is
+`.out/poincare/transport/TransportTarget.lean`.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source
