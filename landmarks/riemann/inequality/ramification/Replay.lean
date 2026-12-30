@@ -71,6 +71,16 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--glued"] =>
+    let rows := project / "inequality/places/comparison/rows"
+    return {
+      name := "glued", source := rows
+      proof := ⟨"orthogonal.omg", "origin(e(k),z,killed)", "origin(e(k),z,eigen)", "orthogonal_sum"⟩
+      additional := [("right(k,e(z),z,fixed", "right(k,e(z),z,killed", "orthogonal_sum")]
+      files := [(rows, ["ReceiveOrthogonal", "GluedRows", "FalseLiftSplit",
+        "GluedGrowth", "GluedOperators", "FrameBudget", "FrameTower", "GluedChecks"])]
+      detour := some ⟨"ReceiveOrthogonal", "origin _ _ killed",
+        "Inequality.Adic.Comparison.Reference.orthogonal_sum"⟩ }
   | ["--traces"] =>
     let traces := project / "inequality/places/metrics/traces"
     return {
@@ -251,7 +261,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces|--sweep|--profile]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces|--glued|--sweep|--profile]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir
@@ -265,6 +275,9 @@ def main (args : List String) : IO Unit := do
   IO.FS.createDir work
   IO.println s!"Evidence in {work}"
   exportProof root p.source work p.proof p.additional
+  let controls := p.source / "controls.sha256"
+  if ← controls.pathExists then
+    IO.print (← run {cmd := "sha256sum", cwd := some work, args := #["-c", controls.toString]})
   if p.terms != "proof.json" then
     IO.FS.writeBinFile (work / p.terms) (← IO.FS.readBinFile (work / "proof.json"))
   let reports := root / "landmarks/riemann/criterion/reports"

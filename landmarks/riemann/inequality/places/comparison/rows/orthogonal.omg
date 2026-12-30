@@ -1,0 +1,17 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// If e z = z and H z = 0 then z is orthogonal to ker e + range H.
+// Move e across the pairing, then use the two vanishing conditions.
+public let orthogonal_sum<u: |proof|::Level, v: |proof|::Level, V: |proof|::Type<u>>(
+    add: V -> V -> V, e: V -> V, H: V -> V, zero: V,
+    same: V -> V -> |proof|::Strict<v>, perp: V -> V -> |proof|::Strict<v>,
+    sum: (a: V) -> (b: V) -> (c: V) -> perp(a,c) -> perp(b,c) -> perp(add(a,b),c),
+    move: (a: V) -> (b: V) -> perp(e(a),b) -> perp(a,e(b)),
+    right: (a: V) -> (b: V) -> (c: V) -> same(b,c) -> perp(a,b) -> perp(a,c),
+    origin: (a: V) -> (b: V) -> same(a,zero) -> perp(a,b),
+    normal: (a: V) -> (b: V) -> same(H(b),zero) -> perp(H(a),b),
+    k: V, w: V, z: V, killed: same(e(k),zero), fixed: same(e(z),z), eigen: same(H(z),zero)
+): perp(add(k,H(w)),z) =
+    sum(k,H(w),z,
+      right(k,e(z),z,fixed,move(k,z,origin(e(k),z,killed))),
+      normal(w,z,eigen));

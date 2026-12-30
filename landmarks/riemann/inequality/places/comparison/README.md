@@ -13,6 +13,10 @@ coefficient of **2.00001** under these same operator assumptions. The
 [3.00001 route](../../weighted/) applies more generally when only the
 coarser lift height is known.
 
+[Glued rows](rows/) give a sharper height budget under explicit frame
+hypotheses. The proof uses a recovered Omega orthogonality lemma and
+keeps the coefficient through the ordered product.
+
 ## The calculation
 
 For one lift write `L` for its injective map, `T` for the test map,
