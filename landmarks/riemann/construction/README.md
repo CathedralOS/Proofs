@@ -10,6 +10,7 @@ with a denominator invertible modulo the level.
 at the chosen auxiliary primes.
 [Integral quotients](quotients/) compute the size for every nonzero
 integral modulus, retaining prime powers.
+[Conjugate transposes](adjoint/) preserve image sizes over these quotients.
 [Bounds on conjugates](height/) give finite sets of integral entries
 and a common denominator for any finite family.
 [Supported scalars](scalars/) insert the global fractions at precisely
