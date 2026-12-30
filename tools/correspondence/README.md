@@ -7,6 +7,7 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
+| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for the Euler, height and conjugate gap runs |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
@@ -131,8 +132,14 @@ and exported terms. With `--check`, the runner also compares the two
 resulting theorem statements and [full proof costs](../dependencies/#cantor-comparison)
 against Mathlib’s `Function.cantor_surjective`.
 
-For the Euler, determinant and unitary trace checks, prepare the corresponding Mathlib
-imports first.
+The Euler, determinant and unitary trace checks use the [Omega interface
+extractor](interfaces/) to remove the native proof bodies before lifting
+the handwritten Lean terms. The first run checks all three modules in one
+batch. Later runs recheck the cached inputs, statuses, controls and header
+hashes. Use `lean --run tools/correspondence/Roundtrip.lean --interfaces`
+to force a fresh batch independently of Mathlib.
+
+For the full checks, prepare the corresponding Mathlib imports first.
 
 ```sh
 lean --run tools/correspondence/Roundtrip.lean --euler --check
