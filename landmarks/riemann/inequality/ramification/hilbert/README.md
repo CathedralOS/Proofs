@@ -19,5 +19,5 @@ the mass at the shifted class. The shift permutes the finite class set,
 so every scalar acts isometrically.
 
 The [unitary replay](../unitary/#replay) checks both modules, including
-the use of the norm identity in the criterion. Finiteness and the
-unitary coefficient representation are still hypotheses.
+the use of the norm identity in the criterion. [The grid argument](../grid/)
+proves finiteness. The unitary coefficient representation remains a hypothesis.

@@ -1,0 +1,33 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Adding an element killed by f leaves the observed value unchanged.
+let observe<level: |proof|::Level, p: |proof|::Level, A: |proof|::Type<level>>(
+    add: A -> A -> A, zero: A, f: A -> A, eq: A -> A -> |proof|::Strict<p>,
+    chain: (a: A) -> (b: A) -> (c: A) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    left: (a: A) -> (b: A) -> (c: A) -> eq(b,c) -> eq(add(a,b),add(a,c)),
+    push: (a: A) -> (b: A) -> eq(f(add(a,b)),add(f(a),f(b))),
+    neutral: (a: A) -> eq(add(a,zero),a),
+    u: A, y: A, killed: eq(f(y),zero)
+): eq(f(add(u,y)),f(u)) =
+    chain(f(add(u,y)),add(f(u),f(y)),f(u),push(u,y),
+        chain(add(f(u),f(y)),add(f(u),zero),f(u),
+            left(f(u),f(y),zero,killed),neutral(f(u))));
+
+// Recover the value of f on a representative from the sum.
+public let recover_image<level: |proof|::Level, p: |proof|::Level, A: |proof|::Type<level>>(
+    add: A -> A -> A, zero: A, f: A -> A, eq: A -> A -> |proof|::Strict<p>,
+    chain: (a: A) -> (b: A) -> (c: A) -> eq(a,b) -> eq(b,c) -> eq(a,c),
+    reverse: (a: A) -> (b: A) -> eq(a,b) -> eq(b,a),
+    left: (a: A) -> (b: A) -> (c: A) -> eq(b,c) -> eq(add(a,b),add(a,c)),
+    apply_f: (a: A) -> (b: A) -> eq(a,b) -> eq(f(a),f(b)),
+    push: (a: A) -> (b: A) -> eq(f(add(a,b)),add(f(a),f(b))),
+    neutral: (a: A) -> eq(add(a,zero),a),
+    u: A, v: A, y: A, z: A, hy: eq(f(y),zero), hz: eq(f(z),zero),
+    same: eq(add(u,y),add(v,z))
+): eq(f(u),f(v)) =
+    chain(f(u),f(add(u,y)),f(v),
+        reverse(f(add(u,y)),f(u),
+            observe::<level,p,A>(add,zero,f,eq,chain,left,push,neutral,u,y,hy)),
+        chain(f(add(u,y)),f(add(v,z)),f(v),
+            apply_f(add(u,y),add(v,z),same),
+            observe::<level,p,A>(add,zero,f,eq,chain,left,push,neutral,v,z,hz)));

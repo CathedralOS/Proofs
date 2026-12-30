@@ -27,21 +27,17 @@ has energy less than one at every embedding. The minimum forces
 $v=w$. The [quotient size](../../../construction/quotients/) gives
 at most $m^{dk}$ points, uniformly in $X$.
 
-## What would suffice
+## From counting to spanning
 
 [Spanning](Spanning.lean) extracts an invertible rational matrix from
 a spanning box. Thus [short bases](../frames/) follow if one radius
-works for all $X$. One route is to show that failure to span forces
-a nonzero vector of energy below one at every embedding. This
-transference step is **open**. The count above is an upper bound
-and permits a box containing only the zero vector.
-[Counting by rank](../spanning/) reduces spanning to a lower bound of full degree.
+works for all $X$. [Counting by rank](../spanning/) and the
+[integral grid](../grid/) prove that one such radius exists.
 
 The [pinned argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/Adelic/Reduction/DefiniteClassSums.lean#L64-L72)
 uses a short basis theorem depending on the first minimum. Our
 finite-place lattice and embedding bounds are defined locally.
 
 The [frame replay](../frames/#replay) runs all four Lean files and
-checks the axiom sets of these lemmas. They are separate from the
-[conditional proof inventory](../../../criterion/reports/frames.json)
-until the uniform spanning argument closes.
+checks the axiom sets of these lemmas. Their use is recorded in the
+[conditional proof inventory](../../../criterion/reports/forms.json).

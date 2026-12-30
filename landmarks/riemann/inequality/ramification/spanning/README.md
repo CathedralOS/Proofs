@@ -31,9 +31,8 @@ attain the rank-one count in the rational plane for $m=2$.
 Choose a positive integer $a$ with $k(2c/a)^2<1$. Set $n=a^{d(k-1)}+1$,
 $m=an$ and $B=cn$. Since $d,k≥1$, the proposed lower count exceeds
 the proper-subspace bound. [Basis extraction](../minimum/Spanning.lean)
-now works uniformly. Proving the lower count remains open.
+now works uniformly. [An integral grid](../grid/) supplies the required lower count.
 
 The [frame replay](../frames/#replay) checks the four Lean files,
-the example and the allowed axioms. This implication does not change
-the premise or the [inventory](../../../criterion/reports/frames.json)
-of the conditional theorem.
+the example and the allowed axioms. [Criterion.fromForms](../grid/FromForms.lean)
+uses this implication in the [conditional proof](../../../criterion/reports/forms.json).

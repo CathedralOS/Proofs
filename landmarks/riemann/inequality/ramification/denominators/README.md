@@ -37,9 +37,9 @@ fail for general invertible matrices. With $r=2$, $s=3$, $X=2$ and
 $Y=-1$, the cleared entries agree modulo six, but the relative defect
 is $-3/2$. This example concerns the general matrix lemma.
 
-The uniform denominator, the coefficient representation and the
-[analytic and Hecke estimates](../classes/FromClasses.lean) on the
-resulting space are still required. The builder receives the class
+[The integral grid](../grid/) supplies a uniform denominator. The
+coefficient representation and [estimates](../classes/FromClasses.lean)
+are still required. The builder receives the class
 number bound and the isometry and injectivity proofs.
 
 ## Replay
