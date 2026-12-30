@@ -83,6 +83,14 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         "TraceRallis", "TraceSharpness"])]
       detour := some ⟨"ReceiveTriangular", "previous (succ k) (shift n k inside)",
         "Inequality.Ramification.Reference.trace_shifted"⟩ }
+  | ["--profile"] =>
+    return {
+      name := "profile", source := src / "profile"
+      proof := ⟨"balanced.omg", "first,second,safe,upper", "second,first,safe,upper", "balanced"⟩
+      files := [(src / "profile", ["ReceiveBalanced", "CriticalRatio", "GreedyChain",
+        "AllCaps", "Degrees", "DeterminantProfile"])]
+      detour := some ⟨"ReceiveBalanced", "scale _ _ costs",
+        "Inequality.Ramification.Reference.balanced"⟩ }
   | ["--sweep"] =>
     return {
       name := "sweep", source := src / "sweep", terms := "sweep.json"
@@ -243,7 +251,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces|--sweep]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices|--colength|--minors|--probes|--selection|--exchange|--traces|--sweep|--profile]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir

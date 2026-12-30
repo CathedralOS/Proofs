@@ -52,6 +52,9 @@ exact comparisons of real scores. The count excludes the cost of
 evaluating determinants or comparing these real numbers. The estimate
 for the actual arithmetic lift remains open.
 
+For all thresholds simultaneously, the [determinant profile](../profile/)
+uses at most $n+1$ numbers computed from a nested sequence of pivots.
+
 ## Replay
 
 Keep [the exchange replay](../exchange/#replay) and its dependencies

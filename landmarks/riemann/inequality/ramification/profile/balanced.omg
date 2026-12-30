@@ -1,0 +1,28 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Compare two competitors to the same pivot. If their weights
+// multiply to at most the square of the pivot weight, their
+// magnitudes multiply to at most the square of its magnitude.
+public let balanced<u: |proof|::Level, p: |proof|::Level, R: |proof|::Type<u>>(
+    mul: R -> R -> R, le: R -> R -> |proof|::Strict<p>,
+    nonneg: R -> |proof|::Strict<p>,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a,b) -> le(b,c) -> le(a,c),
+    swap: (a: R) -> (b: R) -> (c: R) -> (d: R) ->
+        le(mul(mul(a,b),mul(c,d)),mul(mul(a,c),mul(b,d))),
+    product: (a: R) -> (b: R) -> (c: R) -> (d: R) ->
+        le(a,b) -> le(c,d) -> nonneg(c) -> nonneg(b) -> le(mul(a,c),mul(b,d)),
+    x: R, y: R, pivot: R, left: R, right: R, price: R,
+    cancel: (a: R) -> (b: R) ->
+        le(mul(a,mul(price,price)),mul(b,mul(price,price))) -> le(a,b),
+    scale: (a: R) -> (b: R) -> le(a,b) -> le(mul(mul(pivot,pivot),a),mul(mul(pivot,pivot),b)),
+    first: le(mul(x,price),mul(pivot,left)), second: le(mul(y,price),mul(pivot,right)),
+    safe: nonneg(mul(y,price)), upper: nonneg(mul(pivot,left)),
+    costs: le(mul(left,right),mul(price,price))
+): le(mul(x,y),mul(pivot,pivot)) =
+    cancel(mul(x,y),mul(pivot,pivot),
+        chain(mul(mul(x,y),mul(price,price)),mul(mul(x,price),mul(y,price)),mul(mul(pivot,pivot),mul(price,price)),
+            swap(x,y,price,price),
+            chain(mul(mul(x,price),mul(y,price)),mul(mul(pivot,left),mul(pivot,right)),mul(mul(pivot,pivot),mul(price,price)),
+                product(mul(x,price),mul(pivot,left),mul(y,price),mul(pivot,right),first,second,safe,upper),
+                chain(mul(mul(pivot,left),mul(pivot,right)),mul(mul(pivot,pivot),mul(left,right)),mul(mul(pivot,pivot),mul(price,price)),
+                    swap(pivot,left,pivot,right),scale(mul(left,right),mul(price,price),costs)))));
