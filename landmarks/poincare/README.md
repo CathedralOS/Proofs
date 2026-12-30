@@ -39,6 +39,12 @@ local result, the compact PL smoothing model and either controlled
 extinction or the [family construction](families/). The family route
 reaches 37 saved Omega declarations.
 
+[Direct smoothing](straighten/) uses one local hypothesis in place of
+both PL inputs. It asks for a small change of coordinates with smooth
+injective derivative in one chart at each point of a compact set. The
+[conditional endpoint](straighten/StraightenEndpoints.lean) still needs
+controlled extinction or the family construction.
+
 The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove
 the ball exterior property at the next step. Its conditional proof
