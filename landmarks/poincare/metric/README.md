@@ -26,6 +26,9 @@ and the extinction time argument.
    limit inferiors give the global jump inequality. This constructs the records
    consumed by `WidthObservation`.
 
+[Scalar comparison](../minimum/) proves the lower bound on one slab
+from an evolution inequality at negative spatial minima.
+
 ## Geometry still required
 
 `Measurements` leaves the scalar, directional and width functions open.
