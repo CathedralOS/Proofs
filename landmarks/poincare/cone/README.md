@@ -31,16 +31,12 @@ boundary correction with a cyclic permutation of the three coordinate
 axes. Coning the inverse recovers the original point. Coning the
 forward map again gives a different point.
 
-## A topological induction
+## Refilling the quotient
 
-[ConeTransition.lean](ConeTransition.lean) uses the actual connected-sum
-quotient and pruning trace. It replaces the smooth binary gluing
-hypothesis with one exterior statement. For a marked smooth ball chart
-on a smooth manifold Y homeomorphic to S³, the complement of its open
-ball should be homeomorphic to a closed 3-ball, carrying its boundary
-onto the unit sphere as a set. This is `Exteriors`. The homeomorphism
-from Y to S³ need not respect the smooth structure. Establishing
-`Exteriors` is a remaining Schoenflies problem.
+[ConeTransition.lean](ConeTransition.lean) works with the actual
+connected-sum quotient. Suppose the far summand with the open marked
+ball removed is homeomorphic to a closed ball and the marked boundary
+goes onto its sphere as a set.
 
 * `marked` obtains a sphere homeomorphism from the boundary image
   equality and compactness. Coning the inverse of the composite
@@ -51,28 +47,10 @@ from Y to S³ need not respect the smooth structure. Establishing
   relations and compactness. The
   [pinned oriented unit law](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/UnitLaw.lean)
   treats a special case with an already parametrized filling.
-* `backward` carries homeomorphisms through a controlled transition,
-  using the smooth marked quotient only on its original charts.
-  The induction adapts [leaf gluing](../isotopy/Leaf.lean) and
-  [reverse induction](../isotopy/Trace.lean). It never pulls a smooth chart back by a newly
-  constructed homeomorphism.
-* `target` still assumes `Exteriors`, `Isotopy.Controlled`, PL
-  approximation and compact PL smoothing. The checks trace the proof
-  back to the cone, the pruning step and seam correction. The
-  [body paths](dependencies.txt) reach 28 saved Omega definitions.
 
-## Next step
-
-Strengthen the inductive invariant to a homeomorphism to S³ which is a
-local diffeomorphism at one point. The next lemma should move any marked
-ball into that patch. First move its center to the regular point by
-[point transitivity](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/Manifold/BallChartPalaisTransport.lean#L228).
-Then use [ball contraction](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/Manifold/BallChartScale.lean#L179)
-to put the entire chart of radius two inside the domain of the local
-diffeomorphism. This gives a smooth marked chart on S³. The induction
-also needs to retain one regular point after gluing. The open interior
-of the near factor survives unchanged under `refill`, so one can look
-there for the next regular patch.
+[Recognition](../recognition/) proves the required exterior property
+and preserves one regular patch of the resulting homeomorphism at
+every step in the induction.
 
 ## Replay
 
@@ -103,9 +81,6 @@ for unit in "${units[@]}"; do
   lean -j1 -DwarningAsError=true -R "$cone" -o "$cone/$unit.olean" \
     "$cone/$unit.lean" > "$cone/$unit.log" 2>&1 || { head -35 "$cone/$unit.log"; exit 1; }
 done
-awk '/^Omega path Poincare.Cone.target / {print $NF}' "$cone/ConeTransition.log" |
-  LC_ALL=C sort > "$cone/dependencies.txt"
-cmp "$src/dependencies.txt" "$cone/dependencies.txt"
 sed 's/inward(turn(a))/outward(a)/' "$cone/main.omg" > "$cone/Wrong.omg"
 if "$omega" --check "$cone/Wrong.omg" > "$cone/wrong.log" 2>&1; then exit 1; fi
 grep -F 'retract_ray' "$cone/wrong.log"

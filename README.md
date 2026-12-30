@@ -7,7 +7,7 @@ compare it with Lean, then check what survives in the saved proof.
 | --- | --- | --- |
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Two twists per place](landmarks/riemann/inequality/ramification/paired/) suffice for the local divisibility tests. [Power traces and single replacements](landmarks/riemann/inequality/ramification/witnesses/) give finite tests at fixed indices. | Construct the lift, gauges and auxiliary family. Prove the local bounds, energy estimates and spectral identities for one cutoff. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | [Sphere isotopy](landmarks/poincare/isotopy/) gives smooth gluing charts at every leaf. The conditional proof by reverse induction reaches 27 saved Omega declarations. | Prove binary sphere gluing for arbitrary attaching maps, construct controlled extinct traces and prove PL approximation and compact PL smoothing. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | [One regular patch](landmarks/poincare/recognition/) survives every gluing. The conditional topological proof reaches 28 saved Omega declarations. | Construct controlled extinct traces and prove PL approximation and compact PL smoothing. The [smooth route](landmarks/poincare/isotopy/) also needs arbitrary sphere gluing. |
 
 **Riemann and Poincaré remain open in Omega.** Lean supplies much of the
 mathematics in both reductions. The [translation tools](tools/correspondence/#supported-terms)
