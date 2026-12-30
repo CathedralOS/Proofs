@@ -1,0 +1,35 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Scale an upper bound without assuming the raw value is nonnegative.
+let multiply_bound<u: |proof|::Level, p: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<p>, mul: R -> R -> R, add: R -> R -> R,
+    exp: R -> R, zero: R,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    left: (a: R) -> (b: R) -> (c: R) -> le(zero, a) -> le(b, c) -> le(mul(a, b), mul(a, c)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    positive: (a: R) -> le(zero, exp(a)),
+    combine: (a: R) -> (b: R) -> le(mul(exp(a), exp(b)), exp(add(a, b))),
+    scale: R, price: R, raw: R, cost: R,
+    sign: le(zero, scale), factor: le(scale, exp(price)), bound: le(raw, exp(cost))
+): le(mul(scale, raw), exp(add(price, cost))) =
+    chain(mul(scale, raw), mul(scale, exp(cost)), exp(add(price, cost)),
+        left(scale, raw, exp(cost), sign, bound),
+        chain(mul(scale, exp(cost)), mul(exp(price), exp(cost)), exp(add(price, cost)),
+            right(scale, exp(price), exp(cost), factor, positive(cost)), combine(price, cost)));
+
+// Squared size incurs two copies of the normalizing factor.
+public let normalize_square<u: |proof|::Level, p: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<p>, mul: R -> R -> R, add: R -> R -> R,
+    exp: R -> R, zero: R,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    left: (a: R) -> (b: R) -> (c: R) -> le(zero, a) -> le(b, c) -> le(mul(a, b), mul(a, c)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    positive: (a: R) -> le(zero, exp(a)),
+    combine: (a: R) -> (b: R) -> le(mul(exp(a), exp(b)), exp(add(a, b))),
+    scale: R, price: R, raw: R, cost: R,
+    sign: le(zero, scale), factor: le(scale, exp(price)), bound: le(raw, exp(cost))
+): le(mul(scale, mul(scale, raw)), exp(add(price, add(price, cost)))) =
+    multiply_bound::<u, p, R>(le, mul, add, exp, zero, chain, left, right, positive, combine,
+        scale, price, mul(scale, raw), add(price, cost), sign, factor,
+        multiply_bound::<u, p, R>(le, mul, add, exp, zero, chain, left, right, positive, combine,
+            scale, price, raw, cost, sign, factor, bound));

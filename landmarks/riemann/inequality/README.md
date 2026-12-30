@@ -1,5 +1,11 @@
 # Cancelling the main amount
 
+[The combined proof](short/) derives the short-vector span from
+full-space generators and estimates for the lift and projection.
+It uses [finite places](places/), [individual height estimates](places/ratios/)
+and the [full source dimension](dimension/) to reach coefficient 10.
+The [replay](short/#replay) checks the intermediate comparisons as well.
+
 [Comparison.lean](Comparison.lean) proves the projected
 [main inequality][main] from the finite-dimensional hypotheses in
 [Forms.lean](Forms.lean). For $L=\log b≥45$ it gives a stronger conclusion
