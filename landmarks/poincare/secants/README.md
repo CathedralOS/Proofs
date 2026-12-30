@@ -10,6 +10,10 @@ alone. These proofs reach 24 and 32 saved Omega declarations respectively.
 `Poincare.from_secants` still requires controlled extinction, PL approximation
 and the compact PL smoothing model. Its proof reaches 29.
 
+The [two-way replay](../../../tools/correspondence/examples/secants/) starts with the
+Lean proofs of the two cancellation steps, translates them to Omega and
+checks that the saved terms still prove nonvanishing in the flow argument.
+
 ## Proof
 
 Fix a trajectory γ starting at z. Suppose it does not return to z at any
