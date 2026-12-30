@@ -1,0 +1,137 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Five dependency headers followed by the three full upstream files.
+// The caller checks their content digests before and after extraction.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable buffer: [u8; 128];
+    transition { _ -> block next(@mutable buffer[..], 0) }
+
+    machine next(buffer: @mutable [u8], rows: u64) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(buffer);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block accept(buffer, count, rows),
+            |io|::LineReadResult::EndOfInput { count } -> finish(rows, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine accept(buffer: @mutable [u8], count: u64, rows: u64) {
+        transition {
+            rows < 1117 && count <= buffer.length -> block emit(buffer, count, rows),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine emit(buffer: @mutable [u8], count: u64, rows: u64)
+    requires count <= buffer.length && rows < 1117 {
+        output(@buffer[..count], rows);
+        transition { _ -> block next(buffer, rows + 1) }
+    }
+    machine finish(rows: u64, count: u64) {
+        transition {
+            rows == 1117 && count == 0 -> done(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine done() {}
+}
+
+machine output(row: @[u8], offset: u64)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        offset < 5 -> route(row),
+        offset >= 5 && offset < 347 -> bump(row, offset - 4),
+        offset == 347 -> header(row),
+        offset >= 348 && offset < 863 -> relative(row, offset - 346),
+        offset >= 863 -> sphere(row, offset - 862),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    // The compact bump theorem uses the basic cutoff API directly.
+    machine bump(row: @[u8], n: u64) {
+        transition {
+            n <= 4 || (n >= 6 && n <= 50) || n == 340 -> |io|::Console::write(row),
+            _ -> skip()
+        }
+    }
+    machine header(row: @[u8]) {
+        let valid: bool = same(row, "module\n");
+        transition {
+            valid -> dependencies(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine dependencies() {
+        |io|::Console::write_line("import Collars");
+        |io|::Console::write_line("import Mathlib.Analysis.Calculus.FDeriv.Mul");
+        |io|::Console::write_line("import IsotopySource.Topology.Homeomorph.LevelIsotopy");
+        |io|::Console::write_line("import IsotopySource.Topology.Diffeomorph.CompactLocalIsotopy");
+        |io|::Console::write_line("import IsotopySource.Topology.Manifold.LocalDiffeomorph.Fiberwise");
+        |io|::Console::write_line("import IsotopySource.Topology.Manifold.LocalDiffeomorph.PartialDiffeomorph");
+    }
+
+    // Inclusive one-based line numbers in RelativeCollarIsotopy.lean.
+    machine relative(row: @[u8], n: u64) {
+        transition {
+            n >= 14 && n <= 20 -> |io|::Console::write(row),
+            n >= 57 && n <= 187 -> |io|::Console::write(row),
+            n == 386 -> |io|::Console::write(row),
+            _ -> skip()
+        }
+    }
+    // Reuse the derivative lemmas already in Derivatives.lean.
+    machine sphere(row: @[u8], n: u64) {
+        transition {
+            n >= 11 && n <= 16 -> |io|::Console::write(row),
+            n >= 48 && n <= 114 -> |io|::Console::write(row),
+            n >= 229 -> |io|::Console::write(row),
+            _ -> skip()
+        }
+    }
+    machine skip() {}
+}
+
+machine route(row: @[u8]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    let prefix: @[u8] = "public import DifferentialGeometry.";
+    let imported: bool = starts(row, prefix, 0);
+    transition {
+        imported && prefix.length <= row.length -> rewrite(row, @row[prefix.length..]),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine rewrite(row: @[u8], name: @[u8]) {
+        let flow: bool = same(name, "Analysis.ODE.Flow.CompactSupport\n");
+        let inverse: bool = same(name, "Topology.Manifold.InverseFunctionTheorem.ContDiffOn\n");
+        transition {
+            flow -> |io|::Console::write(row),
+            inverse -> |io|::Console::write_line("public import PoincareTransport.InverseFunctionTheorem.ContDiffOn"),
+            _ -> local_import(name)
+        }
+    }
+    machine local_import(name: @[u8]) {
+        |io|::Console::write("public import IsotopySource.");
+        |io|::Console::write(name);
+    }
+}
+
+machine same(row: @[u8], name: @[u8]) -> bool {
+    transition {
+        row.length == name.length -> starts(row, name, 0),
+        _ -> false
+    }
+}
+
+machine starts(row: @[u8], name: @[u8], i: u64) -> bool {
+    transition {
+        i == name.length -> true,
+        i < name.length && i < row.length -> compare(row, name, i),
+        _ -> false
+    }
+    machine compare(row: @[u8], name: @[u8], i: u64) -> bool
+    requires i < name.length && i < row.length {
+        transition {
+            row[i] == name[i] -> starts(row, name, i + 1),
+            _ -> false
+        }
+    }
+}
