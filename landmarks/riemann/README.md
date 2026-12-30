@@ -1,9 +1,22 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Lean checks all five pinned endpoints together from
-the [integer estimate](estimate/) and [zero criterion](criterion/),
-using proofs translated from Omega. Those two inputs remain open here. The [floor error](estimate/Floor.lean) is proved for the pinned prime remainder. These checks neither build the upstream proof nor
-establish RH or GRH unconditionally.
+**Conditional result.** Lean derives all five pinned statements from two
+hypotheses on the same numerical data. For each modulus and prime in the
+theorem, suitable data must exist at all sufficiently large scales. Every
+admissible choice must satisfy the main inequality. Both remain open,
+including the construction relating these data to number fields.
+
+[The combined proof](criterion/Analytic.lean) now supplies both the
+[weighted prime number theorem](tauberian/PNT.md) and the
+[zero criterion](criterion/zeros/). The [compiled dependency report](criterion/analytic.json)
+counts 443 local declarations. Proof bodies reach 29 translated Omega
+definitions, including the [character algebra](criterion/characters/),
+[residue argument](criterion/zeros/residue.omg) and [Euler factors](reflection/factors/).
+Lean supplies the surrounding analysis, including proofs from the pinned
+upstream source. The result does not establish RH or GRH unconditionally.
+
+Run `python -B landmarks/riemann/criterion/check.py --analytic` after
+[preparing the dependencies](criterion/#reproduce).
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
 give two editions of a proof based on Levent Alpöge's work. Their
@@ -13,13 +26,23 @@ with the pole exception, and zeros on the line in the open strip for all
 characters and for primitive characters. Keep all five targets when comparing
 approaches. Start with the [reading guide](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/GUIDE.md).
 
+The [regularity proof](tauberian/) establishes two prerequisites for the
+weighted prime number theorem without extra analytic assumptions. The
+bounds improve from 13 to 6 on the original scale and from 26 to 12
+after the exponential change of variables.
+
+The [character argument](criterion/characters/) establishes the weighted
+L-series and its integral transform. A right limit gives a shorter proof
+that the regularized mean is real at 1. Counting the transform alongside
+both proofs saves [601 local body nodes](criterion/characters/#counting-both-conclusions).
+
 ## A smaller target for the proof
 
 The [reflection experiment](reflection/) derives the entire strip
 statement from nonvanishing for **primitive** characters with
 1/2 < Re s < 1. Descending to the conductor once lets us use the same
 bound twice. This premise is equivalent to the pinned half-plane statement
-and remains unproved here. The [one-sided reduction](criterion/) connects this target to two earlier open analytic obligations, using the weighted prime remainder from the pinned source.
+and remains unproved here. The [one-sided reduction](criterion/) connects this target to the two remaining arithmetic obligations, using the weighted prime remainder from the pinned source.
 
 ## One strip hypothesis, five endpoints
 
@@ -53,7 +76,7 @@ result `F` to `False`, and the strip bounds to negations of closed inequalities.
 Analytic boundary facts are parameters in Omega and Mathlib theorems in Lean.
 The translated proofs use no axioms. The concrete conjunction reports
 `propext`, `Classical.choice` and `Quot.sound`. The interpretation still needs
-human review. Psi replay and Omega proofs of the analytic inputs remain open.
+human review. The [combined replay](criterion/#replay-the-euler-and-reflection-arguments) covers the Euler factor and reflection steps. The strip specializations and analytic inputs still rely on Lean.
 
 Omega must refuse four argument errors and three well-typed replacements
 that only repeat a premise. Lean must reject a switch to 1/3 and the use of
@@ -81,7 +104,7 @@ The compact edition uses about a quarter of the source bytes, yet its
 longest import chain grows by one. To claim a mathematical simplification,
 compare reachable declaration bodies, axiom closure, exported proof bytes,
 check time and peak memory for identical endpoints on one frozen toolchain.
-Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication and the five endpoints together. The [best measured route](reflection/shared.md) treats ζ and Dirichlet characters with the same reflection lemma. Full-proof savings remain unknown.
+Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication and the five endpoints together. The [best measured route](reflection/shared.md) treats ζ and Dirichlet characters with the same reflection lemma. These measurements predate the Euler product translation and exclude the earlier analytic inputs. Full-proof savings remain unknown.
 
 ## Reproduce
 

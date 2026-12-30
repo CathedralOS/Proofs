@@ -60,13 +60,10 @@ def reports(output, full):
         print(output.strip())
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full", action="store_true", help="include smoothing and the MathDB target")
-    args = parser.parse_args()
+def inputs(full):
     OUT.mkdir(parents=True, exist_ok=True)
     roots, extra = ROOTS, EXTRA
-    if args.full:
+    if full:
         lean, release, omega, previous = smoothing.smoothing()
         roots += smoothing.ROOTS
         extra += smoothing.EXTRA
@@ -77,8 +74,16 @@ def main():
         omega, previous = verify.prepare_compiler(), None
     action = sphere.transport(omega, "action_descends",
                               ("fixed(quotient(g, h), act(h, x)", "fixed(quotient(h, g), act(h, x)"))
+    return lean, release, omega, roots, extra, combine(release, action, previous)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--full", action="store_true", help="include smoothing and the MathDB target")
+    args = parser.parse_args()
+    lean, release, _, roots, extra, source = inputs(args.full)
     script = OUT / ("Reconstruction.lean" if args.full else "Classification.lean")
-    script.write_text(combine(release, action, previous), encoding="utf-8")
+    script.write_text(source, encoding="utf-8")
     project, env = build(lean, release, False, roots=roots, mathlib=extra)
     output = verify.run([lean, "-j1", "-DwarningAsError=true", script], cwd=project, env=env)
     reports(output, args.full)

@@ -2,6 +2,12 @@
 
 We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) and check their statements against pinned Lean references. Our first two long-term targets are the Riemann hypothesis and the three-dimensional Poincaré conjecture. **Both remain open in Omega.**
 
+| What to inspect | Evidence |
+| --- | --- |
+| [A complete proof](tools/correspondence/#compare-saved-bodies-with-source) | Start with Cantor in Lean or Omega. Replay the saved diagonal argument and prove the power-set theorem in Lean. |
+| [A long conditional proof](landmarks/riemann/criterion/) | Trace 29 translated Omega definitions through 443 local declarations to five Riemann and Dirichlet statements. Both remaining hypotheses are explicit. |
+| [Library coverage](verification/) | 1,624 registrations, 2,548 refused mutations and 30 saved-proof replays in the registered library. |
+
 ## Try Cantor’s diagonal argument
 
 Imagine a table whose rows claim to list every subset of an arbitrary type. Form a subset by reversing each diagonal entry. At column `a`, this subset disagrees with row `a`. No row can list it.
@@ -15,11 +21,19 @@ python -B verify.py --port Function.cantor_surjective
 python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 ```
 
-To [replay the Cantor proof](receiver/README.md), run `python -B receiver/cantor.py`. The receiver extracts a 1,012-byte certificate for the Omega diagonal lemma from an augmented Psi file. A separate process checks its body against an independently written statement and refuses any axiom. This uses Omega's kernel. Lean separately connects the lemma to the power-set theorem. Run `python -B receiver/definitions.py` to replay the reflection and path-avoidance lemmas too and check all twelve substitutions across the three targets.
+To [replay the Cantor proof](receiver/README.md), run `python -B receiver/cantor.py`. The receiver extracts a 1,012-byte certificate for the Omega diagonal lemma from an augmented Psi file. A separate process checks its body against an independently written statement and refuses any axiom. This uses Omega's kernel. Lean separately connects the lemma to the power-set theorem. Run `python -B receiver/definitions.py` to replay the Euler factor, reflection and path-avoidance arguments too. The receiver tries all 24 substitutions across the four targets.
 
 The second `verify.py` command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
 
 Each successful run writes `report.json` beside the compiler logs. The index distinguishes source checks, execution and independent replay. It records the revisions, refusals, hashes of declared inputs at the end of the run and hashes of saved artifacts. Keep the source tree fixed during verification.
+
+Run `python -B -m verification.summary DIR` on a finished evidence directory.
+For disjoint runs, pass each directory as an argument. The summary checks
+the recorded input and artifact hashes against the files on disk. It counts
+source-only checks, execution without replay, and replay separately. It
+rejects duplicate names. Registrations can share an Omega source file or
+specialize the same Lean theorem at several types. Adding focused reports
+does not run the full-corpus artifact substitutions.
 
 ## Check the translation
 
@@ -43,8 +57,8 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from [the integer prime remainder estimate](landmarks/riemann/estimate/) and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove the two analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | [Identify the standard factors](landmarks/poincare/Classification.lean) using fundamental groups and covering spaces. Six Omega lemmas contribute to the combined Lean reduction. | Construct the connected sums and prove the gluing, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). The [compiled proof](landmarks/riemann/criterion/analytic.json) uses 29 translated Omega definitions. | Construct admissible number-field data and prove the main inequality for those data. Measure compression across the full proof. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | [Compute the fundamental group of the oriented connected sum](landmarks/poincare/#the-oriented-quotient-and-its-fundamental-group) given smooth gluing data and identify the standard factors. Eight translated Omega lemmas contribute to the Lean reduction. | Supply smooth gluing, the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?
 

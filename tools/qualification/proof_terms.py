@@ -32,6 +32,40 @@ TERMS = {
     "landmarks/riemann/estimate/estimate.omg": {
         "interpolate": ("scale(floor_power, mul(two, power), rounding)", "rounding"),
     },
+    "landmarks/riemann/estimate/floor.omg": {
+        "floor_loss": ("upper, positive), unit(cap)", "lower, positive), unit(cap)"),
+    },
+    "landmarks/riemann/estimate/integer.omg": {
+        "weighted_sum": ("left(correction, U, weight, third, positive)", "third"),
+    },
+    "landmarks/riemann/reflection/factors/product.omg": {
+        "separate": ("move(b, a, equality, bounded)", "bounded"),
+        "cancel": ("right_unit(a)", "left_unit(a)"),
+        "impossible": ("grows, bottom)", "grows, bounded)"),
+        "factor": ("sub(one, mul(coeff(i), inv(power(i))));", "i;"),
+        "at_index": ("growth(i, chosen)", "bound(i, chosen)"),
+        "product_nonzero": ("nz, closed, unit_nz,", "nz, closed, bottom,"),
+    },
+    "landmarks/riemann/tauberian/clipped.omg": {
+        "clipped_shift": ("difference(a, b, ordered)", "difference(b, a, ordered)"),
+    },
+    "landmarks/poincare/sums/radial_unique.omg": {
+        "match_radius": ("change(r, s, y, radius)", "change(s, r, y, radius)"),
+        "radial_unique": ("measure(scale(r, x), scale(s, y), point)", "measure(scale(s, y), scale(r, x), point)"),
+    },
+    "landmarks/poincare/action_descends.omg": {
+        "quotient_one": ("map(g, h)", "map(h, g)"),
+        "action_descends": ("fixed(quotient(g, h), act(h, x)", "fixed(quotient(h, g), act(h, x)"),
+    },
+    "landmarks/riemann/criterion/characters/twist.omg": {
+        "negative_value": ("positive, negative)", "negative, positive)"),
+        "exclude_fixed": ("fixed, value)", "value, fixed)"),
+        "contrast": ("swap(a, m, b)", "swap(a, b, m)"),
+        "weight": ("mul(a(i), m);", "i;"),
+        "difference": ("sub(mul(a(i), m), mul(t(i), m));", "i;"),
+        "term": ("point(b, m, a(i)", "point(m, b, a(i)"),
+        "weighted_contrast": ("a, t, b, m, twist)", "t, a, b, m, twist)"),
+    },
     "landmarks/riemann/criterion/criterion.omg": {
         "change_exponent": ("transport(bound(d), estimate(d, congruent))", "estimate(d, congruent)"),
         "exclude_zero": ("lift(off_pole(below), zero)", "zero"),

@@ -1,0 +1,103 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Equality cannot identify a large value with a small one.
+let separate<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    same: X -> X -> |proof|::Strict<v>, small: X -> |proof|::Strict<v>,
+    large: X -> |proof|::Strict<v>, F: |proof|::Strict<v>,
+    move: (x: X) -> (y: X) -> same(x, y) -> small(y) -> small(x),
+    disjoint: (x: X) -> small(x) -> large(x) -> F,
+    b: X, a: X, grows: large(b), bounded: small(a), equality: same(b, a)
+): F = disjoint(b, move(b, a, equality, bounded), grows);
+
+// From 1 = a * b⁻¹ and b ≠ 0, derive
+// b = 1 * b = (a * b⁻¹) * b = a * (b⁻¹ * b) = a * 1 = a.
+let cancel<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    one: X, mul: X -> X -> X, inv: X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    scale_right: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    scale_left: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(z, x), mul(z, y)),
+    assoc: (x: X) -> (y: X) -> (z: X) -> same(mul(mul(x, y), z), mul(x, mul(y, z))),
+    left_unit: (x: X) -> same(x, mul(one, x)), right_unit: (x: X) -> same(mul(x, one), x),
+    inverse: (x: X) -> nz(x) -> same(mul(inv(x), x), one),
+    a: X, b: X, valid: nz(b), unit: same(one, mul(a, inv(b)))
+): same(b, a) =
+    chain(b, mul(one, b), a, left_unit(b),
+    chain(mul(one, b), mul(mul(a, inv(b)), b), a, scale_right(one, mul(a, inv(b)), b, unit),
+    chain(mul(mul(a, inv(b)), b), mul(a, mul(inv(b), b)), a, assoc(a, inv(b), b),
+    chain(mul(a, mul(inv(b), b)), mul(a, one), a,
+          scale_left(mul(inv(b), b), one, a, inverse(b, valid)), right_unit(a)))));
+
+// The same separation applies twice: first to b and 0, then to b and a.
+let impossible<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    zero: X, one: X, sub: X -> X -> X, mul: X -> X -> X, inv: X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    small: X -> |proof|::Strict<v>, large: X -> |proof|::Strict<v>, F: |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    scale_right: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    scale_left: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(z, x), mul(z, y)),
+    assoc: (x: X) -> (y: X) -> (z: X) -> same(mul(mul(x, y), z), mul(x, mul(y, z))),
+    left_unit: (x: X) -> same(x, mul(one, x)), right_unit: (x: X) -> same(mul(x, one), x),
+    inverse: (x: X) -> nz(x) -> same(mul(inv(x), x), one),
+    difference: (x: X) -> (y: X) -> same(sub(x, y), zero) -> same(x, y),
+    introduce: (x: X) -> (same(x, zero) -> F) -> nz(x),
+    move: (x: X) -> (y: X) -> same(x, y) -> small(y) -> small(x),
+    disjoint: (x: X) -> small(x) -> large(x) -> F, bottom: small(zero),
+    a: X, b: X, bounded: small(a), grows: large(b), vanish: same(sub(one, mul(a, inv(b))), zero)
+): F = separate::<u, v, X>(same, small, large, F, move, disjoint, b, a, grows, bounded,
+    cancel::<u, v, X>(one, mul, inv, same, nz, chain, scale_right, scale_left, assoc,
+        left_unit, right_unit, inverse, a, b,
+        introduce(b, separate::<u, v, X>(same, small, large, F, move, disjoint, b, zero, grows, bottom)),
+        difference(one, mul(a, inv(b)), vanish)));
+
+let factor<u: |proof|::Level, w: |proof|::Level, X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    one: X, sub: X -> X -> X, mul: X -> X -> X, inv: X -> X,
+    coeff: I -> X, power: I -> X, i: I
+): X = sub(one, mul(coeff(i), inv(power(i))));
+
+// Specialize a pointwise contradiction to a member of the index set.
+let at_index<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    zero: X, one: X, sub: X -> X -> X, mul: X -> X -> X, inv: X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    small: X -> |proof|::Strict<v>, large: X -> |proof|::Strict<v>, F: |proof|::Strict<v>,
+    introduce: (x: X) -> (same(x, zero) -> F) -> nz(x),
+    refute: (a: X) -> (b: X) -> small(a) -> large(b) -> same(sub(one, mul(a, inv(b))), zero) -> F,
+    coeff: I -> X, power: I -> X, member: I -> |proof|::Strict<v>,
+    bound: (j: I) -> member(j) -> small(coeff(j)),
+    growth: (j: I) -> member(j) -> large(power(j)), i: I, chosen: member(i)
+): nz(factor::<X, I>(one, sub, mul, inv, coeff, power, i)) =
+    introduce(factor::<X, I>(one, sub, mul, inv, coeff, power, i),
+        refute(coeff(i), power(i), bound(i, chosen), growth(i, chosen)));
+
+// The induction rule works for any predicate and any function on the indices.
+public let product_nonzero<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, I: |proof|::Type<w>>(
+    zero: X, one: X, sub: X -> X -> X, mul: X -> X -> X, inv: X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    small: X -> |proof|::Strict<v>, large: X -> |proof|::Strict<v>, F: |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    scale_right: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    scale_left: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(z, x), mul(z, y)),
+    assoc: (x: X) -> (y: X) -> (z: X) -> same(mul(mul(x, y), z), mul(x, mul(y, z))),
+    left_unit: (x: X) -> same(x, mul(one, x)), right_unit: (x: X) -> same(mul(x, one), x),
+    inverse: (x: X) -> nz(x) -> same(mul(inv(x), x), one),
+    difference: (x: X) -> (y: X) -> same(sub(x, y), zero) -> same(x, y),
+    introduce: (x: X) -> (same(x, zero) -> F) -> nz(x),
+    move: (x: X) -> (y: X) -> same(x, y) -> small(y) -> small(x),
+    disjoint: (x: X) -> small(x) -> large(x) -> F, bottom: small(zero),
+    coeff: I -> X, power: I -> X, member: I -> |proof|::Strict<v>,
+    bound: (j: I) -> member(j) -> small(coeff(j)),
+    growth: (j: I) -> member(j) -> large(power(j)),
+    product: (I -> X) -> X, unit_nz: nz(one),
+    closed: (x: X) -> (y: X) -> nz(x) -> nz(y) -> nz(mul(x, y)),
+    induction: (f: I -> X) -> (P: X -> |proof|::Strict<v>) ->
+        ((x: X) -> (y: X) -> P(x) -> P(y) -> P(mul(x, y))) -> P(one) ->
+        ((i: I) -> member(i) -> P(f(i))) -> P(product(f))
+): nz(product(factor::<X, I>(one, sub, mul, inv, coeff, power))) =
+    induction(factor::<X, I>(one, sub, mul, inv, coeff, power), nz, closed, unit_nz,
+        at_index::<u, w, v, X, I>(zero, one, sub, mul, inv, same, nz, small, large, F, introduce,
+            impossible::<u, v, X>(zero, one, sub, mul, inv, same, nz, small, large, F, chain,
+                scale_right, scale_left, assoc, left_unit, right_unit, inverse, difference,
+                introduce, move, disjoint, bottom),
+            coeff, power, member, bound, growth));

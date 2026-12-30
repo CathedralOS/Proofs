@@ -1,6 +1,14 @@
 # From the prime remainder to nonvanishing
 
-**Two premises at this step.** [Primitive.lean](Primitive.lean) derives the
+**The combined result is conditional.** [Analytic.lean](Analytic.lean) reaches
+the five statements from `Estimate.Existence A` and `Estimate.Star A`. Both
+use the same predicate `A` on admissible data. The [compiled proof](analytic.json)
+includes the weighted prime number theorem and the zero criterion. The two
+remaining inputs concern number-field data and the main inequality.
+
+## From a one-sided estimate to the strip
+
+[Primitive.lean](Primitive.lean) derives the
 [primitive bound](../reflection/Primitive.lean) from the following statements.
 It then applies the existing reflection and strip proofs to obtain all five
 [pinned endpoints](../Endpoints.lean) under those same premises.
@@ -34,10 +42,18 @@ The line ranges in [inputs.py](inputs.py) refer to those exact revisions.
 
 The [integer-to-real estimate](../estimate/) supplies the first premise.
 `Criterion.fromInteger` then derives all five endpoints assuming only the
-integer bound and the zero criterion. Both remain open. The [floor
+integer bound and the [zero criterion](zeros/). The [floor
 estimate](../estimate/Floor.lean) discharges the rounding error by proving
 the stronger bound $6/y$ for $y≥1$. Lean checks that the proof uses the translated
 Omega interpolation, the even-modulus lemma and the common-divisor proof.
+
+One step further back, `Criterion.fromScales` derives the integer bound
+from [data existence, the main inequality and a weighted prime number
+theorem](../estimate/Integer.lean). That intermediate statement has four inputs,
+including the zero criterion. The first two must use the same admissibility
+predicate. Their statements concern [numerical projections](../estimate/)
+of the upstream data. Producing those projections from number fields and
+proving that they preserve the identities remains open.
 
 ## Proof
 
@@ -68,8 +84,9 @@ retains its original exception for the principal character at 1.
 Lean supplies the arithmetic, ordered-field facts and Mathlib's
 `LFunction_changeLevel` formula. The translated Omega terms are axiom-free.
 The concrete implication reports `propext`, `Classical.choice` and
-`Quot.sound`. The analytic premises and native Omega proofs of the concrete
-inputs remain outstanding. This check performs no Psi replay.
+`Quot.sound`. The two arithmetic premises and native Omega proofs of the
+concrete analytic inputs remain outstanding. By default the checker reads
+Omega source.
 
 ## Reproduce
 
@@ -82,18 +99,54 @@ python -B verify.py --port OmegaProofs.oddSquare --port OmegaProofs.commonDivide
 python -B landmarks/riemann/estimate/premises.py
 python -B landmarks/riemann/estimate/check.py
 python -B landmarks/riemann/estimate/floor.py
+python -B landmarks/riemann/estimate/integer.py
 python -B landmarks/riemann/criterion/check.py
 ```
 
-[The checker](check.py) runs Omega on each original and its Lean round trip,
-then applies the generated proofs to the concrete statements. It inspects
-compiled dependencies through both local Lean modules, stopping at imported
-Mathlib declarations. It checks that the remainder definitions and translated
-proofs occur in the endpoint's dependencies. The local graph of `Criterion.fromInteger` contains 115 declarations. It excludes the proofs of the two hypotheses and
-cannot measure their cost.
+For the larger checks, prepare the caches for the [character](characters/),
+[weighted prime number theorem](../tauberian/PNT.md#reproduce) and
+[zero criterion](zeros/) proofs. Run the checker with the desired depth.
+
+| Arguments | Checked conclusion | Inputs besides the data predicate | Local declarations | Translated Omega definitions |
+| --- | --- | --- | ---: | ---: |
+| [Default](dependencies.json) | `Criterion.fromScales` | Existence, main inequality, weighted PNT, zero criterion | 173 | 17 |
+| [`--pnt`](primes.json) | [`Criterion.fromData`](Primes.lean) | Existence, main inequality, zero criterion | 272 | 25 |
+| [`--analytic`](analytic.json) | [`Criterion.fromArithmetic`](Analytic.lean) | Existence, main inequality | 443 | 29 |
+
+```sh
+python -B landmarks/riemann/criterion/check.py --analytic
+```
+
+[The checker](check.py) runs Omega on each original and its Lean round trip.
+It compiles the concrete proofs, inspects the premises in the endpoint type
+and follows local declarations until it reaches imports from Mathlib.
+Only references through proof bodies count toward the Omega column.
+Mentioning a lemma in a type alone cannot satisfy this check. The reports
+include source hashes and upstream revisions. They exclude the cost of the
+outstanding inputs and imported libraries. Use `--record` to regenerate
+a report after reviewing changes to the proof.
 
 Omega must reject skipping exponent transport or induction. A proof that
 only lifts a zero checks in both languages but must fail the nonvanishing
 challenge. [Controls.lean](Controls.lean) proves why substituting a one-third
 saving, using the class 1 for the prime or closing the upper strip at 1
 cannot supply the respective proof steps.
+
+## Replay the Euler and reflection arguments
+
+Use the directory printed by the first command in place of `DIR`.
+
+```sh
+python -B receiver/definitions.py
+python -B landmarks/riemann/criterion/check.py --analytic --replay DIR
+```
+
+The [receiver](../../../receiver/) checks two certificates against
+independent targets. The [translator](../../../tools/correspondence/certificate.py)
+reads the verified bodies of `separate`, `cancel`, `impossible` and
+`reflect_zero`. It compares their compiled Lean terms with the corresponding
+source translations, rejecting even an extra application of `id`. It then
+uses the four saved bodies in the proof of all five statements. The checker
+requires the same dependency report and records the changed module hash in
+the run output. The other 25 translated definitions come from source in
+the combined check. Both arithmetic inputs remain open.

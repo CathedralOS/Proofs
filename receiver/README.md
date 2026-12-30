@@ -20,9 +20,9 @@ python -B receiver/definitions.py
 ```
 
 The second command uses the existing Omega binary, builds the receiver
-example and checks three proofs. It also tries each proof against both
+example and checks four proofs. It also tries each proof against all three
 other targets, first as a Psi file and then as a standalone certificate.
-All 12 substitutions must fail.
+All 24 substitutions must fail.
 
 To check a single target, use any of these commands. The original Cantor
 runner selects `missing`.
@@ -30,6 +30,7 @@ runner selects `missing`.
 ```sh
 python -B receiver/cantor.py
 python -B receiver/definitions.py reflect_zero
+python -B receiver/definitions.py impossible
 python -B receiver/definitions.py avoid
 ```
 
@@ -73,6 +74,20 @@ are explicit inputs. [The Lean application](../landmarks/riemann/reflection/Prim
 supplies them under a nonvanishing hypothesis. The certificate covers
 only the composition of those steps.
 
+### A single Euler factor
+
+[`impossible`](../landmarks/riemann/reflection/factors/product.omg) proves
+that a small $a$ and a large $b$ rule out $1 - a b^{-1} = 0$. It takes
+the algebraic laws, a separation rule and smallness of zero as hypotheses.
+The receiver checks this statement independently at two universe levels.
+The saved body uses both `separate` and `cancel`. Later declarations,
+including finite-product induction, are outside this certificate.
+
+Run the [conditional check](../landmarks/riemann/criterion/) with
+`--replay DIR` to substitute these three proof bodies and the saved
+reflection proof into the chain to all five endpoints. Use the directory
+printed by the four-target run.
+
 ### Avoidance along a path
 
 [`avoid`](../landmarks/poincare/avoid.omg) quantifies over three types
@@ -107,13 +122,14 @@ the certificate, requires an empty context, reconstructs the target and
 kernel-checks the body against it. Both the transitive assumption closure
 and the set of ordinary axioms in the entire saved prefix must be empty.
 
-All three certificates verified without axioms at Omega `c891eae4`.
+All four certificates verified without axioms at Omega `c891eae4`.
 The matching declarations were in carrier 1, counting from zero.
 
 | Target | Universe parameters | Declaration index | Bare Psi bytes | Augmented Psi bytes | Certificate bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `missing` | 2 | 6 | 619 | 2,254 | 1,012 |
 | `reflect_zero` | 1 | 4 | 619 | 1,977 | 735 |
+| `impossible` | 2 | 6 | 619 | 8,059 | 3,946 |
 | `avoid` | 4 | 4 | 619 | 1,977 | 735 |
 
 The indices and sizes describe the observed run. The receiver selects
@@ -136,12 +152,12 @@ substitutions. Each source specimen gets its own directory.
 - The bare source, a source omitting the requested definition and a
   weaker proof each compile to valid Psi. Extraction must fail for all
   three. The weaker versions return a partial diagonal implication, only
-  the upper bound, or the original path membership.
+  the upper bound, the original smallness bound or the original path membership.
 - An invalid source body must fail with `TypeMismatch` before publication.
   For Cantor this changes the helper `refute`.
-- The saved proof must fail against a changed premise. The three changes
-  respectively remove the converse, the lower bound and transport to
-  `q`. The kernel must also reject an invalid saved proof body.
+- The saved proof must fail against a changed premise. The changes
+  remove the converse, the lower bound, the inverse in the Euler factor
+  or transport to `q`. The kernel must also reject an invalid saved proof body.
 - A direct axiom of the exact target type passes the kernel under its
   own signature and fails receiver policy. Even appending an unused
   assumption to the saved prefix fails that policy.

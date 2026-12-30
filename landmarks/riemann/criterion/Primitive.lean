@@ -70,3 +70,14 @@ theorem Criterion.fromInteger (integer : New.IntegerEstimate)
   Criterion.endpoints (Estimate.oneSided integer Estimate.floorDifference) criterion
 
 #print axioms Criterion.fromInteger
+
+/-- The existence and main inequality hypotheses must use the same admissibility
+predicate. No number-field construction of such a predicate is assumed implicitly. -/
+theorem Criterion.fromScales (A : Estimate.Admissible)
+    (data : Estimate.Existence A) (star : Estimate.Star A)
+    (weighted : Estimate.WeightedPNT) (criterion : New.ZeroCriterion) :
+    RiemannHypothesis ∧ RiemannZetaZerosOnLine ∧ DirichletLNonvanishingRightOfHalf ∧
+    DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine :=
+  Criterion.fromInteger (Estimate.integer data star weighted) criterion
+
+#print axioms Criterion.fromScales

@@ -14,9 +14,9 @@ from dependent import parse_lean, parse_omega, render
 REFERENCE = "DifferentialGeometry/Topology/Sphere/SphereSimplyConnected.lean"
 
 
-def transport(omega, name="avoid", mutation=("same(piece(index), inside)", "inside")):
+def transport(omega, name="avoid", mutation=("same(piece(index), inside)", "inside"), *, directory=HERE):
     filename = f"{name}.omg"
-    source = (HERE / filename).read_text(encoding="utf-8")
+    source = (directory / filename).read_text(encoding="utf-8")
     declarations = parse_omega(source)
     lean = render(declarations, True)
     restored = parse_lean(lean, [d.signature for d in declarations])

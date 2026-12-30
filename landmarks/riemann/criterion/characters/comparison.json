@@ -1,0 +1,80 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "source_sha256": "b1fc38d83a627a9d6809f959e33e5cd8507248c3f9fe7c100986acbeda5a49dc",
+  "common": {
+    "declarations": 31,
+    "type_nodes": 2464,
+    "body_nodes": 14183
+  },
+  "transform": {
+    "declarations": 49,
+    "type_nodes": 4213,
+    "body_nodes": 32879
+  },
+  "proofs": {
+    "New.Reference.ofReal_re_logDerivMean_one": {
+      "root": {
+        "declarations": 1,
+        "type_nodes": 61,
+        "body_nodes": 2259
+      },
+      "closure": {
+        "declarations": 54,
+        "type_nodes": 4498,
+        "body_nodes": 36357
+      },
+      "with_transform": {
+        "declarations": 54,
+        "type_nodes": 4498,
+        "body_nodes": 36357
+      },
+      "exclusive": [
+        "New.LSeries_lambdaKResidueClass",
+        "New.LSeries_lambdaKResidueClass._simp_1_1",
+        "New.LSeries_lambdaKResidueClass._simp_1_11",
+        "New.LSeries_lambdaKResidueClass._simp_1_14",
+        "New.LSeries_lambdaKResidueClass._simp_1_15",
+        "New.LSeries_lambdaKResidueClass._simp_1_3",
+        "New.LSeries_lambdaKResidueClass._simp_1_5",
+        "New.LSeries_lambdaKResidueClass._simp_1_6",
+        "New.Reference.ofReal_re_logDerivMean_one",
+        "New.Reference.ofReal_re_logDerivMean_one._simp_1_2",
+        "New.abs_lambdaKSum_exp_le",
+        "New.integrableOn_laplace_of_abs_le",
+        "New.integral_primeRemainder",
+        "New.lambdaKResidueClass.eq_1",
+        "New.lambdaKResidueClass_le_two_mul",
+        "New.lambdaKResidueClass_le_two_mul_vonMangoldt",
+        "New.lambdaKResidueClass_nonneg",
+        "New.lambdaKSum",
+        "New.lambdaKSum.eq_1",
+        "New.laplace_pow",
+        "New.laplace_pow._simp_1_5",
+        "New.one_sub_chiK_mem_Icc",
+        "New.primeRemainder"
+      ]
+    },
+    "New.ofReal_re_logDerivMean_one": {
+      "root": {
+        "declarations": 1,
+        "type_nodes": 61,
+        "body_nodes": 1679
+      },
+      "closure": {
+        "declarations": 32,
+        "type_nodes": 2525,
+        "body_nodes": 15862
+      },
+      "with_transform": {
+        "declarations": 53,
+        "type_nodes": 4480,
+        "body_nodes": 35756
+      },
+      "exclusive": [
+        "New.ofReal_re_logDerivMean_one"
+      ]
+    }
+  }
+}

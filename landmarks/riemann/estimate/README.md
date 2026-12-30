@@ -1,8 +1,8 @@
 # From integer to real arguments
 
 [Estimate.lean](Estimate.lean) proves the [one-sided estimate](../criterion/)
-from two bounds on the same prime remainder. Only the integer bound
-remains open. [premises.py](premises.py)
+from two bounds on the same prime remainder. The integer bound
+depends on [three inputs](#deriving-the-integer-bound). The [weighted prime number theorem](../tauberian/PNT.md) is proved. Data existence and the main inequality remain open. [premises.py](premises.py)
 extracts both headers and the [parameter structure](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/FieldsAndPlaces.lean#L64-L80)
 from the pinned upstream sources.
 
@@ -49,3 +49,37 @@ This order avoids a sign assumption on $W$. The checker swaps the floor
 inequalities and substitutes the wrong proof for the logarithmic cost.
 Omega rejects all three. Lean also rejects a valid proof of the average
 bound alone at the scaled difference.
+
+## Deriving the integer bound
+
+Run `python -B landmarks/riemann/estimate/scales.py` to inspect the premises
+and `python -B landmarks/riemann/estimate/integer.py` to check the proof.
+[Integer.lean](Integer.lean) derives `New.IntegerEstimate` from three inputs.
+
+* [Weighted PNT](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/PrimeNumberTheorem.lean#L217-L218)
+  bounds the absolute remainder by $1/(\log y)^B$ eventually for every
+  natural $B$, odd prime $d$ and positive modulus coprime to $d$.
+* [Existence](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Data/Existence.lean#L898-L906)
+  supplies admissible numerical data for every sufficiently large integer $x$.
+* [The main inequality](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/MainInequality.lean#L87-L88)
+  bounds $m$ times the total remainder by $fa(\log b)^5$ on the same data.
+
+The first statement is extracted verbatim up to binders. The other two are
+numerical projections. [scales.py](scales.py) keeps the integer witnesses,
+rank conditions and scale inequalities. It replaces the sets of places by
+counts, uses $f=φ(q)\#Φ_a$ and defines the total remainder by
+[its expanded formula](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/PrimeSums.lean#L177-L180).
+The proof works for any common admissibility predicate. Connecting that
+predicate and the projected identities to the full number-field construction
+still requires a proof.
+
+Lean derives $d≠2$ and coprimality from the parameter conditions. Taking
+$B≥24/ε$ gives both error bounds $|R_q(x₁)|,|R_1(x₁)|≤x^{-2}$ once
+$\log x₁≥x^{ε/12}$. One [Omega proof](integer.omg) controls a weighted sum
+twice. First replace the signed correction $-R_1(x₁)$ by its absolute value,
+then increase its weight from $\#Φ_a/\#Φ_b$ to $\log b$. Next apply the
+two error bounds and increase $\log b$ to $2x^ε$. Together with $m≥√x$,
+this yields the coefficient $64φ(q)+3$ and exponent $-1/2+6ε$.
+
+Omega rejects exchanging the errors or misusing either sign condition.
+Lean rejects the unscaled bound and a main inequality on unrelated data.

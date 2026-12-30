@@ -1,0 +1,23 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The signed correction need not be positive. Increase it first, then its weight.
+public let weighted_sum<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, add: R -> R -> R, mul: R -> R -> R,
+    trans: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    plus: (a: R) -> (b: R) -> (c: R) -> (d: R) -> le(a, b) -> le(c, d) ->
+        le(add(a, c), add(b, d)),
+    zero: R, actual: R, main: R, direct: R, weight: R, correction: R,
+    M: R, Q: R, L: R, U: R,
+    left: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(c, a), mul(c, b)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    initial: le(actual, add(add(main, direct), mul(weight, correction))),
+    first: le(main, M), second: le(direct, Q), factor: le(weight, L), third: le(correction, U),
+    positive: le(zero, weight), upper: le(zero, U)
+): le(actual, add(add(M, Q), mul(L, U))) =
+    trans(actual, add(add(main, direct), mul(weight, correction)), add(add(M, Q), mul(L, U)),
+        initial,
+        plus(add(main, direct), add(M, Q), mul(weight, correction), mul(L, U),
+            plus(main, M, direct, Q, first, second),
+            trans(mul(weight, correction), mul(weight, U), mul(L, U),
+                left(correction, U, weight, third, positive),
+                right(weight, L, U, factor, upper))));

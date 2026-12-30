@@ -1,6 +1,7 @@
 """Translate a saved, verified Omega proof into Lean and compare compiled bodies."""
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -109,6 +110,25 @@ def compare(lean, rows, source, target):
     return saved
 
 
+def substitute(lean, receiver, target, path, module):
+    """Insert only a verified proof prefix, keeping the surrounding Lean callers."""
+    source = definitions.EXAMPLES[target].slice(target)
+    program = parse_omega(source)
+    text = definitions.receive(receiver, target, "terms", path.resolve())
+    rows = json.loads(text)
+    saved = compare(lean, rows, source, target)
+    names = {f'd{row["index"]}': decl.signature.name for row, decl in zip(rows, program)}
+    # Rebind the generated names after the compiled-body comparison.
+    # The downstream caller and its original type stay unchanged.
+    body = saved.split("namespace Saved", 1)[1].rsplit("end Saved", 1)[0].strip()
+    renamed = re.sub(r"\bd[0-9]+\b", lambda m: names[m.group()], body)
+    original = render(program, True).split("namespace Transported", 1)[1].rsplit("end Transported", 1)[0].strip()
+    if module.count(original) != 1:
+        raise ValueError(f"Expected a single translated prefix for {target}")
+    print(f"Replayed {target} from {path}. Verified proof bodies: {len(rows)}.")
+    return module.replace(original, renamed)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=definitions.EXAMPLES)
@@ -118,7 +138,7 @@ def main():
     receiver = verify.build_executable("definitions", "--locked", "--manifest-path",
                                        ROOT / "receiver/Cargo.toml", "--example", "definitions")
     data = definitions.receive(receiver, args.target, "terms", args.certificate.resolve())
-    source = (ROOT / definitions.EXAMPLES[args.target].path).read_text()
+    source = definitions.EXAMPLES[args.target].slice(args.target)
     sys.stdout.write(compare(lean, json.loads(data), source, args.target))
 
 
