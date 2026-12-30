@@ -1,6 +1,8 @@
 # Mathematics in Omega
 
-Browse the proofs by subject or [run the checks](#run-the-checks) from the repository root.
+Browse by subject or [search the registry](../verification/#find-a-proof)
+with `python -B verify.py --find sqrt` from the repository root.
+See [Run the checks](#run-the-checks) for toolchain setup.
 
 | Subject | Contents |
 | --- | --- |

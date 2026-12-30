@@ -5,6 +5,26 @@ can specialize a theorem at one type, or check one of several claims from
 the same Omega file. The [landmark arguments](../landmarks/) have their own
 statement and dependency checks and do not enter these totals.
 
+## Find a proof
+
+From the repository root, use a case-insensitive substring to look up a
+subject, Lean declaration, source file or module. Copy an exact registration
+name into `--show` to see the inputs and planned checks. The lookup reads
+the registry and works without either compiler.
+
+```sh
+python -B verify.py --list
+python -B verify.py --find natural_square
+python -B verify.py --show Nat.sqrt_eq
+python -B verify.py --show Bool.and_comm
+```
+
+The [port model](model.py) defines the paths used for lookup, checking and
+reporting. The [registry index](ports/__init__.py) lists the subject files.
+Change a family's references and negative controls in the same file.
+[Catalog tests](../tests/test_catalog.py) check that each shared Omega
+and Lean source is accounted for.
+
 ## Results at the pinned versions
 
 Two runs covered 1,624 registrations in 188 Omega source files. The first
@@ -40,6 +60,7 @@ following from the repository root. Substitute the directory containing
 the resulting `report.json` for `DIR`.
 
 ```sh
+python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 python -B verify.py --jobs 3
 python -B -m verification.summary DIR
 ```
@@ -50,3 +71,7 @@ sources, requested scope, executed artifacts and revisions. The
 [summary](summary.py) verifies the file hashes, checks the saved logs
 and rejects overlapping registrations. Combining focused runs cannot
 substitute for actually trying the cross-artifact controls.
+
+Keep sources fixed while checking. The verifier hashes declared inputs at
+the end of a successful run. Each run gets its own directory. To review
+disjoint runs together, pass all their directories to the summary command.
