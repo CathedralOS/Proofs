@@ -7,12 +7,19 @@ open DirichletCharacter Filter New
 private theorem coprimeClass (q : ℕ) [NeZero q] :
     Nat.Coprime (18480 * q / 2 - 1) (18480 * q) := by
   have hq := NeZero.pos q
-  let a := 18480 * q / 2 - 1
-  have h : Nat.Coprime a 2 := (Nat.odd_iff.mpr (by unfold a; omega)).coprime_two_right
-  have e : 2 * (a + 1) = 18480 * q := by unfold a; omega
-  have both := h.mul_right (show Nat.Coprime a (a + 1) by simp)
-  rw [e] at both
-  exact both
+  let a := 4620 * q - 1
+  let D := 18480 * q / 2 - 1
+  let Q := 18480 * q
+  have hd : (a + a).succ = D := by unfold a D; omega
+  have hq' : D.succ + D.succ = Q := by unfold D Q; omega
+  have identity := OmegaProofs.oddSquare a
+  rw [hd, hq'] at identity
+  change D.gcd Q = 1
+  apply Nat.eq_one_of_dvd_one
+  have div := Nat.dvd_mul_right_of_dvd (Nat.gcd_dvd_right D Q) a
+  apply (Nat.dvd_add_right div).mp
+  rw [← Nat.succ_eq_add_one, ← identity]
+  exact Nat.dvd_mul_right_of_dvd (Nat.gcd_dvd_left D Q) D
 
 theorem primitive (estimate : OneSided) (criterion : ZeroCriterion) :
     Reflection.PrimitiveBound := by

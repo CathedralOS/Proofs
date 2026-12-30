@@ -9,6 +9,14 @@ from verify import Port
 
 
 class InventoryModuleTest(unittest.TestCase):
+    def test_local_claim_does_not_inflate_upstream_coverage(self):
+        local = Port("OmegaProofs.example", "Local", "example", [], local_reference=True)
+        with patch.object(registered, "PORTS", [local]):
+            result = registered.report([])
+        self.assertEqual(result["local_references"], [local.name])
+        self.assertEqual(result["registered_ports"], 0)
+        self.assertEqual(result["distinct_upstream_declarations"], 0)
+
     def test_generated_equation_requires_one_selected_emission(self):
         with TemporaryDirectory() as directory:
             inventory = Path(directory) / "declarations.jsonl"

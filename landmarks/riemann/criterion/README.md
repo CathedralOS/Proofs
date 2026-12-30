@@ -35,6 +35,14 @@ The line ranges in [inputs.py](inputs.py) refer to those exact revisions.
 For a primitive character χ modulo $q$ and $1/2<\operatorname{Re}s<1$, choose
 $1/2<β<\operatorname{Re}s$. Put $Q=18480q$, $D=Q/2-1$ and $ε=β-1/2$.
 Then $D≡7\pmod 8$, and $D$ is coprime to $Q=2(D+1)$ since $D$ is odd.
+An [Omega theorem](../../../mathematics/arithmetic/natural/multiplication/odd_square.omg)
+supplies a concrete Bézout identity for the coprimality step. Take
+$a=4620q-1$, so $D=2a+1$. Then $D²=Qa+1$. Every common divisor of $D$
+and $Q$ divides one. The [Lean proof](../../../lean/OddSquare.lean) verifies
+this identity independently and the checker requires it in the compiled
+dependencies. The connection between the two recursive natural-number
+implementations still requires review.
+
 The two exponents agree. This is the modulus choice in the
 [upstream half-plane argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/OneSidedBound.lean#L239-L268).
 
@@ -58,6 +66,7 @@ Mathlib cache prepared for the [strip check](../check.py). From the Proofs
 root, inspect the exact inputs and run the challenge.
 
 ```sh
+python -B verify.py --port OmegaProofs.oddSquare
 python -B landmarks/riemann/criterion/inputs.py
 python -B landmarks/riemann/criterion/check.py
 ```
@@ -66,8 +75,7 @@ python -B landmarks/riemann/criterion/check.py
 then applies the generated proofs to the concrete statements. It inspects
 compiled dependencies through both local Lean modules, stopping at imported
 Mathlib declarations. It checks that the remainder definitions and translated
-proofs occur in the endpoint's dependencies. The local closure has 60
-declarations on these pins. It excludes the proofs of both hypotheses and
+proofs occur in the endpoint's dependencies. The reported count excludes the proofs of both hypotheses and
 cannot measure their cost.
 
 Omega must reject skipping exponent transport or induction. A proof that

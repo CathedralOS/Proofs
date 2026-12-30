@@ -82,7 +82,7 @@ def check_dependencies(work, lean):
             raise RuntimeError(f"Unexpected local axiom {name}")
         todo.extend(row["type_refs"] + row["body_refs"] + row["structure_refs"])
     required = {"New.OneSided", "New.ZeroCriterion", "New.primeRemainder", "New.logDerivMean",
-                "New.lambdaKResidueClass", "New.quadTwist", "Criterion.primitive",
+                "New.lambdaKResidueClass", "New.quadTwist", "Criterion.primitive", "OmegaProofs.oddSquare",
                 "Transported.change_exponent", "Transported.exclude_zero", "Transported.reflect_zero",
                 "Transported.from_strip", "Transported.right_of_half", "Transported.primitive_strip"}
     if required - reached:
@@ -111,7 +111,10 @@ def main(work):
     transport = translated(source, work)
     omega_controls(source, work)
     compile_lean("Background", background(work), build=True)
-    challenge = (HERE / "Primitive.lean").read_text()
+    # The natural-number argument is an independent Lean reference for a
+    # source-checked Omega identity. It is not a transported proof.
+    odd_square = (ROOT / "lean/OddSquare.lean").read_text()
+    challenge = odd_square.removeprefix("import Init.Data.Nat.Lemmas\n") + (HERE / "Primitive.lean").read_text()
     module = "import Background\n" + transport + challenge
     report = compile_lean("Positive", module, build=True)
     compile_lean("Controls", "import Positive\n" + (HERE / "Controls.lean").read_text())

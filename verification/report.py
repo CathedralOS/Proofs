@@ -28,6 +28,7 @@ def record_run(root, out, ports, lean, omega, mathlib, full):
         row = {
             "name": port.name,
             "reference": source(root / "lean" / (port.lean_file + ".lean")),
+            "reference_kind": "local" if port.local_reference else "upstream",
             "source": source(folder / port.source_name),
             "imports": [source(folder / name) for name in port.source_dependencies],
             "refusals": len(list(directory.glob("negative-*/omega-refusal.log"))),
