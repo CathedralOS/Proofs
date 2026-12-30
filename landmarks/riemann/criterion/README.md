@@ -39,6 +39,14 @@ estimate](../estimate/Floor.lean) discharges the rounding error by proving
 the stronger bound $6/y$ for $y≥1$. Lean checks that the proof uses the translated
 Omega interpolation, the even-modulus lemma and the common-divisor proof.
 
+One step further back, `Criterion.fromScales` derives the integer bound
+from [data existence, the main inequality and a weighted prime number
+theorem](../estimate/Integer.lean). This leaves four premises in total,
+including the zero criterion. The first two must use the same admissibility
+predicate. Their statements concern [numerical projections](../estimate/)
+of the upstream data. Producing those projections from number fields and
+proving that they preserve the identities remains open.
+
 ## Proof
 
 For a primitive character χ modulo $q$ and $1/2<\operatorname{Re}s<1$, choose
@@ -82,15 +90,20 @@ python -B verify.py --port OmegaProofs.oddSquare --port OmegaProofs.commonDivide
 python -B landmarks/riemann/estimate/premises.py
 python -B landmarks/riemann/estimate/check.py
 python -B landmarks/riemann/estimate/floor.py
+python -B landmarks/riemann/estimate/integer.py
 python -B landmarks/riemann/criterion/check.py
 ```
 
 [The checker](check.py) runs Omega on each original and its Lean round trip,
 then applies the generated proofs to the concrete statements. It inspects
 compiled dependencies through both local Lean modules, stopping at imported
-Mathlib declarations. It checks that the remainder definitions and translated
-proofs occur in the endpoint's dependencies. The local graph of `Criterion.fromInteger` contains 115 declarations. It excludes the proofs of the two hypotheses and
-cannot measure their cost.
+Mathlib declarations. The [dependency report](dependencies.json) counts
+173 local declarations reachable from `Criterion.fromScales`. Following
+only references in proof bodies reaches 17 translated Omega lemmas. A
+mention in a theorem statement alone cannot satisfy this check. The report
+also records the open premises, source fingerprints and upstream revisions.
+It excludes the cost of proving the premises. Run the checker with
+`--record` to regenerate it after a reviewed change to the proof.
 
 Omega must reject skipping exponent transport or induction. A proof that
 only lifts a zero checks in both languages but must fail the nonvanishing

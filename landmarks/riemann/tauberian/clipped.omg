@@ -1,0 +1,19 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Clipping a difference at zero cannot increase its change.
+// For a ≤ b, max(x - a, 0) ≤ max(x - b, 0) + (b - a).
+public let clipped_shift<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, add: R -> R -> R, sub: R -> R -> R, clip: R -> R,
+    zero: R, x: R, a: R, b: R, ordered: le(a, b),
+    trans: (p: R) -> (q: R) -> (r: R) -> le(p, q) -> le(q, r) -> le(p, r),
+    above: (p: R) -> le(p, clip(p)), positive: (p: R) -> le(zero, clip(p)),
+    least: (p: R) -> (q: R) -> le(p, q) -> le(zero, q) -> le(clip(p), q),
+    plus: (p: R) -> (q: R) -> (r: R) -> le(p, q) -> le(add(p, r), add(q, r)),
+    sum: (p: R) -> (q: R) -> le(zero, p) -> le(zero, q) -> le(zero, add(p, q)),
+    difference: (p: R) -> (q: R) -> le(p, q) -> le(zero, sub(q, p)),
+    split: (p: R) -> (q: R) -> (r: R) -> le(sub(p, q), add(sub(p, r), sub(r, q)))
+): le(clip(sub(x, a)), add(clip(sub(x, b)), sub(b, a))) =
+    least(sub(x, a), add(clip(sub(x, b)), sub(b, a)),
+        trans(sub(x, a), add(sub(x, b), sub(b, a)), add(clip(sub(x, b)), sub(b, a)),
+            split(x, a, b), plus(sub(x, b), clip(sub(x, b)), sub(b, a), above(sub(x, b)))),
+        sum(clip(sub(x, b)), sub(b, a), positive(sub(x, b)), difference(a, b, ordered)));

@@ -45,7 +45,7 @@ before considering a pin change.
 
 ## Exercise the mathematical library
 
-[proof_terms.py](proof_terms.py) checks ten complete Omega files. It requires
+[proof_terms.py](proof_terms.py) checks 14 complete Omega files. It requires
 a separate negative control for every declaration, including private helpers. It adapts the bundled foundation import for the selected
 checkout and changes one proof step in a fresh copy. A passing negative
 control requires a type mismatch in the expected declaration. A parser error
@@ -56,8 +56,8 @@ python -B tools/qualification/proof_terms.py .omega --binary .omega/target/debug
 python -B tools/qualification/proof_terms.py ../Omega
 ```
 
-The Proofs pin and the PR candidate both accepted the ten originals and
-refused all 21 mutations. The candidate build used the source subsequently
+The Proofs pin and the PR candidate both accepted the 14 originals and
+refused all 31 mutations. The candidate build used the source subsequently
 committed as `6b5cecdf`, with `CARGO_PROFILE_RELEASE_OPT_LEVEL=0` and
 `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=128` in a separate target directory.
 This result covers the listed proof fragment. The compiler pin stays unchanged.

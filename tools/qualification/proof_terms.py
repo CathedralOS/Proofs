@@ -32,6 +32,24 @@ TERMS = {
     "landmarks/riemann/estimate/estimate.omg": {
         "interpolate": ("scale(floor_power, mul(two, power), rounding)", "rounding"),
     },
+    "landmarks/riemann/estimate/floor.omg": {
+        "floor_loss": ("upper, positive), unit(cap)", "lower, positive), unit(cap)"),
+    },
+    "landmarks/riemann/estimate/integer.omg": {
+        "weighted_sum": ("left(correction, U, weight, third, positive)", "third"),
+    },
+    "landmarks/riemann/reflection/factors/product.omg": {
+        "separate": ("move(b, a, equality, bounded)", "bounded"),
+        "cancel": ("right_unit(a)", "left_unit(a)"),
+        "impossible": ("grows, bottom)", "grows, bounded)"),
+        "factor": ("sub(one, mul(coeff(i), inv(power(i))));", "i;"),
+        "at_index": ("growth(i, chosen)", "bound(i, chosen)"),
+        "product_nonzero": ("nz, closed, unit_nz,", "nz, closed, bottom,"),
+    },
+    "landmarks/poincare/action_descends.omg": {
+        "quotient_one": ("map(g, h)", "map(h, g)"),
+        "action_descends": ("fixed(quotient(g, h), act(h, x)", "fixed(quotient(h, g), act(h, x)"),
+    },
     "landmarks/riemann/criterion/criterion.omg": {
         "change_exponent": ("transport(bound(d), estimate(d, congruent))", "estimate(d, congruent)"),
         "exclude_zero": ("lift(off_pole(below), zero)", "zero"),

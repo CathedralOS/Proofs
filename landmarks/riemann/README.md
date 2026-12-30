@@ -1,9 +1,16 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Lean checks all five pinned endpoints together from
-the [integer estimate](estimate/) and [zero criterion](criterion/),
-using proofs translated from Omega. Those two inputs remain open here. The [floor error](estimate/Floor.lean) is proved for the pinned prime remainder. These checks neither build the upstream proof nor
-establish RH or GRH unconditionally.
+**Conditional result.** [Lean checks all five statements](criterion/) from
+the integer estimate and zero criterion. We can now prove the integer
+estimate using [three earlier premises](estimate/) and a common predicate
+on numerical data. The four premises remain open. Connecting that data
+to the upstream number fields also requires a proof.
+
+The [compiled dependency report](criterion/dependencies.json) traces
+17 translated Omega lemmas through proof bodies, including the [weighted
+sum](estimate/integer.omg), [floor bound](estimate/Floor.lean) and
+[finite Euler product](reflection/factors/). These checks cover part of
+the argument. They do not establish RH or GRH unconditionally.
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
 give two editions of a proof based on Levent Alpöge's work. Their
@@ -12,6 +19,11 @@ cover RH in two forms, Dirichlet nonvanishing to the right of the critical line
 with the pole exception, and zeros on the line in the open strip for all
 characters and for primitive characters. Keep all five targets when comparing
 approaches. Start with the [reading guide](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/GUIDE.md).
+
+The [regularity proof](tauberian/) establishes two prerequisites for the
+weighted prime number theorem without extra analytic assumptions. The
+bounds improve from 13 to 6 on the original scale and from 26 to 12
+after the exponential change of variables.
 
 ## A smaller target for the proof
 
@@ -81,7 +93,7 @@ The compact edition uses about a quarter of the source bytes, yet its
 longest import chain grows by one. To claim a mathematical simplification,
 compare reachable declaration bodies, axiom closure, exported proof bytes,
 check time and peak memory for identical endpoints on one frozen toolchain.
-Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication and the five endpoints together. The [best measured route](reflection/shared.md) treats ζ and Dirichlet characters with the same reflection lemma. Full-proof savings remain unknown.
+Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication and the five endpoints together. The [best measured route](reflection/shared.md) treats ζ and Dirichlet characters with the same reflection lemma. These measurements predate the Euler product translation and exclude the earlier analytic inputs. Full-proof savings remain unknown.
 
 ## Reproduce
 

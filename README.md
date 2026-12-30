@@ -43,7 +43,7 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements](landmarks/riemann/criterion/) from [the integer prime remainder estimate](landmarks/riemann/estimate/) and the zero criterion, through the [primitive bound](landmarks/riemann/reflection/). | Prove the two analytic premises and their dependencies in Omega. Measure any compression over the whole dependency graph. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements conditionally](landmarks/riemann/criterion/). The compiled proof uses [17 translated Omega lemmas](landmarks/riemann/criterion/dependencies.json), including a [finite Euler product argument](landmarks/riemann/reflection/factors/). | Prove the [three inputs to the integer estimate](landmarks/riemann/estimate/) and the zero criterion. Connect the numerical data to the number fields. Measure compression across all dependencies. |
 | [Three-dimensional Poincaré](landmarks/poincare/) | [Identify the standard factors](landmarks/poincare/Classification.lean) using fundamental groups and covering spaces. Six Omega lemmas contribute to the combined Lean reduction. | Construct the connected sums and prove the gluing, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?
