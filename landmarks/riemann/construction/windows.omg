@@ -1,0 +1,40 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The left endpoints advance by twice the width.
+//   (a + d * i) + d = a + (d * i + d) = a + d * (i + 1).
+let advance<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    one: X, add: X -> X -> X, mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    plus: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(add(z, x), add(z, y)),
+    assoc: (x: X) -> (y: X) -> (z: X) -> same(add(add(x, y), z), add(x, add(y, z))),
+    successor: (x: X) -> (y: X) -> same(add(mul(x, y), x), mul(x, add(y, one))),
+    a: X, d: X, i: X
+): same(add(add(a, mul(d, i)), d), add(a, mul(d, add(i, one)))) =
+    chain(add(add(a, mul(d, i)), d), add(a, add(mul(d, i), d)), add(a, mul(d, add(i, one))),
+        assoc(a, mul(d, i), d), plus(add(mul(d, i), d), mul(d, add(i, one)), a, successor(d, i)));
+
+// The upper endpoint at index i lies strictly below the lower endpoint at j.
+// The parameter d is the step. The proof also works when d is larger than 2w.
+public let separate_windows<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    one: X, add: X -> X -> X, mul: X -> X -> X, same: X -> X -> |proof|::Strict<v>,
+    le: X -> X -> |proof|::Strict<v>, lt: X -> X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    plus: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(add(z, x), add(z, y)),
+    assoc: (x: X) -> (y: X) -> (z: X) -> same(add(add(x, y), z), add(x, add(y, z))),
+    successor: (x: X) -> (y: X) -> same(add(mul(x, y), x), mul(x, add(y, one))),
+    before: (x: X) -> (y: X) -> (z: X) -> le(x, y) -> lt(y, z) -> lt(x, z),
+    after: (x: X) -> (y: X) -> (z: X) -> lt(x, y) -> le(y, z) -> lt(x, z),
+    move: (x: X) -> (y: X) -> (z: X) -> lt(x, y) -> same(y, z) -> lt(x, z),
+    shift: (x: X) -> (y: X) -> (z: X) -> lt(x, y) -> lt(add(z, x), add(z, y)),
+    a: X, d: X, w: X, gap: lt(w, d),
+    increasing: (x: X) -> (y: X) -> le(x, y) -> le(add(a, mul(d, x)), add(a, mul(d, y))),
+    i: X, j: X, apart: le(add(i, one), j),
+    p: X, q: X, left: le(p, add(add(a, mul(d, i)), w)), right: le(add(a, mul(d, j)), q)
+): lt(p, q) =
+    before(p, add(add(a, mul(d, i)), w), q, left,
+    after(add(add(a, mul(d, i)), w), add(a, mul(d, j)), q,
+    after(add(add(a, mul(d, i)), w), add(a, mul(d, add(i, one))), add(a, mul(d, j)),
+    move(add(add(a, mul(d, i)), w), add(add(a, mul(d, i)), d), add(a, mul(d, add(i, one))),
+        shift(w, d, add(a, mul(d, i)), gap),
+        advance::<u, v, X>(one, add, mul, same, chain, plus, assoc, successor, a, d, i)),
+        increasing(add(i, one), j, apart)), right));

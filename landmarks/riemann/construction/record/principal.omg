@@ -1,0 +1,19 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// If I and J represent the same class, the product I K is principal
+// whenever J K is. No cancellation in the ideal monoid is needed.
+public let principal<u: |proof|::Level, v: |proof|::Level,
+    Ideal: |proof|::Type<u>, Class: |proof|::Type<u>>(
+    product: Ideal -> Ideal -> Ideal, label: Ideal -> Class,
+    mul: Class -> Class -> Class, one: Class, same: Class -> Class -> |proof|::Strict<v>,
+    chain: (x: Class) -> (y: Class) -> (z: Class) -> same(x, y) -> same(y, z) -> same(x, z),
+    reverse: (x: Class) -> (y: Class) -> same(x, y) -> same(y, x),
+    times: (x: Class) -> (y: Class) -> (z: Class) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    law: (x: Ideal) -> (y: Ideal) -> same(label(product(x, y)), mul(label(x), label(y))),
+    i: Ideal, j: Ideal, k: Ideal, equal: same(label(i), label(j)), known: same(label(product(j, k)), one)
+): same(label(product(i, k)), one) =
+    chain(label(product(i, k)), mul(label(i), label(k)), one, law(i, k),
+        chain(mul(label(i), label(k)), mul(label(j), label(k)), one,
+            times(label(i), label(j), label(k), equal),
+            chain(mul(label(j), label(k)), label(product(j, k)), one,
+                reverse(label(product(j, k)), mul(label(j), label(k)), law(j, k)), known)));

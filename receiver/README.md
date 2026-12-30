@@ -161,3 +161,26 @@ substitutions. Each source specimen gets its own directory.
 - A direct axiom of the exact target type passes the kernel under its
   own signature and fails receiver policy. Even appending an unused
   assumption to the saved prefix fails that policy.
+
+## Match a complete module
+
+The definition receiver also accepts `module FILE.psi`. This mode requires
+a single carrier whose signature prefix contains ordinary definitions.
+It checks that signature with the pinned kernel, rejects axioms and exports
+the type and body of every ordinary definition in order. References in the
+export may only point to earlier exported definitions. A bare Psi file
+without such a carrier fails.
+
+The [module replay tool](../tools/correspondence/module_replay.py) translates this
+export to Lean and compares it with a translation of the original Omega
+file. [Compare.lean](../tools/correspondence/Compare.lean) checks both
+types and bodies structurally after interpreting a separate `Strict`
+universe as `Prop`. The tool then substitutes the recovered bodies into
+the concrete proof. See the [conditional Riemann replay](../landmarks/riemann/criterion/#replay-every-translated-definition).
+
+For a file containing one of the four targets above, the tool also checks
+the independently specified target and requires its saved terms to match
+the corresponding prefix. Other terms have no handwritten target in the
+receiver. Their check establishes agreement with the source translation
+under this interpretation. It cannot recover the erased proposition level
+from Lean or authenticate the original filenames.

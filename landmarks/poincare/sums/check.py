@@ -34,9 +34,13 @@ def chart_and_attachment(release):
             "end DifferentialGeometry.Topology\nend\n")
 
 
-def combine(release, previous, radial, full):
+def combine(release, previous, radial, full, *, construction=None):
     imports = "".join(f"import {m}\n" for m in (*ROOTS, *EXTRA))
-    parts = [imports, previous, change(radial, "import Init.Prelude", ""), chart_and_attachment(release)]
+    if construction is not None:
+        imports += f"import {construction}\n"
+    parts = [imports, previous, change(radial, "import Init.Prelude", "")]
+    if construction is None:
+        parts.append(chart_and_attachment(release))
     for name in ("OpenCover", "Annulus", "Collar", "Quotient", "Oriented"):
         source = (HERE / f"{name}.lean").read_text()
         parts.append(source if full else source.partition("-- FULL RECONSTRUCTION")[0])
@@ -60,17 +64,23 @@ def reports(result, full):
     classification.reports(result, full)
 
 
+def inputs(full, *, construction=None):
+    lean, release, omega, roots, extra, previous = classification.inputs(full)
+    radial = sphere.transport(omega, "radial_unique",
+                              ("measure(scale(r, x), scale(s, y), point)",
+                               "measure(scale(s, y), scale(r, x), point)"), directory=HERE)
+    source = combine(release, previous, radial, full, construction=construction)
+    return lean, release, omega, roots + ROOTS, extra + EXTRA, source
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="include smoothing and the MathDB target")
     args = parser.parse_args()
-    lean, release, omega, roots, extra, previous = classification.inputs(args.full)
-    radial = sphere.transport(omega, "radial_unique",
-                              ("measure(scale(r, x), scale(s, y), point)",
-                               "measure(scale(s, y), scale(r, x), point)"), directory=HERE)
+    lean, release, _, roots, extra, source = inputs(args.full)
     script = OUT / ("OrientedTarget.lean" if args.full else "Oriented.lean")
-    script.write_text(combine(release, previous, radial, args.full), encoding="utf-8")
-    project, env = build(lean, release, False, roots=roots + ROOTS, mathlib=extra + EXTRA)
+    script.write_text(source, encoding="utf-8")
+    project, env = build(lean, release, False, roots=roots, mathlib=extra)
     result = verify.run([lean, "-j1", "-DwarningAsError=true", script], cwd=project, env=env)
     reports(result, args.full)
 

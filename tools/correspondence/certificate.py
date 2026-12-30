@@ -117,6 +117,12 @@ def substitute(lean, receiver, target, path, module):
     text = definitions.receive(receiver, target, "terms", path.resolve())
     rows = json.loads(text)
     saved = compare(lean, rows, source, target)
+    print(f"Replayed {target} from {path}. Verified {len(rows)} proof bodies.")
+    return replace_program(module, program, rows, saved)
+
+
+def replace_program(module, program, rows, saved):
+    """Replace one translated block using the names of its matched declarations."""
     names = {f'd{row["index"]}': decl.signature.name for row, decl in zip(rows, program)}
     # Rebind the generated names after the compiled-body comparison.
     # The downstream caller and its original type stay unchanged.
@@ -124,8 +130,7 @@ def substitute(lean, receiver, target, path, module):
     renamed = re.sub(r"\bd[0-9]+\b", lambda m: names[m.group()], body)
     original = render(program, True).split("namespace Transported", 1)[1].rsplit("end Transported", 1)[0].strip()
     if module.count(original) != 1:
-        raise ValueError(f"Expected a single translated prefix for {target}")
-    print(f"Replayed {target} from {path}. Verified proof bodies: {len(rows)}.")
+        raise ValueError(f"Expected one translation of {program[-1].signature.name}")
     return module.replace(original, renamed)
 
 

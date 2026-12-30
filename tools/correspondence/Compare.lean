@@ -15,7 +15,7 @@ private partial def same (names : List (Name × Name)) (a b : Expr) : Bool :=
   | .forallE _ x t i, .forallE _ y s j => i == j && same names x y && same names t s
   | _, _ => false
 
-def check (pairs : List (Name × Name)) : MetaM Unit := do
+def check (pairs : List (Name × Name)) (normalize : Expr → MetaM Expr := pure) : MetaM Unit := do
   let mut earlier := []
   for (saved, source) in pairs do
     let a ← getConstInfo saved
@@ -28,7 +28,7 @@ def check (pairs : List (Name × Name)) : MetaM Unit := do
       e.instantiateLevelParams a.levelParams (b.levelParams.map Level.param)
     unless a.levelParams.length == b.levelParams.length && same earlier (rename a.type) b.type do
       throwError "different compiled type for {source}"
-    unless same earlier (rename left) right do
+    unless same earlier (rename left) (← normalize right) do
       throwError "different compiled proof body for {source}"
     earlier := (saved, source) :: earlier
     IO.println s!"matched {saved} with {source}"

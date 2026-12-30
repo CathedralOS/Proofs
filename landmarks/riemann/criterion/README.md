@@ -1,10 +1,33 @@
 # From the prime remainder to nonvanishing
 
-**The combined result is conditional.** [Analytic.lean](Analytic.lean) reaches
-the five statements from `Estimate.Existence A` and `Estimate.Star A`. Both
-use the same predicate `A` on admissible data. The [compiled proof](analytic.json)
-includes the weighted prime number theorem and the zero criterion. The two
-remaining inputs concern number-field data and the main inequality.
+**Conditional result.** [Systems.lean](Systems.lean) reaches all five pinned
+statements under the [system bounds](../inequality/README.md). It includes
+the [weighted prime number theorem](../tauberian/PNT.md), the
+[zero criterion](zeros/) and the [scale construction](../construction/Construction.lean).
+The proof uses pinned Lean arguments and 32 translated Omega definitions.
+
+## What remains
+
+Fix a [context](../construction/Context.lean) giving a bound and a positive
+number of classes for each set of parameters. `Construction.available`
+constructs data at every sufficiently large scale. They satisfy the integer
+constraints and carry witnesses for the sparse set and prime windows.
+
+For **each** supported projection, `Inequality.Bounds` asks for a system
+of linear maps, integral vectors, Gram matrices and index witnesses with
+[four properties](../inequality/Forms.lean).
+
+1. Short integral vectors span the source.
+2. A controlled number of translated images spans almost all the target.
+3. The index contribution of each translate obeys the stated budget.
+4. Independent families of sufficient size satisfy the lower bound relating
+   their covolume and index to the main amount.
+
+Constructing these systems, including the number fields and local matrix
+witnesses, is open. The [comparison](../inequality/Comparison.lean) shows
+how the four properties imply the required main inequality on the very
+same data. Its error bound is $45fa(\log b)^4$ for $\log b≥45$.
+The constructed projections have $\log b≥128$.
 
 ## From a one-sided estimate to the strip
 
@@ -84,8 +107,8 @@ retains its original exception for the principal character at 1.
 Lean supplies the arithmetic, ordered-field facts and Mathlib's
 `LFunction_changeLevel` formula. The translated Omega terms are axiom-free.
 The concrete implication reports `propext`, `Classical.choice` and
-`Quot.sound`. The two arithmetic premises and native Omega proofs of the
-concrete analytic inputs remain outstanding. By default the checker reads
+`Quot.sound`. Proving the system bounds and porting the concrete
+analytic inputs to Omega remain outstanding. By default the checker reads
 Omega source.
 
 ## Reproduce
@@ -107,14 +130,17 @@ For the larger checks, prepare the caches for the [character](characters/),
 [weighted prime number theorem](../tauberian/PNT.md#reproduce) and
 [zero criterion](zeros/) proofs. Run the checker with the desired depth.
 
-| Arguments | Checked conclusion | Inputs besides the data predicate | Local declarations | Translated Omega definitions |
+| Arguments | Checked conclusion | Premises | Local declarations | Translated Omega definitions |
 | --- | --- | --- | ---: | ---: |
-| [Default](dependencies.json) | `Criterion.fromScales` | Existence, main inequality, weighted PNT, zero criterion | 173 | 17 |
-| [`--pnt`](primes.json) | [`Criterion.fromData`](Primes.lean) | Existence, main inequality, zero criterion | 272 | 25 |
-| [`--analytic`](analytic.json) | [`Criterion.fromArithmetic`](Analytic.lean) | Existence, main inequality | 443 | 29 |
+| [Default](reports/dependencies.json) | `Criterion.fromScales` | Existence, main inequality, weighted PNT, zero criterion | 173 | 17 |
+| [`--pnt`](reports/primes.json) | [`Criterion.fromData`](Primes.lean) | Existence, main inequality, zero criterion | 272 | 25 |
+| [`--analytic`](reports/analytic.json) | [`Criterion.fromArithmetic`](Analytic.lean) | Existence, main inequality | 443 | 29 |
+| [`--systems`](reports/systems.json) | [`Criterion.fromSystems`](Systems.lean) | System bounds for the chosen context | 654 | 32 |
 
 ```sh
 python -B landmarks/riemann/criterion/check.py --analytic
+# Include the additional caches listed in construction/ and inequality/ for this run.
+python -B landmarks/riemann/criterion/check.py --systems
 ```
 
 [The checker](check.py) runs Omega on each original and its Lean round trip.
@@ -150,3 +176,101 @@ uses the four saved bodies in the proof of all five statements. The checker
 requires the same dependency report and records the changed module hash in
 the run output. The other 25 translated definitions come from source in
 the combined check. Both arithmetic inputs remain open.
+
+## Replay every translated definition
+
+After preparing the same dependencies as for the corresponding source
+check, run one of these commands from the Proofs root.
+
+```sh
+python -B landmarks/riemann/criterion/saved.py --check
+python -B landmarks/riemann/criterion/saved.py --systems --check
+python -B landmarks/riemann/criterion/saved.py --places --check
+python -B landmarks/riemann/criterion/saved.py --moments --check
+```
+
+| Endpoint | Omega modules | Definitions | Report |
+| --- | ---: | ---: | --- |
+| `Criterion.fromArithmetic` | 11 | 29 | [Analytic replay](reports/saved.json) |
+| `Criterion.fromSystems` | 13 | 32 | [Systems replay](reports/systems-saved.json) |
+| `Criterion.fromRealizedSystems` | 14 | 33 | [Projection extension](reports/places.json) |
+| `Criterion.fromMoments` | 15 | 34 | [Moment argument](reports/moments.json) |
+
+The `--places` command first verifies the systems report. It then substitutes the
+[saved ideal-class proof](../construction/record/principal.omg) into the
+[full record projection](../construction/record/). Lean reaches 791 local
+declarations, including all 33 saved definitions, and refuses a changed
+place count, a sign reversal and an unrelated predicate. The two remaining
+inputs are `Construction.Fields` and `Projection.Systems`.
+
+[The runner](saved.py) emits one Psi file per Omega module and uses the
+[receiver](../../../receiver/#match-a-complete-module) to check its signature.
+It matches every recovered type and body against the source translation.
+An extra application of `id` at the end of each module must fail the comparison.
+Two statements, `impossible` and `reflect_zero`, also have independent
+receiver targets.
+
+The runner replaces every translated definition with its saved counterpart
+and recompiles the Lean argument. It requires every definition to be reached
+through proof bodies from the endpoint and the dependency report to agree
+with the source run, apart from the changed source hashes. The same open
+hypotheses remain. Lean supplies the concrete arguments for the abstract
+Omega lemmas and the intervening mathematics.
+
+The printed directory contains the generated proofs and a report. The
+`--check` flag compares this fresh report with the recorded hashes. Psi
+sizes include the extra carrier used for publication. The Omega source
+hash covers the original file before appending that carrier.
+
+## From moments to all five statements
+
+The `--moments` command needs the [spread prerequisites](../inequality/spread/#check)
+as well as those for `--places`. It verifies the systems and projection
+reports, then [replays](moments.py) a different proof of the main bound.
+[The theorem](Averaging.lean) assumes `Construction.Fields` and
+`Projection.Moments`. For each complete record at a sufficiently large
+scale, the latter requires a system of forms with three of the original
+properties (short forms, index, long forms) and a [witness](../inequality/spread/Witness.lean).
+The witness supplies a finite unitary action, a commuting projection,
+two moment estimates and the coordinates of the restricted maps.
+Constructing these objects and proving the estimates remain open.
+
+The proof now derives the translate selection bound. The saved
+[contraction argument](../inequality/spread/contract.omg) gives the
+exponential decrease used in the induction. The [sharper rounding argument](../inequality/spread/rounding/)
+gives $m\,\mathrm{rem} ≤ 20fa(\log b)^4$ for $\log b≥45$.
+The earlier route with selection supplied as an input proves this
+estimate with coefficient 45. The new proof uses the actual sum over places
+and reaches all 34 saved definitions among 843 local declarations.
+Both routes use the same weighted prime number theorem and zero criterion.
+
+## How much does inlining save?
+
+A helper applied to all of its arguments can sometimes be replaced by its
+body. For instance, `order_zero` says that a nonnegative order bounded
+above by a vanishing sum is zero. Expanding that argument at its only use
+in `detect` saves 425 bytes in the saved Psi file.
+
+| Module | Removed helper | Psi bytes before | Psi bytes after |
+| --- | --- | ---: | ---: |
+| [Euler factors](../reflection/factors/product.omg) | `cancel` | 8,059 | 7,018 |
+| [Analytic orders](zeros/residue.omg) | `order_zero` | 5,803 | 5,378 |
+| [Prime windows](../construction/windows.omg) | `advance` | 4,475 | 3,708 |
+| **All 13 modules including ten unchanged** | | **52,207** | **49,974** |
+
+The [experiment](compress.py) saves 2,233 bytes (4.28%) across the
+13 augmented Psi artifacts. This measures the Omega part of the conditional
+argument. It excludes Lean, imported libraries, the compiler and outstanding
+proof obligations. The readable sources keep their lemmas.
+
+Run `python -B landmarks/riemann/criterion/compress.py --check` after the
+[systems replay](#replay-every-translated-definition).
+[The transformation](../../../tools/correspondence/inline.py) preserves
+public signatures, helpers used in types and the separately challenged
+`impossible` theorem. It keeps helpers still needed as partially applied
+functions. The receiver checks the shortened modules against their own
+source translations. Lean then [expands](../../../tools/correspondence/Inline.lean)
+only the deleted names in the original proof and structurally compares all
+remaining types and bodies. Comparing without expansion must fail. The
+[measurements](reports/compact.json) use recorded sizes for the ten unchanged
+files and fresh compilations for the three changed files.

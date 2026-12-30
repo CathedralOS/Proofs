@@ -10,11 +10,12 @@ reduces smoothing to two piecewise-linear (PL) results.
 three inputs about a labelled system of connected sums.
 [Oriented.lean](sums/Oriented.lean) fixes the actual quotient, proves its
 fundamental-group formula given smooth gluing data and supplies the
-empty sum. The remaining geometric inputs are listed below.
+empty sum. [The atlas](atlas/README.md) supplies the smooth gluing data.
+Five geometric hypotheses remain open in the combined reduction.
 
-Omega supplies eight lemmas used in the Lean arguments below. Lean checks
-direct proof-body references along the paths from `Poincare.from_gluing`
-to the translated Omega terms. The eight translated proofs are axiom-free.
+Omega supplies ten lemmas used in the Lean arguments below. Lean checks
+direct proof-body references along the paths from `Poincare.from_atlas`
+to the translated Omega terms. The ten translated proofs are axiom-free.
 The combined reduction reports only `propext`, `Classical.choice` and
 `Quot.sound`.
 
@@ -184,12 +185,21 @@ directions. Omega rejects applying norm congruence backwards to the same
 equality. Lean verifies that cancellation fails at zero using opposite
 unit vectors and that the seam is missed if the collar is omitted.
 
-The full reduction `from_gluing` still requires both PL inputs above and
-the following geometric data for the same connected sum.
+## Smooth atlas on the quotient
+
+[The atlas runner](atlas/check.py) supplies `Gluing.atlas` by checking the
+release's smooth structure, orientation and local diffeomorphisms on
+the quotient. [Omega](atlas/seam_sign.omg) proves the determinant sign
+used to match the orientation of the right exterior to the collar.
+[The full calculation](atlas/README.md) also explains why the boundary
+attachment must reverse orientation. [Lean](atlas/Canonical.lean)
+identifies our finite sums with the release's `finiteConnectedSum`.
+
+The full reduction `from_atlas` still requires both PL inputs above and
+the following geometric results for the fixed connected sum.
 
 | Input | Remaining obligation |
 | --- | --- |
-| `Gluing.atlas` | Construct [smooth connected sum data](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/Construction.lean#L450) with a smooth oriented compact connected Hausdorff quotient and the prescribed local diffeomorphisms. |
 | `SphereTransport` | [Transport](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/PoincareStandardOriented.lean#L109) the sum of two manifolds diffeomorphic to S³ to the sum of two lifted standard spheres. |
 | `SphereUnit` | Show [S³ # S³ is diffeomorphic to S³](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/ThreeManifold/ConnectedSum/SphereCapFillingIsometry.lean#L964). |
 | `Reconstruction` | Produce the finite sum of standard factors for each input manifold. Controlled extinction and its reconstruction argument remain open here. |
@@ -260,6 +270,8 @@ python -B landmarks/poincare/classification.py
 python -B landmarks/poincare/classification.py --full
 python -B landmarks/poincare/sums/check.py
 python -B landmarks/poincare/sums/check.py --full
+python -B landmarks/poincare/atlas/check.py
+python -B landmarks/poincare/atlas/check.py --full
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -292,7 +304,9 @@ negative mutations.
 The oriented quotient check builds 39 upstream modules for
 `.out/poincare/homology/Oriented.lean`. Its `--full` mode assembles the
 whole reduction in `.out/poincare/homology/OrientedTarget.lean` using
-72 upstream modules and five Omega files.
+72 upstream modules and five Omega files. The atlas check uses a sixth
+Omega file and generates the [atlas modules](atlas/README.md) under
+`.out/poincare/atlas/`. Its `--full` mode writes `AtlasTarget.lean` there.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source

@@ -5,7 +5,7 @@ We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) an
 | What to inspect | Evidence |
 | --- | --- |
 | [A complete proof](tools/correspondence/#compare-saved-bodies-with-source) | Start with Cantor in Lean or Omega. Replay the saved diagonal argument and prove the power-set theorem in Lean. |
-| [A long conditional proof](landmarks/riemann/criterion/) | Trace 29 translated Omega definitions through 443 local declarations to five Riemann and Dirichlet statements. Both remaining hypotheses are explicit. |
+| [A long conditional proof](landmarks/riemann/criterion/#from-moments-to-all-five-statements) | Trace 34 translated Omega definitions through 843 local declarations to five Riemann and Dirichlet statements. Inspect the remaining field assumptions and bounds on systems of forms. |
 | [Library coverage](verification/) | 1,624 registrations, 2,548 refused mutations and 30 saved-proof replays in the registered library. |
 
 ## Try Cantor’s diagonal argument
@@ -53,12 +53,17 @@ Each command translates an Omega proof to Lean, substitutes it into a separately
 
 Start with a handwritten Lean theorem using `python -B tools/correspondence/from_lean.py cantor` or `python -B tools/correspondence/from_lean.py strip`. The extractor reads the elaborated proof and uses the Omega interface to restore universe information.
 
+For the larger argument, follow the [Riemann replay guide](landmarks/riemann/criterion/#replay-every-translated-definition)
+and run `python -B landmarks/riemann/criterion/saved.py --moments --check`.
+It checks that all 34 recovered definitions appear in the compiled proof
+bodies reached from the joint conditional theorem.
+
 ## Research targets
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). The [compiled proof](landmarks/riemann/criterion/analytic.json) uses 29 translated Omega definitions. | Construct admissible number-field data and prove the main inequality for those data. Measure compression across the full proof. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | [Compute the fundamental group of the oriented connected sum](landmarks/poincare/#the-oriented-quotient-and-its-fundamental-group) given smooth gluing data and identify the standard factors. Eight translated Omega lemmas contribute to the Lean reduction. | Supply smooth gluing, the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). Prove the main inequality from [bounds on forms](landmarks/riemann/inequality/). | Construct the required number-field systems and prove their four bounds. Measure compression across the full proof. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Build the [smooth oriented connected sum](landmarks/poincare/atlas/), compute its fundamental group and identify the standard factors. Trace [ten saved Omega lemmas and one helper](landmarks/poincare/atlas/#trace-the-saved-omega-proofs) through the Lean reduction. | Prove the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?
 
@@ -70,6 +75,11 @@ For the [five pinned conclusions together](landmarks/riemann/reflection/shared.m
 | Including transitive dependencies | 17,098,077 | 17,074,303 | 0.139% |
 
 The [first attempt at sharing](landmarks/riemann/reflection/comparison.md#five-endpoints-together) saved 51.60% locally but **increased the total by 10.11%**. Moving the shared step earlier prevented that increase. The [Cantor comparison](tools/dependencies/) also shows why we count imported dependencies.
+
+A separate [Omega inlining experiment](landmarks/riemann/criterion/#how-much-does-inlining-save)
+reduced the total size of 13 saved Psi files from 52,207 to 49,974 bytes
+(4.28%). Lean checked that the surviving terms match after expanding three
+helpers. This measures the saved Omega modules in the conditional proof.
 
 ## Reading the results
 

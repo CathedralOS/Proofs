@@ -1,0 +1,77 @@
+"""Each deeper reduction must use all previously reached Omega definitions."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+import unittest
+
+HERE = Path(__file__).resolve().parent / "criterion"
+sys.path.insert(0, str(HERE))
+from saved import ROOT, SOURCES, check
+from dependent import parse_omega
+
+
+class CriterionTest(unittest.TestCase):
+    def test_premises_and_nested_proof_dependencies(self):
+        requirements = [
+            {"Estimate.Existence", "Estimate.Star", "Estimate.WeightedPNT", "New.ZeroCriterion"},
+            {"Estimate.Existence", "Estimate.Star", "New.ZeroCriterion"},
+            {"Estimate.Existence", "Estimate.Star"},
+            {"Inequality.Bounds"},
+        ]
+        previous = set()
+        for depth in check.Depth:
+            data = json.loads((HERE / depth.report).read_text())
+            self.assertEqual(depth.theorem, data["root"])
+            self.assertEqual(set(data["open_premises"]), requirements[depth])
+            current = set(data["proof_body_dependencies"][depth.theorem]["omega_translations"])
+            self.assertLess(previous, current)
+            previous = current
+
+    def test_replay_covers_exactly_the_terms_reached_by_the_endpoint(self):
+        for depth in (check.Depth.ANALYTIC, check.Depth.SYSTEMS):
+            with self.subTest(route=depth.name):
+                data = json.loads((HERE / depth.report).read_text())
+                expected = data["proof_body_dependencies"][depth.theorem]["omega_translations"]
+                actual = sorted("Transported." + d.signature.name
+                                for module in data["source_sha256"]
+                                for path in SOURCES[module] for d in parse_omega(path.read_text()))
+                self.assertEqual(actual, expected)
+
+    def test_saved_inputs_and_coverage(self):
+        previous = {}
+        for depth in (check.Depth.ANALYTIC, check.Depth.SYSTEMS):
+            source = json.loads((HERE / depth.report).read_text())
+            replay = json.loads((HERE / depth.replay_report).read_text())
+            self.assertEqual(replay["root"], depth.theorem)
+            self.assertEqual(replay["omega"], (ROOT / "omega-revision").read_text().strip())
+            self.assertEqual(replay["lean"], source["lean_commit"])
+            self.assertEqual(replay["mathlib"], source["mathlib_commit"])
+            self.assertEqual(replay["grh_commit"], source["grh_commit"])
+            self.assertEqual(replay["generated_sha256"].keys(), source["source_sha256"].keys())
+            for name, row in previous.items():
+                self.assertEqual(row, replay["proofs"][name])
+            previous = replay["proofs"]
+            targets = []
+            for name, row in previous.items():
+                path = ROOT / name
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), row["source_sha256"])
+                self.assertEqual([d.signature.name for d in parse_omega(path.read_text())], row["definitions"])
+                targets.extend(row["independent_targets"])
+            self.assertEqual(sorted(targets), ["impossible", "reflect_zero"])
+            self.assertEqual(set(previous), {str(path.relative_to(ROOT)) for module in source["source_sha256"]
+                                             for path in SOURCES[module]})
+
+    def test_projection_and_moment_proofs_use_the_saved_predecessors(self):
+        systems = json.loads((HERE / check.Depth.SYSTEMS.replay_report).read_text())
+        places = json.loads((HERE / "reports/places.json").read_text())
+        moments = json.loads((HERE / "reports/moments.json").read_text())
+        self.assertEqual(places["system_modules_sha256"], systems["generated_sha256"])
+        self.assertEqual(moments["model_sha256"], places["model_sha256"])
+        expected = {n for r in systems["proofs"].values() for n in r["definitions"]}
+        for report, key in ((places, "projection"), (moments, "selection")):
+            for path, row in report[key].items():
+                self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), row["source_sha256"])
+                self.assertTrue(expected.isdisjoint(row["definitions"]))
+                expected.update(row["definitions"])
+            self.assertEqual(sorted("Transported." + n for n in expected), report["omega_translations"])

@@ -1,22 +1,48 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** Lean derives all five pinned statements from two
-hypotheses on the same numerical data. For each modulus and prime in the
-theorem, suitable data must exist at all sufficiently large scales. Every
-admissible choice must satisfy the main inequality. Both remain open,
-including the construction relating these data to number fields.
+**Conditional result.** One [joint theorem](construction/record/Endpoints.lean)
+derives all five pinned conclusions assuming [number-field data](construction/record/Fields.lean)
+and [four bounds on systems of forms](criterion/#what-remains).
+The two orange boxes below are open. The remaining steps check in Lean
+and include translated Omega proofs.
 
-[The combined proof](criterion/Analytic.lean) now supplies both the
-[weighted prime number theorem](tauberian/PNT.md) and the
-[zero criterion](criterion/zeros/). The [compiled dependency report](criterion/analytic.json)
-counts 443 local declarations. Proof bodies reach 29 translated Omega
-definitions, including the [character algebra](criterion/characters/),
-[residue argument](criterion/zeros/residue.omg) and [Euler factors](reflection/factors/).
-Lean supplies the surrounding analysis, including proofs from the pinned
-upstream source. The result does not establish RH or GRH unconditionally.
+```mermaid
+flowchart TD
+    F["Open · number-field data"] --> A["Construct scales and preserve the sum over places"]
+    B["Open · bounds on systems of forms"] --> M["Main inequality on those scales"]
+    A --> M
+    A --> I["Integer estimate"]
+    M --> I
+    P["Weighted prime number theorem"] --> I
+    I --> O["One-sided prime remainder bound"]
+    O --> N["Nonvanishing for primitive characters"]
+    Z["Zero criterion"] --> N
+    N --> R["Reflect zeros and descend to the conductor"]
+    R --> E["Two zeta statements and three Dirichlet statements"]
+    classDef pending fill:#ffedce,stroke:#b95c00,color:#512600
+    class F,B pending
+```
 
-Run `python -B landmarks/riemann/criterion/check.py --analytic` after
-[preparing the dependencies](criterion/#reproduce).
+Read [the projection](construction/record/) to see how the sum over places
+and the population survive the passage to the [scale estimate](estimate/).
+The combined check reaches 791 local declarations across five Lean modules.
+Proof bodies reach 33 translated Omega definitions. Lean supplies the
+surrounding analysis, including the [weighted prime number theorem](tauberian/PNT.md),
+[zero criterion](criterion/zeros/) and arguments from the pinned source.
+
+For a shorter run, start with the [system bounds on projected data](criterion/Systems.lean).
+The [compiled report](criterion/reports/systems.json) for this stage covers
+654 local declarations and 32 translated Omega definitions. These include
+[character algebra](criterion/characters/), [residue cancellation](criterion/zeros/residue.omg)
+and [finite Euler products](reflection/factors/).
+
+After [preparing the dependencies](criterion/#reproduce), use the first
+command for projected data or the second to include the full record.
+
+```sh
+python -B landmarks/riemann/criterion/check.py --systems
+python -B landmarks/riemann/construction/check_projection.py --systems
+```
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
 give two editions of a proof based on Levent Alpöge's work. Their
@@ -36,13 +62,26 @@ L-series and its integral transform. A right limit gives a shorter proof
 that the regularized mean is real at 1. Counting the transform alongside
 both proofs saves [601 local body nodes](criterion/characters/#counting-both-conclusions).
 
+The [moment argument](criterion/#from-moments-to-all-five-statements)
+derives the selection bound from estimates on a finite group action.
+It reaches 34 saved Omega definitions among 843 local Lean declarations
+and improves the error coefficient from 45 to 20 under those assumptions.
+
+## Replay from Psi
+
+Run `python -B landmarks/riemann/criterion/saved.py --places --check` after
+preparing the full-record dependencies. The [replay guide](criterion/#replay-every-translated-definition)
+explains how the receiver checks the saved definitions and how Lean
+verifies their use. The [compression experiment](criterion/#how-much-does-inlining-save)
+also measures the effect of expanding three private helpers.
+
 ## A smaller target for the proof
 
 The [reflection experiment](reflection/) derives the entire strip
 statement from nonvanishing for **primitive** characters with
 1/2 < Re s < 1. Descending to the conductor once lets us use the same
 bound twice. This premise is equivalent to the pinned half-plane statement
-and remains unproved here. The [one-sided reduction](criterion/) connects this target to the two remaining arithmetic obligations, using the weighted prime remainder from the pinned source.
+and remains unproved here. The [one-sided reduction](criterion/) connects this target to the arithmetic inputs, using the weighted prime remainder from the pinned source.
 
 ## One strip hypothesis, five endpoints
 

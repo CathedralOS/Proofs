@@ -164,9 +164,15 @@ fn controls(target: Target, bytes: &[u8]) -> Result<()> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let [command, input] = args.as_slice()
+        && command == "module"
+    {
+        println!("{}", terms::module(&fs::read(input)?)?);
+        return Ok(());
+    }
     let (name, action) = args
         .split_first()
-        .ok_or("expected missing, reflect_zero or avoid")?;
+        .ok_or("expected a target name or module FILE.psi")?;
     let target = Target::get(name).ok_or("unknown receiver target")?;
     match action {
         [cmd, psi, output] if cmd == "extract" => {

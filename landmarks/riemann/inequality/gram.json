@@ -1,0 +1,22 @@
+{
+  "New.norm_det_formGram_le": {
+    "body_nodes": 8792,
+    "declarations": 13,
+    "type_nodes": 1384
+  },
+  "New.trace_det_formGram_le": {
+    "body_nodes": 4822,
+    "declarations": 5,
+    "type_nodes": 390
+  },
+  "common": {
+    "body_nodes": 840,
+    "declarations": 2,
+    "type_nodes": 69
+  },
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "scope": "local declarations, excluding imported Mathlib and Lean",
+  "source_sha256": "aa7c793499d394cfa3519ea61a207dac4a593017476087827671b2085499489f",
+  "upstream_commit": "72fead102f663d5c7a407964a13dc0cf9d977207"
+}

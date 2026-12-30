@@ -1,0 +1,68 @@
+{
+  "root": "Criterion.fromMoments",
+  "reachable_local_declarations": 843,
+  "omega_translations": [
+    "Transported.advance",
+    "Transported.at_index",
+    "Transported.cancel",
+    "Transported.cancel_average",
+    "Transported.change_exponent",
+    "Transported.clipped_shift",
+    "Transported.common_divides_remainder",
+    "Transported.contract",
+    "Transported.contrast",
+    "Transported.count_zero",
+    "Transported.detect",
+    "Transported.difference",
+    "Transported.exclude",
+    "Transported.exclude_fixed",
+    "Transported.exclude_zero",
+    "Transported.factor",
+    "Transported.floor_loss",
+    "Transported.from_strip",
+    "Transported.impossible",
+    "Transported.interpolate",
+    "Transported.negative_value",
+    "Transported.order_zero",
+    "Transported.primitive_strip",
+    "Transported.principal",
+    "Transported.product_nonzero",
+    "Transported.reflect_zero",
+    "Transported.restore",
+    "Transported.right_of_half",
+    "Transported.separate",
+    "Transported.separate_windows",
+    "Transported.term",
+    "Transported.weight",
+    "Transported.weighted_contrast",
+    "Transported.weighted_sum"
+  ],
+  "milestones": [
+    "Construction.available",
+    "Criterion.fromArithmetic",
+    "Inequality.Spread.comparison20",
+    "Inequality.Spread.roundedEnough",
+    "New.Data.totalRemainder_eq",
+    "New.isSpread_of_second_moment",
+    "Projection.averaged",
+    "Projection.population",
+    "Projection.realize",
+    "Projection.remainder",
+    "Projection.sharp20",
+    "Transported.contract"
+  ],
+  "model_sha256": "c6a56e33080dca6d5f8e14b29d1b23da2a302b5273efd09c04506e10710e29b8",
+  "averaging_sha256": "949d7afeab10109079f29d9a641bc11f7a3ca105cf245cc57c4a1a03b82112a9",
+  "selection": {
+    "landmarks/riemann/inequality/spread/contract.omg": {
+      "definitions": [
+        "contract"
+      ],
+      "independent_targets": [],
+      "source_sha256": "725bc43973465a32a058b2b8e66cc52988ccefedc66e3f1470aeb05832135082",
+      "psi_sha256": "90f18544a4ed73e0c347399e5efbe26fa24da28b747b7fd855bd15a9f94e4876",
+      "psi_bytes": 2641,
+      "lean_sha256": "ee6878706a2b0634963f45d6154ac260460652e0df3a9b0b6f7d24eee7ec9075"
+    }
+  }
+}

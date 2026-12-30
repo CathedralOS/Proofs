@@ -1,0 +1,58 @@
+{
+  "root": "Criterion.fromRealizedSystems",
+  "reachable_local_declarations": 791,
+  "omega_translations": [
+    "Transported.advance",
+    "Transported.at_index",
+    "Transported.cancel",
+    "Transported.cancel_average",
+    "Transported.change_exponent",
+    "Transported.clipped_shift",
+    "Transported.common_divides_remainder",
+    "Transported.contrast",
+    "Transported.count_zero",
+    "Transported.detect",
+    "Transported.difference",
+    "Transported.exclude",
+    "Transported.exclude_fixed",
+    "Transported.exclude_zero",
+    "Transported.factor",
+    "Transported.floor_loss",
+    "Transported.from_strip",
+    "Transported.impossible",
+    "Transported.interpolate",
+    "Transported.negative_value",
+    "Transported.order_zero",
+    "Transported.primitive_strip",
+    "Transported.principal",
+    "Transported.product_nonzero",
+    "Transported.reflect_zero",
+    "Transported.restore",
+    "Transported.right_of_half",
+    "Transported.separate",
+    "Transported.separate_windows",
+    "Transported.term",
+    "Transported.weight",
+    "Transported.weighted_contrast",
+    "Transported.weighted_sum"
+  ],
+  "system_modules_sha256": {
+    "Background": "5a307678c00eed6ff045a7ce547b6a17011fc3cc3eb76ec4a4c6e887d7b40430",
+    "Positive": "1af76d4691fe8e7c8baad07da172cfed29600a8f77a9962bb977f5820b018149",
+    "Analytic": "c6646a9d13ce4570bcdf4f3f87cf6476cfc4d0102026fb3a0d898e1e57c0e573",
+    "Systems": "f33504b5bdaf0e1f6c564eec44268ef9217a2063266dcb8a0848b9e8139a9f57"
+  },
+  "model_sha256": "c6a56e33080dca6d5f8e14b29d1b23da2a302b5273efd09c04506e10710e29b8",
+  "projection": {
+    "landmarks/riemann/construction/record/principal.omg": {
+      "definitions": [
+        "principal"
+      ],
+      "independent_targets": [],
+      "source_sha256": "cc0fab20693b0dd176ea96e6b23c3710a5d3a1d1326d5df787e921b10493aac6",
+      "psi_sha256": "485d3638b5431b1ab0abc357bbcb9add37337e637b3abab350da4925081de44f",
+      "psi_bytes": 2730,
+      "lean_sha256": "5ecad1eee48ce5daffe7792479607a7ab7dc8eae116dcdc8c273f0636cfdd479"
+    }
+  }
+}
