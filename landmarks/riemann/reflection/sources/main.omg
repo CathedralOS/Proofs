@@ -3,126 +3,179 @@ use {omega}/language/core/process_exit.omg as exit;
 use {system}/console.omg as io;
 use lines.omg as text;
 
-// Read the joint primitive + both prelude, Shared.lean and Direct.lean.
-// Indices match their one-based line numbers.
 machine entry_start()
 reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
-    let mutable base: [|text|::Row; 250];
-    let mutable shared: [|text|::Row; 96];
-    let mutable direct: [|text|::Row; 74];
-    block |text|::read(@mutable base[..], 249);
-    block |text|::read(@mutable shared[..], 95);
-    block |text|::read(@mutable direct[..], 73);
+    let mutable rows: [|text|::Row; 524];
+    block |text|::read(@mutable rows[..], 523);
     block |text|::finish();
-    check_prelude(@base[..]);
-    check_adapters(@shared[..], @direct[..]);
-    baseline_bundles();
-    candidates(@base[..], @shared[..], @direct[..]);
-    comparison(@base[..], @shared[..], @direct[..]);
+    check_upstream(@rows[..]);
+    check_proofs(@rows[..]);
+    check_adapters(@rows[..]);
+    upstream(@rows[..]);
+    primitive(@rows[..]);
+    strip(@rows[..]);
+    baselines();
+    candidates(@rows[..]);
+    endpoints();
 }
 
-machine check_prelude(base: @[|text|::Row]) reaches |exit|::ProcessExit {
-    |text|::expect(base, 1, "import Mathlib.NumberTheory.LSeries.Nonvanishing\n");
-    |text|::expect(base, 19, "section\n");
-    |text|::expect(base, 44, "lemma New.zeta_zeros_on_line : RiemannZetaZerosOnLine := by\n");
-    |text|::expect(base, 64, "end\n");
-    |text|::expect(base, 66, "namespace Transported\n");
-    |text|::expect(base, 90, "namespace Reflection\n");
-    |text|::expect(base, 105, "/-- Right-half-plane nonvanishing restricted to primitive characters in\n");
-    |text|::expect(base, 206, "namespace OmegaProofs.Riemann\n");
-    |text|::expect(base, 249, "#print axioms rhOfDirichletStrip\n");
+// Input lines 1–16: Statements, 17–98: ZeroSymmetry, 99–163: New/Main.
+machine check_upstream(rows: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(rows, 1, "import Mathlib\n");
+    |text|::expect(rows, 17, "import Lib.Base\n");
+    |text|::expect(rows, 99, "import New.Reduction.OneSidedBound\n");
+    |text|::expect(rows, 123, "/-- Assume `DirichletLNonvanishingRightOfHalf` (hypothesis `h`): Dirichlet L-functions do not vanish\n");
+    |text|::expect(rows, 126, "lemma New.zeros_on_line : DirichletLZerosOnLine := by\n");
+    |text|::expect(rows, 142, "/-- Assume `DirichletLNonvanishingRightOfHalf` (hypothesis `h`): Dirichlet L-functions do not vanish\n");
+    |text|::expect(rows, 145, "lemma New.zeta_zeros_on_line : RiemannZetaZerosOnLine := by\n");
 }
 
-machine check_adapters(shared: @[|text|::Row], direct: @[|text|::Row]) reaches |exit|::ProcessExit {
-    |text|::expect(shared, 3, "namespace Shared\n");
-    |text|::expect(shared, 23, "/-- Use the common hypothesis only on Re z ≥ 1. Reflect a left-hand zero\n");
-    |text|::expect(shared, 47, "/-- Share the argument for a zero in the strip by weakening the geometric\n");
-    |text|::expect(shared, 95, "end Shared\n");
-    |text|::expect(direct, 3, "namespace Direct\n");
-    |text|::expect(direct, 73, "end Direct\n");
+// 164–187: reflection translation, 188–253: Primitive, 254–275: Equivalence,
+// 276–355: strip translation inside the handwritten specialization.
+machine check_proofs(rows: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(rows, 164, "import Init.Prelude\n");
+    |text|::expect(rows, 166, "namespace Transported\n");
+    |text|::expect(rows, 187, "end Transported\n");
+    |text|::expect(rows, 188, "import Mathlib.NumberTheory.LSeries.Nonvanishing\n");
+    |text|::expect(rows, 190, "namespace Reflection\n");
+    |text|::expect(rows, 205, "/-- Right-half-plane nonvanishing restricted to primitive characters in\n");
+    |text|::expect(rows, 253, "#print axioms Reflection.strip\n");
+    |text|::expect(rows, 255, "namespace Reflection\n");
+    |text|::expect(rows, 264, "theorem equivalent : PrimitiveBound ↔ DirichletLNonvanishingRightOfHalf :=\n");
+    |text|::expect(rows, 275, "end Reflection\n");
+    |text|::expect(rows, 276, "import Mathlib.NumberTheory.LSeries.Nonvanishing\n");
+    |text|::expect(rows, 278, "namespace Transported\n");
+    |text|::expect(rows, 312, "namespace OmegaProofs.Riemann\n");
+    |text|::expect(rows, 355, "#print axioms rhOfDirichletStrip\n");
 }
 
-machine baseline_bundles() reaches |streams|::StandardOutput {
-    // First four frames are appended to any joint prelude in the requested order.
+// 356–450: Shared, 451–523: Direct.
+machine check_adapters(rows: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(rows, 358, "namespace Shared\n");
+    |text|::expect(rows, 378, "/-- Use the common hypothesis only on Re z ≥ 1. Reflect a left-hand zero\n");
+    |text|::expect(rows, 402, "/-- Share the argument for a zero in the strip by weakening the geometric\n");
+    |text|::expect(rows, 450, "end Shared\n");
+    |text|::expect(rows, 453, "namespace Direct\n");
+    |text|::expect(rows, 523, "end Direct\n");
+}
+
+// Frames carry the names of all modules that need this fragment.
+// Keep the fragments in Lean source order, emitting shared sections once.
+machine frame(names: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write_byte(0);
+    |io|::Console::write_line(names);
+}
+
+machine upstream(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("joint sharedStrip sharedReflection direct program comparison");
+    |text|::lines(rows, 188, 188);
+    |text|::lines(rows, 164, 164);
+    frame("comparison");
+    |text|::lines(rows, 165, 187);
+    |io|::Console::write_line("");
+    frame("joint sharedStrip sharedReflection direct program comparison");
+    |text|::lines(rows, 2, 16);
+    frame("upstream sharedZeta primitive program comparison");
+    |io|::Console::write_line("");
+
+    frame("upstream sharedZeta comparison");
+    |io|::Console::write_line("section");
+    |text|::lines(rows, 18, 98);
+    |io|::Console::write_line("\nend");
+    frame("upstream sharedZeta primitive program comparison");
+    |io|::Console::write_line("section");
+    |text|::lines(rows, 100, 122);
+
+    // The strip-only comparison keeps the upstream documentation.
+    frame("comparison");
+    |text|::lines(rows, 123, 125);
+    frame("upstream sharedZeta");
+    |io|::Console::write_line("");
+    frame("upstream sharedZeta comparison");
+    |text|::lines(rows, 126, 141);
+    frame("upstream primitive program");
+    |io|::Console::write_line("");
+    |text|::lines(rows, 145, 163);
+    frame("upstream sharedZeta primitive program comparison");
+    |io|::Console::write("\nend");
+}
+
+machine primitive(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    frame("primitive both sharedStrip sharedReflection direct program comparison");
+    |io|::Console::write_line("");
+    frame("primitive both sharedStrip sharedReflection direct program");
+    |text|::lines(rows, 165, 187);
+    |io|::Console::write_line("");
+    frame("primitive both sharedStrip sharedReflection direct program comparison");
+    |text|::lines(rows, 189, 189);
+    frame("primitive both sharedStrip sharedReflection program comparison");
+    |text|::lines(rows, 190, 204);
+    frame("sharedReflection");
+    |io|::Console::write_line("end Reflection");
+    frame("primitive both sharedStrip program comparison");
+    |text|::lines(rows, 205, 253);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 254, 263);
+    |io|::Console::write_line("\n\ntheorem zeros_on_line (h : DirichletLNonvanishingRightOfHalf) : DirichletLZerosOnLine :=");
+    |io|::Console::write_line("  allCharacters (fromHalfPlane h)\nend Reflection");
+    frame("comparison");
+    |io|::Console::write_line("\nexample : DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine := New.zeros_on_line");
+    |io|::Console::write_line("example : DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine := Reflection.zeros_on_line");
+    |io|::Console::write_line("\n#print axioms New.zeros_on_line\n#print axioms Reflection.zeros_on_line");
+}
+
+machine strip(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    frame("sharedZeta both sharedStrip program");
+    |io|::Console::write_line("");
+    |text|::lines(rows, 277, 311);
+    frame("sharedZeta both program");
+    |text|::lines(rows, 312, 355);
+}
+
+// Baseline theorems may be requested in any order, with a common prelude.
+machine baselines() reaches |streams|::StandardOutput {
+    frame("Joint.upstream");
+    |io|::Console::write_line("");
     bundle("upstream", "New.zeros_on_line h", "New.zeta_zeros_on_line h");
-    |io|::Console::write_byte(0);
+    frame("Joint.sharedZeta");
+    |io|::Console::write_line("");
     bundle("sharedZeta", "New.zeros_on_line h", "rhOfDirichletStrip strip");
-    |io|::Console::write_byte(0);
-    primitive();
-    |io|::Console::write_byte(0);
-    both();
-    |io|::Console::write_byte(0);
+    frame("Joint.primitive program");
+    |io|::Console::write_line("");
+    bundle("primitive", "Reflection.zeros_on_line h", "New.zeta_zeros_on_line h");
+    frame("Joint.both program");
+    |io|::Console::write_line("");
+    bundle("both", "Reflection.zeros_on_line h", "rhOfDirichletStrip strip");
 }
 
-machine candidates(base: @[|text|::Row], shared: @[|text|::Row], direct: @[|text|::Row])
-reaches |streams|::StandardOutput + |exit|::ProcessExit {
-    // Each of the next three frames is a standalone measurement. Leave
-    // out New.zeta_zeros_on_line and all unused portions of the adapters.
-    prelude(base, 205);
+machine candidates(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    frame("sharedStrip sharedReflection program");
     |io|::Console::write_line("");
-    |text|::lines(shared, 1, 46);
+    |text|::lines(rows, 356, 377);
+    frame("sharedStrip program");
+    |text|::lines(rows, 378, 401);
+    frame("sharedStrip");
     |io|::Console::write_line("end Shared");
-    via_strip();
-    |io|::Console::write_byte(0);
-    prelude(base, 104);
-    |io|::Console::write_line("end Reflection\n");
-    |text|::lines(shared, 1, 22);
-    |text|::lines(shared, 47, 95);
-    via_reflection();
-    |io|::Console::write_byte(0);
-    prelude(base, 89);
+    frame("sharedReflection program");
+    |text|::lines(rows, 402, 450);
+    frame("direct program");
     |io|::Console::write_line("");
-    |text|::lines(direct, 1, 73);
-    via_direct();
-    |io|::Console::write_byte(0);
+    |text|::lines(rows, 451, 523);
 }
 
-machine comparison(base: @[|text|::Row], shared: @[|text|::Row], direct: @[|text|::Row])
-reaches |streams|::StandardOutput + |exit|::ProcessExit {
-    // Last frame compares all five roots in the same Lean environment.
-    |text|::lines(base, 1, 249);
-    |io|::Console::write_line("");
-    primitive();
-    |io|::Console::write_line("");
-    both();
-    |io|::Console::write_line("");
-    |text|::lines(shared, 1, 95);
-    |io|::Console::write_line("");
-    |text|::lines(direct, 1, 73);
-    via_strip();
-    via_reflection();
-    via_direct();
+machine endpoints() reaches |streams|::StandardOutput {
+    frame("sharedStrip program");
+    bundle("sharedStrip", "Reflection.zeros_on_line h", "Shared.viaStrip h strip");
+    frame("sharedReflection program");
+    bundle("sharedReflection", "Shared.strip h", "Shared.zeta h");
+    frame("direct program");
+    bundle("direct", "Direct.strip h", "Direct.zeta h");
+    frame("program");
     challenge("primitive");
     challenge("both");
     challenge("sharedStrip");
     challenge("sharedReflection");
     challenge("direct");
-}
-
-machine prelude(base: @[|text|::Row], last: u64)
-reaches |streams|::StandardOutput + |exit|::ProcessExit {
-    |text|::lines(base, 1, 18);
-    |text|::lines(base, 65, last);
-}
-
-machine primitive() reaches |streams|::StandardOutput {
-    bundle("primitive", "Reflection.zeros_on_line h", "New.zeta_zeros_on_line h");
-}
-
-machine both() reaches |streams|::StandardOutput {
-    bundle("both", "Reflection.zeros_on_line h", "rhOfDirichletStrip strip");
-}
-
-machine via_strip() reaches |streams|::StandardOutput {
-    bundle("sharedStrip", "Reflection.zeros_on_line h", "Shared.viaStrip h strip");
-}
-
-machine via_reflection() reaches |streams|::StandardOutput {
-    bundle("sharedReflection", "Shared.strip h", "Shared.zeta h");
-}
-
-machine via_direct() reaches |streams|::StandardOutput {
-    bundle("direct", "Direct.strip h", "Direct.zeta h");
 }
 
 machine bundle(name: @[u8], strip: @[u8], zeta: @[u8]) reaches |streams|::StandardOutput {

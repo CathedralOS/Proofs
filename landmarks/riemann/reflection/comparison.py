@@ -1,8 +1,10 @@
 """Compare compiled proofs of DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine."""
 
 import argparse
+from functools import cache
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,46 +15,52 @@ sys.path[:0] = [str(HERE.parent), str(ROOT / "tools/dependencies"), str(ROOT / "
 
 from baseline import PIN, REPO
 from dependent import parse_omega, render
+from landmarks import challenge_source
 from measure import compile_graph, count, summarize, verify
 
 UPSTREAM = "New.zeros_on_line"
 PRIMITIVE = "Reflection.zeros_on_line"
 ROOTS = [UPSTREAM, PRIMITIVE]
 AXIOMS = ["propext", "Classical.choice", "Quot.sound"]
+SOURCES = HERE / "sources"
 
 
-def upstream(file, dependency):
-    path = f"grh/src/{file}.lean"
-    raw = subprocess.check_output(["git", "show", f"{PIN}:{path}"], cwd=REPO).decode()
-    header, body = raw.split("\n", 1)
-    if header != f"import {dependency}":
-        raise ValueError(f"Unexpected imports in {path}")
-    return body
+def inputs():
+    files = ("Statements", "Lib/Analytic/ZeroSymmetry", "New/Main")
+    upstream = subprocess.check_output(
+        ["git", "show", *(f"{PIN}:grh/src/{name}.lean" for name in files)], cwd=REPO)
+    primitive = render(parse_omega((HERE / "primitive.omg").read_text()), True)
+    terms = parse_omega((HERE.parent / "from_strip.omg").read_text())
+    proof = render([term for term in terms if term.signature.name in {"exclude", "from_strip"}], True)
+    strip = challenge_source("strip", proof.removeprefix("import Init.Prelude\n"))
+    return b"".join([upstream, primitive.encode(), (HERE / "Primitive.lean").read_bytes(),
+                     (HERE / "Equivalence.lean").read_bytes(), strip.encode(),
+                     (HERE / "Shared.lean").read_bytes(), (HERE / "Direct.lean").read_bytes()])
+
+
+@cache
+def sections(data):
+    """Run Omega once per input and verify the whole response before decoding any labels."""
+    if hashlib.sha256(data).hexdigest() != (SOURCES / "input.sha256").read_text().strip():
+        raise ValueError("Changed reflection sources")
+    output = subprocess.check_output(
+        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], cwd=SOURCES, input=data,
+        env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    if hashlib.sha256(output).hexdigest() != (SOURCES / "output.sha256").read_text().strip():
+        raise ValueError("Changed reflection route assembly")
+    return tuple((frozenset(names.decode("ascii").split()), text)
+                 for names, text in (part.split(b"\n", 1) for part in output.split(b"\0")))
+
+
+def assemble(routes, bundles=()):
+    """Include each shared section once, then append the joint theorems in request order."""
+    parts = sections(inputs())
+    common = b"".join(text for uses, text in parts if not uses.isdisjoint(routes))
+    return common + b"".join(text for name in bundles for uses, text in parts if f"Joint.{name}" in uses)
 
 
 def source():
-    statements = upstream("Statements", "Mathlib")
-    symmetry = upstream("Lib/Analytic/ZeroSymmetry", "Lib.Base")
-    main = upstream("New/Main", "New.Reduction.OneSidedBound")
-    before_zeta, _ = main.split("lemma New.zeta_zeros_on_line ")
-    step, _ = before_zeta.rsplit("/--", 1)
-    header, primitive = (HERE / "Primitive.lean").read_text().split("\n", 1)
-    if header != "import Mathlib.NumberTheory.LSeries.Nonvanishing":
-        raise ValueError("Unexpected Mathlib import")
-    generated = render(parse_omega((HERE / "primitive.omg").read_text()), True)
-    adapters, _ = (HERE / "Equivalence.lean").read_text().split("theorem equivalent ")
-    return "\n".join([header, generated, statements, "section", symmetry, "end",
-                      "section", step, "end", primitive, adapters, """
-theorem zeros_on_line (h : DirichletLNonvanishingRightOfHalf) : DirichletLZerosOnLine :=
-  allCharacters (fromHalfPlane h)
-end Reflection
-
-example : DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine := New.zeros_on_line
-example : DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine := Reflection.zeros_on_line
-
-#print axioms New.zeros_on_line
-#print axioms Reflection.zeros_on_line
-"""]).encode()
+    return assemble(["comparison"])
 
 
 def local_cost(graph, root):

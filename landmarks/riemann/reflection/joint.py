@@ -1,13 +1,9 @@
 """Compare the four routes to all five statements on a common half-plane premise."""
 import argparse
-from functools import cache
 import hashlib
 import json
-import os
-import subprocess
 
-from comparison import AXIOMS, HERE, PIN, ROOT, compile_graph, count, parse_omega, render, upstream, verify
-from landmarks import challenge_source
+from comparison import AXIOMS, PIN, ROOT, assemble, compile_graph, count, verify
 from measure import reachable, summarize
 
 ROUTES = {
@@ -16,72 +12,16 @@ ROUTES = {
     "primitive": (True, False),
     "both": (True, True),
 }
-IMPORT = "import Mathlib.NumberTheory.LSeries.Nonvanishing"
 BASELINES = ["primitive", "both"]
 CANDIDATES = ("sharedStrip", "sharedReflection", "direct")
-SOURCES = HERE / "sources"
-
-
-def prelude(routes):
-    variants = [ROUTES[name] for name in routes]
-    chunks = [IMPORT, "import Init.Prelude", upstream("Statements", "Mathlib")]
-    if any(not primitive or not shared for primitive, shared in variants):
-        main = upstream("New/Main", "New.Reduction.OneSidedBound")
-        prelude, rest = main.split("lemma New.zeros_on_line ")
-        strip, zeta = rest.split("lemma New.zeta_zeros_on_line ")
-        if any(not primitive for primitive, _ in variants):
-            chunks.extend(["section", upstream("Lib/Analytic/ZeroSymmetry", "Lib.Base"),
-                           "end"])
-        chunks.extend(["section", prelude.rsplit("/--", 1)[0]])
-        if any(not primitive for primitive, _ in variants):
-            chunks.append("lemma New.zeros_on_line " + strip.rsplit("/--", 1)[0])
-        if any(not shared for _, shared in variants):
-            chunks.append("lemma New.zeta_zeros_on_line " + zeta)
-        chunks.append("end")
-
-    if any(primitive for primitive, _ in variants):
-        header, body = (HERE / "Primitive.lean").read_text().split("\n", 1)
-        if header != IMPORT:
-            raise ValueError("Expected common import")
-        proof = render(parse_omega((HERE / "primitive.omg").read_text()), True)
-        adapters, _ = (HERE / "Equivalence.lean").read_text().split("theorem equivalent ")
-        chunks.extend([proof.removeprefix("import Init.Prelude\n"), body, adapters, """
-theorem zeros_on_line (h : DirichletLNonvanishingRightOfHalf) : DirichletLZerosOnLine :=
-  allCharacters (fromHalfPlane h)
-end Reflection
-"""])
-    if any(shared for _, shared in variants):
-        terms = parse_omega((HERE.parent / "from_strip.omg").read_text())
-        proof = render([term for term in terms if term.signature.name in {"exclude", "from_strip"}], True)
-        header, body = challenge_source("strip", proof.removeprefix("import Init.Prelude\n")).split("\n", 1)
-        if header != IMPORT:
-            raise ValueError("Expected common import")
-        chunks.append(body)
-    return "\n".join(chunks).encode()
-
-
-def inputs():
-    return prelude(BASELINES) + (HERE / "Shared.lean").read_bytes() + (HERE / "Direct.lean").read_bytes()
-
-
-@cache
-def assemble(data):
-    """Run the formatter once per input, outside the timed Lean builds."""
-    if hashlib.sha256(data).hexdigest() != (SOURCES / "input.sha256").read_text().strip():
-        raise ValueError("Changed reflection prelude or adapter")
-    output = subprocess.check_output(
-        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], cwd=SOURCES, input=data,
-        env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
-    if hashlib.sha256(output).hexdigest() != (SOURCES / "output.sha256").read_text().strip():
-        raise ValueError("Changed reflection route assembly")
-    return dict(zip([*ROUTES, *CANDIDATES, "program"], output.split(b"\0"), strict=True))
 
 
 def source(routes):
     names = tuple(routes)
-    prefix = prelude(names)
-    bundles = assemble(inputs())
-    return b"\n".join([prefix, *(bundles[name] for name in names)])
+    for name in names:
+        if name not in ROUTES:
+            raise KeyError(name)
+    return assemble(["joint", *names], names)
 
 
 def reports(routes):

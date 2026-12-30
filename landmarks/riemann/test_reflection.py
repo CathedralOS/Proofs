@@ -7,6 +7,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent / "reflection"
 sys.path.insert(0, str(HERE))
+import comparison
 import joint
 import shared
 from baseline import REPO
@@ -55,6 +56,7 @@ class ReflectionTest(unittest.TestCase):
     @unittest.skipUnless((REPO / ".git").exists(), "pinned GRH checkout unavailable")
     def test_measured_sources(self):
         digest = lambda data: hashlib.sha256(data).hexdigest()
+        self.assertEqual(digest(comparison.source()), recorded("strip")["source_sha256"])
         self.assertEqual(digest(joint.source(joint.ROUTES)), recorded("joint")["source_sha256"])
         for row in recorded("resources")["samples"]:
             self.assertEqual(digest(joint.source([row["route"]])), row["source_sha256"])
@@ -66,7 +68,10 @@ class ReflectionTest(unittest.TestCase):
         rows = measurements["samples"]
         routes = ["upstream", *shared.CANDIDATES]
         self.assertEqual([row["route"] for row in rows], [*routes, *reversed(routes)])
-        for row in rows:
+        direct = recorded("direct_resources")["samples"]
+        self.assertEqual([row["route"] for row in direct],
+                         ["sharedReflection", "direct", "direct", "sharedReflection"])
+        for row in rows + direct:
             text = shared.source([row["route"]])
             self.assertEqual(hashlib.sha256(text).hexdigest(), row["source_sha256"])
             self.assertEqual(len(text), row["source_bytes"])
