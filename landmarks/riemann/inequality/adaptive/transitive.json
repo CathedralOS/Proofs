@@ -1,0 +1,15 @@
+{"shared_declarations": 87172,
+ "before":
+ {"type_nodes": 8366228,
+  "total_nodes": 31801374,
+  "root": "Criterion.fromHecke",
+  "declarations": 87225,
+  "body_nodes": 23435146,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 8362216,
+  "total_nodes": 31808595,
+  "root": "Criterion.fromAdaptive",
+  "declarations": 87200,
+  "body_nodes": 23446379,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}
