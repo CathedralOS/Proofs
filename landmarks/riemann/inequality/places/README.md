@@ -1,5 +1,8 @@
 # Finite places of the complex numbers
 
+See [comparison operators](comparison/) for the determinant estimates
+obtained from local integrality and archimedean energies.
+
 [Adic.lean](Adic.lean) constructs a place over each prime `p` by proving
 that the complex numbers and the algebraic closure of the p-adic numbers
 have the same cardinality. Both fields are uncountable, algebraically
