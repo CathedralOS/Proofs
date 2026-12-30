@@ -16,43 +16,32 @@ def excerpt(source, start, stop):
     return source[begin:source.index(stop, begin)]
 
 
-def gluing(release):
-    pl = release / "DifferentialGeometry/Topology/PiecewiseLinear"
-    manifold = (pl / "Manifold.lean").read_text(encoding="utf-8")
-    approximation = (pl / "ApproximationManifold.lean").read_text(encoding="utf-8")
-    charts = (pl / "ChartGluing.lean").read_text(encoding="utf-8")
-    smoothing = (pl / "PLSmoothingCompact.lean").read_text(encoding="utf-8")
-    # Keep chart invariance, the whole open-subtype argument and atlas gluing.
-    # Later conjugation and polyhedron results would pull in unrelated modules.
-    block = excerpt(charts, "/-", "module")
-    block += excerpt(manifold, "open Set Topology", "theorem isPL_symm_of_homeomorph")
-    block += excerpt(manifold, "universe u\n\ndef PLApproximationManifold", "section ChartConjugate")
-    block += approximation[approximation.index("section Approximation"):] + "\n"
-    block += excerpt(charts, "open Set Topology Filter", "end DifferentialGeometry.Topology.PiecewiseLinear")
-    block += "open scoped ContDiff\n" + excerpt(smoothing, "def PLSmoothingCompact (", "variable {E F : Type*}")
-    block += "end DifferentialGeometry.Topology.PiecewiseLinear\n"
-    block = change(block, """        calc dist (f x) x₀ ≤ dist (f x) x + dist x x₀ := dist_triangle _ _ _
-          _ < ε := by rw [dist_comm (f x) x]; linarith""",
-                   """        have short : dist (f x) x < dist x x₀ := by
-          rw [dist_comm]
-          exact h1.trans_le ((half_le_self Metric.infDist_nonneg).trans h2)
-        exact (Poincare.short_leg short).trans (Poincare.twice_lt hx)""")
-    return change(block, """        have h3 : dist (f.symm y) y₀ ≤ dist (f.symm y) y + dist y y₀ := dist_triangle _ _ _
-        linarith""", """        exact (Poincare.inverse_estimate h1 h2).trans (Poincare.twice_lt hy)""")
+GLUING = HERE / "gluing"
 
 
-def combine(release, compactness, metric):
+def chart_input(release):
+    folder = release / "DifferentialGeometry/Topology/PiecewiseLinear"
+    spans = (GLUING / "ranges").read_text().splitlines()
+    chunks = []
+    for name, first, last in map(str.split, spans):
+        lines = (folder / f"{name}.lean").read_bytes().splitlines(keepends=True)
+        chunks.extend(lines[int(first) - 1:int(last)])
+    return b"".join(chunks)
+
+
+def combine(release, compactness, metric, omega):
     imports = "".join(f"import {m}\n" for m in (*ROOTS[1:], *EXTRA))
     script = (HERE / "Smoothing.lean").read_text(encoding="utf-8")
     script = change(script, "-- INSERT METRIC", change(metric, "import Init.Prelude", ""))
-    script = change(script, "-- INSERT GLUING", "section\n" + gluing(release) + "end\n")
+    gluing = sphere.checked_source(omega, GLUING, chart_input(release))
+    script = change(script, "-- INSERT GLUING", "section\n" + gluing + "end\n")
     return imports + compactness + "\n" + script
 
 
 def smoothing():
     lean, release, omega, compactness = reduction()
     metric = sphere.transport(omega, "inverse_bound", ("moved, outside", "moved, triangle(x, y, z)"))
-    return lean, release, omega, combine(release, compactness, metric)
+    return lean, release, omega, combine(release, compactness, metric, omega)
 
 
 def main():

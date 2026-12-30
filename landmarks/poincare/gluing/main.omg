@@ -1,0 +1,48 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+use {proof_lines}/lines.omg as text;
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable input: [|text|::Row; 608];
+    block |text|::read(@mutable input[..], 607);
+    block |text|::finish();
+    check(@input[..]);
+    assemble(@input[..]);
+}
+
+// The six input spans are listed in ranges. Check both local estimates
+// before replacing them with the calls that consume saved Omega proofs.
+machine check(rows: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(rows, 1, "/-\n");
+    |text|::expect(rows, 6, "open Set Topology\n");
+    |text|::expect(rows, 101, "universe u\n");
+    |text|::expect(rows, 103, "def PLApproximationManifold (n : ℕ) : Prop :=\n");
+    |text|::expect(rows, 113, "section Approximation\n");
+    |text|::expect(rows, 321, "end DifferentialGeometry.Topology.PiecewiseLinear\n");
+    |text|::expect(rows, 322, "open Set Topology Filter\n");
+    |text|::expect(rows, 422, "        calc dist (f x) x₀ ≤ dist (f x) x + dist x x₀ := dist_triangle _ _ _\n");
+    |text|::expect(rows, 423, "          _ < ε := by rw [dist_comm (f x) x]; linarith\n");
+    |text|::expect(rows, 447, "        have h3 : dist (f.symm y) y₀ ≤ dist (f.symm y) y + dist y y₀ := dist_triangle _ _ _\n");
+    |text|::expect(rows, 448, "        linarith\n");
+    |text|::expect(rows, 572, "end Induction\n");
+    |text|::expect(rows, 574, "def PLSmoothingCompact (n : ℕ) : Prop :=\n");
+    |text|::expect(rows, 582, "def PLSmoothingModelCompact (n : ℕ) : Prop :=\n");
+}
+
+machine assemble(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |text|::lines(rows, 1, 321);
+    |io|::Console::write_line("");
+    |text|::lines(rows, 322, 421);
+    |io|::Console::write_line("        have short : dist (f x) x < dist x x₀ := by");
+    |io|::Console::write_line("          rw [dist_comm]");
+    |io|::Console::write_line("          exact h1.trans_le ((half_le_self Metric.infDist_nonneg).trans h2)");
+    |io|::Console::write_line("        exact (Poincare.short_leg short).trans (Poincare.twice_lt hx)");
+    |text|::lines(rows, 424, 446);
+    |io|::Console::write_line("        exact (Poincare.inverse_estimate h1 h2).trans (Poincare.twice_lt hy)");
+    |text|::lines(rows, 449, 573);
+    |io|::Console::write_line("open scoped ContDiff");
+    |text|::lines(rows, 574, 607);
+    |io|::Console::write_line("end DifferentialGeometry.Topology.PiecewiseLinear");
+}
