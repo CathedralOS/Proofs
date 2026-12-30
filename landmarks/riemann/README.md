@@ -1,15 +1,22 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** One [joint theorem](construction/record/Endpoints.lean)
-derives all five pinned conclusions assuming [number-field data](construction/record/Fields.lean)
-and [four bounds on systems of forms](criterion/#what-remains).
-The two orange boxes below are open. The remaining steps check in Lean
-and include translated Omega proofs.
+**Conditional result.** [One joint theorem](construction/quadratic/Realize.lean)
+derives all five pinned conclusions from a single remaining premise. For some
+fixed cutoff depending on the parameters, the [local estimates](criterion/Stabilizers.lean)
+must hold on every admissible record with $\log b ≥ 45$. This includes
+building the systems of forms, bounding the group action and proving
+the short-form, index and long-form estimates.
+
+The [number-field construction](construction/quadratic/) supplies the
+integer rings, conjugations, class group, prime splitting and discriminant
+bounds. The [replay](criterion/reports/quadratic.json) reaches 38 saved
+Omega definitions among 1,047 local Lean declarations. Lean supplies the
+surrounding number theory and analysis.
 
 ```mermaid
 flowchart TD
-    F["Open · number-field data"] --> A["Construct scales and preserve the sum over places"]
-    B["Open · bounds on systems of forms"] --> M["Main inequality on those scales"]
+    F["Quadratic and cyclotomic fields"] --> A["Construct scales and preserve the sum over places"]
+    B["Open · local estimates on systems of forms"] --> M["Main inequality on those scales"]
     A --> M
     A --> I["Integer estimate"]
     M --> I
@@ -20,12 +27,14 @@ flowchart TD
     N --> R["Reflect zeros and descend to the conductor"]
     R --> E["Two zeta statements and three Dirichlet statements"]
     classDef pending fill:#ffedce,stroke:#b95c00,color:#512600
-    class F,B pending
+    class B pending
 ```
+
+## Earlier stages
 
 Read [the projection](construction/record/) to see how the sum over places
 and the population survive the passage to the [scale estimate](estimate/).
-The combined check reaches 791 local declarations across five Lean modules.
+The projection check reaches 791 local declarations across five Lean modules.
 Proof bodies reach 33 translated Omega definitions. Lean supplies the
 surrounding analysis, including the [weighted prime number theorem](tauberian/PNT.md),
 [zero criterion](criterion/zeros/) and arguments from the pinned source.
@@ -69,8 +78,9 @@ and improves the error coefficient from 45 to 20 under those assumptions.
 
 ## Replay from Psi
 
-Run `python -B landmarks/riemann/criterion/saved.py --places --check` after
-preparing the full-record dependencies. The [replay guide](criterion/#replay-every-translated-definition)
+Follow the [number-field setup](construction/quadratic/#reproduce), then run
+`python -B landmarks/riemann/criterion/saved.py --quadratic --check`.
+The [replay guide](criterion/#replay-every-translated-definition)
 explains how the receiver checks the saved definitions and how Lean
 verifies their use. The [compression experiment](criterion/#how-much-does-inlining-save)
 also measures the effect of expanding three private helpers.

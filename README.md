@@ -6,7 +6,7 @@ compare it with Lean, then check what survives in the saved proof.
 | Start here | What has been checked | What remains |
 | --- | --- | --- |
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/criterion/#from-moments-to-all-five-statements) | The joint Lean proof of five conditional statements reaches 34 saved Omega definitions among 843 local declarations. | Supply the number-field data and prove the estimates on systems of forms. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | The joint Lean theorem uses concrete number fields. Its five conditional conclusions reach 38 saved Omega definitions among 1,047 local declarations. | Construct systems of forms and prove the [remaining estimates](landmarks/riemann/criterion/Stabilizers.lean). |
 | [Three-dimensional Poincaré](landmarks/poincare/) | The smooth connected sum has the required fundamental group and both sphere laws. Seven Omega files contribute to the Lean reduction. | Prove standard presentations, PL approximation and compact PL smoothing. |
 
 **Riemann and Poincaré remain open in Omega.** Lean supplies much of the

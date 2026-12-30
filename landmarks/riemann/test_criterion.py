@@ -62,16 +62,23 @@ class CriterionTest(unittest.TestCase):
             self.assertEqual(set(previous), {str(path.relative_to(ROOT)) for module in source["source_sha256"]
                                              for path in SOURCES[module]})
 
-    def test_projection_and_moment_proofs_use_the_saved_predecessors(self):
+    def test_each_extension_uses_the_saved_predecessors(self):
         systems = json.loads((HERE / check.Depth.SYSTEMS.replay_report).read_text())
         places = json.loads((HERE / "reports/places.json").read_text())
         moments = json.loads((HERE / "reports/moments.json").read_text())
+        stabilizers = json.loads((HERE / "reports/stabilizers.json").read_text())
+        quadratic = json.loads((HERE / "reports/quadratic.json").read_text())
+        self.assertEqual(stabilizers["averaging_sha256"], moments["averaging_sha256"])
+        self.assertEqual(quadratic["stabilizers_sha256"], stabilizers["stabilizers_sha256"])
         self.assertEqual(places["system_modules_sha256"], systems["generated_sha256"])
         self.assertEqual(moments["model_sha256"], places["model_sha256"])
         expected = {n for r in systems["proofs"].values() for n in r["definitions"]}
-        for report, key in ((places, "projection"), (moments, "selection")):
+        for report, key in ((places, "projection"), (moments, "selection"),
+                            (stabilizers, "stabilizers"), (quadratic, "quadratic")):
             for path, row in report[key].items():
                 self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), row["source_sha256"])
+                program = parse_omega((ROOT / path).read_text())
+                self.assertEqual([item.signature.name for item in program], row["definitions"])
                 self.assertTrue(expected.isdisjoint(row["definitions"]))
                 expected.update(row["definitions"])
             self.assertEqual(sorted("Transported." + n for n in expected), report["omega_translations"])
