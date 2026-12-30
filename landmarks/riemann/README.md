@@ -1,6 +1,21 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromTower](inequality/ramification/tower/)
+**Conditional result.** [Criterion.fromSelected](inequality/ramification/paired/)
+reduces all five conclusions to tower estimates with finite local tests.
+At each place, test the two twists chosen there and at the conjugate
+place. The same pair handles both sides of the determinant argument.
+The lift, auxiliary vectors, Hecke and Rallis identities, signed-column
+bounds and weighted minor bounds remain open. The
+[local proof](criterion/reports/two-twists.json) reaches 72 saved Omega
+declarations among 3,429 declarations.
+
+Starting instead from the [original tower hypotheses](inequality/ramification/tower/),
+the [same-statement comparison](inequality/ramification/paired/#same-statement-comparison)
+finds 368,379 fewer Lean expression nodes including imports (0.93%).
+
+## Earlier sufficient conditions
+
+[Criterion.fromTower](inequality/ramification/tower/)
 reduces all five conclusions to estimates for one family of twisted
 evaluations. The evaluation at the base twist fixes the metric used for
 both the signed-column bounds and the Hecke determinant comparison.
@@ -15,8 +30,6 @@ operator identities and arithmetic estimates. The [local report](criterion/repor
 reaches 73 saved Omega definitions among 3,895 declarations.
 The [full graph](criterion/reports/tower-full.json) contains 99,358
 declarations and 39,640,649 expression nodes.
-
-## Earlier sufficient conditions
 
 [Criterion.fromMinors](inequality/ramification/minors/)
 derives the five conclusions from arithmetic estimates for one lift.

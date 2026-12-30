@@ -14,8 +14,10 @@ and [reaches 69](reports/presentation.json). [Weighted minors](../inequality/ram
 matrices under finite probe and denominator bounds and
 [reach 71](reports/minors.json). [The tower criterion](../inequality/ramification/tower/) derives
 the probes and comparison data for a common metric and
-[reaches 73](reports/tower.json). The estimates for the actual lift
-remain open.
+[reaches 73](reports/tower.json). [Two twists](../inequality/ramification/paired/) suffice for the
+divisibility tests. This proof [reaches 72](reports/two-twists.json)
+and avoids the all-twist selection step. The estimates for the actual
+lift remain open.
 [Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes
 the [weighted prime number theorem](../tauberian/PNT.md), the
