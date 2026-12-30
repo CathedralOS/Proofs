@@ -98,7 +98,7 @@ private def summary (env : Environment) (root : Name) : IO (NameSet × Json) := 
     ("total_nodes", toJson (counts.types + counts.bodies)), ("axioms", names counts.axioms)]
   return (seen, result)
 
-private def compareRoots (env : Environment) (a b : Name) : IO Unit := do
+private def comparison (env : Environment) (a b : Name) : IO (NameSet × NameSet × Json) := do
   let some (.thmInfo left) := env.find? a | throw <| IO.userError s!"expected theorem {a}"
   let some (.thmInfo right) := env.find? b | throw <| IO.userError s!"expected theorem {b}"
   unless left.levelParams.length == right.levelParams.length &&
@@ -107,14 +107,13 @@ private def compareRoots (env : Environment) (a b : Name) : IO Unit := do
   let (before, first) ← summary env a
   let (after, second) ← summary env b
   let shared := (before.toArray.filter after.contains).size
-  IO.println (Json.mkObj [("before", first), ("after", second),
-    ("shared_declarations", toJson shared)]).pretty
+  return (before, after, Json.mkObj [("before", first), ("after", second),
+    ("shared_declarations", toJson shared)])
 
-/-- Send only the measured dependency set to a fresh kernel. Read the
-    permitted axiom signatures from the toolchain, outside LEAN_PATH. -/
-private def replayRoot (env reference : Environment) (root : Name) : IO Unit := do
-  let some (.thmInfo _) := env.find? root | throw <| IO.userError s!"expected theorem {root}"
-  let (seen, report) ← summary env root
+/-- Check the measured dependencies against a previously checked kernel.
+    Axiom signatures come from the toolchain outside LEAN_PATH. -/
+private def replayBlock (env reference : Environment) (base : Kernel.Environment)
+    (seen : NameSet) (label : String) : IO Kernel.Environment := do
   let mut table : Std.HashMap Name ConstantInfo := {}
   for name in seen do
     let some info := env.find? name | throw <| IO.userError s!"missing declaration {name}"
@@ -128,16 +127,43 @@ private def replayRoot (env reference : Environment) (root : Name) : IO Unit := 
       unless ax.levelParams == expected.levelParams && ax.type == expected.type do
         throw <| IO.userError s!"wrong axiom signature {name}"
     table := table.insert name info
-  let empty ← mkEmptyEnvironment
   let start ← IO.monoMsNow
-  let checked ← empty.toKernelEnv.replay table
+  let checked ← base.replay table
   let elapsed := (← IO.monoMsNow) - start
   for (name, info) in table do
     let some result := checked.find? name | throw <| IO.userError s!"skipped {name}"
     unless kind result == kind info && result.levelParams == info.levelParams && result.type == info.type do
       throw <| IO.userError s!"changed declaration {name}"
-  IO.eprintln s!"kernel replay of {table.size} declarations for {root} took {elapsed} ms"
-  IO.println report.pretty
+  IO.eprintln s!"kernel replay of {table.size} declarations for {label} took {elapsed} ms"
+  return checked
+
+/-- Both proofs see the same checked prefix, never each other's exclusive
+    declarations. The intersection of two dependency closures is closed. -/
+private def replay (env reference : Environment) (roots : List String) : IO Json := do
+  let base := (← mkEmptyEnvironment).toKernelEnv
+  let check := replayBlock env reference
+  match roots with
+  | ["--replay", name] =>
+    let root := name.toName
+    let some (.thmInfo _) := env.find? root | throw <| IO.userError s!"expected theorem {root}"
+    let (seen, report) ← summary env root
+    discard <| check base seen name
+    return report
+  | ["--replay-pair", left, right] =>
+    let (before, after, report) ← comparison env left.toName right.toName
+    let mut shared : NameSet := {}
+    let mut first : NameSet := {}
+    let mut second : NameSet := {}
+    for name in before do
+      if after.contains name then shared := shared.insert name
+      else first := first.insert name
+    for name in after do
+      unless before.contains name do second := second.insert name
+    let common ← check base shared "shared dependencies"
+    discard <| check common first left
+    discard <| check common second right
+    return report
+  | _ => throw <| IO.userError "expected --replay THEOREM or --replay-pair FIRST SECOND"
 
 def main (args : List String) : IO Unit := do
   let dir :: mod :: roots := args | throw <| IO.userError "expected directory, module and roots"
@@ -146,14 +172,13 @@ def main (args : List String) : IO Unit := do
     for name in mod :: others do
       localDeclarations (System.FilePath.mk dir / (name ++ ".olean")) name.toName
     return
-  if let "--replay" :: rest := roots then
-    let [root] := rest | throw <| IO.userError "expected one theorem name"
+  if roots.head? == some "--replay" || roots.head? == some "--replay-pair" then
     let sysroot ← findSysroot
     searchPathRef.set (← getBuiltinSearchPath sysroot)
     let reference ← importModules #[{ module := `Init }] {} (level := .private)
     initSearchPath sysroot [dir]
     let env ← importModules #[{ module := mod.toName }] {} (level := .private)
-    return ← replayRoot env reference root.toName
+    return ← IO.println (← replay env reference roots).pretty
   initSearchPath (← findSysroot) [dir]
   let env ← importModules #[{ module := mod.toName }] {} (level := .private)
   if let "--summary" :: rest := roots then
@@ -163,5 +188,6 @@ def main (args : List String) : IO Unit := do
     return ← IO.println result.pretty
   if let "--compare" :: rest := roots then
     let [a, b] := rest | throw <| IO.userError "expected two theorem names"
-    return ← compareRoots env a.toName b.toName
+    let (_, _, report) ← comparison env a.toName b.toName
+    return ← IO.println report.pretty
   discard <| walk env (roots.toArray.map String.toName) true

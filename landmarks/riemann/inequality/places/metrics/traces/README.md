@@ -72,6 +72,13 @@ a shared Linux worker with a four-CPU quota and concurrent builds.
 They exclude elaboration and Omega compilation. The sample cannot
 establish a speed difference.
 
+A separate [paired replay](../../../../../../tools/dependencies/#compare-two-theorem-statements)
+checked the 9,068 common declarations once (40.664 seconds), then
+checked the six remaining direct declarations (0.179 seconds) and the
+40 remaining recovered declarations (0.172 seconds) separately on top
+of the common environment. These kernel times are from a different
+run under load. The paired and independent graph counts agree.
+
 ## Replay
 
 Keep [the metric modules](../#reference-and-replay) and their dependencies on
@@ -110,6 +117,9 @@ stage=Inequality.Adic.Metrics.Traces
 "$build/closure" "$out" DirectTraces --compare "$stage.directCoefficients" "$stage.coefficients" \
   > "$out/induction.json"
 cmp "$src/induction.json" "$out/induction.json"
+"$build/closure" "$out" DirectTraces --replay-pair "$stage.directCoefficients" "$stage.coefficients" \
+  > "$out/checked-pair.json"
+cmp "$src/induction.json" "$out/checked-pair.json"
 for name in directCoefficients coefficients; do
   "$build/closure" "$out" DirectTraces --replay "$stage.$name" > "$out/$name.json"
   "$build/closure" "$out" DirectTraces --summary "$stage.$name" | cmp "$out/$name.json" -

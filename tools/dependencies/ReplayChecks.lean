@@ -19,6 +19,7 @@ def main (args : List String) : IO Unit := do
   let file := dir / "Example.lean"
   let fixture ← IO.FS.readFile "tools/dependencies/Example.lean"
   IO.FS.writeFile file (fixture ++ "\ntheorem unfinished : True := by sorry\n" ++
+    "theorem independent : True := id True.intro\ntheorem dependent : True := independent\n" ++
     "theorem extension : (True = True) := propext Iff.rfl\n")
   discard <| runChecked { cmd := "lean", args := #["-j1", "-R", build,
     "-o", (dir / "Example.olean").toString, file.toString] }
@@ -33,4 +34,18 @@ def main (args : List String) : IO Unit := do
       ("unfinished", "depends on sorryAx"), ("Example.evidence", "expected theorem"),
       ("Example.absent", "expected theorem")] do
     discard <| runChecked (invoke "--replay" root) (some reason)
-  IO.println "Verified two replays and five refusals"
+  let pair (mode left right : String) : IO.Process.SpawnArgs :=
+    {cmd := (dir / "closure").toString, args := #[build, "Example", mode, left, right]}
+  for (left, right) in [("Example.clean", "independent"), ("independent", "dependent"),
+      ("dependent", "independent"), ("extension", "extension")] do
+    let expected ← runChecked (pair "--compare" left right)
+    let checked ← runChecked (pair "--replay-pair" left right)
+    unless checked == expected do throw <| IO.userError s!"changed comparison for {left}, {right}"
+  for (left, right, reason) in [
+      ("Example.clean", "extension", "different theorem statements"),
+      ("Example.clean", "unfinished", "depends on sorryAx"),
+      ("Example.viaOpaque", "Example.clean", "unexpected axiom Example.witness"),
+      ("Example.clean", "Example.viaOpaque", "unexpected axiom Example.witness"),
+      ("Example.typeOnly", "Example.typeOnly", "unexpected axiom Example.witness")] do
+    discard <| runChecked (pair "--replay-pair" left right) (some reason)
+  IO.println "Verified two single replays, four paired replays and ten refusals"
