@@ -1,0 +1,81 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "root": "Criterion.fromCovolume",
+  "modules": 20,
+  "original": {
+    "declarations": 43,
+    "inlined": [],
+    "standalone_psi_bytes": 73947,
+    "psi_bytes": 37225,
+    "psi_sha256": "1ef669ab03af5e2e654fab7b9817c24fdac3360a207f9c36ba21f1f38827bd22",
+    "index_bytes": 1646,
+    "index_sha256": "3da399a336e2fe2266d43385c4fc10a93b996f3a71dbf6124aeaa57a7d43b986",
+    "total_bytes": 38871,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 4363,
+      "product_idempotent": 8607,
+      "product_symmetric": 9350
+    }
+  },
+  "compact": {
+    "declarations": 39,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance",
+      "subtract_pair"
+    ],
+    "standalone_psi_bytes": 71497,
+    "psi_bytes": 35496,
+    "psi_sha256": "f6421116a7260e9af730f439bec73cc77883481dee23e9f855e8212b1594a376",
+    "index_bytes": 1598,
+    "index_sha256": "adc3f06387a6fd1807f9e4e5d4847e74722b5fb7c80bd61dd01debef4328cf93",
+    "total_bytes": 37094,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322,
+      "product_idempotent": 7620,
+      "product_symmetric": 8354
+    }
+  },
+  "three_inlined": {
+    "declarations": 40,
+    "inlined": [
+      "cancel",
+      "order_zero",
+      "advance"
+    ],
+    "standalone_psi_bytes": 71714,
+    "psi_bytes": 35686,
+    "psi_sha256": "870c6c6a28a931a8130452a041b28d20ffd0ad7dbf665bb54cf6c8a6789fa8dd",
+    "index_bytes": 1614,
+    "index_sha256": "335c368ffc34c4b48f27535cd62d0ce2415e16ea9e63e27f1b11c62f35c382b8",
+    "total_bytes": 37300,
+    "extracted_certificate_bytes": {
+      "reflect_zero": 735,
+      "impossible": 3322,
+      "product_idempotent": 7620,
+      "product_symmetric": 8354
+    }
+  },
+  "additional_inlining": {
+    "landmarks/riemann/construction/quadratic/conjugate.omg": {
+      "removed": [
+        "subtract_pair"
+      ],
+      "compact": {
+        "definitions": [
+          "keep",
+          "conjugate_difference"
+        ],
+        "independent_targets": [],
+        "source_sha256": "607ea60e103d2a3576a363329a388418218b1c537749c1d9e27e30a327ec5266",
+        "psi_sha256": "4e39bc0fe8cb397379e60da57a9342a198a75c238d7134aca0e16b377586f513",
+        "psi_bytes": 2345,
+        "lean_sha256": "8c7d85b36a9dbc5f558426d97c4e233a18b79ea22c656d21a8d52ad50ecda245"
+      }
+    }
+  }
+}

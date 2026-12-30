@@ -150,6 +150,19 @@ class CriterionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Inconsistent projectors extension"):
                 batch.inputs(pin, "projectors")
 
+    def test_batch_requires_every_inherited_height_input(self):
+        matrix = batch.report("divisibility")
+        height = batch.report("covolume")
+        for module in height["inputs_sha256"]:
+            with self.subTest(module=module):
+                changed = {**height["inputs_sha256"], module: "0" * 64}
+                with self.assertRaisesRegex(ValueError, "Inconsistent covolume extension"):
+                    batch.check_parent("covolume", matrix, {**height, "inputs_sha256": changed})
+        for key, bad in (("quadratic_sha256", {}), ("projectors_sha256", "0" * 64)):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ValueError, "Inconsistent divisibility extension"):
+                    batch.check_parent("divisibility", batch.report("projectors"), {**matrix, key: bad})
+
     def test_batch_measurements_match_the_replayed_modules(self):
         def report(name):
             return json.loads((HERE / "reports" / (name + ".json")).read_text())
@@ -158,13 +171,16 @@ class CriterionTest(unittest.TestCase):
         modules = {**systems["proofs"], **report("places")["projection"], **report("moments")["selection"]}
         targets = {"reflect_zero", "impossible"}
         for name, stage in (("batch", "moments"), ("quadratic-batch", "quadratic"),
-                            ("projectors-batch", "projectors")):
+                            ("projectors-batch", "projectors"), ("covolume-batch", "covolume")):
             if stage == "quadratic":
                 for extension in ("stabilizers", "quadratic"):
                     modules.update(report(extension)[extension])
             if stage == "projectors":
                 modules.update(report(stage)[stage])
                 targets.update(("product_idempotent", "product_symmetric"))
+            if stage == "covolume":
+                for extension in ("divisibility", "covolume"):
+                    modules.update(report(extension)[extension])
             measurement = report(name)
             endpoint = report(stage)
             selected, _, root = batch.inputs(measurement["omega"], stage)
