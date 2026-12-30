@@ -18,12 +18,17 @@ public let give(P: |proof|::Strict<0>, Q: |proof|::Strict<0>, p: P): Q = p;
 ```
 
 The pinned compiler uses the older `core/foundation.omg` import. The
-positive control replaces only the result `Q` with `P`. The probe requires
+`constant` pair uses the example above. The `generic` pair quantifies the
+universe level. The `helper` pair uses a local identity definition to supply
+the same proof. Run a single pair with `--case constant`, `--case generic` or
+`--case helper`. All three must pass for the default probe to succeed.
+
+The positive control replaces only the result `Q` with `P`. The probe requires
 success on the positive control and a type mismatch for `give` on the
 negative control. A missing import or failed compiler invocation fails
 qualification.
 
-| Omega checkout tested | Positive | Negative |
+| Omega checkout tested | All three positive controls | All three negative controls |
 | --- | --- | --- |
 | `c891eae498eab8d6ab3ee430391c3a6ff5e4a381` debug | accepted | refused with `TypeMismatch` |
 | `880393fcec1771ca45caa7750ebfd85cbb1ed369` release | accepted | **incorrectly accepted** |
@@ -31,3 +36,7 @@ qualification.
 The [specification](https://github.com/CathedralOS/Omega/blob/880393fcec1771ca45caa7750ebfd85cbb1ed369/wiki/spec/proofs/mathematical_bindings.md#named-mathematical-definitions)
 requires a checked term definition. This probe concerns source acceptance.
 It does not establish that the kernel accepted invalid evidence.
+
+[Omega PR #30293](https://github.com/CathedralOS/Omega/pull/30293) tracks
+the source-checking defect. Re-run every pair on the built revision
+before considering a pin change.
