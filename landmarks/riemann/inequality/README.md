@@ -43,9 +43,10 @@ Number-field realization remains open. The coordinates are ordinary
 complex vector spaces in chosen bases. The comparison uses their actual
 linear maps, dimensions, determinants and prime-indexed budgets.
 The [local matrix condition][places] is represented by a predicate
-`carries` with empty-family and block-sum rules. Its realization by
-p-adic matrices, the four inputs above and the identification of the
-projected quantities with the original lattices still require proofs.
+`carries` with empty-family and block-sum rules. [Local matrices](divisibility/)
+supply both rules and reduce the single-translate estimate to bounds on
+the original source and a scalar normalization. Realizing these objects
+for the specific number fields and lattices remains open.
 
 ## Derivation
 

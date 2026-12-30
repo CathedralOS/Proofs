@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ HERE = Path(__file__).resolve().parent / "criterion"
 sys.path.insert(0, str(HERE))
 from saved import ROOT, SOURCES, check, extensions_through
 from dependent import parse_omega
+from criterion import divisibility
 import batch
 
 
@@ -65,7 +67,7 @@ class CriterionTest(unittest.TestCase):
                                              for path in SOURCES[module]})
 
     def test_replay_runs_each_required_stage_in_order(self):
-        stages = ("places", "moments", "stabilizers", "quadratic", "projectors")
+        stages = ("places", "moments", "stabilizers", "quadratic", "projectors", "divisibility")
         self.assertEqual(extensions_through(None), ())
         self.assertEqual(extensions_through("systems"), ())
         for index, stage in enumerate(stages):
@@ -78,6 +80,15 @@ class CriterionTest(unittest.TestCase):
         stabilizers = json.loads((HERE / "reports/stabilizers.json").read_text())
         quadratic = json.loads((HERE / "reports/quadratic.json").read_text())
         projectors = json.loads((HERE / "reports/projectors.json").read_text())
+        index = json.loads((HERE / "reports/divisibility.json").read_text())
+        self.assertEqual(index["root"], "Criterion.fromDivisibility")
+        self.assertIn(projectors["root"], index["milestones"])
+        self.assertTrue(set(projectors["milestones"]) <= set(index["milestones"]))
+        self.assertEqual(index["projectors_sha256"], projectors["projectors_sha256"])
+        self.assertEqual(index["quadratic_sha256"], projectors["quadratic_sha256"])
+        self.assertIn("Inequality.Divisibility.single", index["milestones"])
+        divisor, = index["divisibility"].values()
+        self.assertEqual(divisor["definitions"], ["divisor_bound", "index_budget"])
         self.assertEqual(projectors["root"], "Criterion.fromProjectors")
         self.assertIn(quadratic["root"], projectors["milestones"])
         product, = projectors["projectors"].values()
@@ -91,7 +102,7 @@ class CriterionTest(unittest.TestCase):
         expected = {n for r in systems["proofs"].values() for n in r["definitions"]}
         for report, key in ((places, "projection"), (moments, "selection"),
                             (stabilizers, "stabilizers"), (quadratic, "quadratic"),
-                            (projectors, "projectors")):
+                            (projectors, "projectors"), (index, "divisibility")):
             for path, row in report[key].items():
                 self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), row["source_sha256"])
                 program = parse_omega((ROOT / path).read_text())
@@ -99,6 +110,14 @@ class CriterionTest(unittest.TestCase):
                 self.assertTrue(expected.isdisjoint(row["definitions"]))
                 expected.update(row["definitions"])
             self.assertEqual(sorted("Transported." + n for n in expected), report["omega_translations"])
+
+    def test_divisibility_refuses_changed_projectors_before_extraction(self):
+        parent = json.loads((HERE / "reports/projectors.json").read_text())
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "Projectors.lean").write_text("import Realize")
+            with self.assertRaisesRegex(ValueError, "Changed input module Projectors"):
+                divisibility.replay(work, parent)
 
     def test_batch_refuses_an_unrelated_number_field_proof(self):
         read_report = batch.report
