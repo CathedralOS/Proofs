@@ -25,6 +25,7 @@ proving finiteness of the standard unitary class set.
 [Coefficient actions](coefficients/) give a faithful example and the
 exact dimension of the full space of forms.
 [Symmetric powers](symmetric/) construct unitary actions on multisets.
+[Source weights](weights/) select the degrees and embeddings for the source group.
 
 ## What the restriction costs
 
