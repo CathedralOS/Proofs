@@ -1,0 +1,32 @@
+use {omega}/language/core/foundation.omg as proof;
+
+public data Items<I> {
+    case Nil;
+    case Cons(head: I, tail: Items<I>);
+}
+
+// W is interpreted as {x : X // P x}. I is the subtype of indices of s.
+let extend<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, W: |proof|::Type<u>, I: |proof|::Type<w>>(
+    mul: X -> X -> X, P: X -> |proof|::Strict<v>,
+    pack: (x: X) -> P(x) -> W, value: W -> X, valid: (t: W) -> P(value(t)),
+    f: I -> X,
+    closed: (x: X) -> (y: X) -> P(x) -> P(y) -> P(mul(x, y)),
+    each: (i: I) -> P(f(i)), j: I, prior: W
+): W =
+    pack(mul(f(j), value(prior)), closed(f(j), value(prior), each(j), valid(prior)));
+
+public let checked_product<u: |proof|::Level, w: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, W: |proof|::Type<u>, I: |proof|::Type<w>>(
+    one: X, mul: X -> X -> X, P: X -> |proof|::Strict<v>,
+    pack: (x: X) -> P(x) -> W, value: W -> X, valid: (t: W) -> P(value(t)),
+    f: I -> X,
+    closed: (x: X) -> (y: X) -> P(x) -> P(y) -> P(mul(x, y)),
+    unit: P(one), each: (i: I) -> P(f(i)), xs: Items<I>
+): W =
+    match xs {
+        Items::Nil -> pack(one, unit),
+        Items::Cons { head, tail } ->
+            extend::<u, w, v, X, W, I>(mul, P, pack, value, valid, f, closed, each, head,
+                checked_product::<u, w, v, X, W, I>(one, mul, P, pack, value, valid, f, closed, unit, each, tail))
+    };

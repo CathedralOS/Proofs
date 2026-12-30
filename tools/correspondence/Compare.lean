@@ -15,8 +15,9 @@ private partial def same (names : List (Name × Name)) (a b : Expr) : Bool :=
   | .forallE _ x t i, .forallE _ y s j => i == j && same names x y && same names t s
   | _, _ => false
 
-def check (pairs : List (Name × Name)) (normalize : Expr → MetaM Expr := pure) : MetaM Unit := do
-  let mut earlier := []
+def check (pairs : List (Name × Name)) (normalize : Expr → MetaM Expr := pure)
+    (shared : List Name := []) : MetaM Unit := do
+  let mut earlier := shared.map fun name => (name, name)
   for (saved, source) in pairs do
     let a ← getConstInfo saved
     let b ← getConstInfo source

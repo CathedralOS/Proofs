@@ -38,17 +38,26 @@ private def useLevel (arity : Nat) (slot : Json) (isStrict : Bool) : Reader Nat 
 
 private abbrev Helpers := Std.HashMap Nat Helper
 
-private partial def term (helpers : Helpers) (arity depth bound : Nat) (node : Json) :
+private partial def term (lists : Bool) (helpers : Helpers) (arity depth bound : Nat) (node : Json) :
     Reader Expr := do
   if depth >= 128 || (← get).nodes >= 100000 then throw "exceeded receiver export budget"
   modify fun s => { s with nodes := s.nodes + 1 }
-  let child := term helpers arity (depth + 1)
+  let child := term lists helpers arity (depth + 1)
   match node with
   | .arr #[.str "type", level] =>
     return mkSort (.succ (.param (param (← useLevel arity level false))))
   | .arr #[.str "strict", level] =>
     discard <| useLevel arity level true
     return mkSort .zero
+  | .arr #[.str "list", i] =>
+    unless lists do throw "unexpected list family"
+    return mkConst ``List [.param (param (← useLevel arity i false))]
+  | .arr #[.str "listRec", i, u] =>
+    unless lists do throw "unexpected list recursor"
+    -- Omega orders the element level before the Type-valued motive level.
+    -- Lean abstracts the motive first and uses Sort, with Type u = Sort (u+1).
+    return mkConst ``List.rec [.succ (.param (param (← useLevel arity u false))),
+      .param (param (← useLevel arity i false))]
   | .arr #[.str "const", key, .arr levels] =>
     let some helper := helpers[← liftM key.getNat?]? | throw "unknown or forward helper"
     unless levels.size == helper.arity do throw "wrong helper universe arity"
@@ -70,7 +79,7 @@ private partial def term (helpers : Helpers) (arity depth bound : Nat) (node : J
     return mkLambda .anonymous .default (← child bound dom) (← child (bound + 1) body)
   | _ => throw "unexpected receiver term"
 
-private def rows (expected : List (Nat × Name)) (input : Array Json) :
+private def rows (expected : List (Nat × Name)) (input : Array Json) (lists := false) :
     Except String (Array DefinitionVal) := do
   unless !expected.isEmpty && input.size == expected.length do
     throw "unexpected declaration count"
@@ -85,7 +94,7 @@ private def rows (expected : List (Nat × Name)) (input : Array Json) :
       throw "unexpected declaration index"
     if name.isAnonymous || names.contains name then throw "invalid or duplicate Lean name"
     let arity ← (← row.getObjVal? "levels").getNat?
-    let read := term helpers arity 0 0
+    let read := term lists helpers arity 0 0
     let (type, seen) ← (read (← row.getObjVal? "type")).run { nodes }
     let (value, seen) ← (read (← row.getObjVal? "body")).run seen
     unless seen.carriers.size + (if seen.strict.isSome then 1 else 0) == arity do
@@ -105,8 +114,8 @@ def decodeModule (expected : List (Nat × Name)) (input : String) :
 
 /-- Check the complete block in a private kernel environment before adding
 any helpers to the caller's environment. This also catches name collisions. -/
-def declareModule (expected : List (Nat × Name)) (input : String) : CoreM Unit := do
-  let defs ← match decodeModule expected input with
+private def declareRows (decoded : Except String (Array DefinitionVal)) : CoreM Unit := do
+  let defs ← match decoded with
     | .ok defs => pure defs
     | .error msg => throwError "invalid receiver module, {msg}"
   let limit := (Core.getMaxHeartbeats (← getOptions)).toUSize
@@ -117,6 +126,13 @@ def declareModule (expected : List (Nat × Name)) (input : String) : CoreM Unit 
     | .error e => throwKernelException e
   for d in defs do
     addDecl (.defnDecl d)
+
+def declareModule (expected : List (Nat × Name)) (input : String) : CoreM Unit :=
+  declareRows (decodeModule expected input)
+
+/-- Only for the traversal receiver, after it has checked the list declaration block. -/
+def declareListModule (expected : List (Nat × Name)) (input : String) : CoreM Unit :=
+  declareRows (do rows expected (← (← Json.parse input).getArr?) true)
 
 /-- The original single-definition entry point retains its stricter shape.
 Only carrier 0 and Strict 1 are admitted, with no global references. -/
