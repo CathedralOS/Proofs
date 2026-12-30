@@ -1,0 +1,151 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Read five pinned blobs in order. Each change of file resets the
+// line number. Preserve the selected UTF-8 bytes including newlines.
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("import Divisibility\n");
+    |io|::Console::write_line("import Mathlib.FieldTheory.IsAlgClosed.Classification\n");
+    |io|::Console::write_line("import Mathlib.Analysis.Complex.Cardinality\n");
+    |io|::Console::write_line("import Mathlib.Data.Nat.Factorization.Basic\n");
+    |io|::Console::write_line("import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs\n");
+    |io|::Console::write_line("import Mathlib.Analysis.CStarAlgebra.Matrix\n");
+    |io|::Console::write_line("import Mathlib.Analysis.Complex.Polynomial.Basic\n");
+    |io|::Console::write_line("import Mathlib.LinearAlgebra.Dimension.Constructions\n");
+    |io|::Console::write_line("section\n");
+    transition { _ -> block scan(1 as +Saturating, 1 as +Saturating) }
+
+    machine scan(file: i32 in Saturating, line: i32 in Saturating) {
+        let input: |io|::ByteRead = block |io|::Console::read_byte();
+        transition input {
+            |io|::ByteRead::Eof -> finish(file, line),
+            |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+            |io|::ByteRead::Byte { value } -> block choose(file, line, value)
+        }
+    }
+
+    machine choose(file: i32 in Saturating, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            value == 0 -> |exit|::ProcessExit::exit_process(65),
+            value == 13 -> |exit|::ProcessExit::exit_process(65),
+            line > 835 -> |exit|::ProcessExit::exit_process(65),
+            file == 1 -> block gaussian(file, line, value),
+            file == 2 -> block minors(file, line, value),
+            file == 3 -> block hermitian(file, line, value),
+            file == 4 -> block gram(file, line, value),
+            line < 55 -> block skip(file, line, value),
+            line <= 99 -> block emit(file, line, value),
+            _ -> block skip(file, line, value)
+        }
+    }
+
+    machine gaussian(file: i32 in Saturating, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            line < 33 -> block skip(file, line, value),
+            line <= 37 -> block emit(file, line, value),
+            line < 56 -> block skip(file, line, value),
+            line <= 94 -> block emit(file, line, value),
+            line == 236 && value == 10 -> block next_file(file),
+            _ -> block skip(file, line, value)
+        }
+    }
+
+    machine minors(file: i32 in Saturating, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            line < 238 -> block skip(file, line, value),
+            line <= 257 -> block emit(file, line, value),
+            line == 471 && value == 10 -> block next_file(file),
+            _ -> block skip(file, line, value)
+        }
+    }
+
+    machine hermitian(file: i32 in Saturating, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            line < 31 -> block skip(file, line, value),
+            line <= 69 -> block emit(file, line, value),
+            line == 396 && value == 10 -> block next_file(file),
+            _ -> block skip(file, line, value)
+        }
+    }
+
+    machine gram(file: i32 in Saturating, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        transition {
+            line < 26 -> block skip(file, line, value),
+            line <= 50 -> block emit(file, line, value),
+            line < 95 -> block skip(file, line, value),
+            line == 109 && value == 10 -> block gram_simp(file, line),
+            line == 109 -> block skip(file, line, value),
+            line <= 111 -> block emit(file, line, value),
+            line < 125 -> block skip(file, line, value),
+            _ -> block emit(file, line, value)
+        }
+    }
+
+    machine skip(file: i32 in Saturating, line: i32 in Saturating, value: i32) {
+        transition {
+            value == 10 -> block scan(file, line + 1),
+            _ -> block scan(file, line)
+        }
+    }
+
+    machine emit(file: i32 in Saturating, line: i32 in Saturating, value: i32)
+    requires value >= 0 && value <= 255 {
+        |io|::Console::write_byte(value);
+        transition {
+            value != 10 -> block scan(file, line),
+            line == 37 && file == 1 -> block separate(file, line),
+            line == 94 && file == 1 -> block separate(file, line),
+            line == 257 -> block end_fischer(file, line),
+            line == 69 && file == 3 -> block end_positive(file, line),
+            line == 50 && file == 4 -> block separate(file, line),
+            line == 111 -> block separate(file, line),
+            line == 139 -> block end_gram(file),
+            _ -> block scan(file, line + 1)
+        }
+    }
+
+    machine separate(file: i32 in Saturating, line: i32 in Saturating) {
+        |io|::Console::write_line("");
+        transition { _ -> block scan(file, line + 1) }
+    }
+
+    machine next_file(file: i32 in Saturating) {
+        transition { _ -> block scan(file + 1, 1 as +Saturating) }
+    }
+
+    machine end_fischer(file: i32 in Saturating, line: i32 in Saturating) {
+        |io|::Console::write_line("\nend FischerInequality\n");
+        transition { _ -> block scan(file, line + 1) }
+    }
+
+    machine end_positive(file: i32 in Saturating, line: i32 in Saturating) {
+        |io|::Console::write_line("\nend PosSemidefDet\n");
+        |io|::Console::write_line("open Module Submodule Real LinearMap Matrix Fintype\nopen scoped ComplexOrder\n");
+        transition { _ -> block scan(file, line + 1) }
+    }
+
+    // Qualify mul_apply and unfold the swap for the pinned Mathlib.
+    machine gram_simp(file: i32 in Saturating, line: i32 in Saturating) {
+        |io|::Console::write_line("    simp [formGram, Matrix.mul_apply, Function.swap, dotProduct, mulVec]");
+        transition { _ -> block scan(file, line + 1) }
+    }
+
+    machine end_gram(file: i32 in Saturating) {
+        |io|::Console::write_line("\nend\n");
+        transition { _ -> block next_file(file) }
+    }
+
+    machine finish(file: i32 in Saturating, line: i32 in Saturating) {
+        transition {
+            file == 5 && line == 836 -> |exit|::ProcessExit::exit_process(0),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+}

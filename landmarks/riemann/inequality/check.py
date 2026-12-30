@@ -1,17 +1,32 @@
 """Qualify the finite-dimensional argument against the exact projected star goal."""
+import hashlib
 import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "criterion"))
 from inputs import ROOT, MATHLIB, inputs
+from baseline import PIN, REPO
 from estimate.premises import premises
 from estimate.scales import scales
 from reflection.factors.check import translated
 from translate import check_omega, pinned_tools
 import verify
+
+
+def excerpts(folder, *paths):
+    """Send the pinned Git blobs to an Omega program and verify its complete output."""
+    pinned_tools()
+    data = subprocess.check_output(["git", "show", *(f"{PIN}:grh/src/{path}.lean" for path in paths)], cwd=REPO)
+    output = subprocess.check_output(
+        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], input=data,
+        cwd=folder, env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    if hashlib.sha256(output).hexdigest() != (folder / "output.sha256").read_text().strip():
+        raise ValueError(f"Changed pinned source excerpts in {folder}")
+    return output.decode().removesuffix("\n")
 
 
 def imports():
