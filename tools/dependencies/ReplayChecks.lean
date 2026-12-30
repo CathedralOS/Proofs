@@ -48,4 +48,23 @@ def main (args : List String) : IO Unit := do
       ("Example.clean", "Example.viaOpaque", "unexpected axiom Example.witness"),
       ("Example.typeOnly", "Example.typeOnly", "unexpected axiom Example.witness")] do
     discard <| runChecked (pair "--replay-pair" left right) (some reason)
-  IO.println "Verified two single replays, four paired replays and ten refusals"
+  let list := dir / "names.txt"
+  let audit (root : String) : IO.Process.SpawnArgs :=
+    {cmd := (dir / "closure").toString,
+     args := #[build, "Example", "--audit", root, "Example.witness", list.toString]}
+  IO.FS.writeFile list ""
+  let text ← runChecked (audit "Example.typeOnly")
+  let other ← IO.ofExcept <| (Json.parse text).bind (·.getObjVal? "other_dependencies")
+  unless other.compress == "[\"Example.witness\"]" do throw <| IO.userError "lost type dependency"
+  discard <| runChecked (audit "Example.viaOpaque") (some "body dependency mismatch")
+  IO.FS.writeFile list "Example.witness\n"
+  let result ← runChecked (audit "Example.viaOpaque")
+  let path ← IO.ofExcept <| (Json.parse result).bind (·.getObjVal? "body_paths") >>=
+    (·.getObjVal? "Example.witness")
+  unless path.compress == (toJson ["Example.viaOpaque", "Example.evidence", "Example.witness"]).compress do
+    throw <| IO.userError "wrong path through opaque proof"
+  discard <| runChecked (audit "Example.typeOnly") (some "body dependency mismatch")
+  discard <| runChecked (audit "unfinished") (some "depends on sorryAx")
+  IO.FS.writeFile list "Example.witness\nExample.witness\n"
+  discard <| runChecked (audit "Example.viaOpaque") (some "body dependency mismatch")
+  IO.println "Verified two single replays, four paired replays, two audits and fourteen refusals"
