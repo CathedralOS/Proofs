@@ -3,7 +3,7 @@ import argparse
 
 from geometry import ENDPOINTS, HERE, MATHLIB, PREFIX, atlas, presentation, rank_one, rank_source, sources
 from atlas import check as canonical
-from compactness import OUT, sphere, verify
+from compactness import OUT, verify
 
 WORK = OUT.parent / "transport"
 FLAGS = ("-j1", "-DwarningAsError=true")
@@ -40,6 +40,17 @@ def combine(previous, full):
     return imports + canonical.combine(previous, full) + PRINT_RANK + body
 
 
+def build(lean, release, roots, extra, previous, sign, rank, full, *, work=atlas.WORK):
+    additions = sources(release, rank)
+    endpoints = ENDPOINTS
+    if full:
+        previous = presentation(release, previous, additions)
+        endpoints += (PREFIX + "Presentation",)
+    project, env = atlas.atlas(lean, release, sign, roots, extra,
+                               work=work, additions=additions, endpoints=endpoints)
+    return project, env, combine(previous, full), additions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -56,19 +67,10 @@ def main():
         result = verify.run([lake, "env", lean, *FLAGS, script], cwd=project, env=env)
         reports(result, rank_only=True)
         return
-    lean, release, omega, roots, extra, previous = canonical.sums.inputs(args.full, construction=atlas.ROOT)
-    sign = sphere.transport(omega, "seam_sign",
-                            ("cancel(det, source, forward,", "cancel(det, target, forward,"),
-                            directory=atlas.HERE)
-    additions = sources(release, rank_one(omega))
-    endpoints = ENDPOINTS
-    if args.full:
-        previous = presentation(release, previous, additions)
-        endpoints += (PREFIX + "Presentation",)
-    project, env = atlas.atlas(lean, release, sign, roots, extra,
-                               additions=additions, endpoints=endpoints)
+    lean, release, omega, roots, extra, previous, sign = canonical.inputs(args.full)
+    project, env, source, _ = build(lean, release, roots, extra, previous, sign, rank_one(omega), args.full)
     script = WORK / ("TransportTarget.lean" if args.full else "Transport.lean")
-    script.write_text(combine(previous, args.full), encoding="utf-8")
+    script.write_text(source, encoding="utf-8")
     result = verify.run([lean, *FLAGS, script], cwd=project, env=env)
     reports(result, full=args.full)
 

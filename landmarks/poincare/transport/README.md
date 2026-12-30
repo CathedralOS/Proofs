@@ -71,3 +71,57 @@ builds share the [atlas cache](../atlas/README.md). Generated transport
 modules live under `.out/poincare/atlas/src/PoincareTransport/`. Inspect
 the final scripts in `.out/poincare/transport/`. All redirected imports
 are local. The upstream checkout stays unchanged.
+
+## Replay the saved proofs
+
+```sh
+python -B landmarks/poincare/transport/saved.py --check
+```
+
+[The replay](saved.py) recovers all seven modules from freshly emitted
+Psi files, including `rank_one`. The [receiver](../../../receiver/#match-a-complete-module)
+checks each module’s kernel signature. [Lean](../../../tools/correspondence/Compare.lean)
+compares compiled types and bodies with the source translation, interpreting
+Omega’s strict predicates as `Prop`. Only `avoid` also has an independently
+specified receiver target. The other modules use the original Omega source
+as the reference for comparison.
+
+The replay inserts the recovered terms into the full reduction, including
+the seam determinant and cap derivative. It shares the atlas replay cache
+under `.out/poincare/atlas/replay/`. The runner prints the evidence directory
+under `receiver/target/transport-*/`, which contains the Psi files,
+recovered modules, assembled script and report.
+[Lean checks](Replay.lean) that
+`Poincare.from_presentation` has exactly this type.
+
+```lean
+Presentations.{0} → PLApproximationManifold.{0} 3 →
+  PLSmoothingModelCompact.{0} 3 → Problem.Target
+```
+
+[The traversal](../atlas/Paths.lean) follows constants in compiled bodies
+in the assembled script and local atlas and transport modules. Each of
+the twelve definitions must occur on a path from the joint theorem.
+The earlier theorem `from_atlas` takes the unit as a hypothesis. It must
+still reach the original eleven definitions and miss `rank_one`, even
+when that declaration is present in the same environment.
+
+| Recovered definitions | Edges from `from_presentation` |
+| --- | --- |
+| `radial_unique`, `match_radius` | 8, 9 |
+| `avoid` | 10 |
+| `action_descends`, `quotient_one` | 11, 12 |
+| `retract_unique`, `precompose` | 12, 13 |
+| `distance_lt_double`, `inverse_bound` | 13, 13 |
+| `rank_one` | 13 |
+| `seam_sign`, `frame_scale` | 16, 17 |
+
+For each module, Omega must refuse a changed argument and the Lean
+comparison must reject wrapping the saved root in `id` even though
+the wrapped proof still has the same type. The [manifest](saved.json)
+records shortest paths, revision pins and file hashes. On these pins
+the Omega sources total 12,296 bytes, the seven Psi files including
+their carriers total 22,099 bytes and the recovered Lean modules before
+renaming total 24,419 bytes. The `rank_one` Psi file accounts for 3,289
+bytes. These sizes exclude the surrounding geometry and build products.
+The three geometric hypotheses above remain open.
