@@ -1,5 +1,4 @@
 import Mathlib.NumberTheory.LSeries.Nonvanishing
-import FiniteProduct
 import Reference
 import Compare
 import Receive
@@ -27,12 +26,16 @@ private def refuse (scope : Name) (terms : String) (expected : Name) : MetaM Uni
     return
   throwError "accepted a replacement for {expected}"
 
+private def restoreProduct (scope : Name) (terms : String) : CoreM Unit := do
+  let names := [`separate, `cancel, `impossible, `factor, `at_index, `product_nonzero].map (scope ++ ·)
+  Receive.declareModule ((names.zipIdx 4).map Prod.swap) terms
+  for name in names do
+    unless (← collectAxioms name).isEmpty do throwError "unexpected axiom in {name}"
+
 run_meta do
+  restoreProduct `Transported (include_str "product/terms.json")
   checkBodies `Native (include_str "native/terms.json")
   checkBodies `Roundtrip (include_str "from-lean/terms.json")
-  refuse `SkipHead (include_str "skip-head/terms.json") ``Reference.extend
-  refuse `SkipTail (include_str "skip-tail/terms.json") ``Reference.checkedProduct
-  refuse `DropTail (include_str "from-lean-skip/terms.json") ``Reference.checkedProduct
 
 namespace Reflection
 open Complex DirichletCharacter
@@ -60,6 +63,24 @@ theorem productInduction {K : Type u} {I : Type w} [CommMonoid K] (s : Finset I)
 
 end Reflection
 
+-- Keep altered proofs out of the environment until the caller is checked.
+run_meta do
+  restoreProduct `Inlined (include_str "inline/terms.json")
+  refuse `SkipHead (include_str "skip-head/terms.json") ``Reference.extend
+  refuse `SkipTail (include_str "skip-tail/terms.json") ``Reference.checkedProduct
+  refuse `DropTail (include_str "from-lean-skip/terms.json") ``Reference.checkedProduct
+
+-- Fix both concrete claims independently of the inserted caller.
+private theorem requiredFinite {K : Type u} {I : Type w} [NormedField K]
+    (s : Finset I) (a b : I → K)
+    (bound : ∀ i ∈ s, ‖a i‖ ≤ 1) (growth : ∀ i ∈ s, 1 < ‖b i‖) :
+    ∏ i ∈ s, (1 - a i * (b i)⁻¹) ≠ 0 :=
+  Reflection.finiteProduct s a b bound growth
+
+private theorem requiredFactors {M N : ℕ} (ψ : DirichletCharacter ℂ M) {s : ℂ}
+    (hs : 0 < s.re) : ∏ p ∈ N.primeFactors, (1 - ψ p * (p : ℂ) ^ (-s)) ≠ 0 :=
+  Reflection.factors ψ hs
+
 -- Independent type check and a well-typed shortcut control.
 private theorem shortcut {K : Type u} {I : Type w} [CommMonoid K] (s : Finset I)
     (f : I → K) (P : K → Prop) (closed : ∀ x y, P x → P y → P (x * y))
@@ -71,28 +92,47 @@ private def requireEdge (parent child : Name) : CoreM Unit := do
   let some body := (← getConstInfo parent).value? (allowOpaque := true)
     | throwError "missing {parent}"
   let used := body.getUsedConstantsAsSet
-  for old in [``Finset.prod_induction, ``Finset.induction_on', ``Finset.induction_on] do
+  for old in [``Finset.prod_induction, ``Finset.induction_on', ``Finset.induction_on,
+      ``Reference.checkedProduct, ``Reference.extend, ``Reference.closedStep] do
     if used.contains old then throwError "unexpected induction shortcut"
   unless used.contains child do throwError "missing edge from {parent} to {child}"
 
-run_meta do
-  let proof ← getConstInfo ``Reflection.productInduction
-  let target ← getConstInfo ``shortcut
-  unless proof.levelParams.length == 2 &&
+private def requireType (actual required : Name) : CoreM Unit := do
+  let proof ← getConstInfo actual
+  let target ← getConstInfo required
+  unless proof.levelParams.length == target.levelParams.length &&
       proof.type.instantiateLevelParams proof.levelParams (target.levelParams.map Level.param) == target.type do
-    throwError "changed finite product law"
+    throwError "changed statement of {actual}"
+
+private def refuseEdge (parent child : Name) (reason : String) : CoreM Unit := do
   let bypass ← try
-    requireEdge ``shortcut ``Roundtrip.product
+    requireEdge parent child
     pure true
   catch e =>
-    unless (← e.toMessageData.toString) == "unexpected induction shortcut" do throw e
+    unless (← e.toMessageData.toString) == reason do throw e
     pure false
-  if bypass then throwError "accepted Finset.prod_induction"
+  if bypass then throwError "accepted a shortcut in {parent}"
+  IO.println s!"Refused a shortcut in {parent} ({reason})."
+
+run_meta do
+  for name in [`Euler.productNonzero, `Euler.impossible, `Euler.separate] do
+    if (← getEnv).contains name then throwError "unexpected handwritten proof {name}"
+  requireType ``Reflection.productInduction ``shortcut
+  requireType ``Reflection.finiteProduct ``requiredFinite
+  requireType ``Reflection.factors ``requiredFactors
+  refuseEdge ``shortcut ``Roundtrip.product "unexpected induction shortcut"
+  refuseEdge ``Inlined.at_index ``Inlined.factor "missing edge from Inlined.at_index to Inlined.factor"
   for (parent, child) in [(``Native.product, ``Native.extend), (``Native.product, ``List.rec),
       (``Roundtrip.product, ``Roundtrip.extend), (``Roundtrip.product, ``List.rec),
       (``Reflection.productInduction, ``Roundtrip.product),
       (``Reflection.finiteProduct, ``Reflection.productInduction),
-      (``Reflection.finiteProduct, ``Euler.productNonzero),
+      (``Transported.impossible, ``Transported.separate),
+      (``Transported.impossible, ``Transported.cancel),
+      (``Transported.at_index, ``Transported.factor),
+      (``Transported.product_nonzero, ``Transported.factor),
+      (``Transported.product_nonzero, ``Transported.at_index),
+      (``Transported.product_nonzero, ``Transported.impossible),
+      (``Reflection.finiteProduct, ``Transported.product_nonzero),
       (``Reflection.factors, ``Reflection.finiteProduct)] do
     requireEdge parent child
   for name in [``Reflection.productInduction, ``Reflection.finiteProduct, ``Reflection.factors] do
