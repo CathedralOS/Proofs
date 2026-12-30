@@ -58,12 +58,15 @@ A future pin change needs fresh checks on the selected build.
 ## Exercise the mathematical library
 
 The [Omega mutation generator](mutations/) changes one proof step at a
-time in 24 modules. Each of the 53 declarations, including private helpers,
+time in 29 modules. Each of the 62 declarations, including private helpers,
 has a [separate control](cases.tsv). The generator checks declaration
 order, matches each step exactly once and confines the change to the
 expected body. The candidate compiler must accept each original and
 report a type mismatch in the named declaration for every mutation.
 A parser error or missing library fails qualification.
+The [unitary class argument](../../landmarks/riemann/inequality/ramification/frames/)
+contributes nine controls. They test cancellation, factor order,
+conjugate bounds and the placement of the adjoint.
 
 Prepare the [pinned debug compiler and Lean](../../mathematics/README.md#run-the-checks).
 Run from the Proofs root. The first command exercises just the generator.
@@ -85,7 +88,10 @@ executable is `target/release/omega` in the selected checkout. The generator
 always uses the Proofs pin. Inspect the printed evidence directory for
 each input, output and termination record.
 
-The Proofs pin and the optimized build of `0e9bb2af` both accepted the 24
-originals and refused all 53 mutations. This result covers the listed
-proof fragment. The [compiler pin](../../omega-revision) stays unchanged.
-Use the [landmark checkers](../../landmarks/) for the interpretations in Lean.
+The previous 24-module batch covered 53 mutations on the Proofs pin and
+the optimized build of `0e9bb2af`. To compare the extended batch, run
+both compiler probes above. Each run checks 244,934 bytes of framed
+sources and 12 invalid generator inputs before the compiler checks.
+This covers the listed proof fragment. The [compiler pin](../../omega-revision)
+stays unchanged. Use the [landmark checkers](../../landmarks/) for
+the interpretations in Lean.

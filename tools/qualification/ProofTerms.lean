@@ -22,8 +22,8 @@ private def probes : IO (Array Probe) := do
     if p.names.contains name then throw <| IO.userError s!"duplicate control for {name}"
     let rules := p.rules ++ s!"{name}\t{old}\t{replacement}\n"
     cases := cases.pop.push {p with rules, names := p.names.push name}
-  unless cases.size == 24 && (cases.map (·.names.size)).sum == 53 do
-    throw <| IO.userError "expected 24 modules and 53 proof controls"
+  unless cases.size == 29 && (cases.map (·.names.size)).sum == 62 do
+    throw <| IO.userError "expected 29 modules and 62 proof controls"
   return cases
 
 private def nul := String.singleton (Char.ofNat 0)
