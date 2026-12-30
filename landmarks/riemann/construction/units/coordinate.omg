@@ -1,0 +1,23 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// In a split group, the first coordinate determines every element
+// with coordinate product one. Recover the second by cancellation.
+public let norm_coordinate<u: |proof|::Level, v: |proof|::Level,
+    G: |proof|::Type<u>, H: |proof|::Type<u>>(
+    first: G -> H, second: G -> H, mul: H -> H -> H, one: H,
+    equal: G -> G -> |proof|::Strict<v>, same: H -> H -> |proof|::Strict<v>,
+    both: (x: G) -> (y: G) -> same(first(x), first(y)) ->
+      same(second(x), second(y)) -> equal(x, y),
+    trans: (a: H) -> (b: H) -> (c: H) -> same(a, b) -> same(b, c) -> same(a, c),
+    reverse: (a: H) -> (b: H) -> same(a, b) -> same(b, a),
+    right: (a: H) -> (b: H) -> (c: H) -> same(a, b) -> same(mul(a, c), mul(b, c)),
+    cancel: (a: H) -> (b: H) -> (c: H) -> same(mul(a, b), mul(a, c)) -> same(b, c),
+    x: G, y: G, hx: same(mul(first(x), second(x)), one),
+    hy: same(mul(first(y), second(y)), one), h: same(first(x), first(y))
+): equal(x, y) =
+  both(x, y, h,
+    cancel(first(x), second(x), second(y),
+      trans(mul(first(x), second(x)), one, mul(first(x), second(y)), hx,
+        reverse(mul(first(x), second(y)), one,
+          trans(mul(first(x), second(y)), mul(first(y), second(y)), one,
+            right(first(x), first(y), second(y), h), hy)))));
