@@ -102,6 +102,16 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         "AdelicScaling", "FromAdeles", "AdelicChecks"])]
       baseline := "principal.json", report := some "adelic.json"
       detour := some ⟨"UnitValue", "morph _ _", "Quadratic.Level.Reference.unit_value"⟩ }
+  | ["--contrast"] =>
+    return {
+      name := "contrast", source := src / "contrast", terms := "pivot.json"
+      proof := ⟨"pivot.omg", "reverse(add(y,sum(g)),zero,hy)",
+        "reverse(add(x,sum(g)),zero,hy)", "pivot"⟩
+      files := [(src / "contrast", ["ReceivePivot", "Signs", "Marginals", "Columns",
+        "FullCoordinates", "RestrictedBasis", "ContrastDimension", "EvaluationNorm",
+        "StableLattice", "SignedBasis", "FormBasis", "ContrastChecks"])]
+      baseline := "source.json"
+      detour := some ⟨"ReceivePivot", "congr f g agree", "Inequality.Ramification.Reference.pivot"⟩ }
   | ["--symmetric"] | ["--source"] =>
     let full := args == ["--source"]
     let extra := if full then ["SourceAction", "FromSource", "SourceChecks"] else []
@@ -149,7 +159,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir
