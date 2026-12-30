@@ -39,7 +39,8 @@ suffice to derive the inverse Hecke bound.
 [Adaptive projection weights](inequality/adaptive/) improve the coefficient
 to $2+10^{-50}$ on those same Hecke inputs.
 [Orbit sums](inequality/ramification/) identify the restricted space
-and bound its dimension loss given cyclic charts.
+and bound its dimension loss given cyclic charts. [Free translations](inequality/ramification/points/)
+construct these charts from a single evaluation basis.
 
 [Short vectors](inequality/short/) span the restricted source given
 small generators of the full lattice, stable translations and the lift

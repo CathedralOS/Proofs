@@ -13,10 +13,9 @@ structure Model (D : @Data P fields) (W : System s t) (f : Adic.Family t)
     [Group (f.system W).G] [Fintype (f.system W).G] (S T I E : Type)
     [Fintype I] [Nonempty I] [NormedAddCommGroup E]
     [NormedAddCommGroup S] [InnerProductSpace ℂ S] [FiniteDimensional ℂ S]
-    [NormedAddCommGroup T] [InnerProductSpace ℂ T] [FiniteDimensional ℂ T] where
-  cut : Vec s →ₗ[ℂ] S
+    [NormedAddCommGroup T] [InnerProductSpace ℂ T] [FiniteDimensional ℂ T]
+    (cut : Vec s →ₗ[ℂ] S) (restriction : Cut D cut) where
   injective : Function.Injective cut
-  restriction : Cut D cut
   positive : 0 < finrank ℂ S
   ρ : Representation ℂ (f.system W).G T
   B : S →ₗ[ℂ] T
@@ -48,13 +47,14 @@ variable {D : @Data P fields} {W : System s t} {f : Adic.Family t}
   [Fintype I] [Nonempty I] [NormedAddCommGroup E]
   [NormedAddCommGroup S] [InnerProductSpace ℂ S] [FiniteDimensional ℂ S]
   [NormedAddCommGroup T] [InnerProductSpace ℂ T] [FiniteDimensional ℂ T]
-  (m : Model D W f S T I E)
+  {cut : Vec s →ₗ[ℂ] S} {restriction : Cut D cut}
+  (m : Model D W f S T I E cut restriction)
 
 def Model.action (hl : 45 ≤ D.logB) : Isometry.Data (f.system W) D.b S T I :=
-  { m with codim := m.restriction.codim hl }
+  { m with cut := cut, codim := restriction.codim hl }
 
-def Model.vectors : Short.Source W.integral m.cut E (D.f * D.a * D.logB ^ 3) :=
-  { m with actions := m.restriction.actions, range := m.restriction.range_eq }
+def Model.vectors : Short.Source W.integral cut E (D.f * D.a * D.logB ^ 3) :=
+  { m with actions := restriction.actions, range := restriction.range_eq }
 
 def Model.source (hl : 45 ≤ D.logB) : Adic.Source W f (D.f * D.a * D.logB ^ 3) :=
   { m with
@@ -64,7 +64,7 @@ def Model.source (hl : 45 ≤ D.logB) : Adic.Source W f (D.f * D.a * D.logB ^ 3)
       have hb : 2 ≤ D.b := by linarith [show D.logB + 1 ≤ D.b from add_one_le_exp _]
       exact (inv_le_inv₀ (pow_pos (exp_pos _) _) (by norm_num)).mpr
         (hb.trans (le_self_pow₀ (by linarith) (by decide)))
-    dimension := by linarith only [m.restriction.codim hl] }
+    dimension := by linarith only [restriction.codim hl] }
 
 end Inequality.Ramification
 end

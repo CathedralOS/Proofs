@@ -37,7 +37,9 @@ private def exportProof (root src work : FilePath) : IO Unit := do
       log.contains "ArgumentTypeMismatch" do
     throw <| IO.userError "Expected a type mismatch in the second form's shift law"
 
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
+  unless args.isEmpty || args == ["--points"] do
+    throw <| IO.userError "usage: lean --run Replay.lean [--points]"
   let root ← IO.currentDir
   let mathlib := root / ".out/upstream/mathlib4"
   pin (root / ".omega") "omega-revision"
@@ -52,10 +54,13 @@ def main : IO Unit := do
   IO.FS.writeFile (work / "chain.json") (← IO.FS.readFile "landmarks/riemann/criterion/reports/chain.json")
   let paths ← run {cmd := "lake", cwd := some mathlib, args := #["env", "printenv", "LEAN_PATH"]}
   let lean ← IO.appPath
-  for name in ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
-      "FromOrbits", "OrbitChecks"] do
+  let common := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
+      "FromOrbits", "OrbitChecks"]
+  let extra := if args.isEmpty then [] else ["FreePoints", "Scalars", "FromPoints", "PointChecks"]
+  for name in common ++ extra do
+    let dir := if extra.contains name then src / "points" else src
     let file := work / s!"{name}.lean"
-    IO.FS.writeBinFile file (← IO.FS.readBinFile (src / s!"{name}.lean"))
+    IO.FS.writeBinFile file (← IO.FS.readBinFile (dir / s!"{name}.lean"))
     let log ← run {
       cmd := lean.toString,
       env := #[("LEAN_PATH", some s!"{work}:{paths.trimAscii}")],
