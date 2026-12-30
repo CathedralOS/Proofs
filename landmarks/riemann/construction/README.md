@@ -8,6 +8,8 @@ constructs integral representatives modulo the level prime.
 with a denominator invertible modulo the level.
 [Finite adeles](finite/) identify the principal congruence with reduction
 at the chosen auxiliary primes.
+[Supported scalars](scalars/) insert the global fractions at precisely
+the places over the level prime.
 
 [Construction.lean](Construction.lean) proves
 `Construction.available C : Estimate.Existence (Construction.Support C)`.

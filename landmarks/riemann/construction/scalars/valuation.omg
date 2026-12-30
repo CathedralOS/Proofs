@@ -1,0 +1,20 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A multiplicative value cannot see a denominator of value one.
+// Reusable for both z*b=a and ((z-1)/n)*b=(a-b)/n.
+public let unit_value<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    K: |proof|::Type<u>, R: |proof|::Type<v>>(
+    mul: K -> K -> K, prod: R -> R -> R, one: R, value: K -> R,
+    eq: K -> K -> |proof|::Strict<p>, same: R -> R -> |proof|::Strict<p>,
+    chain: (x: R) -> (y: R) -> (t: R) -> same(x,y) -> same(y,t) -> same(x,t),
+    right: (x: R) -> same(x,prod(x,one)),
+    change: (x: R) -> (y: R) -> (t: R) -> same(y,t) -> same(prod(x,y),prod(x,t)),
+    morph: (x: K) -> (y: K) -> same(prod(value(x),value(y)),value(mul(x,y))),
+    apply: (x: K) -> (y: K) -> eq(x,y) -> same(value(x),value(y)),
+    z: K, a: K, b: K, unit: same(one,value(b)), presentation: eq(mul(z,b),a)
+): same(value(z),value(a)) =
+    chain(value(z), prod(value(z),one), value(a), right(value(z)),
+        chain(prod(value(z),one),prod(value(z),value(b)),value(a),
+            change(value(z),one,value(b),unit),
+            chain(prod(value(z),value(b)),value(mul(z,b)),value(a),
+                morph(z,b), apply(mul(z,b),a,presentation))));
