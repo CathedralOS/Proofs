@@ -239,6 +239,13 @@ For other steps, it suffices to decompose the components containing tube
 midpoints. The new conditional theorem `Poincare.from_cuts` reaches
 [13 saved Omega definitions](cuts/saved.json).
 
+[The bridge theorem](separation/) rules out loops, parallel tubes and
+longer cycles in a simply connected component. A circle map winding
+once along the selected tube lifts to a real height, and every walk
+using other tubes preserves that height. `Poincare.from_forest` needs a
+split only for cut components where every tube is a bridge. Its compiled
+proof reaches [15 saved Omega definitions](separation/dependencies.txt).
+
 ## Composition at the smooth endpoint
 
 The [last map of the smooth proof](https://github.com/qinz1yang/differential-geometry/blob/7a48598d35109aa99d1cc678e2724c213cdf4ff3/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Skeleton/PoincareEndgame.lean#L110)

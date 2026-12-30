@@ -1,0 +1,23 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A path in the remaining graph preserves the level of its first vertex.
+let advance<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    edge: V -> V -> |proof|::Strict<p>, same: V -> V -> |proof|::Strict<p>,
+    keep: (a: V) -> (b: V) -> edge(a, b) -> same(a, b),
+    chain: (a: V) -> (b: V) -> (c: V) -> same(a, b) -> same(b, c) -> same(a, c),
+    x: V, a: V, b: V, step: edge(a, b), prior: same(x, a)
+): same(x, b) = chain(x, a, b, prior, keep(a, b, step));
+
+public let path_constant<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    edge: V -> V -> |proof|::Strict<p>, same: V -> V -> |proof|::Strict<p>,
+    keep: (a: V) -> (b: V) -> edge(a, b) -> same(a, b),
+    chain: (a: V) -> (b: V) -> (c: V) -> same(a, b) -> same(b, c) -> same(a, c),
+    x: V, y: V, start: same(x, x),
+    walk: (P: V -> |proof|::Strict<p>) -> P(x) ->
+        ((a: V) -> (b: V) -> edge(a, b) -> P(a) -> P(b)) -> P(y)
+): same(x, y) = walk(same(x), start, advance::<u, p, V>(edge, same, keep, chain, x));
+
+// The receiver checks the saved definitions inside this envelope.
+data Stamp { case Start; case Next(value: Stamp); }
+data ProofEnvelope { marker: Stamp; }
+machine envelope(x: ProofEnvelope) ensures |proof|::Identity::<ProofEnvelope>(x, x) { }
