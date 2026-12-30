@@ -81,7 +81,7 @@ The compact edition uses about a quarter of the source bytes, yet its
 longest import chain grows by one. To claim a mathematical simplification,
 compare reachable declaration bodies, axiom closure, exported proof bytes,
 check time and peak memory for identical endpoints on one frozen toolchain.
-Include transitive Mathlib costs. No such savings have been established here.
+Include transitive Mathlib costs. The [reflection comparison](reflection/comparison.md) measures one conditional implication. Full-proof savings remain unknown.
 
 ## Reproduce
 

@@ -1,6 +1,6 @@
 # CathedralOS Proofs
 
-We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) and check their statements against pinned Lean references. Two long-term targets drive the library, the Riemann hypothesis and the three-dimensional Poincaré conjecture. **Both remain open in Omega.**
+We write mathematical proofs in [Omega](https://github.com/CathedralOS/Omega) and check their statements against pinned Lean references. Our first two long-term targets are the Riemann hypothesis and the three-dimensional Poincaré conjecture. **Both remain open in Omega.**
 
 ## Try Cantor’s diagonal argument
 
@@ -17,6 +17,8 @@ python -B verify.py --port Nat.sqrt_eq --port Bool.and_comm
 
 The second command also exercises saved proof replay for Boolean commutativity. Use `python -B verify.py --list` to browse the [registered names](verification/ports/). For the entire registered corpus, including substitutions between saved artifacts, run `python -B verify.py --jobs 3`.
 
+Each successful run writes `report.json` beside the compiler logs. The index distinguishes source checks, execution and independent replay. It records the revisions, refusals, hashes of declared inputs at the end of the run and hashes of saved artifacts. Keep the source tree fixed during verification.
+
 ## Check the translation
 
 ```sh
@@ -31,13 +33,25 @@ Each command translates an Omega proof to Lean, substitutes it into a separately
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Compare two pinned editions. Derive the zeta result from the strip theorem for all characters by specializing to modulus one. | Prove the strip theorem, its prerequisites and the remaining endpoints in Omega. Measure any compression over the whole dependency graph. |
-| [Three-dimensional Poincaré](landmarks/poincare/) | Trace the smooth and topological statements and a separate homotopy-sphere formulation. Check how smoothing and the smooth conclusion combine. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Reduce all five statements](landmarks/riemann/reflection/) to nonvanishing for primitive characters in the right half of the open strip. | Prove that bound and the analytic dependencies in Omega. Measure any compression over the whole dependency graph. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Trace the smooth and topological statements and a separate homotopy-sphere formulation. Use an Omega step in the Lean proof of simple connectivity of the 3-sphere. | Construct the geometry, Ricci flow with surgery, extinction and topological conclusions in Omega. |
+
+### How much shorter is the Riemann reduction?
+
+Starting with the same half-plane nonvanishing hypothesis, both arguments put every Dirichlet L-function zero in the open strip on the critical line. Staying at the conductor removes two steps from the argument. [Reproduce the comparison](landmarks/riemann/reflection/comparison.md) or inspect the [recorded counts](landmarks/riemann/reflection/measurement.json).
+
+| Compiled Lean expression nodes | Upstream | Via the primitive character | Reduction |
+| --- | ---: | ---: | ---: |
+| Local to this implication | 8,378 | 4,580 | 45.33% |
+| Including transitive dependencies | 17,090,462 | 17,070,116 | 0.119% |
+
+Both measurements leave the proof of the common hypothesis open. The [Cantor comparison](tools/dependencies/) shows why we measure dependencies too. In that case the shortest final term leads to a larger total proof.
 
 ## Reading the results
 
 - [Mathematics](mathematics/README.md) contains the shared Omega library, negative controls described by family and the full verification procedure. [Lean](lean/) holds small reference files. [Declaration inventories](inventory/) identify upstream names.
 - [Two-way translation](tools/correspondence/) preserves proof applications in a restricted common fragment. Paired source checks elsewhere still require review of the correspondence between definitions.
+- [Dependency measurements](tools/dependencies/) compare compiled proofs, including assumptions reached through types and bodies.
 - [The receiver](receiver/) checks selected saved Psi certificates against independently requested judgments. [Kernel soundness](soundness/) tracks what has been proved about the implementation.
 - [Compiler qualification](tools/qualification/) compares a valid declaration with a false one. Keep the [Omega pin](omega-revision) until candidates pass the negative controls as well as the positive examples.
 
