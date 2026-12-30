@@ -8,6 +8,10 @@ The [covolume replay](reports/covolume.json) reaches 43 saved Omega definitions.
 The [arithmetic frame criterion](../inequality/ramification/arithmetic/) constructs
 the short source and [reaches 68](reports/arithmetic-frames.json). Its remaining
 hypothesis includes the lift, lattice inclusion, signed-column bounds and Hecke data.
+[The basis criterion](../inequality/ramification/colength/) constructs the
+lattice inclusion, derives the local chains from one matrix per place
+and [reaches 69](reports/presentation.json). The matrices and estimates
+for the actual lift are still needed.
 [Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes
 the [weighted prime number theorem](../tauberian/PNT.md), the
