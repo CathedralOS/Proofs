@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from boundary import HERE, MATHLIB, ROOT, inputs, premises, regularity
+from boundary import HERE, MATHLIB, ROOT, inputs, premises, sources
 from criterion.check import change, translated
 from translate import check_omega, pinned_tools
 import verify
@@ -12,8 +12,9 @@ import verify
 def background(work):
     estimate = HERE.parent / "estimate"
     floor = translated((estimate / "floor.omg").read_text(), work)
+    _, regularity, _ = sources()
     return "\n".join([inputs(), premises(), floor, (estimate / "Floor.lean").read_text(),
-                      regularity()])
+                      regularity])
 
 
 def main(work):

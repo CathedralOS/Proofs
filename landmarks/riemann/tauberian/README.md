@@ -33,12 +33,11 @@ Use the [criterion prerequisites](../criterion/README.md#reproduce).
 From the Proofs root run
 
 ```sh
-python -B landmarks/riemann/tauberian/boundary.py
 python -B landmarks/riemann/tauberian/check.py
 ```
 
-The first command prints both goals from the pinned headers.
-The second checks the Omega term, its round trip and the concrete Lean
+[Omega](sources/) extracts both pinned goals together with the analytic source.
+The checker verifies the Omega term, its round trip and the concrete Lean
 proof. Omega rejects three substitutions of evidence. A valid bound on
 the raw difference must also fail the Lean challenge for clipped factors.
 The translated lemma is axiom-free. Both concrete bounds use only
