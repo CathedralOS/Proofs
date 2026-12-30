@@ -44,8 +44,9 @@ private def exportProof (root src work : FilePath) (proof : Proof) : IO Unit := 
     throw <| IO.userError s!"Expected a type mismatch in {proof.declaration}"
 
 def main (args : List String) : IO Unit := do
-  unless args.isEmpty || args == ["--points"] || args == ["--classes"] do
-    throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes]"
+  let stabilizer := args == ["--stabilizer"]
+  unless args.isEmpty || args == ["--points"] || args == ["--classes"] || stabilizer do
+    throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer]"
   let root ← IO.currentDir
   let mathlib := root / ".out/upstream/mathlib4"
   pin (root / ".omega") "omega-revision"
@@ -54,18 +55,22 @@ def main (args : List String) : IO Unit := do
     throw <| IO.userError "Expected the pinned Lean compiler"
   let src := root / "landmarks/riemann/inequality/ramification"
   let classes := args == ["--classes"]
-  let route := if classes then "classes" else "orbit"
+  let route := if stabilizer then "stabilizer" else if classes then "classes" else "orbit"
   let work := root / ".out" / s!"{route}-{← IO.monoNanosNow}"
   IO.FS.createDir work
   IO.println s!"Evidence in {work}"
-  if classes then
+  if stabilizer then
+    exportProof root (src / route) work
+      ⟨"gap.omg", "grow(i,quotient(i),big)", "grow(i,scale(i),big)", "conjugate_gap"⟩
+    IO.FS.writeBinFile (work / "gap.json") (← IO.FS.readBinFile (work / "proof.json"))
+  else if classes then
     exportProof root (src / "classes") work
       ⟨"unique.omg", "in_level(s,t,hs,ht)", "in_level(s,t,ht,hs)", "unique_left"⟩
   else
     exportProof root src work
       ⟨"orbit.omg", "reverse(y(next(i)), y(i), sy(i))", "reverse(y(next(i)), y(i), sx(i))", "next_slot"⟩
   let reports := root / "landmarks/riemann/criterion/reports"
-  let baseline := if classes then "routes.json" else "chain.json"
+  let baseline := if stabilizer then "classes.json" else if classes then "routes.json" else "chain.json"
   IO.FS.writeFile (work / baseline) (← IO.FS.readFile (reports / baseline))
   let paths ← run {cmd := "lake", cwd := some mathlib, args := #["env", "printenv", "LEAN_PATH"]}
   let lean ← IO.appPath
@@ -76,9 +81,11 @@ def main (args : List String) : IO Unit := do
       "ResidueChecks", "LocalCost", "Routes"]
   let classFiles := ["ReceiveUnique", "ClassReps", "ClassForms", "ClassAction", "TranslateForms",
     "ClassCut", "FromClasses", "FromLevelClasses", "Witnesses", "ClassChecks"]
-  let modules := if classes then classFiles else common ++ extra
+  let principalFiles := ["ReceiveGap", "UnitaryTrace", "Sharpness", "TraceTest", "PrincipalSize",
+    "TrivialStabilizer", "ScalarLevel", "FromPrincipal", "PrincipalChecks"]
+  let modules := if stabilizer then principalFiles else if classes then classFiles else common ++ extra
   for name in modules do
-    let dir := if classes then src / "classes"
+    let dir := if classes || stabilizer then src / route
       else if name == "LocalCost" then root / "landmarks/riemann/inequality/short"
       else if extra.contains name then src / "points" else src
     let file := work / s!"{name}.lean"
@@ -90,8 +97,10 @@ def main (args : List String) : IO Unit := do
         "-o", (file.withExtension "olean").toString, file.toString]}
     IO.print log
     IO.FS.writeFile (work / s!"{name}.log") log
-    if name == "ReceiveUnique" then
-      let original := "chain _ _ _ (solve _ _ _ h) (assoc _ _ _)"
+    if name == "ReceiveUnique" || name == "ReceiveGap" then
+      let original := if stabilizer then "grow i (quotient i) big"
+        else "chain _ _ _ (solve _ _ _ h) (assoc _ _ _)"
+      let target := if stabilizer then "conjugate_gap" else "move_right"
       let detour := (← IO.FS.readFile file).replace original s!"id ({original})"
       let wrong := work / "Detour.lean"
       IO.FS.writeFile wrong detour
@@ -101,10 +110,10 @@ def main (args : List String) : IO Unit := do
       let refusal := out.stdout ++ out.stderr
       IO.FS.writeFile (work / "detour.log") refusal
       unless out.exitCode == 1 && refusal.contains
-          "different compiled proof body for Inequality.Ramification.Reference.move_right" do
+          s!"different compiled proof body for Inequality.Ramification.Reference.{target}" do
         throw <| IO.userError "Expected rejection of an extra application of id"
   if !args.isEmpty then
-    let report := if classes then "classes.json" else "routes.json"
+    let report := if stabilizer then "principal.json" else if classes then "classes.json" else "routes.json"
     unless (← IO.FS.readBinFile (work / report)) == (← IO.FS.readBinFile (reports / report)) do
       throw <| IO.userError s!"Changed dependency inventory in {report}"
     IO.println s!"Reproduced {report}"
