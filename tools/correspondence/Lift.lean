@@ -2,7 +2,8 @@ import Extract
 
 /-! Lift local unary functions from the checked application fragment into
 Omega definitions. The interface supplies only binder names and types.
-This reader handles one carrier and one Strict parameter. -/
+Unary lambda lifting handles one carrier and one Strict parameter. The
+module reader also handles explicit polymorphic calls to earlier helpers. -/
 namespace Lift
 open Lean
 
@@ -37,27 +38,57 @@ private def Call.render (c : Call) :=
 
 private abbrev Lower := StateT (Array String) (Except String)
 
-private partial def term (sig : Interface) (scope : Array Call) (node : Json)
+private structure Helper where
+  name : String
+  arity : Nat
+  isProof : Bool
+
+private structure Context where
+  lift : Option Interface := none
+  carriers : List (String × String) := []
+  earlier : List (String × Helper) := []
+
+/-- The elaborator supplies implicit carrier arguments first. A data
+definition infers its levels in Omega. A proof also takes the Strict level. -/
+private def helperCall (ctx : Context) (name : String) (args : Array Call) : Except String Call := do
+  let some helper := ctx.earlier.lookup name | throw s!"unknown helper {name}"
+  unless args.size ≥ helper.arity do throw "missing carrier arguments"
+  let mut levels := #[]
+  let mut carriers := #[]
+  for x in args.take helper.arity do
+    let some level := ctx.carriers.lookup x.head | throw "expected a bound carrier"
+    unless x.args.isEmpty do throw "computed carrier argument"
+    levels := levels.push level
+    carriers := carriers.push x.head
+  let staticArgs := if helper.isProof then levels.push "v" ++ carriers else carriers
+  let head := helper.name ++ "::<" ++ String.intercalate ", " staticArgs.toList ++ ">"
+  return { head, args := (args.extract helper.arity args.size).map Call.render }
+
+private partial def term (ctx : Context) (scope : Array Call) (node : Json)
     (lifting := false) : Lower Call := do
   let obj ← liftM node.getObj?
   if let some value := obj.get? "var" then
     let some x := scope[← liftM value.getNat?]? | throw "unbound local"
     return x
   if let some fn := obj.get? "fn" then
-    let mut call ← term sig scope fn lifting
-    for arg in (← liftM (node.getObjVal? "args" >>= Json.getArr?)) do
-      let x ← term sig scope arg lifting
+    let args ← liftM (node.getObjVal? "args" >>= Json.getArr?)
+    let actual ← args.mapM fun arg => term ctx scope arg lifting
+    if let .ok name := fn.getObjValAs? String "const" then
+      return ← liftM (helperCall ctx name actual)
+    let mut call ← term ctx scope fn lifting
+    for x in actual do
       call := { call with args := call.args.push x.render, capture := max call.capture x.capture }
     return call
   if let some rhs := obj.get? "let" then
-    let value ← term sig scope rhs lifting
-    return ← term sig (scope.push value) (← liftM (node.getObjVal? "body")) lifting
+    let value ← term ctx scope rhs lifting
+    return ← term ctx (scope.push value) (← liftM (node.getObjVal? "body")) lifting
   if let some dom := obj.get? "domain" then
     if lifting then throw "nested lambda"
+    let some sig := ctx.lift | throw "unexpected lambda in module body"
     let extended := scope.push { head := "lifted_arg" }
-    let domain ← term sig scope dom true
-    let result ← term sig extended (← liftM (node.getObjVal? "result")) true
-    let body ← term sig extended (← liftM (node.getObjVal? "body")) true
+    let domain ← term ctx scope dom true
+    let result ← term ctx extended (← liftM (node.getObjVal? "result")) true
+    let body ← term ctx extended (← liftM (node.getObjVal? "body")) true
     let n := max domain.capture (max result.capture body.capture)
     let captured := sig.params.extract 0 n
     let params := captured.push { name := "lifted_arg", type := domain.render }
@@ -73,7 +104,7 @@ def source (sig : Interface) (body : Json) : Except String String := do
   let mut scope : Array Call := #[{ head := sig.carrier }]
   for p in sig.params do
     scope := scope.push { head := p.name, capture := scope.size }
-  let (value, helpers) ← (term sig scope body).run #[]
+  let (value, helpers) ← (term { lift := some sig } scope body).run #[]
   let root := "public " ++ declaration sig sig.name sig.params sig.result value.render
   let header := "use {omega}/language/core/foundation.omg as proof;"
   return String.intercalate "\n\n" (header :: helpers.toList ++ [root]) ++ "\n"
@@ -81,5 +112,73 @@ def source (sig : Interface) (body : Json) : Except String String := do
 def theoremSource (sig : Interface) (name : Name) : MetaM String := do
   let tree ← ReadProof.theoremBody name (sig.params.size + 1)
   IO.ofExcept (source sig tree)
+
+/-- Extract only outer binder names. Nested arrows and applications may
+contain their own commas. The two kernels and the separate comparison
+of every reified type check the types themselves. -/
+private def parameters (text : String) : Except String (Array String) := do
+  let mut depth := 0
+  let mut part := ""
+  let mut names := #[]
+  for c in (text ++ ",").toList do
+    if c == '(' then depth := depth + 1
+    if c == ')' then
+      if depth == 0 then throw "unbalanced binder"
+      depth := depth - 1
+    if c == ',' && depth == 0 then
+      let name :: _ :: _ := part.splitOn ": " | throw "expected a named binder"
+      names := names.push name.trimAscii.toString
+      part := ""
+    else part := part.push c
+  unless depth == 0 do throw "unbalanced binder"
+  return names
+
+/-- Read the single-level-per-carrier convention used by the product
+interfaces. Proofs add a final level named v before the carrier binders. -/
+private def binders (header name : String) (proof : Bool) :
+    Except String (List (String × String) × Array Call) := do
+  let decl := (header.dropPrefix "public ").toString
+  let start := s!"let {name}<"
+  unless decl.startsWith start && decl.endsWith " =" do throw "expected a redacted header"
+  let [telescope, _] := (decl.dropPrefix start).toString.splitOn "\n): "
+    | throw "expected the end of the telescope"
+  let [generic, args] := telescope.splitOn ">(" | throw "expected a polymorphic header"
+  let mut levels := #[]
+  let mut carriers := #[]
+  for binding in generic.splitOn "," do
+    let [binder, ty] := binding.trimAscii.toString.splitOn ": " | throw "invalid generic parameter"
+    if ty == "|proof|::Level" && carriers.isEmpty then levels := levels.push binder
+    else
+      let some u := levels[carriers.size]? | throw "expected an earlier level"
+      unless ty == s!"|proof|::Type<{u}>" && u != "v" do throw "invalid carrier level"
+      carriers := carriers.push (binder, u)
+  let used := carriers.map Prod.snd
+  unless !carriers.isEmpty && levels == (if proof then used.push "v" else used) do
+    throw "inconsistent universe roles"
+  let names := carriers.map Prod.fst ++ (← parameters args)
+  if (Std.HashSet.ofArray (levels ++ names)).size != names.size + levels.size then
+    throw "ambiguous binders"
+  return (carriers.toList, names.map fun x => { head := x })
+
+structure Binding where
+  lean : Name
+  omega : String
+  proof : Bool := true
+
+def moduleSource (bindings : List Binding) (interfaces : String) : MetaM String := do
+  let mut earlier := []
+  let mut lines := ["use {omega}/language/core/foundation.omg as proof;"]
+  for b in bindings do
+    let matchesName := fun (s : String) =>
+      (s.dropPrefix "public ").startsWith s!"let {b.omega}<"
+    let [header] := (interfaces.splitOn "\n\n").filter matchesName
+      | throwError "expected one header for {b.omega}"
+    let (carriers, scope) ← IO.ofExcept (binders header b.omega b.proof)
+    let read := if b.proof then ReadProof.theoremBody else ReadProof.valueBody
+    let body ← read b.lean scope.size
+    let (call, _) ← IO.ofExcept ((term { carriers, earlier } scope body).run #[])
+    lines := lines ++ [header ++ "\n  " ++ call.render ++ ";"]
+    earlier := (b.lean.toString, ⟨b.omega, carriers.length, b.proof⟩) :: earlier
+  return String.intercalate "\n\n" lines ++ "\n"
 
 end Lift

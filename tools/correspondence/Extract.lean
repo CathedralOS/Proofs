@@ -51,10 +51,13 @@ def extract (name : Name) (arity : Nat) : MetaM Unit := do
   IO.println s!"proof-term {name} {tree.compress}"
 
 /-- A data-valued helper may appear in both a theorem's statement and proof. -/
-def extractValue (name : Name) (arity : Nat) : MetaM Unit := do
+def valueBody (name : Name) (arity : Nat) : MetaM Json := do
   let .defnInfo info ← getConstInfo name | throwError "expected definition {name}"
   unless info.safety == .safe do throwError "expected safe definition {name}"
-  let tree ← checkedBody name arity info.value
+  checkedBody name arity info.value
+
+def extractValue (name : Name) (arity : Nat) : MetaM Unit := do
+  let tree ← valueBody name arity
   IO.println s!"proof-term {name} {tree.compress}"
 
 end ReadProof
