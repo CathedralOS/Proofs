@@ -156,6 +156,7 @@ private def checkInterfaceControls (inputs outputs : FilePath) (validate : IO Un
 private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO FilePath := do
   let proof := root / "landmarks/riemann"
   let modules := [("cancel", "inequality/ramification/images/cancel.omg"),
+    ("charge", "inequality/ramification/prices/charge.omg"),
     ("frame", "inequality/ramification/frames/frame.omg"),
     ("gap", "inequality/ramification/stabilizer/gap.omg"),
     ("height", "inequality/covolume/height.omg"), ("product", "reflection/factors/product.omg"),
@@ -557,6 +558,40 @@ private def helpers (root bridge work : FilePath) (receiver omega mathlib : Stri
     unless report == baseline do throw <| IO.userError s!"changed local helper evidence in {work}"
     IO.println "Both local proofs, four recovered declarations and both consumers match the recorded run."
 
+private def prices (root bridge work : FilePath) (receiver omega mathlib : String)
+    (check : Bool) : IO Unit := do
+  let dir := root / "landmarks/riemann/inequality/ramification/prices"
+  let examples := bridge / "examples/prices"
+  -- Elaboration of the challenge must precede any import of the saved declaration.
+  let reader ← IO.FS.readFile (dir / "ReceiveCharge.lean")
+  let (proof, _) ← split reader "open Lean Inequality.Ramification.Reference in"
+  let challenge := work / "Charge.lean"
+  IO.FS.writeFile challenge proof
+  discard <| compile work challenge
+  let source ← exportSource (← compile work (examples / "ExportCharge.lean"))
+  let (native, lifted) ← replayEquivalent root work dir receiver "charge" source 1
+  omegaControls root work source [
+    ("pool_costs", "raise(y, j, n, high_y, count_y)", "raise(y, j, n, high_y, count_x)"),
+    ("pool_costs", "raise(x, i, n, high_x, count_x)", "raise(x, i, n, high_y, count_x)"),
+    ("pool_costs", "distribute(x, y, n)", "distribute(y, x, n)")]
+  IO.FS.writeBinFile (work / "charge.json") (← IO.FS.readBinFile (work / "from_lean/terms.json"))
+  IO.print (← compile work (dir / "ReceiveCharge.lean"))
+  let (_, body) ← split (← IO.FS.readFile (dir / "CostPooling.lean")) "open scoped NNReal"
+  let (pool, _) ← split body "theorem degree_le"
+  let caller := work / "Trial.lean"
+  IO.FS.writeFile caller ("import Mathlib.Basic.NNReal.Basic\nimport ReceiveCharge\nopen scoped NNReal" ++ pool)
+  IO.print (← compile work caller true)
+  let report := Json.mkObj [
+    ("omega", .str omega), ("lean", .str githash), ("mathlib", .str mathlib),
+    ("reference_sha256", ← digest challenge), ("export_sha256", ← digest (work / "ExportCharge.lean")),
+    ("reader_sha256", ← digest (work / "ReceiveCharge.lean")), ("caller_sha256", ← digest caller),
+    ("native", native), ("from_lean", lifted)]
+  IO.FS.writeFile (work / "report.json") (report.pretty ++ "\n")
+  if check then
+    let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (examples / "report.json")))
+    unless report == baseline do throw <| IO.userError s!"changed exponent pooling evidence in {work}"
+    IO.println "The saved terms agree and the frame cost bound checks."
+
 private def symmetric (root bridge work : FilePath) (receiver omega mathlib : String)
     (check : Bool) : IO Unit := do
   let dir := root / "landmarks/riemann/inequality/ramification/symmetric"
@@ -596,9 +631,9 @@ private def symmetric (root bridge work : FilePath) (receiver omega mathlib : St
     IO.println "The shared universe, restored law and symmetric powers match the recorded run."
 
 def main (args : List String) : IO Unit := do
-  unless args.all (["--product", "--euler", "--height", "--gap", "--helpers", "--symmetric", "--interfaces", "--check"].contains ·) &&
+  unless args.all (["--product", "--euler", "--height", "--gap", "--helpers", "--symmetric", "--prices", "--interfaces", "--check"].contains ·) &&
       (args.erase "--check").length ≤ 1 && args.eraseDups == args do
-    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--helpers|--symmetric|--interfaces] [--check]"
+    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--helpers|--symmetric|--prices|--interfaces] [--check]"
   let root ← IO.currentDir
   let bridge := root / "tools/correspondence"
   let omega ← pin ".omega" "omega-revision"
@@ -619,6 +654,7 @@ def main (args : List String) : IO Unit := do
     let outputs ← interfaces root omega false
     let headers := if args.contains "--helpers" then [("cancel", "cancel"), ("frame", "frame")]
       else if args.contains "--symmetric" then [("restrict", "headers")]
+      else if args.contains "--prices" then [("charge", "headers")]
       else if args.contains "--gap" then [("gap", "headers")]
       else if args.contains "--height" then [("height", "headers")]
       else [("product", "headers")]
@@ -636,6 +672,8 @@ def main (args : List String) : IO Unit := do
       return ← gap root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--helpers" then
       return ← helpers root bridge work receiver omega mathlib (args.contains "--check")
+    if args.contains "--prices" then
+      return ← prices root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--symmetric" then
       return ← symmetric root bridge work receiver omega mathlib (args.contains "--check")
     let proof ← product root bridge work receiver omega mathlib (args.contains "--check")

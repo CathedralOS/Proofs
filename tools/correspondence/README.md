@@ -7,7 +7,7 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
-| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for six proof modules |
+| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for seven proof modules |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
@@ -15,6 +15,7 @@ to prove that no function from a type to its power set can be surjective.
 | Dependent conjugate argument | [Roundtrip.lean](Roundtrip.lean) `--gap` | A local Lean proof becomes an Omega helper, then returns to Lean to prove a unitary matrix is the identity |
 | Repeated local proofs | [Roundtrip.lean](Roundtrip.lean) `--helpers` | Two handwritten Lean proofs return through Omega to bound finite matrix images and compare equal Gram matrices |
 | Intertwining products | [Roundtrip.lean](Roundtrip.lean) `--symmetric` | Three carriers share one universe. The returned law supplies multiplication for unitary symmetric powers. |
+| Frame cost bound | [Roundtrip.lean](Roundtrip.lean) `--prices` | Rebuild the exponent argument from Lean, compare both saved terms and check the real inequality. |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -136,7 +137,7 @@ against Mathlib’s `Function.cantor_surjective`.
 
 The following checks use the [Omega interface
 extractor](interfaces/) to remove the native proof bodies before lifting
-the handwritten Lean terms. The first run checks all six modules in one
+the handwritten Lean terms. The first run checks all seven modules in one
 batch. Later runs recheck the cached inputs, statuses, controls and header
 hashes. Use `lean --run tools/correspondence/Roundtrip.lean --interfaces`
 to force a fresh batch independently of Mathlib.
@@ -149,6 +150,7 @@ lean --run tools/correspondence/Roundtrip.lean --height --check
 lean --run tools/correspondence/Roundtrip.lean --gap --check
 lean --run tools/correspondence/Roundtrip.lean --helpers --check
 lean --run tools/correspondence/Roundtrip.lean --symmetric --check
+lean --run tools/correspondence/Roundtrip.lean --prices --check
 ```
 
 The [Euler run](examples/euler.md) re-exports Omega's checked terms
@@ -176,6 +178,15 @@ The [symmetric power run](examples/symmetric/) follows the restored
 intertwining proof into the compressed unitary action. Its degree-one
 entries recover the input matrix, so switching the product order fails
 for noncommuting inputs. These are whole-module checks.
+
+The [frame cost check](examples/prices/report.json) recovers the proof
+from the handwritten [Lean argument](../../landmarks/riemann/inequality/ramification/prices/ReceiveCharge.lean)
+before the receiver installs any Omega declaration. Both exports must
+produce the same saved term. The restored proof must typecheck inside
+the [bound for real powers](../../landmarks/riemann/inequality/ramification/prices/CostPooling.lean).
+Both Psi files occupy 3,237 bytes. Their digests differ and the two
+receiver exports have identical bytes.
+
 The table below covers standalone certificates.
 
 | Saved target | Native Omega | Native after inlining | Translated from Lean |
