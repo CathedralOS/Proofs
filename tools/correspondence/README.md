@@ -9,6 +9,7 @@ to prove that no function from a type to its power set can be surjective.
 | --- | --- | --- |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
+| Handwritten determinant height proof | [Roundtrip.lean](Roundtrip.lean) `--height` | Identical native and translated kernel terms, with the two-loss Gram determinant bound proved in Lean |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -134,7 +135,7 @@ imports first.
 ```sh
 python -B tools/correspondence/euler.py --check
 lean --run tools/correspondence/Roundtrip.lean --product --check
-python -B tools/correspondence/height.py --check
+lean --run tools/correspondence/Roundtrip.lean --height --check
 ```
 
 The [Euler run](examples/euler.md) compares the returned

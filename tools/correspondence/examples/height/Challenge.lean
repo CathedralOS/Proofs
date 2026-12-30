@@ -30,7 +30,5 @@ theorem bound (a : Local L G C m b loss main δ)
   have pay := mul_le_mul_of_nonneg_left charges (Nat.cast_nonneg (α := ℝ) t)
   linarith only [h, cost, pay]
 
-#print axioms height
-#print axioms bound
 end HeightTrial
 end
