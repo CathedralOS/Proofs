@@ -157,6 +157,7 @@ private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO Fi
   let proof := root / "landmarks/riemann"
   let modules := [("cancel", "inequality/ramification/images/cancel.omg"),
     ("charge", "inequality/ramification/prices/charge.omg"),
+    ("eliminate", "inequality/ramification/colength/eliminate.omg"),
     ("frame", "inequality/ramification/frames/frame.omg"),
     ("gap", "inequality/ramification/stabilizer/gap.omg"),
     ("height", "inequality/covolume/height.omg"), ("product", "reflection/factors/product.omg"),
@@ -558,39 +559,69 @@ private def helpers (root bridge work : FilePath) (receiver omega mathlib : Stri
     unless report == baseline do throw <| IO.userError s!"changed local helper evidence in {work}"
     IO.println "Both local proofs, four recovered declarations and both consumers match the recorded run."
 
-private def prices (root bridge work : FilePath) (receiver omega mathlib : String)
-    (check : Bool) : IO Unit := do
-  let dir := root / "landmarks/riemann/inequality/ramification/prices"
-  let examples := bridge / "examples/prices"
+/-- Replay a single abstract law and compile a concrete mathematical use of it. -/
+private def singleLaw (root bridge work : FilePath) (receiver omega mathlib : String)
+    (check : Bool) (folder stem title : String) (mutations : List (String × String × String))
+    (application : FilePath → FilePath → IO String) : IO Unit := do
+  let dir := root / "landmarks/riemann/inequality/ramification" / folder
+  let examples := bridge / "examples" / folder
+  let reader := dir / s!"Receive{title}.lean"
+  let exporter := examples / s!"Export{title}.lean"
   -- Elaboration of the challenge must precede any import of the saved declaration.
-  let reader ← IO.FS.readFile (dir / "ReceiveCharge.lean")
-  let (proof, _) ← split reader "open Lean Inequality.Ramification.Reference in"
-  let challenge := work / "Charge.lean"
+  let (proof, _) ← split (← IO.FS.readFile reader) "open Lean Inequality.Ramification.Reference in"
+  let challenge := work / s!"{title}.lean"
   IO.FS.writeFile challenge proof
   discard <| compile work challenge
-  let source ← exportSource (← compile work (examples / "ExportCharge.lean"))
-  let (native, lifted) ← replayEquivalent root work dir receiver "charge" source 1
-  omegaControls root work source [
-    ("pool_costs", "raise(y, j, n, high_y, count_y)", "raise(y, j, n, high_y, count_x)"),
-    ("pool_costs", "raise(x, i, n, high_x, count_x)", "raise(x, i, n, high_y, count_x)"),
-    ("pool_costs", "distribute(x, y, n)", "distribute(y, x, n)")]
-  IO.FS.writeBinFile (work / "charge.json") (← IO.FS.readBinFile (work / "from_lean/terms.json"))
-  IO.print (← compile work (dir / "ReceiveCharge.lean"))
-  let (_, body) ← split (← IO.FS.readFile (dir / "CostPooling.lean")) "open scoped NNReal"
-  let (pool, _) ← split body "theorem degree_le"
+  let source ← exportSource (← compile work exporter)
+  let (native, lifted) ← replayEquivalent root work dir receiver stem source 1
+  omegaControls root work source mutations
+  IO.FS.writeBinFile (work / s!"{stem}.json") (← IO.FS.readBinFile (work / "from_lean/terms.json"))
+  IO.print (← compile work reader)
   let caller := work / "Trial.lean"
-  IO.FS.writeFile caller ("import Mathlib.Basic.NNReal.Basic\nimport ReceiveCharge\nopen scoped NNReal" ++ pool)
+  IO.FS.writeFile caller (← application dir examples)
   IO.print (← compile work caller true)
   let report := Json.mkObj [
     ("omega", .str omega), ("lean", .str githash), ("mathlib", .str mathlib),
-    ("reference_sha256", ← digest challenge), ("export_sha256", ← digest (work / "ExportCharge.lean")),
-    ("reader_sha256", ← digest (work / "ReceiveCharge.lean")), ("caller_sha256", ← digest caller),
+    ("reference_sha256", ← digest challenge), ("export_sha256", ← digest (work / s!"Export{title}.lean")),
+    ("reader_sha256", ← digest (work / s!"Receive{title}.lean")), ("caller_sha256", ← digest caller),
     ("native", native), ("from_lean", lifted)]
   IO.FS.writeFile (work / "report.json") (report.pretty ++ "\n")
   if check then
     let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (examples / "report.json")))
-    unless report == baseline do throw <| IO.userError s!"changed exponent pooling evidence in {work}"
-    IO.println "The saved terms agree and the frame cost bound checks."
+    unless report == baseline do throw <| IO.userError s!"changed {folder} evidence in {work}"
+
+private def prices (root bridge work : FilePath) (receiver omega mathlib : String)
+    (check : Bool) : IO Unit := do
+  singleLaw root bridge work receiver omega mathlib check "prices" "charge" "Charge" [
+    ("pool_costs", "raise(y, j, n, high_y, count_y)", "raise(y, j, n, high_y, count_x)"),
+    ("pool_costs", "raise(x, i, n, high_x, count_x)", "raise(x, i, n, high_y, count_x)"),
+    ("pool_costs", "distribute(x, y, n)", "distribute(y, x, n)")] fun dir _ => do
+      let (_, body) ← split (← IO.FS.readFile (dir / "CostPooling.lean")) "open scoped NNReal"
+      let (pool, _) ← split body "theorem degree_le"
+      return "import Mathlib.Basic.NNReal.Basic\nimport ReceiveCharge\nopen scoped NNReal" ++ pool
+  if check then IO.println "The saved terms agree and the frame cost bound checks."
+
+private def colength (root bridge work : FilePath) (receiver omega mathlib : String)
+    (check : Bool) : IO Unit := do
+  singleLaw root bridge work receiver omega mathlib check "colength" "eliminate" "Elimination" [
+    ("shear_row", "add_map(row, scale(coeff, pivot))", "add_map(pivot, scale(coeff, row))"),
+    ("shear_row", "scale_map(coeff, pivot)", "scale_map(coeff, row)"),
+    ("shear_row", "stable(coeff, apply(pivot), base)", "stable(coeff, apply(pivot), good)")]
+    fun dir examples => do
+      let rows ← IO.FS.readFile (dir / "RowRemoval.lean")
+      let checks ← IO.FS.readFile (examples / "CheckRemoval.lean")
+      -- The handwritten proof also typechecks here. Require the restored one.
+      let (start, rest) ← split rows "Transported.shear_row"
+      let bypass := work / "Bypass.lean"
+      IO.FS.writeFile bypass (start ++ "Inequality.Ramification.Reference.shear_row" ++ rest ++ "\n" ++ checks)
+      try
+        discard <| compile work bypass true
+        throw <| IO.userError "accepted bypass of the saved proof"
+      catch e =>
+        unless e.toString.contains "bypassed Transported.shear_row" do throw e
+        IO.println "Lean rejected the substitution of the handwritten proof."
+      return rows ++ "\n" ++ checks
+  if check then IO.println "The saved terms agree and determinant divisibility survives row removal."
 
 private def symmetric (root bridge work : FilePath) (receiver omega mathlib : String)
     (check : Bool) : IO Unit := do
@@ -631,9 +662,9 @@ private def symmetric (root bridge work : FilePath) (receiver omega mathlib : St
     IO.println "The shared universe, restored law and symmetric powers match the recorded run."
 
 def main (args : List String) : IO Unit := do
-  unless args.all (["--product", "--euler", "--height", "--gap", "--helpers", "--symmetric", "--prices", "--interfaces", "--check"].contains ·) &&
+  unless args.all (["--product", "--euler", "--height", "--gap", "--helpers", "--symmetric", "--prices", "--colength", "--interfaces", "--check"].contains ·) &&
       (args.erase "--check").length ≤ 1 && args.eraseDups == args do
-    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--helpers|--symmetric|--prices|--interfaces] [--check]"
+    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--helpers|--symmetric|--prices|--colength|--interfaces] [--check]"
   let root ← IO.currentDir
   let bridge := root / "tools/correspondence"
   let omega ← pin ".omega" "omega-revision"
@@ -655,6 +686,7 @@ def main (args : List String) : IO Unit := do
     let headers := if args.contains "--helpers" then [("cancel", "cancel"), ("frame", "frame")]
       else if args.contains "--symmetric" then [("restrict", "headers")]
       else if args.contains "--prices" then [("charge", "headers")]
+      else if args.contains "--colength" then [("eliminate", "headers")]
       else if args.contains "--gap" then [("gap", "headers")]
       else if args.contains "--height" then [("height", "headers")]
       else [("product", "headers")]
@@ -674,6 +706,8 @@ def main (args : List String) : IO Unit := do
       return ← helpers root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--prices" then
       return ← prices root bridge work receiver omega mathlib (args.contains "--check")
+    if args.contains "--colength" then
+      return ← colength root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--symmetric" then
       return ← symmetric root bridge work receiver omega mathlib (args.contains "--check")
     let proof ← product root bridge work receiver omega mathlib (args.contains "--check")

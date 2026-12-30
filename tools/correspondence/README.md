@@ -7,7 +7,7 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
-| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for seven proof modules |
+| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for eight proof modules |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
@@ -16,6 +16,7 @@ to prove that no function from a type to its power set can be surjective.
 | Repeated local proofs | [Roundtrip.lean](Roundtrip.lean) `--helpers` | Two handwritten Lean proofs return through Omega to bound finite matrix images and compare equal Gram matrices |
 | Intertwining products | [Roundtrip.lean](Roundtrip.lean) `--symmetric` | Three carriers share one universe. The returned law supplies multiplication for unitary symmetric powers. |
 | Frame cost bound | [Roundtrip.lean](Roundtrip.lean) `--prices` | Rebuild the exponent argument from Lean, compare both saved terms and check the real inequality. |
+| Row elimination | [Roundtrip.lean](Roundtrip.lean) `--colength` | Recover the row operation from Lean and check its use in preserving determinant divisibility when discarding a vector. |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -137,7 +138,7 @@ against Mathlib’s `Function.cantor_surjective`.
 
 The following checks use the [Omega interface
 extractor](interfaces/) to remove the native proof bodies before lifting
-the handwritten Lean terms. The first run checks all seven modules in one
+the handwritten Lean terms. The first run checks all eight modules in one
 batch. Later runs recheck the cached inputs, statuses, controls and header
 hashes. Use `lean --run tools/correspondence/Roundtrip.lean --interfaces`
 to force a fresh batch independently of Mathlib.
@@ -151,6 +152,7 @@ lean --run tools/correspondence/Roundtrip.lean --gap --check
 lean --run tools/correspondence/Roundtrip.lean --helpers --check
 lean --run tools/correspondence/Roundtrip.lean --symmetric --check
 lean --run tools/correspondence/Roundtrip.lean --prices --check
+lean --run tools/correspondence/Roundtrip.lean --colength --check
 ```
 
 The [Euler run](examples/euler.md) re-exports Omega's checked terms
@@ -186,6 +188,11 @@ produce the same saved term. The restored proof must typecheck inside
 the [bound for real powers](../../landmarks/riemann/inequality/ramification/prices/CostPooling.lean).
 Both Psi files occupy 3,237 bytes. Their digests differ and the two
 receiver exports have identical bytes.
+
+The [row elimination check](examples/colength/) follows the recovered
+membership law through the induction that clears a matrix column and
+the determinant expansion that removes it. Replacing the saved proof
+with the handwritten one must fail the dependency check.
 
 The table below covers standalone certificates.
 

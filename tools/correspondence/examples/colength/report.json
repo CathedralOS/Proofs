@@ -1,0 +1,29 @@
+{"reference_sha256":
+ "78ec835adb71e10e9301cd1a6f97bf6f9790c71a9913d46f70d2d6e11e73d34d",
+ "reader_sha256":
+ "2b60873b4c80cb6653f204fc840bc3170670f07c8833720cbc6353392d158962",
+ "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+ "native":
+ {"terms_sha256":
+  "d913728e4fba02036bdb957e649a06bde69e6e24d34345c915b0df5c3f42f744",
+  "source_sha256":
+  "cf3354833c79ec1a31cc97a65b1d94bbf95c006f42275409243486c231dc282f",
+  "psi_sha256":
+  "7810b63719016c612a8a95c9e43ad856bb1ab2dca52deaa20e0094e46a702841",
+  "psi_bytes": 2745,
+  "definitions": 1},
+ "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+ "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+ "from_lean":
+ {"terms_sha256":
+  "d913728e4fba02036bdb957e649a06bde69e6e24d34345c915b0df5c3f42f744",
+  "source_sha256":
+  "47d08d86485cea521e906021be4e522734b42d569959bbfbba370cb76f0b94f6",
+  "psi_sha256":
+  "e40c516b64b8c8c7c776879b032a7d7f867ec3a274bb0f4d2f61e9cf6df3cb3f",
+  "psi_bytes": 2745,
+  "definitions": 1},
+ "export_sha256":
+ "0559968dc29ed6f58cd2a5c0522279738cf632b213bfa1f2a82cded255926b91",
+ "caller_sha256":
+ "53b5cba648a4936ad832ffc1a814e6f91283028a64baceacfd2cab58c8898db2"}
