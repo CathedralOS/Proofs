@@ -42,7 +42,8 @@ arguments are Lean proofs. The checker also requires the three translated
 
 ## Source boundaries
 
-[replay.py](replay.py) extracts Git blobs at the [pinned GRH revision](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src).
+The [Omega extractor](sources/) reads eight Git blobs at the
+[pinned GRH revision](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src).
 The line ranges below count from one. All paths are relative to `grh/src`.
 The [character checker](../characters/check.py) and
 [transform comparison](../characters/comparison.py) assemble the preceding
@@ -60,7 +61,7 @@ definitions and integral identity.
 | `New/Reduction/Zeros/Criterion` | 29–80, 85–91 | Final proof with lines 81–84 replaced by the transported residue argument |
 
 These excerpts use the [Apache-2.0 sources of Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE).
-The source adapter updates three deprecated names in Landau, qualifies
+The extractor updates three deprecated names in Landau, qualifies
 `ArithmeticFunction.one_apply`, removes an unused simplification rule,
 and gives explicit positivity and monotonicity witnesses for inversion.
 
@@ -92,8 +93,9 @@ density, theta, character-sum, Landau, integral, analytic-order and translated
 Omega steps. It separately checks that the only declaration referenced by
 the result type is `New.ZeroCriterion`.
 
-For integration, [replay.py](replay.py) exposes `imports()` and
-`assembled(transport)`. Prefix the imports, supply the checked
-`characters.comparison.integral` background and `New.ZeroCriterion`, then
-append `assembled` with the translated `residue.omg`. This shares the
+For integration, [replay.py](replay.py) exposes `imports()`, `target()`
+and `assembled(transport)` from one digest-checked run. Prefix the imports,
+supply the checked `characters.comparison.integral` background and
+`New.ZeroCriterion` from `target()`, then append `assembled` with the
+translated `residue.omg`. This shares the
 integral with the [weighted prime number theorem](../../tauberian/).

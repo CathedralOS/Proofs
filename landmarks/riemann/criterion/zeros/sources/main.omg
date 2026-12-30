@@ -1,0 +1,221 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// The output is streamed. Retain only the six lines needed a second
+// time to state the independent challenge at the end of the stream.
+data Source {
+    row: [u8; 128];
+    header: [[u8; 128]; 6];
+}
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable source: Source;
+    imports();
+    block extract(@mutable source);
+}
+
+machine imports() reaches |streams|::StandardOutput {
+    |io|::Console::write_line("import Mathlib.Algebra.Order.Chebyshev");
+    |io|::Console::write_line("import Mathlib.Analysis.Real.Pi.Bounds");
+    |io|::Console::write_line("import Mathlib.Analysis.Meromorphic.LogDeriv");
+    |io|::Console::write_line("import Mathlib.Analysis.Meromorphic.Complex");
+    |io|::Console::write_line("import Mathlib.Analysis.Meromorphic.IsolatedZeros");
+    |io|::Console::write_line("import Mathlib.NumberTheory.Harmonic.Bounds");
+    |io|::Console::write_line("import Mathlib.NumberTheory.LegendreSymbol.JacobiSymbol");
+    |io|::Console::write_line("import Mathlib.NumberTheory.ArithmeticFunction.Moebius");
+    |io|::Console::write_line("import Mathlib.NumberTheory.DirichletCharacter.GaussSum");
+    |io|::Console::write_line("import Mathlib.NumberTheory.ModularForms.JacobiTheta.Bounds");
+    |io|::Console::write_line("import Mathlib.Analysis.Complex.Hadamard");
+    |io|::Console::write_line("import Mathlib.Analysis.Complex.Liouville");
+    |io|::Console::write_line("import Mathlib.Analysis.Complex.RemovableSingularity");
+    |io|::Console::write_line("import Mathlib.Tactic.GRewrite.Elab");
+    |io|::Console::write_line("-- proofs\nsection\n");
+}
+
+machine extract(s: @mutable Source)
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    transition { _ -> block read(s, 1 as +Saturating) }
+
+    machine read(s: @mutable Source, line: i32 in Saturating) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(@mutable s.row[..]);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block select(s, line, count),
+            |io|::LineReadResult::EndOfInput { count } -> finish(s, line, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine select(s: @mutable Source, line: i32 in Saturating, count: u64) {
+        let keep: bool = included(line);
+        transition {
+            count == 0 || count > 128 || line > 2657 -> |exit|::ProcessExit::exit_process(65),
+            keep -> block emit(s, line, count),
+            _ -> block read(s, line + 1)
+        }
+    }
+
+    machine emit(s: @mutable Source, line: i32 in Saturating, count: u64)
+    requires count <= 128 {
+        capture(s, line, count);
+        write_row(@s.row[..count], line);
+        separate(line);
+        transition { _ -> block read(s, line + 1) }
+    }
+
+    machine finish(s: @Source, line: i32 in Saturating, count: u64) {
+        transition {
+            line == 2658 && count == 0 -> conclusion(s),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+}
+
+// Global line numbers in the concatenated Git blobs. Offsets count the
+// preceding lines. The source table in ../README.md uses local numbers.
+machine included(line: i32 in Saturating) -> bool {
+    transition {
+        // EntireLFunction
+        line >= 34 && line <= 39 -> true,
+        line >= 70 && line <= 87 -> true,
+        line >= 162 && line <= 209 -> true,
+        // Landau +209
+        line >= 242 && line <= 470 -> true,
+        // PrimeError +470
+        line >= 502 && line <= 509 -> true,
+        line == 615 -> true,
+        line >= 646 && line <= 664 -> true,
+        line >= 828 && line <= 915 -> true,
+        // ZeroSymmetry +915 and PolyaVinogradov +997
+        line >= 932 && line <= 961 -> true,
+        line >= 1018 && line <= 1202 -> true,
+        // DirichletTheta +1202 and QuadraticTwist +1729
+        line >= 1223 && line <= 1729 -> true,
+        line >= 1777 && line <= 2566 -> true,
+        // Criterion +2566. Replace the original lines 81–84.
+        line >= 2595 && line <= 2646 -> true,
+        line >= 2651 && line <= 2657 -> true,
+        _ -> false
+    }
+}
+
+machine separate(line: i32 in Saturating) reaches |streams|::StandardOutput {
+    transition {
+        line == 39 || line == 87 -> |io|::Console::write("\n"),
+        line == 209 || line == 961 -> |io|::Console::write("\nend\n\nsection\n\n"),
+        line == 470 || line == 1202 -> |io|::Console::write("\nend\n\n"),
+        line == 509 || line == 615 || line == 664 -> |io|::Console::write("\n"),
+        line == 915 -> |io|::Console::write("\nsection\n\n"),
+        line == 1729 -> |io|::Console::write("\nsection\n"),
+        line == 2566 -> |io|::Console::write("end\n-- criterion\nsection\n\n"),
+        line == 2646 -> |io|::Console::write("\n  have h_entire := nonzero_of_residue hρ_ne_zero hρ_ne h_landau ψ\n\n"),
+        _ -> skip()
+    }
+
+    machine skip() {}
+}
+
+// Replace only the exact token sequence at each compatibility site.
+// Byte offsets include multibyte UTF-8 and the original LF.
+machine write_row(row: @[u8], line: i32 in Saturating)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        line == 281 -> replace(row, 69, 17, 56,
+            "ofReal_integral_norm_eq_lintegral_enorm", "ofReal_integral_norm_eq_lintegral_eNorm"),
+        line == 287 -> replace(row, 105, 80, 104,
+            "enorm_tsum_le_tsum_enorm", "eNorm_tsum_le_tsum_eNorm"),
+        line == 416 -> replace(row, 53, 7, 38, "has_fpower_series_dslope_fslope", "dslope_fslope"),
+        line == 1138 -> replace(row, 77, 65, 76, " one_apply]", " ArithmeticFunction.one_apply]"),
+        line == 1528 -> replace(row, 86, 66, 85, "simp [natCast_self]", "simp"),
+        line == 1685 -> replace(row, 76, 10, 75,
+            "h_fix.ge.trans_lt (inv_strictAnti₀ (by positivity) (by gcongr))",
+            "h_fix.ge.trans_lt (inv_strictAnti₀ (mul_pos hb hu) (mul_lt_mul_of_pos_left hur hb))"),
+        _ -> |io|::Console::write(row)
+    }
+
+    machine replace(row: @[u8], width: u64, start: u64, stop: u64, old: @[u8], replacement: @[u8]) {
+        transition {
+            width == row.length && start < stop && stop < row.length ->
+                validate(@row[..start], @row[start..stop], @row[stop..], old, replacement),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine validate(before: @[u8], token: @[u8], after: @[u8], old: @[u8], replacement: @[u8]) {
+        let valid: bool = equal(token, old, 0);
+        transition {
+            valid -> splice(before, replacement, after),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine splice(before: @[u8], replacement: @[u8], after: @[u8]) {
+        |io|::Console::write(before);
+        |io|::Console::write(replacement);
+        |io|::Console::write(after);
+    }
+}
+
+machine equal(a: @[u8], b: @[u8], i: u64) -> bool {
+    transition {
+        i == a.length && i == b.length -> true,
+        i < a.length && i < b.length -> compare(a, b, i),
+        _ -> false
+    }
+    machine compare(a: @[u8], b: @[u8], i: u64) -> bool
+    requires i < a.length && i < b.length {
+        transition {
+            a[i] == b[i] -> equal(a, b, i + 1),
+            _ -> false
+        }
+    }
+}
+
+machine capture(s: @mutable Source, line: i32 in Saturating, count: u64)
+reaches |exit|::ProcessExit {
+    transition {
+        line == 2603 -> save(s, count, 0, 112),
+        line == 2604 -> save(s, count, 1, 93),
+        line == 2605 -> save(s, count, 2, 65),
+        line == 2606 -> save(s, count, 3, 73),
+        line == 2607 -> save(s, count, 4, 94),
+        line == 2608 -> save(s, count, 5, 32),
+        _ -> skip()
+    }
+
+    machine save(s: @mutable Source, count: u64, slot: u64, expected: u64)
+    requires slot < 6 {
+        s.header[slot] = s.row;
+        transition {
+            count == expected -> skip(),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+    machine skip() {}
+}
+
+machine conclusion(s: @Source) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    let name: bool = equal(@s.header[0][..51], "theorem New.LFunction_ne_zero_of_primeRemainder_le ", 0);
+    let colon: bool = equal(@s.header[4][91..94], " :\n", 0);
+    let proof: bool = equal(@s.header[5][25..32], " := by\n", 0);
+    transition {
+        name && colon && proof -> target(s),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine target(s: @Source) {
+        |io|::Console::write_line("\nend\n\ntheorem New.certifiedZeroCriterion : New.ZeroCriterion := @New.LFunction_ne_zero_of_primeRemainder_le");
+        |io|::Console::write_line("-- target\nnamespace New\nopen Filter Nat\nset_option linter.unusedVariables false");
+        |io|::Console::write("def ZeroCriterion : Prop := ∀ ");
+        |io|::Console::write(@s.header[0][51..112]);
+        |io|::Console::write(@s.header[1][..93]);
+        |io|::Console::write(@s.header[2][..65]);
+        |io|::Console::write(@s.header[3][..73]);
+        |io|::Console::write(@s.header[4][..91]);
+        |io|::Console::write_line(",");
+        |io|::Console::write_line(@s.header[5][..25]);
+        |io|::Console::write_line("end New");
+    }
+}
