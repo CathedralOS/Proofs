@@ -1,0 +1,31 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "grh": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "reference_sha256": "9c061544d7a7b272739bc6bdb5a805f31c38c16647c8d43d3290467e13eb50cf",
+  "generated_sha256": {
+    "HeightCost": "811b29c2eb360c435a9734c6e41c2d641db35bc7a8af7e0b61ea3c20d2104ae0",
+    "Challenge": "9b7c4802cf949957f833742909b77a4ed789b8834c64a25f24bc4c24bb50713a"
+  },
+  "native": {
+    "definitions": [
+      "recover_height"
+    ],
+    "independent_targets": [],
+    "source_sha256": "07f8d57259525d629576de409d91706836cf22d4f8464cbe920ccad0bee83028",
+    "psi_sha256": "0fc8934545ec413cf37fbe236ecf9ccd04fc91ed8753cdbb244fb80fb6957263",
+    "psi_bytes": 3096,
+    "lean_sha256": "61ec63686d79a6dc4dcbfcb0ca174d764904bd476d536d5b30c3359ad24fdaf6"
+  },
+  "from_lean": {
+    "definitions": [
+      "recover_height"
+    ],
+    "independent_targets": [],
+    "source_sha256": "17764785213c0bf237fa75df30448bbbded2b64116afafbfeffa7aaf83a0f006",
+    "psi_sha256": "89e3e263aae5c1175652298cb3024c72a6dd26dae05e9968307704b906cbb719",
+    "psi_bytes": 3096,
+    "lean_sha256": "61ec63686d79a6dc4dcbfcb0ca174d764904bd476d536d5b30c3359ad24fdaf6"
+  }
+}

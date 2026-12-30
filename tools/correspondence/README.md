@@ -58,6 +58,7 @@ Lean files can execute code.
 python -B tools/correspondence/roundtrip.py --check
 python -B tools/correspondence/euler.py --check
 python -B tools/correspondence/euler.py --product --check
+python -B tools/correspondence/height.py --check
 ```
 
 The [Cantor run](roundtrip.py) checks both routes through the power-set
@@ -68,6 +69,12 @@ in the finite product and the conditional strip argument. The
 handwritten Lean for all five definitions, including the function inside
 the product. It replays the entire Omega module and checks both the
 source and the recovered body against the same finite-set theorem.
+
+The [determinant run](examples/height/) starts from a handwritten Lean
+height calculation. Its translation matches the native Omega proof term
+for term. Both callers derive the same bound on complex Gram determinants.
+This example checks the whole module and a Lean specialization. It has no
+standalone receiver target. The table below covers standalone certificates.
 
 | Saved target | Native Omega | Native after inlining | Translated from Lean |
 | --- | ---: | ---: | ---: |
