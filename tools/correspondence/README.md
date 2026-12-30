@@ -108,6 +108,30 @@ lean --run tools/correspondence/CheckReceiver.lean \
   --saved "$evidence/native/product_nonzero/Saved.lean"
 ```
 
+## Recheck a caller with a new proof
+
+[Rebuild.lean](Rebuild.lean) takes the names of a compiled theorem, one
+of its direct dependencies, a replacement theorem and a fresh name.
+It checks the two dependency statements for equality up to renaming
+universe parameters. It redirects every occurrence in the proof body
+and asks the Lean kernel to check the new declaration at the original
+type. To update a chain, start at the innermost use and repeat for each
+caller. The old declarations stay in the environment.
+
+This operation covers direct theorem references. To establish that
+the replacement uses a specific Omega result, check the saved artifact,
+the proof path and the axiom list separately. The
+[checks](RebuildChecks.lean) replace two uses of a polymorphic theorem
+and reject a different statement, a missing dependency and an unchanged
+dependency. They work with Lean 4.35 and 4.36.
+
+```sh
+d=$(mktemp -d)
+cp tools/correspondence/Rebuild.lean tools/correspondence/RebuildChecks.lean "$d/"
+(cd "$d" && export LEAN_PATH="$d" && lean -j1 -o Rebuild.olean Rebuild.lean &&
+  lean -j1 RebuildChecks.lean)
+```
+
 ## Compare saved bodies with source
 
 After [preparing the pinned compiler and Cantor imports](../../mathematics/README.md#run-the-checks),
