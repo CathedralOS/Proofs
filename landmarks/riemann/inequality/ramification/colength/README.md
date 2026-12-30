@@ -39,6 +39,8 @@ for every probe and translate. The ultrametric inequality makes this
 simultaneous bound an $O$-submodule, so the basis argument supplies the
 [full chain](../../divisibility/Single.lean). The probe set and the set
 of places can both be infinite.
+[Outside the prime support](../away/), clearing the probe denominators
+using supported primes gives the identity matrix at zero cost.
 
 [GaugePresentation](GaugePresentation.lean) derives the required range,
 normalization and integral inclusion for [the previous criterion](../arithmetic/).
