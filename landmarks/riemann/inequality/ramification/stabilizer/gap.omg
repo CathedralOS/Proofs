@@ -1,0 +1,31 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// In any embedding where the quotient has norm at least one,
+// the product bound would put the scale below its strict lower limit.
+let conjugate_gap<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    I: |proof|::Type<u>, R: |proof|::Type<v>>(
+    le: R -> R -> |proof|::Strict<p>, mul: R -> R -> R, one: R,
+    scale: I -> R, quotient: I -> R, bound: I -> R, result: |proof|::Strict<p>,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a,b) -> le(b,c) -> le(a,c),
+    grow: (i: I) -> (y: R) -> le(one,y) -> le(scale(i),mul(scale(i),y)),
+    small: (i: I) -> le(mul(scale(i),quotient(i)),bound(i)),
+    exclude: (i: I) -> le(scale(i),bound(i)) -> result,
+    i: I, big: le(one,quotient(i))
+): result =
+    exclude(i, chain(scale(i), mul(scale(i),quotient(i)), bound(i),
+        grow(i,quotient(i),big), small(i)));
+
+// For integral quotients the conjugate principle supplies such an
+// embedding unless the quotient is zero.
+public let small_multiple<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    I: |proof|::Type<u>, R: |proof|::Type<v>>(
+    le: R -> R -> |proof|::Strict<p>, mul: R -> R -> R, one: R,
+    scale: I -> R, quotient: I -> R, bound: I -> R, result: |proof|::Strict<p>,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a,b) -> le(b,c) -> le(a,c),
+    grow: (i: I) -> (y: R) -> le(one,y) -> le(scale(i),mul(scale(i),y)),
+    small: (i: I) -> le(mul(scale(i),quotient(i)),bound(i)),
+    exclude: (i: I) -> le(scale(i),bound(i)) -> result,
+    conjugate: ((i: I) -> le(one,quotient(i)) -> result) -> result
+): result =
+    conjugate(conjugate_gap::<u,v,p,I,R>(le,mul,one,scale,quotient,bound,result,
+        chain,grow,small,exclude));

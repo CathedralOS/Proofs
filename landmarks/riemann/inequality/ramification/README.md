@@ -10,6 +10,8 @@ same inclusion for selection, the local index and the short vectors.
 evaluation map and use the sharper adaptive estimate.
 [Forms on double cosets](classes/) derive the evaluation map and
 free action under explicit level and scalar hypotheses.
+[Principal levels](stabilizer/) supply trivial stabilizers from a trace
+congruence and scalar surjectivity from global norm-one fractions.
 
 ## What the restriction costs
 
