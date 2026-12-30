@@ -21,6 +21,9 @@ tested only in the given atlas over K. This is a separate sufficient
 condition for smoothing. We have no proof of `Local` here and make no
 equivalence claim with the [PL assumptions](../approximation/).
 
+[One-ball approximation](../balls/) suffices for `Local`. The compact
+set to protect at each step records the regularity gained in earlier balls.
+
 ## What the proofs supply
 
 * [Differential](Differential.lean) uses the chain rule to transport the derivative
