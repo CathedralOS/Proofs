@@ -65,6 +65,16 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
   let base := ["ReceiveOrbit", "Orbit", "Differences", "Level", "Cut", "RealizeCut",
     "FromOrbits", "OrbitChecks"]
   match args with
+  | ["--prices"] =>
+    return {
+      name := "prices", source := src / "prices", terms := "charge.json"
+      proof := ⟨"charge.omg", "raise(y,j,n,high_y,count_y)",
+        "raise(y,j,n,high_y,count_x)", "pool_costs"⟩
+      files := [(src / "prices", ["ReceiveCharge", "FrameRadius", "CostPooling",
+        "FrameBudget", "PriceChecks"])]
+      baseline := "columns.json"
+      detour := some ⟨"ReceiveCharge", "raise x i n high_x count_x",
+        "Inequality.Ramification.Reference.pool_costs"⟩ }
   | [] | ["--points"] =>
     let extra := if args.isEmpty then [] else
       [(src / "points", ["FreePoints", "Scalars", "FromPoints", "PointChecks", "Residues",
@@ -159,7 +169,7 @@ private def plan (root : FilePath) (args : List String) : IO Plan := do
         (src / "unitary", ["FromUnitary", "UnitaryChecks"])]
       baseline := "adelic.json", report := some "unitary.json"
       detour := some ⟨"ReceiveIsometry", "product x (adj x)", "Inequality.Ramification.Reference.norm_image"⟩ }
-  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast]"
+  | _ => throw <| IO.userError "usage: lean --run Replay.lean [--points|--classes|--stabilizer|--adelic|--unitary|--bounded|--frames|--forms|--symmetric|--source|--contrast|--prices]"
 
 def main (args : List String) : IO Unit := do
   let root ← IO.currentDir

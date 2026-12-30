@@ -1,0 +1,21 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Pool two costs that occur different numbers of times.
+// A cost below one would reverse the direction of the first step.
+public let pool_costs<u: |proof|::Level, p: |proof|::Level, A: |proof|::Type<u>, I: |proof|::Type<u>>(
+    mul: A -> A -> A, power: A -> I -> A, one: A,
+    le: A -> A -> |proof|::Strict<p>, within: I -> I -> |proof|::Strict<p>,
+    chain: (a: A) -> (b: A) -> (c: A) -> le(a,b) -> le(b,c) -> le(a,c),
+    raise: (a: A) -> (i: I) -> (n: I) -> le(one,a) -> within(i,n) -> le(power(a,i),power(a,n)),
+    join: (a: A) -> (b: A) -> (c: A) -> (d: A) -> le(a,c) -> le(b,d) -> le(mul(a,b),mul(c,d)),
+    distribute: (a: A) -> (b: A) -> (n: I) -> le(mul(power(a,n),power(b,n)),power(mul(a,b),n)),
+    repeat_bound: (a: A) -> (b: A) -> (n: I) -> le(a,b) -> le(power(a,n),power(b,n)),
+    x: A, y: A, limit: A, i: I, j: I, n: I,
+    high_x: le(one,x), high_y: le(one,y), count_x: within(i,n), count_y: within(j,n),
+    cost: le(mul(x,y),limit)
+): le(mul(power(x,i),power(y,j)),power(limit,n)) =
+    chain(mul(power(x,i),power(y,j)),mul(power(x,n),power(y,n)),power(limit,n),
+        join(power(x,i),power(y,j),power(x,n),power(y,n),
+            raise(x,i,n,high_x,count_x),raise(y,j,n,high_y,count_y)),
+        chain(mul(power(x,n),power(y,n)),power(mul(x,y),n),power(limit,n),
+            distribute(x,y,n),repeat_bound(mul(x,y),limit,n,cost)));
