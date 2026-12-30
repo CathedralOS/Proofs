@@ -51,7 +51,7 @@ Start with a handwritten Lean theorem using `python -B tools/correspondence/from
 
 | Project | Current work | Remaining proof |
 | --- | --- | --- |
-| [Riemann and Dirichlet L-functions](landmarks/riemann/) | [Derive all five statements conditionally](landmarks/riemann/criterion/). The compiled proof uses [17 translated Omega lemmas](landmarks/riemann/criterion/dependencies.json), including a [finite Euler product argument](landmarks/riemann/reflection/factors/). | Prove the [three inputs to the integer estimate](landmarks/riemann/estimate/) and the zero criterion. Connect the numerical data to the number fields. Measure compression across all dependencies. |
+| [Riemann and Dirichlet L-functions](landmarks/riemann/) | Prove the weighted prime number theorem and zero criterion in a [conditional derivation of all five statements](landmarks/riemann/criterion/). The [compiled proof](landmarks/riemann/criterion/analytic.json) uses 29 translated Omega definitions. | Construct admissible number-field data and prove the main inequality for those data. Measure compression across the full proof. |
 | [Three-dimensional Poincaré](landmarks/poincare/) | [Compute the fundamental group of the oriented connected sum](landmarks/poincare/#the-oriented-quotient-and-its-fundamental-group) given smooth gluing data and identify the standard factors. Eight translated Omega lemmas contribute to the Lean reduction. | Supply smooth gluing, the sphere identities, reconstruction and two piecewise-linear inputs, including the necessary Ricci flow and surgery results. |
 
 ### How much shorter is the Riemann reduction?

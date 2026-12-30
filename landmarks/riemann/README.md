@@ -1,16 +1,22 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Lean checks all five statements](criterion/) from
-the integer estimate and zero criterion. We can now prove the integer
-estimate using [three earlier premises](estimate/) and a common predicate
-on numerical data. The four premises remain open. Connecting that data
-to the upstream number fields also requires a proof.
+**Conditional result.** Lean derives all five pinned statements from two
+hypotheses on the same numerical data. For each modulus and prime in the
+theorem, suitable data must exist at all sufficiently large scales. Every
+admissible choice must satisfy the main inequality. Both remain open,
+including the construction relating these data to number fields.
 
-The [compiled dependency report](criterion/dependencies.json) traces
-17 translated Omega lemmas through proof bodies, including the [weighted
-sum](estimate/integer.omg), [floor bound](estimate/Floor.lean) and
-[finite Euler product](reflection/factors/). These checks cover part of
-the argument. They do not establish RH or GRH unconditionally.
+[The combined proof](criterion/Analytic.lean) now supplies both the
+[weighted prime number theorem](tauberian/PNT.md) and the
+[zero criterion](criterion/zeros/). The [compiled dependency report](criterion/analytic.json)
+counts 443 local declarations. Proof bodies reach 29 translated Omega
+definitions, including the [character algebra](criterion/characters/),
+[residue argument](criterion/zeros/residue.omg) and [Euler factors](reflection/factors/).
+Lean supplies the surrounding analysis, including proofs from the pinned
+upstream source. The result does not establish RH or GRH unconditionally.
+
+Run `python -B landmarks/riemann/criterion/check.py --analytic` after
+[preparing the dependencies](criterion/#reproduce).
 
 [Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207)
 give two editions of a proof based on Levent Alpöge's work. Their
@@ -36,7 +42,7 @@ The [reflection experiment](reflection/) derives the entire strip
 statement from nonvanishing for **primitive** characters with
 1/2 < Re s < 1. Descending to the conductor once lets us use the same
 bound twice. This premise is equivalent to the pinned half-plane statement
-and remains unproved here. The [one-sided reduction](criterion/) connects this target to two earlier open analytic obligations, using the weighted prime remainder from the pinned source.
+and remains unproved here. The [one-sided reduction](criterion/) connects this target to the two remaining arithmetic obligations, using the weighted prime remainder from the pinned source.
 
 ## One strip hypothesis, five endpoints
 
@@ -70,7 +76,7 @@ result `F` to `False`, and the strip bounds to negations of closed inequalities.
 Analytic boundary facts are parameters in Omega and Mathlib theorems in Lean.
 The translated proofs use no axioms. The concrete conjunction reports
 `propext`, `Classical.choice` and `Quot.sound`. The interpretation still needs
-human review. Psi replay and Omega proofs of the analytic inputs remain open.
+human review. The [combined replay](criterion/#replay-the-euler-and-reflection-arguments) covers the Euler factor and reflection steps. The strip specializations and analytic inputs still rely on Lean.
 
 Omega must refuse four argument errors and three well-typed replacements
 that only repeat a premise. Lean must reject a switch to 1/3 and the use of

@@ -1,0 +1,235 @@
+{
+  "root": "Criterion.fromData",
+  "parameter": "Estimate.Admissible",
+  "open_premises": [
+    "Estimate.Existence",
+    "Estimate.Star",
+    "New.ZeroCriterion"
+  ],
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "source_sha256": {
+    "Background": "a5cb6cfc2fb5bfab62441117e0e503a0d5f82450b2ae5378d7a7a6e15925c5ff",
+    "Positive": "59590151bb36fa936aa35c0316c4fd2ea1c6ef92acf8e55871f04e22ad5ff0c8"
+  },
+  "reachable_local_declarations": 272,
+  "proof_body_dependencies": {
+    "New.LSeries_lambdaKResidueClass_eq_add_logDerivMean": {
+      "local_declarations_including_root": 28,
+      "omega_translations": [
+        "Transported.contrast",
+        "Transported.difference",
+        "Transported.exclude_fixed",
+        "Transported.negative_value",
+        "Transported.term",
+        "Transported.weight",
+        "Transported.weighted_contrast"
+      ]
+    },
+    "New.integral_primeRemainder": {
+      "local_declarations_including_root": 49,
+      "omega_translations": [
+        "Transported.contrast",
+        "Transported.difference",
+        "Transported.exclude_fixed",
+        "Transported.negative_value",
+        "Transported.term",
+        "Transported.weight",
+        "Transported.weighted_contrast"
+      ]
+    },
+    "New.ofReal_re_logDerivMean_one": {
+      "local_declarations_including_root": 32,
+      "omega_translations": [
+        "Transported.contrast",
+        "Transported.difference",
+        "Transported.exclude_fixed",
+        "Transported.negative_value",
+        "Transported.term",
+        "Transported.weight",
+        "Transported.weighted_contrast"
+      ]
+    },
+    "Remainder.localBound": {
+      "local_declarations_including_root": 43,
+      "omega_translations": [
+        "Transported.clipped_shift"
+      ]
+    },
+    "Remainder.weighted": {
+      "local_declarations_including_root": 56,
+      "omega_translations": [
+        "Transported.clipped_shift"
+      ]
+    },
+    "Remainder.primeNumber": {
+      "local_declarations_including_root": 145,
+      "omega_translations": [
+        "Transported.clipped_shift",
+        "Transported.contrast",
+        "Transported.difference",
+        "Transported.exclude_fixed",
+        "Transported.negative_value",
+        "Transported.term",
+        "Transported.weight",
+        "Transported.weighted_contrast"
+      ]
+    },
+    "Estimate.exponential": {
+      "local_declarations_including_root": 31,
+      "omega_translations": []
+    },
+    "Estimate.available": {
+      "local_declarations_including_root": 25,
+      "omega_translations": []
+    },
+    "Estimate.remainderBound": {
+      "local_declarations_including_root": 53,
+      "omega_translations": [
+        "Transported.weighted_sum"
+      ]
+    },
+    "Estimate.integer": {
+      "local_declarations_including_root": 77,
+      "omega_translations": [
+        "Transported.weighted_sum"
+      ]
+    },
+    "Estimate.floorDifference": {
+      "local_declarations_including_root": 38,
+      "omega_translations": [
+        "Transported.floor_loss"
+      ]
+    },
+    "Estimate.oneSided": {
+      "local_declarations_including_root": 39,
+      "omega_translations": [
+        "Transported.interpolate"
+      ]
+    },
+    "Criterion.primitive": {
+      "local_declarations_including_root": 27,
+      "omega_translations": [
+        "Transported.change_exponent",
+        "Transported.common_divides_remainder",
+        "Transported.exclude_zero"
+      ]
+    },
+    "Reflection.factors": {
+      "local_declarations_including_root": 8,
+      "omega_translations": [
+        "Transported.at_index",
+        "Transported.cancel",
+        "Transported.factor",
+        "Transported.impossible",
+        "Transported.product_nonzero",
+        "Transported.separate"
+      ]
+    },
+    "Reflection.strip": {
+      "local_declarations_including_root": 12,
+      "omega_translations": [
+        "Transported.at_index",
+        "Transported.cancel",
+        "Transported.factor",
+        "Transported.impossible",
+        "Transported.product_nonzero",
+        "Transported.reflect_zero",
+        "Transported.separate"
+      ]
+    },
+    "Criterion.endpoints": {
+      "local_declarations_including_root": 55,
+      "omega_translations": [
+        "Transported.at_index",
+        "Transported.cancel",
+        "Transported.change_exponent",
+        "Transported.common_divides_remainder",
+        "Transported.exclude",
+        "Transported.exclude_zero",
+        "Transported.factor",
+        "Transported.from_strip",
+        "Transported.impossible",
+        "Transported.primitive_strip",
+        "Transported.product_nonzero",
+        "Transported.reflect_zero",
+        "Transported.right_of_half",
+        "Transported.separate"
+      ]
+    },
+    "Criterion.fromInteger": {
+      "local_declarations_including_root": 106,
+      "omega_translations": [
+        "Transported.at_index",
+        "Transported.cancel",
+        "Transported.change_exponent",
+        "Transported.common_divides_remainder",
+        "Transported.exclude",
+        "Transported.exclude_zero",
+        "Transported.factor",
+        "Transported.floor_loss",
+        "Transported.from_strip",
+        "Transported.impossible",
+        "Transported.interpolate",
+        "Transported.primitive_strip",
+        "Transported.product_nonzero",
+        "Transported.reflect_zero",
+        "Transported.right_of_half",
+        "Transported.separate"
+      ]
+    },
+    "Criterion.fromScales": {
+      "local_declarations_including_root": 156,
+      "omega_translations": [
+        "Transported.at_index",
+        "Transported.cancel",
+        "Transported.change_exponent",
+        "Transported.common_divides_remainder",
+        "Transported.exclude",
+        "Transported.exclude_zero",
+        "Transported.factor",
+        "Transported.floor_loss",
+        "Transported.from_strip",
+        "Transported.impossible",
+        "Transported.interpolate",
+        "Transported.primitive_strip",
+        "Transported.product_nonzero",
+        "Transported.reflect_zero",
+        "Transported.right_of_half",
+        "Transported.separate",
+        "Transported.weighted_sum"
+      ]
+    },
+    "Criterion.fromData": {
+      "local_declarations_including_root": 269,
+      "omega_translations": [
+        "Transported.at_index",
+        "Transported.cancel",
+        "Transported.change_exponent",
+        "Transported.clipped_shift",
+        "Transported.common_divides_remainder",
+        "Transported.contrast",
+        "Transported.difference",
+        "Transported.exclude",
+        "Transported.exclude_fixed",
+        "Transported.exclude_zero",
+        "Transported.factor",
+        "Transported.floor_loss",
+        "Transported.from_strip",
+        "Transported.impossible",
+        "Transported.interpolate",
+        "Transported.negative_value",
+        "Transported.primitive_strip",
+        "Transported.product_nonzero",
+        "Transported.reflect_zero",
+        "Transported.right_of_half",
+        "Transported.separate",
+        "Transported.term",
+        "Transported.weight",
+        "Transported.weighted_contrast",
+        "Transported.weighted_sum"
+      ]
+    }
+  }
+}

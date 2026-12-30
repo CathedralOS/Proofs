@@ -34,7 +34,7 @@ The [first comparison](riemann/reflection/comparison.md) stays at the conductor 
 
 | Goal | What would count as progress |
 | --- | --- |
-| [Riemann and GRH](riemann/) | Discharge the [three inputs to the integer estimate](riemann/estimate/) and the [zero criterion](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/Criterion.lean). Keep the exact remainder, exponent, congruence class and pole exclusion. The [conditional derivation](riemann/criterion/) already connects these premises to all five statements. |
+| [Riemann and GRH](riemann/) | Prove existence and the main inequality for one common [family of data](riemann/estimate/). The [conditional derivation](riemann/criterion/) supplies the zero criterion and the weighted prime number theorem. |
 | [Poincaré](poincare/) | Equip the [oriented quotients](poincare/sums/Oriented.lean) with smooth gluing data. Prove the sphere identities, reconstruction and the [two PL hypotheses](poincare/Smoothing.lean). |
 | [Correspondence](../tools/correspondence/) | Extend the [saved proof round trip](../tools/correspondence/) to the [finite Euler product](riemann/reflection/factors/). Its abstract algebra and induction steps now translate from Omega. Lean supplies the concrete field and norm bounds. |
 | [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing and path avoidance. Extend replay to the arithmetic and gluing arguments and check how the concrete interpretation binds each abstract hypothesis. |

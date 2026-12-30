@@ -1,0 +1,61 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Multiply by the nonzero denominator to recover a = (a / b) * b = 0 * b = 0.
+let restore<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    zero: X, mul: X -> X -> X, div: X -> X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(y, z) -> same(x, z),
+    scale: (x: X) -> (y: X) -> (z: X) -> same(x, y) -> same(mul(x, z), mul(y, z)),
+    cancel: (x: X) -> (y: X) -> nz(y) -> same(x, mul(div(x, y), y)),
+    absorb: (x: X) -> same(mul(zero, x), zero),
+    a: X, b: X, valid: nz(b), vanish: same(div(a, b), zero)
+): same(a, zero) =
+    chain(a, mul(div(a, b), b), zero, cancel(a, b, valid),
+    chain(mul(div(a, b), b), mul(zero, b), zero, scale(div(a, b), zero, b, vanish), absorb(b)));
+
+// Cancel the two denominators in (count / totient) / (s * (1 - s)).
+public let count_zero<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>>(
+    zero: X, one: X, mul: X -> X -> X, div: X -> X -> X, sub: X -> X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    recover: (x: X) -> (y: X) -> nz(y) -> same(div(x, y), zero) -> same(x, zero),
+    product: (x: X) -> (y: X) -> nz(x) -> nz(y) -> nz(mul(x, y)),
+    count: X, totient: X, s: X, modulus: nz(totient), positive: nz(s), regular: nz(sub(one, s)),
+    residue: same(div(div(count, totient), mul(s, sub(one, s))), zero)
+): same(count, zero) =
+    recover(count, totient, modulus,
+        recover(div(count, totient), mul(s, sub(one, s)), product(s, sub(one, s), positive, regular), residue));
+
+// Each order lies between zero and the total. A zero total forces each order to vanish.
+let order_zero<u: |proof|::Level, v: |proof|::Level, N: |proof|::Type<u>>(
+    zero: N, same: N -> N -> |proof|::Strict<v>, le: N -> N -> |proof|::Strict<v>,
+    lower: (x: N) -> le(zero, x),
+    anti: (x: N) -> (y: N) -> le(x, y) -> le(y, x) -> same(x, y),
+    move: (x: N) -> (y: N) -> (z: N) -> le(x, y) -> same(y, z) -> le(x, z),
+    order: N, total: N, bound: le(order, total), vanish: same(total, zero)
+): same(order, zero) =
+    anti(order, zero, move(order, total, zero, bound, vanish), lower(order));
+
+// The family, its sum, and the embedding of counts into the scalar field are abstract.
+public let detect<u: |proof|::Level, w: |proof|::Level, z: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, N: |proof|::Type<w>, I: |proof|::Type<z>>(
+    zero: X, one: X, mul: X -> X -> X, div: X -> X -> X, sub: X -> X -> X,
+    same: X -> X -> |proof|::Strict<v>, nz: X -> |proof|::Strict<v>,
+    chain: (x: X) -> (y: X) -> (t: X) -> same(x, y) -> same(y, t) -> same(x, t),
+    scale: (x: X) -> (y: X) -> (t: X) -> same(x, y) -> same(mul(x, t), mul(y, t)),
+    cancel: (x: X) -> (y: X) -> nz(y) -> same(x, mul(div(x, y), y)),
+    absorb: (x: X) -> same(mul(zero, x), zero),
+    product: (x: X) -> (y: X) -> nz(x) -> nz(y) -> nz(mul(x, y)),
+    bottom: N, eq: N -> N -> |proof|::Strict<v>, le: N -> N -> |proof|::Strict<v>,
+    lower: (x: N) -> le(bottom, x),
+    anti: (x: N) -> (y: N) -> le(x, y) -> le(y, x) -> eq(x, y),
+    move: (x: N) -> (y: N) -> (t: N) -> le(x, y) -> eq(y, t) -> le(x, t),
+    cast: N -> X, reflect: (x: N) -> same(cast(x), zero) -> eq(x, bottom),
+    order: I -> N, sum: (I -> N) -> N, bound: (i: I) -> le(order(i), sum(order)),
+    value: I -> X, interpret: (i: I) -> eq(order(i), bottom) -> nz(value(i)),
+    totient: X, s: X, modulus: nz(totient), positive: nz(s), regular: nz(sub(one, s)),
+    residue: same(div(div(cast(sum(order)), totient), mul(s, sub(one, s))), zero), i: I
+): nz(value(i)) =
+    interpret(i, order_zero::<w, v, N>(bottom, eq, le, lower, anti, move, order(i), sum(order), bound(i),
+        reflect(sum(order), count_zero::<u, v, X>(zero, one, mul, div, sub, same, nz,
+            restore::<u, v, X>(zero, mul, div, same, nz, chain, scale, cancel, absorb),
+            product, cast(sum(order)), totient, s, modulus, positive, regular, residue))));

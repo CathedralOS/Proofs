@@ -3,8 +3,8 @@
 [Lipschitz.lean](Lipschitz.lean) proves both
 [pinned inequalities](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/PrimeNumberTheorem.lean#L116-L148)
 without analytic hypotheses. This verifies the local Lipschitz condition
-used by the upstream Tauberian argument. The transform and the weighted
-prime number theorem remain open here.
+used by the upstream Tauberian argument. The [weighted prime number
+theorem](PNT.md) combines this result with the Laplace transform.
 
 | Domain | Proved here | Pinned bound |
 | --- | --- | --- |
