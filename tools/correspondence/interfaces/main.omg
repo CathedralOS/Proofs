@@ -1,0 +1,88 @@
+use syntax.omg;
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable raw: [u8; 16384];
+    let size: u64 = block read(@mutable raw[..], 0);
+    transition {
+        size == 16386 -> |exit|::ProcessExit::exit_process(74),
+        size > 16384 -> |exit|::ProcessExit::exit_process(65),
+        _ -> process(@raw[..], size)
+    }
+
+    machine read(bytes: @mutable [u8], used: u64) -> u64 {
+        let input: |io|::ByteRead = block |io|::Console::read_byte();
+        transition input {
+            |io|::ByteRead::Eof -> used,
+            |io|::ByteRead::Error -> 16386,
+            |io|::ByteRead::Byte { value } -> block append(bytes, used, value)
+        }
+    }
+
+    machine append(bytes: @mutable [u8], used: u64, value: i32) -> u64 {
+        transition {
+            value < 1 || value > 255 || value == 13 || used >= bytes.length -> 16385,
+            _ -> block store(bytes, used, value)
+        }
+    }
+
+    machine store(bytes: @mutable [u8], used: u64, value: i32) -> u64
+    requires used < bytes.length && value >= 1 && value <= 255 {
+        bytes[used] = value as u8;
+        transition { _ -> block read(bytes, used + 1) }
+    }
+
+    machine process(bytes: @[u8], size: u64)
+    requires size <= bytes.length {
+        transition { _ -> extract(@bytes[..size], 0) }
+    }
+
+    machine extract(src: @[u8], cursor: u64) {
+        let item: |syntax|::Item = |syntax|::next(src, cursor);
+        transition item {
+            |syntax|::Item::Invalid -> |exit|::ProcessExit::exit_process(65),
+            |syntax|::Item::End -> complete_module(cursor),
+            |syntax|::Item::Header { start, stop, resume } ->
+                check(src, cursor, start, stop, resume)
+        }
+    }
+
+    machine complete_module(cursor: u64) {
+        transition {
+            cursor == 0 -> |exit|::ProcessExit::exit_process(65),
+            _ -> done()
+        }
+    }
+
+    machine check(src: @[u8], cursor: u64, start: u64, stop: u64, resume: u64) {
+        transition {
+            cursor <= start && start < stop && stop < resume && resume <= src.length ->
+                emit(src, cursor, start, stop, resume),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine emit(src: @[u8], cursor: u64, start: u64, stop: u64, resume: u64)
+    requires start < stop && stop < resume && resume <= src.length {
+        separator(cursor);
+        |io|::Console::write(@src[start..stop]);
+        transition { _ -> extract(src, resume) }
+    }
+
+    machine separator(cursor: u64) {
+        transition {
+            cursor == 0 -> done(),
+            _ -> blank_line()
+        }
+    }
+
+    machine blank_line() {
+        |io|::Console::write_byte(10);
+        |io|::Console::write_byte(10);
+    }
+
+    machine done() {}
+}

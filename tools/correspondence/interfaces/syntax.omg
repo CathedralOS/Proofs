@@ -1,0 +1,99 @@
+// Half-open offsets into a proof module. Keep the signature through the
+// equals sign. Resume only at the start of a line after a complete body.
+public data Item {
+    case Invalid;
+    case End;
+    case Header(start: u64, stop: u64, resume: u64);
+}
+
+machine matches(src: @[u8], i: u64, text: @[u8], j: u64) -> bool {
+    transition {
+        j == text.length -> true,
+        i < src.length && j < text.length -> compare(src, i, text, j),
+        _ -> false
+    }
+
+    machine compare(src: @[u8], i: u64, text: @[u8], j: u64) -> bool
+    requires i < src.length && j < text.length {
+        transition {
+            src[i] == text[j] -> matches(src, i + 1, text, j + 1),
+            _ -> false
+        }
+    }
+}
+
+public machine next(src: @[u8], cursor: u64) -> Item {
+    transition {
+        cursor == 0 -> foundation(src, "use {omega}/language/core/foundation.omg as proof;\n"),
+        _ -> line(src, cursor, false)
+    }
+
+    machine foundation(src: @[u8], expected: @[u8]) -> Item {
+        let valid: bool = matches(src, 0, expected, 0);
+        transition {
+            valid -> line(src, expected.length, false),
+            _ -> Item::Invalid
+        }
+    }
+
+    machine line(src: @[u8], i: u64, comment: bool) -> Item {
+        transition {
+            i < src.length -> skip(src, i, comment),
+            _ -> Item::End
+        }
+    }
+
+    machine skip(src: @[u8], i: u64, comment: bool) -> Item
+    requires i < src.length {
+        transition {
+            src[i] == 10 -> line(src, i + 1, false),
+            comment -> line(src, i + 1, true),
+            _ -> declaration(src, i)
+        }
+    }
+
+    machine declaration(src: @[u8], i: u64) -> Item
+    requires i < src.length {
+        let comment: bool = matches(src, i, "//", 0);
+        let local: bool = matches(src, i, "let ", 0);
+        let exposed: bool = matches(src, i, "public let ", 0);
+        transition {
+            comment -> line(src, i + 1, true),
+            local || exposed -> advance(src, i, i, 0, 0, false),
+            _ -> Item::Invalid
+        }
+    }
+
+    // A zero stop marks the signature. After the '=' require a nonempty
+    // body before the ';'. The Lean exporter checks the binder types.
+    machine advance(src: @[u8], start: u64, i: u64, stop: u64, depth: u64, present: bool) -> Item {
+        transition {
+            i > 0 && i < src.length && depth < 16384 -> token(src, start, i, stop, depth, present),
+            _ -> Item::Invalid
+        }
+    }
+
+    machine token(src: @[u8], start: u64, i: u64, stop: u64, depth: u64, present: bool) -> Item
+    requires i > 0 && i < src.length && depth < 16384 {
+        let c: u8 = src[i];
+        transition {
+            c == 40 -> advance(src, start, i + 1, stop, depth + 1, present),
+            c == 41 && depth > 0 -> advance(src, start, i + 1, stop, depth - 1, present),
+            c == 61 && stop == 0 && depth == 0 && src[i - 1] == 32 ->
+                advance(src, start, i + 1, i + 1, 0, false),
+            c == 59 && stop > 0 && present && depth == 0 -> finish(src, start, stop, i + 1),
+            c == 10 || c == 32 -> advance(src, start, i + 1, stop, depth, present),
+            c == 41 || c == 61 || c == 59 || c == 47 -> Item::Invalid,
+            _ -> advance(src, start, i + 1, stop, depth, true)
+        }
+    }
+
+    machine finish(src: @[u8], start: u64, stop: u64, i: u64) -> Item {
+        let newline: bool = matches(src, i, "\n", 0);
+        transition {
+            i == src.length -> Item::Header { start: start, stop: stop, resume: i },
+            newline && i < src.length -> Item::Header { start: start, stop: stop, resume: i + 1 },
+            _ -> Item::Invalid
+        }
+    }
+}

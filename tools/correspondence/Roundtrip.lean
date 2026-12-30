@@ -107,16 +107,90 @@ private def split (text marker : String) : IO (String × String) := do
   let [a, b] := text.splitOn marker | throw <| IO.userError s!"expected a single {marker}"
   return (a, b)
 
-/-- Eliminate every proof body before handing the interfaces to Lean. -/
-private def headers (source : String) : IO String := do
-  let mut result := #[]
-  for group in source.splitOn ";" do
-    let lines := (group.splitOn "\n").filter fun l => !l.startsWith "//"
-    let text := (String.intercalate "\n" lines).trimAscii.toString
-    if text.startsWith "let " || text.startsWith "public let " then
-      let (header, _) ← split text " ="
-      result := result.push (header ++ " =")
-  return String.intercalate "\n\n" result.toList
+/-- Each cold run owns a fresh directory. The only shared file is an
+atomically replaced run number, published after checking the whole batch. -/
+private def interfaceKey (app : FilePath) (omega : String) (cases : List (String × String × Bool)) :
+    IO String := do
+  let files ← ["build.omg", "main.omg", "syntax.omg", "headers.sha256"].mapM fun (name : String) =>
+    IO.FS.readFile (app / name)
+  IO.FS.withTempFile fun handle path => do
+    handle.putStr (toJson (omega, files, cases)).compress
+    handle.flush
+    IO.ofExcept (← digest path).getStr?
+
+private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO FilePath := do
+  let proof := root / "landmarks/riemann"
+  let modules := [("gap", "inequality/ramification/stabilizer/gap.omg"),
+    ("height", "inequality/covolume/height.omg"), ("product", "reflection/factors/product.omg")]
+  let samples ← modules.mapM fun (name, file) => do
+    pure (name, ← IO.FS.readFile (proof / file), true)
+  let foundation := "use {omega}/language/core/foundation.omg as proof;\n"
+  let first := "let give(P: |proof|::Strict<0>, p: P): P ="
+  let second := "public let recover(P: |proof|::Strict<0>, p: P): P ="
+  let comment := "// ignored; let fake(P: |proof|::Strict<0>): P = secret;\n"
+  let direct := foundation ++ first ++ " p;\n"
+  let controls := [("direct", direct ++ second ++ " p;\n", true),
+    ("composed", direct ++ comment ++ second ++ " give(P, p);", true)]
+  let bad := [("empty", foundation), ("no_import", first ++ " p;\n"),
+    ("assignment", foundation ++ first ++ " p = p;\n"),
+    ("omitted", foundation ++ (first.dropEnd 2).toString ++ " p;\n"),
+    ("blank", foundation ++ first ++ " ;\n"), ("truncated", direct ++ second ++ " p"),
+    ("unbalanced", direct ++ second ++ " give(P, p;\n"),
+    ("embedded", direct ++ second ++ " // pretend;\n p;\n"),
+    ("unknown", direct ++ "axiom hidden;\n"), ("cr", direct ++ "\r"),
+    ("nul", direct ++ String.singleton (Char.ofNat 0)),
+    ("oversize", direct ++ "//" ++ String.ofList (List.replicate 16384 'a'))]
+  let cases := samples ++ controls ++ bad.map fun (n, s) => (n, s, false)
+  let app := root / "tools/correspondence/interfaces"
+  let cache := root / ".out/interfaces"
+  let index := cache / (← interfaceKey app omega cases)
+  let reuse := !fresh && (← index.pathExists)
+  let id ← if reuse then do
+      let some n := (← IO.FS.readFile index).toNat? | throw <| IO.userError "invalid interface cache index"
+      pure n
+    else IO.monoNanosNow
+  let work := cache / toString id
+  let inputs := work / "sources"
+  let outputs := work / "headers"
+  if !reuse then
+    IO.FS.createDirAll cache
+    IO.FS.createDir work
+    IO.FS.createDir inputs
+    for (name, source, _) in cases do
+      IO.FS.writeFile (inputs / (name ++ ".stdin")) source
+    IO.println s!"Extracting Omega interfaces in {work}"
+    (← IO.getStdout).flush
+    let compiler := root / ".omega"
+    discard <| run {
+      cmd := (compiler / "target/debug/omega").toString, cwd := some app
+      env := #[("OMEGA_LIBRARY_ROOT", some (compiler / "source/library").toString)]
+      args := #["run", "--inputs", inputs.toString, "--outputs", outputs.toString, "build.omg"] }
+  else
+    IO.println s!"Rechecking cached Omega interfaces in {work}"
+  -- A malformed final declaration can leave an earlier valid header on
+  -- stdout. Check all guest return codes before consuming any output.
+  let status := cases.toArray.map fun (name, _, accepted) =>
+    name ++ if accepted then "\treturn\t" else "\texit\t65"
+  unless (← IO.FS.lines (outputs / "results.tsv")) ==
+      (#["case\ttermination\tdetail"] ++ status.qsortOrd) do
+    throw <| IO.userError s!"unexpected interface extraction result in {outputs}"
+  for (name, source, _) in cases do
+    unless (← IO.FS.readFile (inputs / (name ++ ".stdin"))) == source do
+      throw <| IO.userError s!"changed interface input {name}"
+  for (name, _, _) in controls do
+    unless (← IO.FS.readFile (outputs / (name ++ ".stdout"))) == first ++ "\n\n" ++ second do
+      throw <| IO.userError s!"unexpected interface for {name}"
+  let hashes ← modules.mapM fun (name, _) => do
+    let file := name ++ ".stdout"
+    return (← IO.ofExcept (← digest (outputs / file)).getStr?) ++ "  " ++ file
+  unless hashes.toArray == (← IO.FS.lines "tools/correspondence/interfaces/headers.sha256") do
+    throw <| IO.userError "changed proof interfaces"
+  IO.println s!"{modules.length} interfaces match the original bytes. Both controls and {bad.length} refusals passed."
+
+  unless reuse do
+    IO.FS.writeFile (work / "validated") (toString id)
+    IO.FS.rename (work / "validated") index
+  return outputs
 
 private def omegaControls (root work : FilePath) (source : String)
     (mutations : List (String × String × String)) : IO Unit := do
@@ -157,7 +231,6 @@ private def product (root bridge work : FilePath) (receiver omega mathlib : Stri
     (check : Bool) : IO Json := do
   let reflection := root / "landmarks/riemann/reflection"
   let factors := reflection / "factors"
-  IO.FS.writeFile (work / "headers.txt") (← headers (← IO.FS.readFile (factors / "product.omg")))
   discard <| compile work (factors / "Euler.lean")
   discard <| compile work (bridge / "examples/FiniteProduct.lean")
   let source ← exportSource (← compile work (bridge / "examples/ExportProduct.lean"))
@@ -272,7 +345,6 @@ private def height (root bridge work : FilePath) (receiver omega mathlib : Strin
   let analytic ← IO.ofExcept (Json.parse (← IO.FS.readFile (reports / "analytic.json")))
   let grh ← IO.ofExcept (analytic.getObjValAs? String "grh_commit")
   let original ← IO.FS.readFile (volume / "height.omg")
-  IO.FS.writeFile (work / "headers.txt") (← headers original)
   let recovery ← IO.FS.readFile (examples / "Recovery.lean")
   let (_, body) ← split recovery "import Init.Prelude\n"
   let renamed := ((body.replace "Determinant" "Renamed").replace "twisted" "changedForm").replace
@@ -333,7 +405,6 @@ private def gap (root bridge work : FilePath) (receiver omega mathlib : String)
   let dir := root / "landmarks/riemann/inequality/ramification/stabilizer"
   let examples := bridge / "examples/gap"
   let original ← IO.FS.readFile (dir / "gap.omg")
-  IO.FS.writeFile (work / "headers.txt") (← headers original)
   discard <| compile work (bridge / "Callback.lean")
   discard <| compile work (examples / "Gap.lean")
   let source ← exportSource (← compile work (examples / "ExportGap.lean"))
@@ -383,15 +454,18 @@ private def gap (root bridge work : FilePath) (receiver omega mathlib : String)
     IO.println "The callback, both recovered declarations and the trace caller match the recorded run."
 
 def main (args : List String) : IO Unit := do
-  unless args.all (["--product", "--euler", "--height", "--gap", "--check"].contains ·) &&
+  unless args.all (["--product", "--euler", "--height", "--gap", "--interfaces", "--check"].contains ·) &&
       (args.erase "--check").length ≤ 1 && args.eraseDups == args do
-    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap] [--check]"
+    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--interfaces] [--check]"
   let root ← IO.currentDir
   let bridge := root / "tools/correspondence"
   let omega ← pin ".omega" "omega-revision"
-  let mathlib ← pin ".out/upstream/mathlib4" "mathlib-revision"
   unless githash == (← IO.FS.readFile "lean-revision").trimAscii.toString do
     throw <| IO.userError "expected pinned Lean"
+  if args.contains "--interfaces" then
+    discard <| interfaces root omega true
+    return
+  let mathlib ← pin ".out/upstream/mathlib4" "mathlib-revision"
   let receiver ← buildReceiver root
   let work := root / "receiver/target" / s!"roundtrip-{← IO.monoNanosNow}"
   IO.FS.createDir work
@@ -400,6 +474,9 @@ def main (args : List String) : IO Unit := do
   for name in ["Extract", "Lift", "Receive"] do
     discard <| compile work (bridge / s!"{name}.lean")
   if !(args.erase "--check").isEmpty then
+    let outputs ← interfaces root omega false
+    let input := if args.contains "--gap" then "gap" else if args.contains "--height" then "height" else "product"
+    IO.FS.writeBinFile (work / "headers.txt") (← IO.FS.readBinFile (outputs / (input ++ ".stdout")))
     let mut compare := (← IO.FS.readFile (bridge / "Compare.lean")) ++ "\n" ++
       (← IO.FS.readFile (bridge / "CompareAuthored.lean"))
     if args.contains "--euler" || args.contains "--gap" then
