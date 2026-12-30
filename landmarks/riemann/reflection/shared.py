@@ -5,22 +5,24 @@ import json
 import os
 
 import joint
+from comparison import assemble
 from joint import AXIOMS, BASELINES, CANDIDATES, PIN, ROOT, compile_graph, count, reports, verify
 from measure import reachable
 
 
 def source(routes):
     """Assemble an isolated candidate for resources.sample on a clean module."""
+    routes = tuple(routes)
     if all(name in joint.ROUTES for name in routes):
         return joint.source(routes)
     (name,) = routes
     if name not in CANDIDATES:
         raise ValueError(f"Unknown route: {name}")
-    return joint.assemble(joint.inputs())[name]
+    return assemble([name])
 
 
 def program():
-    return joint.assemble(joint.inputs())["program"]
+    return assemble(["program"])
 
 
 def closure(graph, name, full):

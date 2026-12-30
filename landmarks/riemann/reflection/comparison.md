@@ -11,7 +11,7 @@ specializing to the endpoint, including the effect of different Lean tactics.
 
 ## Reproduce
 
-From the Proofs root, use the pinned Lean and cached Mathlib and GRH
+From the Proofs root, use the pinned Omega, Lean and cached Mathlib and GRH
 repositories described in [the Riemann overview](../README.md).
 
 ```sh
@@ -20,7 +20,8 @@ python -B landmarks/riemann/reflection/comparison.py --full
 ```
 
 [comparison.py](comparison.py) extracts files from the pinned Git tree and
-compiles both arguments together. It uses the definitions in
+sends them to the [Omega formatter](sources/). Lean compiles both arguments
+together using the definitions in
 [Statements.lean](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Statements.lean)
 and checks each endpoint against
 `DirichletLNonvanishingRightOfHalf → DirichletLZerosOnLine`.
