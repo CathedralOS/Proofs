@@ -259,7 +259,9 @@ that gluing the punctured leaf to a connected remainder along the
 attaching sphere recovers the source up to homeomorphism. Recapping
 the remainder smoothly and iterating this step remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
-to seven Omega definitions.
+to seven Omega definitions. [Simple connectivity](remainder/) passes
+to the punctured leaf and the closed remainder, even after retracting
+the terminal cylinder to its opposite sphere.
 
 ## Composition at the smooth endpoint
 
