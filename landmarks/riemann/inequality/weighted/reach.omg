@@ -1,0 +1,32 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// within(n,x) means that at most n translates suffice for a deficit ≤ x.
+let advance_gap<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    N: |proof|::Type<u>, R: |proof|::Type<v>>(
+    within: N -> R -> |proof|::Strict<p>, budget: N -> R, next: N -> N,
+    le: R -> R -> |proof|::Strict<p>, zero: R, decay: R -> R,
+    positive: (n: N) -> le(zero, budget(n)),
+    cover: (n: N) -> le(decay(budget(n)), budget(next(n))),
+    relax: (n: N) -> (x: R) -> (y: R) -> le(x, y) -> within(n, x) -> within(n, y),
+    choose: (n: N) -> (x: R) -> le(zero, x) -> within(n, x) -> within(next(n), decay(x)),
+    n: N, prior: within(n, budget(n))
+): within(next(n), budget(next(n))) =
+    relax(next(n), decay(budget(n)), budget(next(n)), cover(n),
+        choose(n, budget(n), positive(n), prior));
+
+public let reach<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    N: |proof|::Type<u>, R: |proof|::Type<v>>(
+    within: N -> R -> |proof|::Strict<p>, budget: N -> R, next: N -> N,
+    le: R -> R -> |proof|::Strict<p>, zero: R, decay: R -> R,
+    positive: (n: N) -> le(zero, budget(n)),
+    cover: (n: N) -> le(decay(budget(n)), budget(next(n))),
+    relax: (n: N) -> (x: R) -> (y: R) -> le(x, y) -> within(n, x) -> within(n, y),
+    choose: (n: N) -> (x: R) -> le(zero, x) -> within(n, x) -> within(next(n), decay(x)),
+    start: N, empty: within(start, budget(start)),
+    induction: within(start, budget(start)) ->
+        ((n: N) -> within(n, budget(n)) -> within(next(n), budget(next(n)))) -> (n: N) -> within(n, budget(n)),
+    steps: N
+): within(steps, budget(steps)) =
+    induction(empty,
+        advance_gap::<u,v,p,N,R>(within, budget, next, le, zero, decay, positive, cover, relax, choose),
+        steps);

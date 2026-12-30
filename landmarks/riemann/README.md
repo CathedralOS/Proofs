@@ -1,11 +1,11 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromThreshold](inequality/threshold/Tuned.lean)
+**Conditional result.** [Criterion.fromWeighted](inequality/weighted/Weighted.lean)
 derives all five pinned conclusions from a single remaining premise.
 For some fixed cutoff, every admissible record with $\log b ≥ 45$ must
 have a system of forms with the specified estimates. The
-[compiled argument](criterion/reports/chain.json) reaches 45 saved
-Omega definitions among 1,497 local Lean declarations. Lean supplies
+[compiled argument](criterion/reports/chain.json) reaches 47 saved
+Omega definitions among 1,487 local Lean declarations. Lean supplies
 the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the
@@ -38,10 +38,11 @@ of the inverse Hecke ratio.
 small generators of the full lattice, stable translations and the lift
 and projection estimates. [Stopping the selection earlier](inequality/threshold/)
 lowers the conditional coefficient from 10 to 5.00001 with those same
-inputs. Constructing those objects, realizing the
+inputs. [Testing two projections together](inequality/weighted/) lowers it
+again to 3.00001. Constructing those objects, realizing the
 group action and proving the local and height estimates remain open.
 Start with the [covolume replay](inequality/covolume/#reproduce), then
-[check the six routes](inequality/short/#replay) and compare their
+[check the seven routes](inequality/short/#replay) and compare their
 [local proof costs](inequality/short/#local-proof-costs).
 
 ```mermaid
