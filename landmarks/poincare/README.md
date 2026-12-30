@@ -266,8 +266,10 @@ components, given trivial fundamental groups at the start.
 smoothly with its original parametrization, including at the boundary.
 [Open pieces](interiors/) on both sides are diffeomorphic after every legal
 cut prefix. The punctured cap charts meet exactly as prescribed in the quotient.
-Smooth extension over the cylinder, orientation and the canonical connected
-sum identification remain open. The
+[Cylinder reconstruction](cylinder/) gives a homeomorphism from the connected
+sum quotient onto each stage and a local diffeomorphism on the entire central
+collar. Global smoothness at the outer joins, orientation and the canonical
+connected sum identification remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting
