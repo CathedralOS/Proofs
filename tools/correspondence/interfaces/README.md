@@ -50,3 +50,9 @@ input modules, controls and reference hashes. The host publishes a run
 number atomically after validation. On reuse it checks the inputs, statuses,
 control results and all three hashes again. Rerun `--interfaces` to replace a
 damaged cache entry or force fresh execution.
+
+Before publishing a fresh run, the host changes one input, a control
+output, a header and the status report in turn. Each must fail for
+the expected reason. It also removes the status report and requires
+a missing-file error. The host restores the private batch and validates
+it again before publishing its run number.
