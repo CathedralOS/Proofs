@@ -1,0 +1,15 @@
+{"shared_declarations": 125276,
+ "before":
+ {"type_nodes": 13929627,
+  "total_nodes": 54291960,
+  "root": "New.eventually_exists_data",
+  "declarations": 125351,
+  "body_nodes": 40362333,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 13925757,
+  "total_nodes": 54267022,
+  "root": "Direct.records",
+  "declarations": 125310,
+  "body_nodes": 40341265,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}

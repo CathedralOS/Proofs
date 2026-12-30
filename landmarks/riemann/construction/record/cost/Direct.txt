@@ -1,0 +1,6 @@
+Transported.advance
+Transported.conjugate_difference
+Transported.keep
+Transported.principal
+Transported.separate_windows
+Transported.subtract_pair
