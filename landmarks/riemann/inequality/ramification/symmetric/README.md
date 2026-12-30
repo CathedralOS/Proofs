@@ -90,3 +90,6 @@ reproduce the full graph from the repository root.
   --summary Criterion.fromSource > "$build/source-full.json"
 cmp landmarks/riemann/criterion/reports/source-full.json "$build/source-full.json"
 ```
+
+[One-row Schur matrices](../schur/) recover the action in the polynomial
+coordinates and compute their Gram matrix.
