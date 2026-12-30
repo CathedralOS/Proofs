@@ -159,6 +159,14 @@ universe without the supplied signatures. The independent Lean checks
 establish the stated specializations. General equivalence of the two
 foundations and independent replay of Psi artifacts remain separate work.
 
+## Start from a handwritten Euler-factor proof
+
+Run `python -B tools/correspondence/euler.py --check` to [lower the Lean
+cancellation argument](examples/euler.md) to Omega, recover its saved proof
+and check both the original bodies and the Lean application to the strip.
+The resulting certificate is 2,869 bytes. Inlining a helper in the native
+proof already gets to 2,896 bytes, so the remaining saving is 27 bytes.
+
 ## Recover whole Omega modules
 
 [The module receiver](../../receiver/#match-a-complete-module) also

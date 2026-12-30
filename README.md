@@ -53,6 +53,11 @@ Each command translates an Omega proof to Lean, substitutes it into a separately
 
 Start with a handwritten Lean theorem using `python -B tools/correspondence/from_lean.py cantor` or `python -B tools/correspondence/from_lean.py strip`. The extractor reads the elaborated proof and uses the Omega interface to restore universe information.
 
+The [Lean-first Euler example](tools/correspondence/examples/euler.md) goes
+one step further. It compares the proof recovered from Psi directly with
+the handwritten Lean proof and then uses it to exclude a vanishing Euler
+factor. Run `python -B tools/correspondence/euler.py --check` to repeat it.
+
 For the larger argument, follow the [Riemann replay guide](landmarks/riemann/criterion/#replay-every-translated-definition)
 and run `python -B landmarks/riemann/criterion/saved.py --moments --check`.
 It checks that all 34 recovered definitions appear in the compiled proof
