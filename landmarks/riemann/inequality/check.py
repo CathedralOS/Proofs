@@ -17,12 +17,13 @@ from translate import check_omega, pinned_tools
 import verify
 
 
-def excerpts(folder, *paths):
+def excerpts(folder, *paths, work_budget=None):
     """Send the pinned Git blobs to an Omega program and verify its complete output."""
     pinned_tools()
     data = subprocess.check_output(["git", "show", *(f"{PIN}:grh/src/{path}.lean" for path in paths)], cwd=REPO)
+    budget = [] if work_budget is None else ["--psi-work-budget", str(work_budget)]
     output = subprocess.check_output(
-        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], input=data,
+        [verify.COMPILER / "target/debug/omega", "run", *budget, "build.omg"], input=data,
         cwd=folder, env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
     if hashlib.sha256(output).hexdigest() != (folder / "output.sha256").read_text().strip():
         raise ValueError(f"Changed pinned source excerpts in {folder}")
