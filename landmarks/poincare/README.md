@@ -260,7 +260,9 @@ attaching sphere recovers the source up to homeomorphism. [Recapping
 the remainder](recap/) removes one tube topologically and preserves
 the surviving caps. [Iterating the topological step](prune/) yields
 exactly k replacements ending at one original capped component.
-Smooth recapping and orientation remain open. The
+[Every stage](stages/) preserves simple connectivity, including discarded
+components, given trivial fundamental groups at the start. Smooth
+recapping and orientation remain open. The
 [saved descent proof](descent/) traces both the count and gluing theorem
 to seven Omega definitions. [Simple connectivity](remainder/) passes
 to the punctured leaf and the closed remainder, even after retracting
