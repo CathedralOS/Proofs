@@ -8,6 +8,7 @@ constructs integral representatives modulo the level prime.
 with a denominator invertible modulo the level.
 [Finite adeles](finite/) identify the principal congruence with reduction
 at the chosen auxiliary primes.
+[Clearing denominators](clearing/) makes each finite family of adeles integral.
 [Integral quotients](quotients/) compute the size for every nonzero
 integral modulus, retaining prime powers.
 [Conjugate transposes](adjoint/) preserve image sizes over these quotients.
