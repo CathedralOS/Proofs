@@ -1,0 +1,217 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+
+// Keep the original one-based line numbers. Both proofs use the same
+// declarations in several sections, in a different order from the files.
+data Row {
+    bytes: [u8; 128];
+    count: u64;
+}
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable field: [Row; 70];
+    let mutable entire: [Row; 161];
+    let mutable prime: [Row; 355];
+    block read(@mutable field[..], 588);
+    block read(@mutable entire[..], 209);
+    block read(@mutable prime[..], 445);
+    block finish();
+    challenge(@field[..], @entire[..], @prime[..]);
+    integral(@entire[..], @prime[..]);
+    reference(@prime[..]);
+}
+
+machine read(rows: @mutable [Row], last: u64)
+reaches |streams|::StandardInput + |exit|::ProcessExit {
+    let mutable row: Row;
+    transition { _ -> block next(rows, @mutable row, 1, last) }
+
+    machine next(rows: @mutable [Row], row: @mutable Row, line: u64, last: u64) {
+        let result: |io|::LineReadResult = block |io|::Console::read_line(@mutable row.bytes[..]);
+        transition result {
+            |io|::LineReadResult::LineComplete { count } -> block keep(rows, row, line, last, count),
+            |io|::LineReadResult::Error { count } -> |exit|::ProcessExit::exit_process(74),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine keep(rows: @mutable [Row], row: @mutable Row, line: u64, last: u64, count: u64) {
+        row.count = count;
+        store(rows, row, line);
+        transition {
+            line < last -> block next(rows, row, line + 1, last),
+            _ -> done()
+        }
+    }
+
+    machine store(rows: @mutable [Row], row: @Row, line: u64) {
+        transition {
+            line < rows.length -> put(rows, row, line),
+            _ -> done()
+        }
+    }
+
+    machine put(rows: @mutable [Row], row: @Row, line: u64)
+    requires line < rows.length {
+        rows[line].bytes = row.bytes;
+        rows[line].count = row.count;
+    }
+
+    machine done() {}
+}
+
+machine finish() reaches |streams|::StandardInput + |exit|::ProcessExit {
+    let result: |io|::ByteRead = block |io|::Console::read_byte();
+    transition result {
+        |io|::ByteRead::Eof -> done(),
+        |io|::ByteRead::Error -> |exit|::ProcessExit::exit_process(74),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+    machine done() {}
+}
+
+machine lines(rows: @[Row], first: u64, last: u64)
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        first <= last && last < rows.length -> emit(rows, first, last),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine emit(rows: @[Row], line: u64, last: u64) requires line < rows.length {
+        let count: u64 = rows[line].count;
+        transition {
+            count > 0 && count <= 128 -> write(rows, line, last, count),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine write(rows: @[Row], line: u64, last: u64, count: u64)
+    requires line < rows.length && count <= 128 {
+        let bytes: [u8; 128] = rows[line].bytes;
+        |io|::Console::write(@bytes[..count]);
+        transition {
+            line < last -> lines(rows, line + 1, last),
+            _ -> done()
+        }
+    }
+    machine done() {}
+}
+
+// Check the original token at its UTF-8 byte offset before writing the
+// replacement. The named declaration and proof marker use identity edits.
+machine patch(rows: @[Row], line: u64, width: u64, start: u64, stop: u64, old: @[u8], replacement: @[u8])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    transition {
+        line < rows.length -> row_at(rows, line, width, start, stop, old, replacement),
+        _ -> |exit|::ProcessExit::exit_process(65)
+    }
+
+    machine row_at(rows: @[Row], line: u64, width: u64, start: u64, stop: u64, old: @[u8], replacement: @[u8])
+    requires line < rows.length {
+        let bytes: [u8; 128] = rows[line].bytes;
+        transition {
+            rows[line].count == width && width <= 128 && start < stop && stop <= width ->
+                validate(@bytes[..start], @bytes[start..stop],
+                    @bytes[stop..width], old, replacement),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine validate(before: @[u8], token: @[u8], after: @[u8], old: @[u8], replacement: @[u8]) {
+        let valid: bool = equal(token, old, 0);
+        transition {
+            valid -> write(before, replacement, after),
+            _ -> |exit|::ProcessExit::exit_process(65)
+        }
+    }
+
+    machine write(before: @[u8], replacement: @[u8], after: @[u8]) {
+        |io|::Console::write(before);
+        |io|::Console::write(replacement);
+        |io|::Console::write(after);
+    }
+}
+
+machine equal(a: @[u8], b: @[u8], i: u64) -> bool {
+    transition {
+        i == a.length && i == b.length -> true,
+        i < a.length && i < b.length -> compare(a, b, i),
+        _ -> false
+    }
+    machine compare(a: @[u8], b: @[u8], i: u64) -> bool
+    requires i < a.length && i < b.length {
+        transition {
+            a[i] == b[i] -> equal(a, b, i + 1),
+            _ -> false
+        }
+    }
+}
+
+machine challenge(field: @[Row], entire: @[Row], prime: @[Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("import Mathlib.Probability.Moments.ComplexMGF\n");
+    |io|::Console::write_line("import Mathlib.NumberTheory.LSeries.SumCoeff\n");
+    |io|::Console::write_line("import Mathlib.Analysis.SpecialFunctions.Complex.Analytic\n");
+    |io|::Console::write_line("import Mathlib.MeasureTheory.Integral.IntegralEqImproper\n");
+    |io|::Console::write_line("import Mathlib.MeasureTheory.Function.Floor");
+    |io|::Console::write_line("-- challenge");
+    |io|::Console::write_line("import Mathlib.NumberTheory.LSeries.PrimesInAP\n");
+    |io|::Console::write_line("import Mathlib.NumberTheory.LegendreSymbol.Basic\n");
+    |io|::Console::write_line("import Lean.Util.FoldConsts\n\n-- transport\n");
+    |io|::Console::write_line("noncomputable section\nopen scoped Classical\n");
+    lines(field, 46, 69);
+    |io|::Console::write_line("\nend Characters\nend New\nend\n");
+    lines(prime, 32, 66);
+    |io|::Console::write_line("\nopen scoped Classical\n\nsection Characters\n");
+    lines(entire, 39, 52);
+    |io|::Console::write_line("\nvariable [NeZero N] {s : ℂ}\n");
+    lines(entire, 123, 138);
+    |io|::Console::write_line("");
+    lines(entire, 140, 143);
+    patch(entire, 144, 50, 42, 46, "Λ n", "vonMangoldt n");
+    lines(entire, 145, 149);
+    patch(entire, 150, 105, 50, 54, "Λ n", "vonMangoldt n");
+    lines(entire, 151, 160);
+    |io|::Console::write_line("\nend Characters\nsection Analytic\nvariable [NeZero q]\n");
+    lines(prime, 170, 174);
+    |io|::Console::write_line("\nend Analytic\nvariable {d q}\n\n-- twist\n");
+    lines(prime, 260, 271);
+    |io|::Console::write_line("\n    exact weighted_average n\n");
+    lines(prime, 276, 289);
+    |io|::Console::write_line("\n-- real\n\nend New\nend");
+}
+
+machine integral(entire: @[Row], prime: @[Row])
+reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("-- transform\nnoncomputable section\nnamespace New\nopen scoped Classical\n");
+    |io|::Console::write_line("section Laplace\nopen Set Complex MeasureTheory Nat ProbabilityTheory Real\n");
+    |io|::Console::write_line("variable {E : ℝ → ℝ} {s : ℂ}\n");
+    lines(entire, 89, 119);
+    |io|::Console::write_line("\nend Laplace\n");
+    lines(prime, 34, 35);
+    |io|::Console::write_line("");
+    lines(prime, 39, 39);
+    |io|::Console::write_line("");
+    lines(prime, 68, 93);
+    |io|::Console::write_line("");
+    lines(prime, 123, 145);
+    |io|::Console::write_line("");
+    lines(prime, 194, 194);
+    |io|::Console::write_line("");
+    lines(prime, 225, 258);
+    |io|::Console::write_line("");
+    lines(prime, 291, 328);
+    |io|::Console::write_line("\nend New\nend");
+}
+
+machine reference(prime: @[Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    |io|::Console::write_line("-- reference\nnamespace New.Reference\nopen scoped Classical\n");
+    lines(prime, 34, 35);
+    |io|::Console::write_line("\nvariable {d : ℕ} [Fact d.Prime] {q : ℕ} [NeZero q]\n");
+    lines(prime, 335, 354);
+    |io|::Console::write_line("\nend New.Reference\n-- endpoint");
+    patch(prime, 335, 72, 0, 33, "lemma ofReal_re_logDerivMean_one ", "lemma ofReal_re_logDerivMean_one ");
+    patch(prime, 336, 63, 56, 62, " := by", " := by");
+}

@@ -1,49 +1,40 @@
 """Prove the weighted L-series identity from PrimeError at the pinned revision."""
+from functools import cache
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from inputs import MATHLIB, ROOT, lines
+from inputs import MATHLIB, ROOT
+from inequality.check import excerpts
 from reflection.factors.check import translated
 from dependent import parse_omega
 from translate import check_omega, pinned_tools
 import verify
 
 
+@cache
+def fragments():
+    source = excerpts(HERE / "sources",
+                      "Lib/General/NumberTheory/ImaginaryQuadraticField",
+                      "Lib/Analytic/EntireLFunction", "New/Reduction/Zeros/PrimeError")
+    imports, rest = source.split("\n-- challenge\n")
+    template, rest = rest.split("\n-- transform\n")
+    transform, rest = rest.split("\n-- reference\n")
+    reference, endpoint = rest.split("\n-- endpoint\n")
+    return imports, template, transform, reference, endpoint
+
+
 def challenge(transport):
-    field = "Lib/General/NumberTheory/ImaginaryQuadraticField"
-    entire = "Lib/Analytic/EntireLFunction"
-    prime = "New/Reduction/Zeros/PrimeError"
+    _, template, _, _, endpoint = fragments()
     real = (HERE / "Real.lean").read_text()
-    if lines(prime, 335, 336) not in real:
+    if real.count(endpoint) != 1 or "\n" + endpoint + "\n" not in real:
         raise ValueError("The endpoint statement changed")
-    return "\n\n".join([
-        "import Mathlib.NumberTheory.LSeries.PrimesInAP",
-        "import Mathlib.NumberTheory.LegendreSymbol.Basic",
-        "import Lean.Util.FoldConsts",
-        transport,
-        "noncomputable section\nopen scoped Classical",
-        lines(field, 46, 69),
-        "end Characters\nend New\nend",
-        lines(prime, 32, 66),
-        "open scoped Classical", "section Characters",
-        lines(entire, 39, 52),
-        "variable [NeZero N] {s : ℂ}",
-        lines(entire, 123, 138),
-        # Both open namespaces provide notation for the same function.
-        lines(entire, 140, 160).replace("Λ n", "vonMangoldt n"),
-        "end Characters\nsection Analytic\nvariable [NeZero q]",
-        lines(prime, 170, 174),
-        "end Analytic\nvariable {d q}",
-        (HERE / "Twist.lean").read_text(),
-        lines(prime, 260, 271),
-        "    exact weighted_average n",
-        lines(prime, 276, 289),
-        real,
-        "end New\nend",
-    ])
+    imports, rest = template.split("\n-- transport\n")
+    body, rest = rest.split("\n-- twist\n")
+    proof, end = rest.split("\n-- real\n")
+    return "\n".join([imports, transport, body, (HERE / "Twist.lean").read_text(), proof, real, end])
 
 
 def controls(source, work):

@@ -13,8 +13,8 @@ $$
 $$
 
 This gives a direct proof that $G_q(1)$ is real. A [separate check](#compare)
-also proves the integral formula for the prime remainder. The zero criterion
-remains open.
+also proves the integral formula for the prime remainder. Both results feed
+the [zero criterion](../zeros/), which assumes an upper bound on the remainder.
 
 ## Proof
 
@@ -49,8 +49,9 @@ analyticity theorem only to obtain continuity.
 
 The witness construction adapts [EntireLFunction.lean, lines 54–68](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/Analytic/EntireLFunction.lean#L54-L68)
 by Luke Sernau and collaborators, under [Apache-2.0](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE).
-[check.py](check.py) and [comparison.py](comparison.py) list the precise
-line ranges used for the other excerpts.
+The [Omega source extractor](sources/) lists the other line ranges and
+the checks for malformed input. A single digest-checked extraction supplies
+the character identity, transform and reference proof in each process.
 
 ## Check
 
@@ -79,7 +80,9 @@ for $\operatorname{Re}s>2$. This needs some more cached Mathlib modules.
 
 ```sh
 (cd .out/upstream/mathlib4 && lake exe cache get Mathlib.Probability.Moments.ComplexMGF Mathlib.NumberTheory.LSeries.SumCoeff Mathlib.Analysis.SpecialFunctions.Complex.Analytic Mathlib.MeasureTheory.Integral.IntegralEqImproper Mathlib.MeasureTheory.Function.Floor)
-LEAN_NUM_THREADS=1 python -B landmarks/riemann/criterion/characters/comparison.py
+report=$(mktemp)
+LEAN_NUM_THREADS=1 python -B landmarks/riemann/criterion/characters/comparison.py > "$report"
+cmp "$report" landmarks/riemann/criterion/characters/comparison.json
 ```
 
 Both proofs compile in the same Lean file, with identical endpoint types
@@ -112,8 +115,9 @@ the translated Omega algebra.
 These counts measure the theorem that $G_q(1)$ is real. The wider
 zero-criterion argument still uses the transform independently.
 `characters.comparison.integral(transport)` provides the checked transform
-and the direct proof together for that application. Running the comparison
-prints the source hash, revisions, counts and exclusive dependencies.
+and the direct proof together for that application. The comparison checks
+the source hash, revisions, counts and exclusive dependencies against the
+recorded JSON.
 
 
 ### Counting both conclusions
