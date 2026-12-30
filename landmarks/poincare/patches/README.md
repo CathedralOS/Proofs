@@ -30,8 +30,9 @@ to the boundary. Its underlying map is a topological embedding.
    patch. In this patch the replacement is the original cap map.
    This supplies smoothness and pointwise agreement with that map.
 
-Still open here are the immersion proof for the recapped ball, orientation
-compatibility and the diffeomorphism to the canonical connected sum.
+[Transport of immersion charts](../embedding/) proves the recapped ball
+is smoothly embedded. Orientation compatibility and the diffeomorphism
+to the canonical connected sum remain open.
 The new geometry is Lean. The exact run and connectivity results reuse
 the ten [Omega definitions](../prune/dependencies.txt) through
 [`Stages.all`](../stages/Trace.lean).
