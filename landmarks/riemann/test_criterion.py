@@ -82,3 +82,28 @@ class CriterionTest(unittest.TestCase):
                 self.assertTrue(expected.isdisjoint(row["definitions"]))
                 expected.update(row["definitions"])
             self.assertEqual(sorted("Transported." + n for n in expected), report["omega_translations"])
+
+    def test_batch_measurements_match_the_replayed_modules(self):
+        def report(name):
+            return json.loads((HERE / "reports" / (name + ".json")).read_text())
+
+        systems = report("systems-saved")
+        modules = {**systems["proofs"], **report("places")["projection"], **report("moments")["selection"]}
+        for name, stage in (("batch", "moments"), ("quadratic-batch", "quadratic")):
+            if stage == "quadratic":
+                for extension in ("stabilizers", "quadratic"):
+                    modules.update(report(extension)[extension])
+            measurement = report(name)
+            endpoint = report(stage)
+            self.assertEqual(measurement["root"], endpoint["root"])
+            self.assertEqual(measurement["modules"], len(modules))
+            original = measurement["original"]
+            self.assertEqual(original["standalone_psi_bytes"], sum(m["psi_bytes"] for m in modules.values()))
+            self.assertEqual(original["declarations"], len(endpoint["omega_translations"]))
+            for variant in ("original", "three_inlined", "compact"):
+                if variant == "three_inlined" and stage == "moments":
+                    continue
+                row = measurement[variant]
+                self.assertEqual(row["total_bytes"], row["psi_bytes"] + row["index_bytes"])
+                self.assertEqual(row["declarations"] + len(row["inlined"]), original["declarations"])
+                self.assertEqual(set(row["extracted_certificate_bytes"]), {"reflect_zero", "impossible"})
