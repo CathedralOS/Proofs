@@ -64,17 +64,22 @@ private def describe (mod : Name) (info : ConstantInfo) (counts : Option (IO.Ref
       axioms := if info matches .axiomInfo _ then c.axioms.insert n else c.axioms }
   return typeRefs ++ bodyRefs ++ structureRefs
 
-/-- Measure one non-module file directly, without mapping its import closure. -/
-private def localDeclarations (file : System.FilePath) (mod : Name) : IO Unit := do
+/-- Read one non-module file directly, without mapping its import closure. -/
+private def localConstants (file : System.FilePath) : IO (Array ConstantInfo) := do
   let parts ← readModuleDataParts #[file]
   let some (data, _) := parts.back? | throw <| IO.userError "empty .olean"
   if data.isModule then throw <| IO.userError "expected a standalone non-module source"
-  for info in data.constants do
+  return data.constants
+
+private def localDeclarations (file : System.FilePath) (mod : Name) : IO Unit := do
+  for info in ← localConstants file do
     let _ ← describe mod info
 
 /-- Emit each reachable declaration once. Types and values have separate edges.
     Structural edges include mutual inductive families and their constructors. -/
 private def walk (env : Environment) (roots : Array Name) (emit : Bool) : IO (NameSet × Counts) := do
+  -- Lean 4.35 computes this array by mapping every imported module.
+  let moduleNames := env.header.moduleNames
   let mut queue := roots
   let counts ← IO.mkRef ({} : Counts)
   let mut seen : NameSet := {}
@@ -84,7 +89,7 @@ private def walk (env : Environment) (roots : Array Name) (emit : Bool) : IO (Na
     seen := seen.insert n
     let some info := env.find? n | throw <| IO.userError s!"missing declaration {n}"
     let some idx := env.getModuleIdxFor? n | throw <| IO.userError s!"no module for {n}"
-    let mod := env.header.moduleNames[idx.toNat]!
+    let mod := moduleNames[idx.toNat]!
     for used in ← describe mod info (if emit then none else some counts) do
       if !seen.contains used then queue := queue.push used
   return (seen, ← counts.get)
@@ -138,12 +143,62 @@ private def audit (env : Environment) (root scope : Name) (file : System.FilePat
   return Json.mkObj [("graph", report), ("namespace", toJson scope.toString),
     ("body_paths", Json.mkObj paths.toList), ("other_dependencies", names other)]
 
-private def comparison (env : Environment) (a b : Name) : IO (NameSet × NameSet × Json) := do
-  let some (.thmInfo left) := env.find? a | throw <| IO.userError s!"expected theorem {a}"
-  let some (.thmInfo right) := env.find? b | throw <| IO.userError s!"expected theorem {b}"
+private def sameStatement (left right : TheoremVal) : IO Unit := do
   unless left.levelParams.length == right.levelParams.length &&
       left.type == right.type.instantiateLevelParams right.levelParams (left.levelParams.map Level.param) do
     throw <| IO.userError "different theorem statements"
+
+/-- Count the same statements inside a fixed selection of non-module files.
+    References outside the selection are boundaries, including imported axioms. -/
+private def within (dir : System.FilePath) (first : String) (args : List String) : IO Json := do
+  let scope :: rest := args | throw <| IO.userError "expected a namespace"
+  let modules := first :: rest.takeWhile (· != "--")
+  let "--" :: roots := rest.dropWhile (· != "--") | throw <| IO.userError "missing -- before roots"
+  if roots.length < 2 || scope.toName.isAnonymous then
+    throw <| IO.userError "expected a namespace and at least two theorem roots"
+  let mut index : NameMap ConstantInfo := {}
+  for mod in modules do
+    for info in ← localConstants (dir / (mod ++ ".olean")) do
+      if index.contains info.name then throw <| IO.userError s!"repeated declaration {info.name}"
+      index := index.insert info.name info
+
+  let mut baseline : Option TheoremVal := none
+  let mut results := #[]
+  for root in roots do
+    let some (.thmInfo info) := index.find? root.toName | throw <| IO.userError s!"expected theorem {root}"
+    if let some reference := baseline then sameStatement reference info
+    else baseline := some info
+    let counts ← IO.mkRef ({} : Counts)
+    let mut seen : NameSet := {}
+    let mut bodies : NameSet := {}
+    -- Visit proof references first. Then count the closure including
+    -- declaration types and structural references, counting each declaration once.
+    for bodyOnly in [true, false] do
+      let mut queue := #[root.toName]
+      seen := {}
+      while let some n := queue.back? do
+        queue := queue.pop
+        if seen.contains n then continue
+        let some entry := index.find? n | continue
+        seen := seen.insert n
+        if bodyOnly then
+          if scope.toName.isPrefixOf n && n != root.toName then bodies := bodies.insert n
+          if let some value := entry.value? (allowOpaque := true) then
+            queue := queue ++ value.getUsedConstants
+        else
+          for used in ← describe .anonymous entry (some counts) do
+            unless seen.contains used do queue := queue.push used
+    let tally ← counts.get
+    results := results.push <| Json.mkObj [
+      ("root", toJson root), ("declarations", toJson seen.toArray.size),
+      ("type_nodes", toJson tally.types), ("body_nodes", toJson tally.bodies),
+      ("total_nodes", toJson (tally.types + tally.bodies)), ("body_references", names bodies)]
+  return Json.mkObj [("modules", toJson modules), ("namespace", toJson scope), ("results", toJson results)]
+
+private def comparison (env : Environment) (a b : Name) : IO (NameSet × NameSet × Json) := do
+  let some (.thmInfo left) := env.find? a | throw <| IO.userError s!"expected theorem {a}"
+  let some (.thmInfo right) := env.find? b | throw <| IO.userError s!"expected theorem {b}"
+  sameStatement left right
   let (before, first) ← summary env a
   let (after, second) ← summary env b
   let shared := (before.toArray.filter after.contains).size
@@ -208,6 +263,8 @@ private def replay (env reference : Environment) (roots : List String) : IO Json
 def main (args : List String) : IO Unit := do
   let dir :: mod :: roots := args | throw <| IO.userError "expected directory, module and roots"
   if roots.isEmpty then throw <| IO.userError "expected at least one declaration"
+  if let "--within" :: rest := roots then
+    return ← IO.println (← within dir mod rest).pretty
   if let "--local" :: others := roots then
     for name in mod :: others do
       localDeclarations (System.FilePath.mk dir / (name ++ ".olean")) name.toName

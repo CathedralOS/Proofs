@@ -67,4 +67,18 @@ def main (args : List String) : IO Unit := do
   discard <| runChecked (audit "unfinished") (some "depends on sorryAx")
   IO.FS.writeFile list "Example.witness\nExample.witness\n"
   discard <| runChecked (audit "Example.viaOpaque") (some "body dependency mismatch")
-  IO.println "Verified two single replays, four paired replays, two audits and fourteen refusals"
+  let localRun (args : Array String) : IO.Process.SpawnArgs :=
+    {cmd := (dir / "closure").toString, args := #[build, "Example", "--within", "Example"] ++ args}
+  let report ← runChecked (localRun #["--", "Example.clean", "Example.viaOpaque"])
+  let #[clean, indirect] ← IO.ofExcept <| (Json.parse report) >>= (·.getObjVal? "results") >>= (·.getArr?)
+    | throw <| IO.userError "expected two local costs"
+  unless (← IO.ofExcept (clean.getObjVal? "body_references")).compress == "[]" &&
+      (← IO.ofExcept (indirect.getObjVal? "body_references")).compress ==
+        (toJson ["Example.evidence", "Example.witness"]).compress &&
+      (← IO.ofExcept (indirect.getObjVal? "total_nodes")).compress == "5" do
+    throw <| IO.userError "unexpected local boundary or opaque references"
+  discard <| runChecked (localRun #["--", "Example.clean", "Example.typeOnly"])
+    (some "different theorem statements")
+  discard <| runChecked (localRun #["Example", "--", "Example.clean", "Example.viaOpaque"])
+    (some "repeated declaration")
+  IO.println "Verified two single replays, four paired replays, two audits, a local comparison and sixteen refusals"

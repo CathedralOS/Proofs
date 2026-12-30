@@ -96,6 +96,36 @@ cp landmarks/riemann/construction/record/Combined.lean "$work/"
 compile_record Combined
 ```
 
+### Compare just the record construction
+
+The roots below have the same type in the original Lean 4.35 project.
+The [local count](local.json) includes the upstream existence module,
+the rebuilt callers, the restored definitions and the Lean proofs
+applying them. It stops at every reference outside these five files.
+
+| Route | Declarations | Type nodes | Body nodes | Total | Saved Omega definitions reached |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 112 | 15,558 | 154,640 | 170,198 | 0 |
+| [Class group](supply/) | 111 | 15,332 | 154,858 | 170,190 | 1 |
+| [Direct splitting](splitting/) | 126 | 17,162 | 167,078 | 184,240 | 6 |
+| [Also replace the sphere argument](sphere/) | 132 | 17,573 | 164,757 | 182,330 | 8 |
+
+The sphere proof saves 1,910 nodes inside the direct construction.
+Direct splitting adds local work because the finite-place argument
+imports much of its number theory. Use [the full graph](../../../../tools/dependencies/)
+to study the effect of imported proofs. The last column follows values
+alone, so an occurrence confined to a theorem statement does not count.
+
+After checking `Combined`, run from the Proofs root
+
+```bash
+cp "$ref/.lake/build/lib/lean/New/Reduction/Data/Existence.olean" "$work/"
+lean -j1 -DwarningAsError=true --run tools/dependencies/Closure.lean "$work" Existence \
+  --within Transported Supply Direct Sphere Combined -- \
+  New.eventually_exists_data Supply.records Direct.records Combined.records > "$work/local.json"
+cmp landmarks/riemann/construction/record/local.json "$work/local.json"
+```
+
 ## Native adapter
 
 The generator also emits the same [projection](Projection.lean) against
