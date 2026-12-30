@@ -1,0 +1,29 @@
+{"other_dependencies": [],
+ "namespace": "Transported",
+ "graph":
+ {"type_nodes": 4598424,
+  "total_nodes": 16922632,
+  "root": "Poincare.planar",
+  "declarations": 53032,
+  "body_nodes": 12324208,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "body_paths":
+ {"Transported.return_from_secant":
+  ["Poincare.planar",
+   "Poincare.escape",
+   "Poincare.Secants.eventually_outside",
+   "Poincare.Secants.no_recurrence",
+   "Poincare.Secants.hit",
+   "Poincare.Secants.lift",
+   "_private.Secants.0.Poincare.Secants.nonzero",
+   "Transported.average_nonzero",
+   "Transported.return_from_secant"],
+  "Transported.average_nonzero":
+  ["Poincare.planar",
+   "Poincare.escape",
+   "Poincare.Secants.eventually_outside",
+   "Poincare.Secants.no_recurrence",
+   "Poincare.Secants.hit",
+   "Poincare.Secants.lift",
+   "_private.Secants.0.Poincare.Secants.nonzero",
+   "Transported.average_nonzero"]}}

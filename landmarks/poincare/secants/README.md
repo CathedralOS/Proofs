@@ -111,3 +111,47 @@ sed 's/(action s t z)/(id (action s t z))/' "$S/ReceiveMean.lean" > "$W/Detour.l
 if lean -j1 -DwarningAsError=true "$W/Detour.lean" > "$W/detour.log" 2>&1; then exit 1; fi
 grep -F 'different compiled proof body for Poincare.Secants.Reference.return_from_secant' "$W/detour.log"
 ```
+
+## Check the full dependency graphs
+
+| Lean result | Declarations | Expression nodes | Saved Omega proofs |
+| --- | ---: | ---: | ---: |
+| [Planar isotopy](planar.json) | 53,032 | 16,922,632 | 2 |
+| [Smooth Poincaré from family supply](smooth.json) | 64,780 | 25,432,012 | 32 |
+
+The full graphs include statement types and proof bodies across every
+import. Each listed Omega declaration is reached through a proof body.
+Both graphs use `propext`, `Classical.choice` and `Quot.sound`.
+The family supply is an explicit hypothesis of the second theorem and
+does not appear as an axiom.
+
+Retain `W` and `LEAN_PATH` from the replay. Build the
+[walker](../../../tools/dependencies/#recheck-the-dependency-graph) in
+`build` and compare the graphs and shortest proof paths.
+
+```sh
+set -eu
+S=landmarks/poincare/secants
+"$build/closure" "$PWD/$W" Resolved --audit Poincare.planar \
+  Transported "$W/planar.txt" > "$W/planar.json"
+"$build/closure" "$PWD/$W" SmoothConclusion --audit Poincare.smooth_of_families \
+  Transported "$W/smooth_of_families.txt" > "$W/smooth.json"
+cmp "$S/planar.json" "$W/planar.json"
+cmp "$S/smooth.json" "$W/smooth.json"
+```
+
+For an independent kernel check, replay each graph at trust level zero
+and compare the resulting counts and axiom names. This step also needs
+`jq`. Replay checks Lean's interpretation of the recovered terms.
+The Omega receipt and the comparison to the handwritten references
+are separate checks above.
+
+```sh
+set -eu
+"$build/closure" "$PWD/$W" Resolved --replay Poincare.planar > "$W/planar-replay.json"
+"$build/closure" "$PWD/$W" SmoothConclusion --replay Poincare.smooth_of_families > "$W/smooth-replay.json"
+for result in planar smooth; do
+  jq -e --slurpfile replay "$W/$result-replay.json" \
+    '.graph == $replay[0] and .other_dependencies == []' "$W/$result.json"
+done
+```
