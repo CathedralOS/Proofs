@@ -11,6 +11,8 @@ took spanning of the normalized short vectors as a hypothesis. This
 version derives that span, with explicit assumptions on the larger
 space, the lift and the projection. It also identifies the dimension
 charged by the local matrices with the dimension of the full space.
+[Cyclic coordinates](../ramification/) suffice to derive the image
+equality and the dimension bound for this restriction.
 
 ## Argument
 
