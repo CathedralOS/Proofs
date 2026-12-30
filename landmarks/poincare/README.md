@@ -252,6 +252,13 @@ small open ball from each gives a space homeomorphic to the original
 component. Applying this to the smooth decomposition still needs a
 diffeomorphism compatible with the oriented connected sum.
 
+For [any number of tubes](leaf/), a source component with trivial
+fundamental group and k tubes gives exactly k + 1 capped components.
+For k ≥ 1 the graph has a leaf on each side of every tube. Lean proves
+that gluing the punctured leaf to a connected remainder along the
+attaching sphere recovers the source up to homeomorphism. Recapping
+the remainder smoothly and iterating this step remain open.
+
 ## Composition at the smooth endpoint
 
 The [last map of the smooth proof](https://github.com/qinz1yang/differential-geometry/blob/7a48598d35109aa99d1cc678e2724c213cdf4ff3/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Skeleton/PoincareEndgame.lean#L110)
