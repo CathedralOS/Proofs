@@ -158,7 +158,8 @@ private def interfaces (root : FilePath) (omega : String) (fresh : Bool) : IO Fi
   let modules := [("cancel", "inequality/ramification/images/cancel.omg"),
     ("frame", "inequality/ramification/frames/frame.omg"),
     ("gap", "inequality/ramification/stabilizer/gap.omg"),
-    ("height", "inequality/covolume/height.omg"), ("product", "reflection/factors/product.omg")]
+    ("height", "inequality/covolume/height.omg"), ("product", "reflection/factors/product.omg"),
+    ("restrict", "inequality/ramification/symmetric/restrict.omg")]
   let samples ← modules.mapM fun (name, file) => do
     pure (name, ← IO.FS.readFile (proof / file), true)
   let foundation := "use {omega}/language/core/foundation.omg as proof;\n"
@@ -440,16 +441,16 @@ private def height (root bridge work : FilePath) (receiver omega mathlib : Strin
     unless report == baseline do throw <| IO.userError s!"changed determinant evidence in {work}"
     IO.println "Both determinant proofs and the two-loss challenge match the recorded hashes."
 
-/-- Replay a helper and its caller. Require both complete modules to agree
+/-- Replay one proof module. Require both complete modules to agree
 and the native bytes to match the three original landmark receipts. -/
-private def replayPair (root work dir : FilePath) (receiver stem source : String) :
+private def replayEquivalent (root work dir : FilePath) (receiver stem source : String) (expected : Nat) :
     IO (Json × Json) := do
   let original ← IO.FS.readFile (dir / (stem ++ ".omg"))
   emit root (work / "from_lean") "main.omg" source
   let (rows, lifted) ← replayModule (work / "from_lean") receiver source
   emit root (work / "native") "main.omg" original
   let (reference, native) ← replayModule (work / "native") receiver original
-  unless rows == reference && rows.size == 2 do throw <| IO.userError s!"different {stem} proofs"
+  unless rows == reference && rows.size == expected do throw <| IO.userError s!"different {stem} proofs"
   let receipt := String.intercalate "\n" [
     (← IO.ofExcept (← digest (work / "native/main.omg")).getStr?) ++ "  main.omg",
     (← IO.ofExcept (native.getObjValAs? String "psi_sha256")) ++ "  proof.psi",
@@ -457,6 +458,24 @@ private def replayPair (root work dir : FilePath) (receiver stem source : String
   unless receipt == (← IO.FS.readFile (dir / "artifacts.sha256")) do
     throw <| IO.userError s!"changed {stem} receipts"
   return (native, lifted)
+
+/-- Compile the actual consumer files in dependency order. The comparison
+imports the receiver for this module. Only Mathlib and preceding files may
+supply other dependencies. Preserve all bodies and the Mathlib imports. -/
+private def consumerSource (dir tests : FilePath) (comparison reader : String)
+    (modules : List String) : IO String := do
+  let mut imports := ["import " ++ comparison]
+  let mut available := ["import " ++ reader]
+  let mut proofs := []
+  for name in modules do
+    let lines := (← IO.FS.readFile (dir / s!"{name}.lean")).splitOn "\n"
+    for line in lines.filter (·.startsWith "import ") do
+      if line.startsWith "import Mathlib." then imports := imports ++ [line]
+      else unless available.contains line do
+        throw <| IO.userError s!"unexpected dependency in {name}: {line}"
+    proofs := proofs ++ lines.filter (fun line => !line.startsWith "import ")
+    available := ("import " ++ name) :: available
+  return String.intercalate "\n" (imports ++ proofs ++ [← IO.FS.readFile tests])
 
 private def gap (root bridge work : FilePath) (receiver omega mathlib : String)
     (check : Bool) : IO Unit := do
@@ -468,24 +487,13 @@ private def gap (root bridge work : FilePath) (receiver omega mathlib : String)
   omegaControls root work source [
     ("conjugate_gap", "grow(i, quotient(i), big)", "grow(i, scale(i), big)"),
     ("small_multiple", "chain, grow, small, exclude", "chain, grow, exclude, small")]
-  let (native, lifted) ← replayPair root work dir receiver "gap" source
+  let (native, lifted) ← replayEquivalent root work dir receiver "gap" source 2
   IO.FS.writeBinFile (work / "gap.json") (← IO.FS.readBinFile (work / "from_lean/terms.json"))
   IO.print (← compile work (dir / "ReceiveGap.lean"))
   IO.print (← compile work (examples / "CheckGap.lean"))
-  -- Compile the three existing Mathlib proofs together, preserving their
-  -- bodies. ReceiveGap above used only the translated module as its input.
-  let mut imports := ["import CheckGap"]
-  let mut proofs := []
-  for name in ["UnitaryTrace", "TraceTest", "Sharpness"] do
-    let lines := (← IO.FS.readFile (dir / s!"{name}.lean")).splitOn "\n"
-    for line in lines.filter (·.startsWith "import ") do
-      if line.startsWith "import Mathlib." then imports := imports ++ [line]
-      else unless ["import UnitaryTrace", "import ReceiveGap"].contains line do
-        throw <| IO.userError s!"unexpected trace dependency {line}"
-    proofs := proofs ++ lines.filter (fun line => !line.startsWith "import ")
   let caller := work / "Trial.lean"
-  IO.FS.writeFile caller (String.intercalate "\n"
-    (imports ++ proofs ++ [← IO.FS.readFile (examples / "TraceChecks.lean")]))
+  IO.FS.writeFile caller (← consumerSource dir (examples / "TraceChecks.lean") "CheckGap" "ReceiveGap"
+    ["UnitaryTrace", "TraceTest", "Sharpness"])
   IO.print (← compile work caller true)
   let report := Json.mkObj [
     ("omega", .str omega), ("lean", .str githash), ("mathlib", .str mathlib),
@@ -523,7 +531,7 @@ private def helpers (root bridge work : FilePath) (receiver omega mathlib : Stri
     let pair := work / stem
     IO.FS.createDir pair
     omegaControls root pair source mutations
-    let (native, lifted) ← replayPair root pair (dir / folder) receiver stem source
+    let (native, lifted) ← replayEquivalent root pair (dir / folder) receiver stem source 2
     IO.FS.writeBinFile (work / (stem ++ ".json")) (← IO.FS.readBinFile (pair / "from_lean/terms.json"))
     IO.print (← compile work (dir / folder / reader))
     return Json.mkObj [("native", native), ("from_lean", lifted), ("reader_sha256", ← digest (work / reader))]
@@ -549,10 +557,48 @@ private def helpers (root bridge work : FilePath) (receiver omega mathlib : Stri
     unless report == baseline do throw <| IO.userError s!"changed local helper evidence in {work}"
     IO.println "Both local proofs, four recovered declarations and both consumers match the recorded run."
 
+private def symmetric (root bridge work : FilePath) (receiver omega mathlib : String)
+    (check : Bool) : IO Unit := do
+  let dir := root / "landmarks/riemann/inequality/ramification/symmetric"
+  let examples := bridge / "examples/symmetric"
+  discard <| compile work (examples / "Intertwine.lean")
+  let log ← compile work (examples / "ExportRestriction.lean")
+  let source ← exportSource log
+  omegaControls root work source [
+    ("intertwine", "assocA(a, b, l)", "assocA(b, a, l)"),
+    ("intertwine", "mixed(a, l, y)", "mixed(a, l, x)"),
+    ("intertwine", "assocB(l, x, y)", "assocB(l, y, x)")]
+  let (native, lifted) ← replayEquivalent root work dir receiver "restrict" source 1
+  IO.FS.writeBinFile (work / "restrict.json") (← IO.FS.readBinFile (work / "from_lean/terms.json"))
+  -- Keep the forwarding test separate from the measured law and its callers.
+  let forward ← exportSource log "forward-source "
+  emit root (work / "forward") "main.omg" forward
+  let (_, control) ← replayModule (work / "forward") receiver forward
+  IO.print (← compile work (dir / "ReceiveRestrict.lean"))
+  IO.print (← compile work (examples / "CheckRestriction.lean"))
+  let caller := work / "Trial.lean"
+  IO.FS.writeFile caller (← consumerSource dir (examples / "PowerChecks.lean")
+    "CheckRestriction" "ReceiveRestrict"
+    ["TensorAction", "OrbitColumns", "WordOrbits", "SymmetricPower", "PurePowers"])
+  IO.print (← compile work caller true)
+  let report := Json.mkObj [
+    ("omega", .str omega), ("lean", .str githash), ("mathlib", .str mathlib),
+    ("reference_sha256", ← digest (work / "Intertwine.lean")),
+    ("export_sha256", ← digest (work / "ExportRestriction.lean")),
+    ("reader_sha256", ← digest (work / "ReceiveRestrict.lean")),
+    ("comparison_sha256", ← digest (work / "CheckRestriction.lean")),
+    ("caller_sha256", ← digest caller), ("native", native), ("from_lean", lifted),
+    ("forwarding_control", control)]
+  IO.FS.writeFile (work / "report.json") (report.pretty ++ "\n")
+  if check then
+    let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (examples / "report.json")))
+    unless report == baseline do throw <| IO.userError s!"changed symmetric power evidence in {work}"
+    IO.println "The shared universe, restored law and symmetric powers match the recorded run."
+
 def main (args : List String) : IO Unit := do
-  unless args.all (["--product", "--euler", "--height", "--gap", "--helpers", "--interfaces", "--check"].contains ·) &&
+  unless args.all (["--product", "--euler", "--height", "--gap", "--helpers", "--symmetric", "--interfaces", "--check"].contains ·) &&
       (args.erase "--check").length ≤ 1 && args.eraseDups == args do
-    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--helpers|--interfaces] [--check]"
+    throw <| IO.userError "usage: lean --run tools/correspondence/Roundtrip.lean [--product|--euler|--height|--gap|--helpers|--symmetric|--interfaces] [--check]"
   let root ← IO.currentDir
   let bridge := root / "tools/correspondence"
   let omega ← pin ".omega" "omega-revision"
@@ -572,6 +618,7 @@ def main (args : List String) : IO Unit := do
   if !(args.erase "--check").isEmpty then
     let outputs ← interfaces root omega false
     let headers := if args.contains "--helpers" then [("cancel", "cancel"), ("frame", "frame")]
+      else if args.contains "--symmetric" then [("restrict", "headers")]
       else if args.contains "--gap" then [("gap", "headers")]
       else if args.contains "--height" then [("height", "headers")]
       else [("product", "headers")]
@@ -589,6 +636,8 @@ def main (args : List String) : IO Unit := do
       return ← gap root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--helpers" then
       return ← helpers root bridge work receiver omega mathlib (args.contains "--check")
+    if args.contains "--symmetric" then
+      return ← symmetric root bridge work receiver omega mathlib (args.contains "--check")
     let proof ← product root bridge work receiver omega mathlib (args.contains "--check")
     if args.contains "--euler" then
       euler root bridge work receiver proof (args.contains "--check")

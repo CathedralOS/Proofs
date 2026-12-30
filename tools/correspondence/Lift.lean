@@ -40,7 +40,7 @@ private abbrev Lower := StateT (Array String) (Except String)
 
 private structure Helper where
   name : String
-  arity : Nat
+  carrierLevels : List String
   isProof : Bool
 
 private structure Context where
@@ -53,20 +53,28 @@ private structure Context where
 definition infers its levels in Omega. A proof also takes the Strict level. -/
 private def helperCall (ctx : Context) (name : String) (args : Array Call) : Except String Call := do
   let some helper := ctx.earlier.lookup name | throw s!"unknown helper {name}"
-  unless args.size ≥ helper.arity do throw "missing carrier arguments"
+  let arity := helper.carrierLevels.length
+  unless args.size ≥ arity do throw "missing carrier arguments"
   let mut levels := #[]
   let mut carriers := #[]
-  for x in args.take helper.arity do
+  -- A formal level may occur on several carriers. Emit it once, even
+  -- when those carriers have distinct names in the caller.
+  let mut assigned := []
+  for x in args.take arity, formal in helper.carrierLevels do
     let some level := ctx.carriers.lookup x.head | throw "expected a bound carrier"
     unless x.args.isEmpty do throw "computed carrier argument"
-    levels := levels.push level
+    if let some previous := assigned.lookup formal then
+      unless previous == level do throw "conflicting shared carrier level"
+    else
+      levels := levels.push level
+      assigned := (formal, level) :: assigned
     carriers := carriers.push x.head
   let staticArgs ← if helper.isProof then do
     let some level := ctx.strict | throw "proof helper requires a Strict level"
     pure (levels.push level ++ carriers)
   else pure carriers
   let head := helper.name ++ "::<" ++ String.intercalate ", " staticArgs.toList ++ ">"
-  return { head, args := (args.extract helper.arity args.size).map Call.render }
+  return { head, args := (args.extract arity args.size).map Call.render }
 
 private partial def term (ctx : Context) (scope : Array Call) (node : Json)
     (lifting := false) : Lower Call := do
@@ -137,7 +145,7 @@ private def parameters (text : String) : Except String (Array String) := do
   unless depth == 0 do throw "unbalanced binder"
   return names
 
-/-- Each carrier uses a distinct level in declaration order. The optional
+/-- First occurrences of carrier levels follow declaration order. The optional
 final level belongs exclusively to Strict, regardless of its spelling. -/
 private def binders (header name : String) (proof : Bool) :
     Except String (List (String × String) × Option String × Array Call) := do
@@ -153,12 +161,14 @@ private def binders (header name : String) (proof : Bool) :
     let [binder, ty] := binding.trimAscii.toString.splitOn ": " | throw "invalid generic parameter"
     if ty == "|proof|::Level" && carriers.isEmpty then levels := levels.push binder
     else
-      let some u := levels[carriers.size]? | throw "expected an earlier level"
-      unless ty == s!"|proof|::Type<{u}>" do throw "invalid carrier level"
+      let some u := levels.find? (fun u => ty == s!"|proof|::Type<{u}>")
+        | throw "invalid carrier level"
       carriers := carriers.push (binder, u)
-  unless !carriers.isEmpty && levels.size == carriers.size + (if proof then 1 else 0) do
+  let order := (carriers.toList.map Prod.snd).eraseDups
+  unless !carriers.isEmpty && levels.size == order.length + (if proof then 1 else 0) do
     throw "inconsistent universe roles"
-  let strict := levels[carriers.size]?
+  unless order == levels.toList.take order.length do throw "invalid carrier level"
+  let strict := levels[order.length]?
   let sorts := (header.splitOn "|proof|::Strict<").drop 1
   unless sorts.all (fun s => strict.any (fun level => s.startsWith (level ++ ">"))) do
     throw "invalid Strict level"
@@ -166,6 +176,20 @@ private def binders (header name : String) (proof : Bool) :
   if (Std.HashSet.ofArray (levels ++ names)).size != names.size + levels.size then
     throw "ambiguous binders"
   return (carriers.toList, strict, names.map fun x => { head := x })
+
+/-- Check the sharing pattern against the elaborated declaration before
+discarding the explicit Lean sorts. Carrier names can be freely renamed. -/
+private def checkLevels (name : Name) (levels : List String) : MetaM Unit := do
+  let info ← getConstInfo name
+  let order := levels.eraseDups
+  unless order.length == info.levelParams.length do throwError "different carrier universe count"
+  let params := order.zip info.levelParams
+  Meta.forallBoundedTelescope info.type (some levels.length) fun xs _ => do
+    unless xs.size == levels.length do throwError "missing carrier binder"
+    for x in xs, level in levels do
+      let some param := params.lookup level | throwError "unbound carrier level"
+      unless (← Meta.inferType x) == mkSort (.succ (.param param)) do
+        throwError "different carrier universe sharing"
 
 structure Binding where
   lean : Name
@@ -182,10 +206,12 @@ private def moduleWith (read : Binding → Nat → MetaM Json)
     let [header] := (interfaces.splitOn "\n\n").filter matchesName
       | throwError "expected one header for {b.omega}"
     let (carriers, strict, scope) ← IO.ofExcept (binders header b.omega b.proof)
+    let levels := carriers.map Prod.snd
+    checkLevels b.lean levels
     let body ← read b scope.size
     let (call, _) ← IO.ofExcept ((term { carriers, strict, earlier } scope body).run #[])
     lines := lines ++ [header ++ "\n  " ++ call.render ++ ";"]
-    earlier := (b.lean.toString, ⟨b.omega, carriers.length, b.proof⟩) :: earlier
+    earlier := (b.lean.toString, ⟨b.omega, levels, b.proof⟩) :: earlier
   return String.intercalate "\n\n" lines ++ "\n"
 
 def moduleSource := moduleWith fun b =>
