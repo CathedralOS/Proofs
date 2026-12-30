@@ -1,0 +1,47 @@
+use {omega}/language/core/process_authority.omg as streams;
+use {omega}/language/core/process_exit.omg as exit;
+use {system}/console.omg as io;
+use {proof_lines}/lines.omg as text;
+
+machine entry_start()
+reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {
+    let mutable rows: [|text|::Row; 314];
+    block |text|::read(@mutable rows[..], 313);
+    block |text|::finish();
+    anchors(@rows[..]);
+    assemble(@rows[..]);
+}
+
+machine anchors(rows: @[|text|::Row]) reaches |exit|::ProcessExit {
+    |text|::expect(rows, 8, "namespace Quadratic.QuadField\n");
+    |text|::expect(rows, 101, "end Quadratic.QuadField\n");
+    |text|::expect(rows, 118, "abbrev Integers (P : Parameters) := 𝓞 (QuadField P.d)\n");
+    |text|::expect(rows, 179, "lemma disjoint {a w i j u v : ℝ} (hw : 0 < w) (hij : i + 1 ≤ j)\n");
+    |text|::expect(rows, 199, "  have hinj : p.Injective := .of_lt_imp_ne fun i j (hij : i.val + 1 ≤ j) h_eq => by\n");
+    |text|::expect(rows, 241, "lemma Parameters.exists_prime_pair_norm (P : Parameters) (s : ℕ) {W L : ℝ} (hW : 0 < W)\n");
+    |text|::expect(rows, 275, "-- Insert the splitting proof for the reference quadratic field.\n");
+    |text|::expect(rows, 282, "-- Insert the norm, level and disjoint window arguments.\n");
+    |text|::expect(rows, 284, "-- Insert the level-prime statement and choose distinct window primes.\n");
+}
+
+machine assemble(rows: @[|text|::Row]) reaches |streams|::StandardOutput + |exit|::ProcessExit {
+    // Keep the restored definitions and specialize the existing proof in New.
+    |text|::lines(rows, 263, 274);
+    |text|::lines(rows, 6, 7);
+    |io|::Console::write_line("namespace New.QuadField");
+    |text|::lines(rows, 9, 100);
+    |io|::Console::write_line("end New.QuadField");
+    |text|::lines(rows, 102, 102);
+
+    // Reuse the level-prime splitting and window separation lemmas.
+    |text|::lines(rows, 276, 281);
+    |text|::lines(rows, 118, 139);
+    |text|::lines(rows, 179, 189);
+    |text|::lines(rows, 283, 283);
+
+    // Preserve the upstream hypotheses and the choice of window primes.
+    |io|::Console::write_line("lemma pair (P : Parameters) (s : ℕ) {W L : ℝ} (hW : 0 < W)");
+    |text|::lines(rows, 242, 262);
+    |text|::lines(rows, 199, 201);
+    |text|::lines(rows, 285, 313);
+}
