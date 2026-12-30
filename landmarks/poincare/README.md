@@ -122,7 +122,7 @@ at `x = 0`, `y = 1`, `z = 2` on the real line.
 
 [The runner](smoothing.py) checks the entire two-atlas gluing proof,
 finite-subcover induction and pullback of a smooth atlas from a model.
-It extracts the definitions and relevant proofs from the same v1.0.0
+[The Omega script](gluing/) assembles the definitions and proofs from the same v1.0.0
 release and replaces the two boundary estimates with the translated
 lemmas. [The open-set reduction](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/PiecewiseLinear/ApproximationManifold.lean#L118)
 turns the source and target of a partial homeomorphism into charted spaces.

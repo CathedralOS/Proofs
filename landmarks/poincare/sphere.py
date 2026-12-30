@@ -41,18 +41,23 @@ def transport(omega, name="avoid", mutation=("same(piece(index), inside)", "insi
     return lean
 
 
-def templates(omega, adapter):
-    folder = HERE / "sphere"
-    source = subprocess.check_output(["git", "show", f"{REVISIONS[ADAPTER]}:{REFERENCE}"], cwd=adapter)
-    data = source + (HERE / "Reductions.lean").read_bytes()
+def checked_source(omega, folder, data):
     if hashlib.sha256(data).hexdigest() != (folder / "input.sha256").read_text().strip():
-        raise RuntimeError("Changed sphere source or reductions")
+        raise RuntimeError(f"Changed {folder.name} input")
     output = subprocess.check_output(
         [omega, "run", "build.omg"], input=data, cwd=folder,
         env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
     if hashlib.sha256(output).hexdigest() != (folder / "output.sha256").read_text().strip():
-        raise RuntimeError("Changed sphere specialization")
-    standalone, inline = output.decode().removesuffix("\n").split("\n-- compactness\n")
+        raise RuntimeError(f"Changed {folder.name} output")
+    return output.decode()
+
+
+def templates(omega, adapter):
+    folder = HERE / "sphere"
+    source = subprocess.check_output(["git", "show", f"{REVISIONS[ADAPTER]}:{REFERENCE}"], cwd=adapter)
+    data = source + (HERE / "Reductions.lean").read_bytes()
+    output = checked_source(omega, folder, data)
+    standalone, inline = output.removesuffix("\n").split("\n-- compactness\n")
     return standalone, inline
 
 
