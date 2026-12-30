@@ -12,6 +12,8 @@ machine build(builder: @mutable BuildPlan) {
         Build::service::<|process_exit|::ProcessExit>(builder)
     ];
     _ = |dependency|::add(builder, system, @allowed[..]);
+    let lines: DependencyDescription = |dependency|::from_source(Source::Path { location: "../../../../tools/lines" });
+    _ = |dependency|::add(builder, lines, @allowed[..]);
     Build::bind(builder, windows_x86_64::ProgramEntry, |app|::entry_start);
     Build::bind(builder, linux_x86_64::ProgramEntry, |app|::entry_start);
     Build::bind(builder, linux_arm64::ProgramEntry, |app|::entry_start);

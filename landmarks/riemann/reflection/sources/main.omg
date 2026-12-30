@@ -1,7 +1,7 @@
 use {omega}/language/core/process_authority.omg as streams;
 use {omega}/language/core/process_exit.omg as exit;
 use {system}/console.omg as io;
-use lines.omg as text;
+use {proof_lines}/lines.omg as text;
 
 machine entry_start()
 reaches |streams|::StandardInput + |streams|::StandardOutput + |exit|::ProcessExit {

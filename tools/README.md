@@ -10,6 +10,7 @@ root after [preparing the pinned tools](../mathematics/README.md#run-the-checks)
 | Did a shorter proof move work into a dependency? | [Count compiled declarations, terms and axioms](dependencies/) |
 | Does a compiler revision reject a false statement? | [Test valid and damaged declarations together](qualification/) |
 | Can Omega generate negative tests for real proofs? | [Mutate one proof step at a time](qualification/mutations/) |
+| Can Omega assemble a proof from pinned excerpts? | [Read and check source lines](lines/) |
 
 For one registered theorem, [find its sources](../verification/#find-a-proof).
 The [receiver](../receiver/) owns the independent certificate checks.
