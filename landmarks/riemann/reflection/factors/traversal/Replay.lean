@@ -40,6 +40,21 @@ private def compile (work file : FilePath) (mathlib := false) : IO Unit := do
   else
     discard <| run {cmd := lean.toString, args, cwd := some work, env}
 
+/-- The independently specified single-factor certificate must be exactly
+the first three definitions used in the finite-product caller. -/
+private def checkFactor (receiver dir : FilePath) : IO Unit := do
+  let cert := "impossible.certificate"
+  let certify := fun args => run {cmd := receiver.toString, cwd := some dir, args := #["impossible"] ++ args}
+  discard <| certify #["extract", "proof.psi", cert]
+  IO.print (← certify #["verify", cert])
+  IO.print (← certify #["controls", cert])
+  let terms ← certify #["terms", cert]
+  let rows ← IO.ofExcept (Json.parse terms >>= Json.getArr?)
+  let allRows ← IO.ofExcept (Json.parse (← IO.FS.readFile (dir / "terms.json")) >>= Json.getArr?)
+  unless rows.size == 3 && allRows.size == 6 && allRows.take 3 == rows do
+    throw <| IO.userError "the impossible certificate differs from the product prefix"
+  IO.FS.writeFile (dir / "certificate.json") terms
+
 def main (args : List String) : IO Unit := do
   unless args.isEmpty do throw <| IO.userError "usage: lean --run Replay.lean"
   unless githash == (← IO.FS.readFile "lean-revision").trimAscii.toString do
@@ -48,8 +63,9 @@ def main (args : List String) : IO Unit := do
   checkPin ".out/upstream/mathlib4" "mathlib-revision"
   let root ← IO.currentDir
   let omega := root / ".omega"
-  let receiver := root / "receiver/target/debug/examples/traversal"
-  unless ← receiver.pathExists do throw <| IO.userError "build the traversal receiver first"
+  let receivers := root / "receiver/target/debug/examples"
+  for name in ["traversal", "definitions"] do
+    unless ← (receivers / name).pathExists do throw <| IO.userError s!"build the {name} receiver first"
   let bridge := root / "tools/correspondence"
   let factors := root / "landmarks/riemann/reflection/factors"
   let here := factors / "traversal"
@@ -67,7 +83,8 @@ def main (args : List String) : IO Unit := do
     compile work file
 
   let envelope ← IO.FS.readFile "receiver/envelope.omg"
-  let test := fun (name input : String) (compileError receiverError : Option String) => do
+  let replay := fun (receiver : FilePath) (mode : Array String)
+      (name input : String) (compileError receiverError : Option String) => do
     let dir := work / name
     IO.FS.createDir dir
     IO.FS.writeFile (dir / "main.omg") (input ++ envelope)
@@ -79,11 +96,12 @@ def main (args : List String) : IO Unit := do
     if compileError.isSome then
       if ← psi.pathExists then throw <| IO.userError "refused compilation left a proof"
     else
-      let rows ← run {cmd := receiver.toString, cwd := some dir, args := #["proof.psi"]} receiverError
+      let rows ← run {cmd := receiver.toString, cwd := some dir, args := mode.push "proof.psi"} receiverError
       if receiverError.isNone then
         IO.FS.writeFile (dir / "terms.json") rows
         IO.println s!"{name} checked {(← psi.metadata).byteSize} bytes"
 
+  let test := replay (receivers / "traversal") #[]
   test "from-lean" (← IO.FS.readFile (work / "authored.omg")) none none
   test "from-lean-skip" (← IO.FS.readFile (work / "shallow.omg")) none none
   let source ← IO.FS.readFile (here / "product.omg")
@@ -111,17 +129,24 @@ def main (args : List String) : IO Unit := do
       throw <| IO.userError s!"different restored terms in {native} and {lifted}"
     IO.println s!"Matched {native} and {lifted} kernel exports byte for byte."
 
+  let product ← IO.FS.readFile (factors / "product.omg")
+  let ordinary := replay (receivers / "definitions") #["module"]
+  ordinary "product" product none none
+  checkFactor (receivers / "definitions") (work / "product")
+  -- Same type, but the body of at_index no longer calls the saved helper.
+  ordinary "inline" (← replaceOnce product
+    "introduce(factor::<X, I>(one, sub, mul, inv, coeff, power, i),"
+    "introduce(sub(one, mul(coeff(i), inv(power(i)))),") none none
+
   let checksum := if Platform.isOSX then "shasum" else "sha256sum"
   let flags := if Platform.isOSX then #["-a", "256"] else #[]
   IO.print (← run {
     cmd := checksum, cwd := some work,
     args := flags ++ #["-c", (here / "artifacts.sha256").toString]})
 
-  for file in [bridge / "Receive.lean", factors / "Euler.lean", bridge / "examples/FiniteProduct.lean"] do
-    compile work file
+  compile work (bridge / "Receive.lean")
   let caller ← replaceOnce (← IO.FS.readFile (factors / "Factors.lean"))
-    "Transported.product_nonzero" "@Euler.productNonzero"
-  let caller ← replaceOnce caller "(fun f P closed unit each => Finset.prod_induction f P closed unit each)"
+    "(fun f P closed unit each => Finset.prod_induction f P closed unit each)"
     "(productInduction S)"
   let challenge ← replaceOnce (← IO.FS.readFile (here / "Challenge.lean")) "-- @caller" caller
   IO.FS.writeFile (work / "Challenge.lean") challenge
