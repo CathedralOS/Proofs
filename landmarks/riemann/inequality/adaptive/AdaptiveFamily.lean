@@ -58,7 +58,7 @@ theorem step {s t : ℕ} {W : System s t} [Group W.G] [Fintype W.G] {S T : Type}
 
 -- At rank zero the projection vanishes. Near-isometry on the full
 -- source already contradicts this, without a separate selection.
-private theorem positive {s t : ℕ} {W : System s t} [Group W.G] [Fintype W.G] {S T : Type}
+theorem positive {s t : ℕ} {W : System s t} [Group W.G] [Fintype W.G] {S T : Type}
     [NormedAddCommGroup S] [InnerProductSpace ℂ S] [FiniteDimensional ℂ S]
     [NormedAddCommGroup T] [InnerProductSpace ℂ T] [FiniteDimensional ℂ T]
     {b : ℝ} (hb : 2 ≤ b) (w : Witness W b S T) : 0 < t := by

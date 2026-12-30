@@ -11,6 +11,10 @@ Here $R$ is the total remainder. The excess over two drops by a factor
 of $10^{45}$. Neither exact optimality nor existence of the Hecke inputs
 is proved. `Criterion.fromAdaptive` retains the five conditional conclusions.
 
+[Rounding down](floor/) reduces the translate price from $2H+4$ to $2H$.
+It gives $(4H+15)e$ under the same Hecke assumptions. The extra cost of
+the proof is measured separately.
+
 ## Where the gain comes from
 
 1. [VariableWeight](VariableWeight.lean) uses the joint projection

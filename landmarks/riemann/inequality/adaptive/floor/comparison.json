@@ -1,0 +1,15 @@
+{"shared_declarations": 68939,
+ "before":
+ {"type_nodes": 6228930,
+  "total_nodes": 22727896,
+  "root": "Inequality.Adaptive.estimate",
+  "declarations": 68942,
+  "body_nodes": 16498966,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 6229698,
+  "total_nodes": 22739747,
+  "root": "Inequality.Adaptive.previous_price",
+  "declarations": 68946,
+  "body_nodes": 16510049,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}
