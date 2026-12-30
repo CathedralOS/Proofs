@@ -14,6 +14,8 @@ free action under explicit level and scalar hypotheses.
 congruence and scalar surjectivity from global norm-one fractions.
 [Finite adelic matrices](adelic/) construct both congruence subgroups
 and the supported scalar action.
+[The standard unitary group](unitary/) supplies those matrices and
+[the class norm](hilbert/) realizes the Hilbert space of forms.
 
 ## What the restriction costs
 
