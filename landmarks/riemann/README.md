@@ -1,13 +1,13 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromUnitary](inequality/ramification/unitary/FromUnitary.lean)
+**Conditional result.** [Criterion.fromBounded](inequality/ramification/denominators/FromBounded.lean)
 derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
 The [standard unitary group](inequality/ramification/unitary/) supplies
-the rational and finite adelic matrices. [The class norm](inequality/ramification/hilbert/)
-gives a concrete Hilbert space whenever the double-coset set is finite.
-The [compiled proof](criterion/reports/unitary.json) reaches 60 saved
-Omega definitions among 2,319 local Lean declarations.
+the rational and finite adelic matrices. A [common denominator](inequality/ramification/denominators/)
+would bound the number of classes and give the finite-dimensional
+[space of forms](inequality/ramification/hilbert/). The [compiled proof](criterion/reports/bounded.json)
+reaches 61 saved Omega definitions among 2,421 local Lean declarations.
 Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the
