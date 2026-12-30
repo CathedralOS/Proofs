@@ -30,6 +30,9 @@ and the extinction time argument.
 from an evolution inequality at negative spatial minima. The
 [propagation proof](../barrier/) extends the comparison across all cuts.
 
+[Width from families](../minmax/) derives continuity, the jump estimate
+and the one-sided slope estimate from comparisons of individual families.
+
 ## Geometry still required
 
 `Measurements` leaves the scalar, directional and width functions open.

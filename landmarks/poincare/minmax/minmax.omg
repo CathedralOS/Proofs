@@ -1,0 +1,55 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Take a single almost minimizing family. Every slice of its replacement
+// fits the same budget, even when the slice attaining the maximum changes.
+let slice_bound<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, K: |proof|::Type<v>, R: |proof|::Type<v>>(
+    before: A -> K -> R, after: B -> K -> R,
+    le: R -> R -> |proof|::Strict<p>, adjust: R -> R,
+    trans: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    mono: (x: R) -> (y: R) -> le(x,y) -> le(adjust(x),adjust(y)),
+    source: A, target: B, budget: R,
+    near: (k: K) -> le(before(source,k),budget),
+    deform: (k: K) -> le(after(target,k),adjust(before(source,k))), k: K
+): le(after(target,k),adjust(budget)) =
+    trans(after(target,k),adjust(before(source,k)),adjust(budget),
+        deform(k),mono(before(source,k),budget,near(k)));
+
+let family_bound<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, K: |proof|::Type<v>,
+    R: |proof|::Type<v>, E: |proof|::Type<v>>(
+    before: A -> K -> R, after: B -> K -> R,
+    le: R -> R -> |proof|::Strict<p>, adjust: E -> R -> R,
+    budget: E -> R, ceiling: E -> R, width: R,
+    trans: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    mono: (e: E) -> (x: R) -> (y: R) -> le(x,y) -> le(adjust(e,x),adjust(e,y)),
+    choose: E -> A, replace: E -> A -> B,
+    near: (e: E) -> (k: K) -> le(before(choose(e),k),budget(e)),
+    deform: (e: E) -> (a: A) -> (k: K) -> le(after(replace(e,a),k),adjust(e,before(a,k))),
+    upper: (b: B) -> (z: R) -> ((k: K) -> le(after(b,k),z)) -> le(width,z),
+    fits: (e: E) -> le(adjust(e,budget(e)),ceiling(e)), e: E
+): le(width,ceiling(e)) =
+    trans(width,adjust(e,budget(e)),ceiling(e),
+        upper(replace(e,choose(e)),adjust(e,budget(e)),
+            slice_bound::<u,v,p,A,B,K,R>(before,after,le,adjust(e),trans,mono(e),
+                choose(e),replace(e,choose(e)),budget(e),near(e),deform(e,choose(e)))),
+        fits(e));
+
+// Remove the tolerance only after choosing both representatives.
+public let minmax_bound<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, K: |proof|::Type<v>,
+    R: |proof|::Type<v>, E: |proof|::Type<v>>(
+    before: A -> K -> R, after: B -> K -> R,
+    le: R -> R -> |proof|::Strict<p>, adjust: E -> R -> R,
+    budget: E -> R, ceiling: E -> R, width: R,
+    trans: (x: R) -> (y: R) -> (z: R) -> le(x,y) -> le(y,z) -> le(x,z),
+    mono: (e: E) -> (x: R) -> (y: R) -> le(x,y) -> le(adjust(e,x),adjust(e,y)),
+    choose: E -> A, replace: E -> A -> B,
+    near: (e: E) -> (k: K) -> le(before(choose(e),k),budget(e)),
+    deform: (e: E) -> (a: A) -> (k: K) -> le(after(replace(e,a),k),adjust(e,before(a,k))),
+    upper: (b: B) -> (z: R) -> ((k: K) -> le(after(b,k),z)) -> le(width,z),
+    fits: (e: E) -> le(adjust(e,budget(e)),ceiling(e)),
+    goal: R, close: (x: R) -> ((e: E) -> le(x,ceiling(e))) -> le(x,goal)
+): le(width,goal) =
+    close(width,family_bound::<u,v,p,A,B,K,R,E>(before,after,le,adjust,budget,ceiling,width,
+        trans,mono,choose,replace,near,deform,upper,fits));
