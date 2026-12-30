@@ -10,6 +10,54 @@ set `LEAN`) and the compiler built by [verify.py](../../verify.py) in
 `.omega/target/debug/`. The landmark checks use the pinned Mathlib checkout
 in `.out/upstream/mathlib4` and the modules used by their reference files.
 
+## Compare saved bodies with source
+
+Run `python -B tools/correspondence/roundtrip.py --check` from the Proofs root.
+The [Cantor experiment](roundtrip.py) builds two proofs of the same Omega
+statement. One starts in [Omega](../../mathematics/logic/diagonal/cantor.omg).
+The other starts with the elaborated proof of `OmegaProofs.Cantor.missing`
+in [Lean](../../lean/Cantor.lean). It uses the Omega interface to recover
+universe information and lifts a local function to a helper definition.
+
+| Starting proof | Reachable definitions | Saved certificate bytes |
+| --- | ---: | ---: |
+| Native Omega | 3 | 1,012 |
+| Translated from Lean | 2 | 806 |
+
+Both routes emit Psi with the [receiver's extra carrier](../../receiver/README.md).
+The receiver requires the exact polymorphic goal, rechecks the saved body
+and rejects assumptions. Its [exporter](../../receiver/examples/support/terms.rs)
+follows helper references from that body. [certificate.py](certificate.py)
+builds a fresh Lean module using only this export. The independent Cantor
+caller uses that module to prove non-surjectivity with no axioms.
+
+The [Lean comparison](Compare.lean) walks both the compiled type and the
+proof body of every reached definition, matching the saved module against
+the separate source translation. It compares binder positions, applications,
+sorts, helper references and universe arguments. Wrapping the root in the
+identity function still gives a proof of the same type. The structural
+comparison must detect the changed term.
+
+The printed directory contains both source files, Psi files, certificates,
+generated Lean modules and a report. The optional `--check` also compares
+against the [recorded sizes and hashes](examples/cantor.json). Two fresh
+directories reproduced all the hashes on the pinned Linux toolchain.
+Certificate bytes exclude the compiler, kernel, carrier and Lean caller.
+
+For existing artifacts from `python -B receiver/definitions.py`, substitute
+the printed directory for `DIR` in the following command. The supported
+targets are `missing`, `reflect_zero` and `avoid`.
+
+```sh
+python -B tools/correspondence/certificate.py avoid DIR/avoid/avoid.certificate
+```
+
+This comparison covers explicit applications, dependent function types,
+lambdas, variables, parameter universes and transparent earlier helpers.
+It interprets a separate Omega `Strict` universe as Lean `Prop`. It checks
+agreement after this interpretation and cannot recover the original names
+or establish general compiler correctness.
+
 ## Start from a human-written Lean theorem
 
 ```sh

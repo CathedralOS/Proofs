@@ -3,6 +3,8 @@
 
 #[path = "support/targets.rs"]
 mod targets;
+#[path = "support/terms.rs"]
+mod terms;
 
 use mathematical_kernel::{
     Budget, CoreError, Declaration, DeclarationKind, Level, MathematicalCertificate, Term,
@@ -175,8 +177,9 @@ fn main() -> Result<()> {
             verify(target, &fs::read(path)?)?;
             println!("{} accepted with level arity {} and no axioms", target.name, target.levels);
         }
+        [cmd, path] if cmd == "terms" => println!("{}", terms::export(target, &fs::read(path)?)?),
         [cmd, path] if cmd == "controls" => controls(target, &fs::read(path)?)?,
-        _ => return Err("usage: definitions TARGET extract INPUT.psi NEW.certificate | verify FILE | controls FILE".into()),
+        _ => return Err("usage: definitions TARGET extract INPUT.psi NEW.certificate | verify FILE | controls FILE | terms FILE".into()),
     }
     Ok(())
 }

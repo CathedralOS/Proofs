@@ -23,6 +23,12 @@ Each successful run writes `report.json` beside the compiler logs. The index dis
 
 ## Check the translation
 
+Run `python -B tools/correspondence/roundtrip.py --check` to start with both
+the handwritten Lean and native Omega proofs of Cantor’s diagonal lemma.
+The [round trip](tools/correspondence/#compare-saved-bodies-with-source)
+recovers each saved proof, compares the compiled terms with the source
+translation and proves the power-set theorem in Lean from the saved body.
+
 ```sh
 python -B tools/correspondence/landmarks.py cantor
 python -B tools/correspondence/landmarks.py strip
