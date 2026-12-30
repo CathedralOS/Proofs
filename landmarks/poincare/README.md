@@ -51,8 +51,10 @@ change the values on that set.
 [Isolated radial singularities](singular/) can be repaired this way.
 [Seven saved Omega declarations](singular/repair/) combine the local
 repairs, including their displacement estimates.
-This covers every odd power starting with the radial cubic. The general
-embedding problem remains open.
+This covers every odd power starting with the radial cubic.
+[A single affine crease](crease/) allows a whole plane of singular points.
+The replacement agrees with the original embedding near each protected
+point. The general embedding problem remains open.
 
 The [topological argument](recognition/)
 keeps a single regular point after each gluing. This suffices to prove

@@ -23,6 +23,11 @@ in the inner half-ball. Near each point the embedding has a radial
 form in regular coordinates. The proof gives an arbitrarily small
 correction even though the original inverse fails to be differentiable.
 
+[A second case](../crease/) allows two invertible affine maps joined
+along a plane. Here the singularities need not be isolated. The
+replacement agrees with the old map on a neighborhood of each point
+of C.
+
 There is no prescribed image for t. C may meet the sphere of radius r.
 Only regularity has to survive on C. The proof does not assume preservation
 of the original values or derivatives throughout C. `frozen`
