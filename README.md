@@ -45,8 +45,23 @@ lean --run tools/correspondence/Roundtrip.lean --check
 The [proof costs](tools/dependencies/#cantor-comparison) compare each recovered
 argument with Mathlib’s proof of the same statement.
 
-For a proof with a mathematical application inside the Riemann argument,
-try the [Euler factor](tools/correspondence/examples/euler.md).
+## Which steps does Omega prove?
+
+Read each Omega proof alongside its Lean counterpart. Follow the replay to the first
+place the larger argument uses the recovered proof.
+
+| Step | Omega | Lean | What to try breaking |
+| --- | --- | --- | --- |
+| A finite product of nonzero Euler factors stays nonzero | [Build the product and its proof recursively](landmarks/riemann/reflection/factors/traversal/product.omg) | [Package the same step as a list fold](landmarks/riemann/reflection/factors/traversal/Reference.lean) | [Discard the tail](landmarks/riemann/reflection/factors/traversal/). The value still has the right type. Its proof body changes. |
+| A vanishing average velocity forces a return | [Cancel a time shift](landmarks/poincare/secants/mean.omg) | [Recover the two implications](landmarks/poincare/secants/ReceiveMean.lean) | [Substitute the handwritten proof](tools/correspondence/examples/secants/). The flow argument still typechecks. The saved proof disappears from its dependencies. |
+| The range of a normal operator is perpendicular to its kernel | [Move the operator across the pairing](landmarks/riemann/inequality/places/comparison/adjoints/normal.omg) | [Extend the argument through an algebra of operators](landmarks/riemann/inequality/places/comparison/adjoints/GeneratedAdjoints.lean) | [Try an oblique projection](landmarks/riemann/inequality/places/comparison/adjoints/). Idempotence alone is insufficient. |
+
+For the first two rows, Lean generates an Omega program. Omega also
+compiles the independently written program. Each pair has byte-identical
+decoded proof terms. The two artifacts for the product are 3,157 bytes
+each. The two for the flow are 3,604 bytes each. Lean still identifies
+the computed list product with the unordered product and supplies the
+analysis of the flow.
 
 ## Reading the results
 
