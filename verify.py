@@ -13,6 +13,7 @@ import sys
 import tempfile
 from threading import Lock
 
+from verification.catalog import describe, matching_names
 from verification.model import NegativeControl, Port
 from verification.ports import PORTS
 from verification.ports.fixed_width import INTEGER_WIDTHS, check_integer_statement, fixed_width_comparison_ports
@@ -186,8 +187,8 @@ def report_progress(message):
 
 
 def verify_port(port, lean, version, omega, out, mathlib=None, lean_reports=None, positive_checks=None, receiver=None, *, lean_lock=None):
-    source = ROOT / "mathematics" / (port.source_directory or port.name) / port.source_name
-    wrapper = ROOT / "lean" / f"{port.lean_file}.lean"
+    source = ROOT / port.omega_path
+    wrapper = ROOT / port.lean_path
     if lean_reports is None:
         lean_reports = {}
     if port.mathlib_module and mathlib is None:
@@ -207,7 +208,7 @@ def verify_port(port, lean, version, omega, out, mathlib=None, lean_reports=None
         lean_report = lean_reports[key]
     (out / "lean.log").write_text(f"{version}\n{lean_report}", encoding="utf-8")
     if port.lean_type:
-        signature = f"OmegaProofs.{port.lean_theorem} : {port.lean_type}"
+        signature = f"{port.lean_declaration} : {port.lean_type}"
         if not any(line.removeprefix("@") == signature for line in lean_report.splitlines()):
             raise RuntimeError(f"Unexpected Lean type for {port.name}. Expected {signature}")
     text = source.read_text(encoding="utf-8")
@@ -219,7 +220,7 @@ def verify_port(port, lean, version, omega, out, mathlib=None, lean_reports=None
     else:
         dependencies = ("depends on axioms: [" + ", ".join(port.axiom_dependencies) + "]"
                         if port.axiom_dependencies else "does not depend on any axioms")
-        if f"'OmegaProofs.{port.lean_theorem}' {dependencies}" not in lean_report.splitlines():
+        if f"'{port.lean_declaration}' {dependencies}" not in lean_report.splitlines():
             raise RuntimeError(f"Unexpected Lean axiom report for {port.name}:\n{lean_report}")
     env = dict(os.environ, OMEGA_LIBRARY_ROOT=str(COMPILER / "source" / "library"))
 
@@ -246,12 +247,13 @@ def verify_port(port, lean, version, omega, out, mathlib=None, lean_reports=None
         (negative / "omega-refusal.log").write_text(refusal, encoding="utf-8")
         if not all(fragment in refusal for fragment in control.refusal):
             raise RuntimeError(f"Unexpected negative-control diagnostic for {twin}.\n{refusal}")
-    if not (port.replay or port.run_source):
+    execution_path = port.execution_path
+    if execution_path is None:
         report_progress(f"{port.name} passed Lean and Omega source checks and its negative controls. "
               f"Evidence: {out}")
         return
     artifact = out / "theorem.psi"
-    compiler("--emit-psi", str(artifact), source.name if port.run_source else port.saved_caller)
+    compiler("--emit-psi", str(artifact), str(execution_path.relative_to(port.omega_path.parent)))
     execution = compiler("run", str(artifact))
     (out / "omega-run.log").write_text(execution, encoding="utf-8")
     if "Psi exit 0" not in execution.splitlines():
@@ -275,7 +277,7 @@ def source_batches(ports, jobs):
         return [ports]
     groups = {}
     for port in ports:
-        key = (port.source_directory or port.name, port.source_name)
+        key = port.omega_path
         groups.setdefault(key, []).append(port)
     batches = [[] for _ in range(min(jobs, len(groups)))]
     for group in sorted(groups.values(), key=len, reverse=True):
@@ -384,12 +386,25 @@ if __name__ == "__main__":
                         help="Check this full Omega commit hash instead of the repository pin")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--list", action="store_true", help="List registered port names without running either compiler")
+    selection.add_argument("--find", metavar="TEXT", help="Find names by theorem, subject, file or module")
+    selection.add_argument("--show", metavar="NAME", help="Show the sources and checks for one registration")
     selection.add_argument("--port", action="append", help="Check one exact port name. Repeat to combine ports.")
     parser.add_argument("--jobs", type=int, default=1, help="Number of proof batches to check concurrently")
     args = parser.parse_args()
-    if args.list:
-        for name in sorted(port.name for port in PORTS):
-            print(name)
+    if args.list or args.find is not None:
+        if args.find is not None and not args.find.strip():
+            parser.error("Enter part of a name or path, or use --list")
+        matches = matching_names(PORTS, args.find)
+        if not matches:
+            parser.error(f"No registration matches {args.find!r}")
+        print(*matches, sep="\n")
+        sys.exit(0)
+    if args.show is not None:
+        try:
+            selected, = select_ports([args.show])
+        except ValueError as error:
+            parser.error(f"{error}. Use --find TEXT to search.")
+        print(describe(selected))
         sys.exit(0)
     if args.jobs < 1:
         parser.error("--jobs must be positive")

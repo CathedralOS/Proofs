@@ -1,5 +1,8 @@
 """Each proof has a stable name and an explicit home in the subject tree."""
 from pathlib import Path
+import shlex
+import subprocess
+import sys
 import unittest
 
 import verify
@@ -32,3 +35,45 @@ class CatalogTest(unittest.TestCase):
             verify.select_ports(names + ["Bool"])
         with self.assertRaises(ValueError):
             verify.select_ports([])
+
+    def test_match_by_subject_file_declaration_and_import(self):
+        for query in (" Logic/DIAGONAL ", "Cantor.lean", "OmegaProofs.Cantor.cantor",
+                      "Mathlib.Logic.Function.Basic"):
+            with self.subTest(query=query):
+                self.assertIn("Function.cantor_surjective", verify.matching_names(verify.PORTS, query))
+        self.assertIn("mul_left_comm.Bool", verify.matching_names(verify.PORTS, "left_projection.omg"))
+        self.assertEqual(verify.matching_names(verify.PORTS), sorted(port.name for port in verify.PORTS))
+
+    def test_description_names_the_actual_lean_declaration(self):
+        for name, declaration in (("Int8.add_assoc", "Int8.add_assoc"),
+                                  ("Bool.not_false", "Bool.not_false"),
+                                  ("Function.cantor_surjective", "OmegaProofs.Cantor.cantor")):
+            with self.subTest(name=name):
+                port, = verify.select_ports([name])
+                self.assertIn(f"Theorem   {declaration}\n", verify.describe(port))
+
+    def test_descriptions_distinguish_checks(self):
+        local, = verify.select_ports(["OmegaProofs.commonDividesRemainder"])
+        self.assertIn("Reference local", verify.describe(local))
+        self.assertNotIn("Execute", verify.describe(local))
+        executed, = verify.select_ports(["mul_left_comm.Bool"])
+        self.assertIn("Psi execution", verify.describe(executed))
+        self.assertNotIn("saved proof replay", verify.describe(executed))
+        replay, = verify.select_ports(["Bool.and_comm"])
+        self.assertIn("and_comm/main.omg", verify.describe(replay))
+        self.assertIn("saved proof replay", verify.describe(replay))
+
+    def test_command_round_trips_a_prime_in_the_name(self):
+        port, = verify.select_ports(["Nat.pow_succ'"])
+        command = verify.describe(port).splitlines()[-1]
+        self.assertEqual(shlex.split(command), ["python", "-B", "verify.py", "--port", port.name])
+
+    def test_invalid_lookups_do_not_start_a_build(self):
+        for args in [("--find", "  "), ("--find", "no_such_subject"),
+                     ("--show", "missing"), ("--show", "Bool.and_comm", "--list")]:
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, "-B", "verify.py", *args], cwd=verify.ROOT,
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("usage:", result.stderr)
+                self.assertEqual(result.stdout, "")
