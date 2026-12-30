@@ -24,6 +24,11 @@ Starting instead from the [original tower hypotheses](inequality/ramification/to
 the [same-statement comparison](inequality/ramification/paired/#same-statement-comparison)
 finds 368,379 fewer Lean expression nodes including imports (0.93%).
 
+[Glued rows](inequality/places/comparison/rows/) give the operator bound
+and finite integrality step from explicit frame data. For the ordered
+product of determinant ratios the loss coefficient drops from 9 to
+5.00000012 under these hypotheses. Constructing the frames remains open.
+
 ## Earlier sufficient conditions
 
 [Criterion.fromTower](inequality/ramification/tower/)
