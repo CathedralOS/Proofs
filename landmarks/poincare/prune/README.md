@@ -42,7 +42,8 @@ checks all three recovered Psi bodies against independent axiom-free
 Lean terms. The final proof uses the recovered definitions.
 
 This iterates the topological operation studied in [recap](../recap/).
-It does not assert simple connectivity of every intermediate space.
+[Simple connectivity of every intermediate space](../stages/) follows
+from the initial fundamental-group condition.
 The smooth structures, orientations and canonical connected sum
 diffeomorphisms are still open.
 
