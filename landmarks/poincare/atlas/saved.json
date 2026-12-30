@@ -1,0 +1,242 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "geometry": "260d78bde1734eea2c25ed8b015c254d680f481f",
+  "problem": "924bd70ab97fcf6f1eda41dac7ee1be7e0bc8bda",
+  "proofs": {
+    "landmarks/poincare/avoid.omg": {
+      "definitions": [
+        "avoid"
+      ],
+      "independent_targets": [
+        "avoid"
+      ],
+      "source_sha256": "06958f9bfc698ddff775517635be6cfbbd99dfaa1f26d2d675f441af4dcb33de",
+      "psi_sha256": "50b5975ebb68739844e8adab5715e16d7ea075cbd9ace6a53392448668d53c9a",
+      "psi_bytes": 1977,
+      "lean_sha256": "f06da40582d8039513ff187ff1cb4453c131c341fecd67e9d747c8ccd58e6f69"
+    },
+    "landmarks/poincare/retract_unique.omg": {
+      "definitions": [
+        "precompose",
+        "retract_unique"
+      ],
+      "independent_targets": [],
+      "source_sha256": "9266cfe2947ec673f2e469ee09eee9e812ae8fa46de6b674a57c68f552c02152",
+      "psi_sha256": "40ee96c7c05dbbae6a0e41b3dee0177fb674f17fa8e08c74817bc3e6db811b81",
+      "psi_bytes": 2295,
+      "lean_sha256": "8680837a77b37b8d5d94d39960c97712c144b4ad64ecb51d2668bf8948fa12d3"
+    },
+    "landmarks/poincare/inverse_bound.omg": {
+      "definitions": [
+        "distance_lt_double",
+        "inverse_bound"
+      ],
+      "independent_targets": [],
+      "source_sha256": "352b14720bdbec7690c5c0681c5c7e2761352b2c698418790a07c3bc9d49fbd1",
+      "psi_sha256": "f847aec18ffc4d661cb063388c970421f3db9c4254e52bb66dc74af3783aa3a1",
+      "psi_bytes": 3564,
+      "lean_sha256": "8bed6dc62c76b6f0d82dbeb4be8d26b578366f4ccce93b262472585f42adb580"
+    },
+    "landmarks/poincare/action_descends.omg": {
+      "definitions": [
+        "quotient_one",
+        "action_descends"
+      ],
+      "independent_targets": [],
+      "source_sha256": "79965e6bbd50420a799642c3feb084552c572f7a09f57474ea100ef83eedd839",
+      "psi_sha256": "6f628a9c79d1db2cd1f0d08010e0913595e54483ba988fe9636d0e4b07864fd0",
+      "psi_bytes": 3665,
+      "lean_sha256": "1bc3ebb9fa863920d7cf5d290c429d49c58a8391df6758ece4d0034e1ab46507"
+    },
+    "landmarks/poincare/sums/radial_unique.omg": {
+      "definitions": [
+        "match_radius",
+        "radial_unique"
+      ],
+      "independent_targets": [],
+      "source_sha256": "e6eee1c2e8dc9d1bc547bfd38634eeb685a94a6a8a6763eb3442da5e91f7c357",
+      "psi_sha256": "70af5db4d6411c2ae0dcd97f931dafafc581224550b07e1b1375f866974ef8eb",
+      "psi_bytes": 3952,
+      "lean_sha256": "d2e4af7c5bd804763f35660c8a2151f3dea7f6278a185e3d216d948f7a08ffc1"
+    },
+    "landmarks/poincare/atlas/seam_sign.omg": {
+      "definitions": [
+        "frame_scale",
+        "seam_sign"
+      ],
+      "independent_targets": [],
+      "source_sha256": "c82b7d03373b909e673612e834a779c482ac1006b3c0744e5def4beaca081113",
+      "psi_sha256": "c1f5cd64fb3c3a40eb1760aa23faed6af33bcfb9bc2e3e4235040d3fb850a723",
+      "psi_bytes": 3357,
+      "lean_sha256": "aa0c2492b6aad86f7cce429e449ed95ab46c2ce2a1352bdf5688eba82a9f713a"
+    }
+  },
+  "generated_sha256": {
+    "PoincareAtlas.Inclusion": "766e04b19300a54d3002e390f21f5e4bbd326a8b4d600f08b6909b39954bb32f",
+    "PoincareAtlas.Determinant": "e1ac0020efd571b02d70d567ac1f0b1902e99208ff7c835c8c961e6ae1288fe1",
+    "PoincareAtlas.RadialReflection": "2a6a0983da58c28bb6df18a2efbb14bef8d680aa51a010860016341cf7457b0c",
+    "PoincareAtlas.StereographicAntipodal": "4c10daf1635c039e62932d70aad91d4809a6658a712c003f0f4b47f58ecd5be9",
+    "PoincareAtlas.SeamCollar": "2c5d19c02982d2430d84e373ec627cf35e8d2f2f8e617eb0d220bc658f7ff5f6",
+    "PoincareAtlas.SeamChart": "b07f787f5ce9cf65dc3c6164b5a40a4059282ebde9c5409d4c1d1d0b3bdab99e",
+    "PoincareAtlas.SmoothStructure": "ff6a36e50077fd72af71212fa1bd79e16f0f0a0b48c53f4cb063bcac38959a1e",
+    "PoincareAtlas.LocalDiffeomorphism": "2a132e7d07db75e38882cde5a69bc63df6a241063a0491e031beaf4201922c69",
+    "PoincareAtlas.OrientationPrelude": "6c5e97a39b547b8caa12b4c9df79dd5bf9704b4329ac3b68ea73e7471f0e738c",
+    "PoincareAtlas.SeamOrientation": "f631e7a334225acfb5a6979336da9e37b061f4d905cb2dc4fe3ce5abdc382b57",
+    "PoincareAtlas.SeamTransition": "cf516649b1216cdab5b4adc3402cf7674ce52c29d62d339853098895cc733d9f",
+    "PoincareAtlas.Reduction": "b8f537c71a6f2acfd5aa811738246f40673e953bba4163b8472f6142a10b3f66",
+    "PoincareAtlas.OrientationTopology": "997bc6475bd800bcb3188068a559ef5db6f26f102b1100eeed19a9b62784471f",
+    "PoincareAtlas.SeamOrientationAtlas": "e8d993c791e00fdb0000816ba3efe8f8246b11e73bf606d1e93cfd6297cb964b",
+    "PoincareAtlas.Construction": "2d3599353b2d063b94882eb04adba9b2b849192a867878469ce612daac9a3bc7",
+    "PoincareAtlas.Finite": "cdc4d94c705956527fa1b05c566371e0b8ba406050bc89c351510d843a436990",
+    "AtlasTarget": "41f1dbf72748363ed8d1c2977e575b663c80046d71e235b06186fad073180e21"
+  },
+  "paths": {
+    "Transported.action_descends": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.Gluing.smooth",
+      "Poincare.Sums.smooth_of_binary",
+      "Poincare.Sums.classify",
+      "Poincare.recognize",
+      "Poincare.sphere_of_local_diffeomorph",
+      "Poincare.injective_cover",
+      "Poincare.same_action",
+      "Transported.action_descends"
+    ],
+    "Transported.avoid": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.from_PLManifold",
+      "Poincare.from_PL",
+      "Poincare.from_smooth",
+      "Poincare.from_topological",
+      "Poincare.sphere",
+      "DifferentialGeometry.Topology.sphereViaOmega",
+      "Transported.avoid"
+    ],
+    "Transported.distance_lt_double": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.from_PLManifold",
+      "Poincare.from_PL",
+      "Poincare.smoothing_of_PL",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_isManifold_of_plApproximation_of_plSmoothingCompact",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_chartedSpace_hasGroupoid_plGroupoid_of_plApproximation",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_atlasOn_univ_of_plApproximation",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_atlasOn_union_of_plApproximation_of_metrizable",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_atlasOn_union_of_plApproximation",
+      "Poincare.short_leg",
+      "Transported.distance_lt_double"
+    ],
+    "Transported.frame_scale": [
+      "Poincare.from_atlas",
+      "Poincare.Atlas.canonical",
+      "DifferentialGeometry.Topology.smoothConnectedSum",
+      "DifferentialGeometry.Topology.exists_manifoldOrientation_of_ballCharts",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.exists_manifoldOrientation_of_pieces",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.rightSmoothOrientation_apply_eq_seamSmoothOrientation",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.map_reflectDifferential_symm_stdOrientationModel",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.map_reflectDifferential_stdOrientationModel",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.det_reflectDifferential_pos",
+      "DifferentialGeometry.Topology.ConnectedSumQuotient.det_fderiv_reflectMapInv_pos",
+      "DifferentialGeometry.Topology.ConnectedSumQuotient.det_fderiv_reflectMap_pos",
+      "DifferentialGeometry.Geometry.det_fderiv_shellReflect_pos",
+      "_private.PoincareAtlas.RadialReflection.0.DifferentialGeometry.Geometry.det_fderiv_shellReflectPoint_pos",
+      "Poincare.Atlas.seam_positive",
+      "Transported.seam_sign",
+      "Transported.frame_scale"
+    ],
+    "Transported.inverse_bound": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.from_PLManifold",
+      "Poincare.from_PL",
+      "Poincare.smoothing_of_PL",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_isManifold_of_plApproximation_of_plSmoothingCompact",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_chartedSpace_hasGroupoid_plGroupoid_of_plApproximation",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_atlasOn_univ_of_plApproximation",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_atlasOn_union_of_plApproximation_of_metrizable",
+      "DifferentialGeometry.Topology.PiecewiseLinear.exists_atlasOn_union_of_plApproximation",
+      "Poincare.inverse_estimate",
+      "Transported.inverse_bound"
+    ],
+    "Transported.match_radius": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.Gluing.smooth",
+      "Poincare.Gluing.binary",
+      "Poincare.Neck.collar_injective",
+      "Poincare.Neck.radial_eq",
+      "Transported.radial_unique",
+      "Transported.match_radius"
+    ],
+    "Transported.precompose": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.from_PLManifold",
+      "Poincare.from_PL",
+      "Poincare.from_smooth",
+      "Poincare.from_topological",
+      "Poincare.compact",
+      "DifferentialGeometry.Topology.Homology.Local.compactViaOmega",
+      "Poincare.zero_of_iso",
+      "Poincare.unique_of_retract",
+      "Transported.retract_unique",
+      "Transported.precompose"
+    ],
+    "Transported.quotient_one": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.Gluing.smooth",
+      "Poincare.Sums.smooth_of_binary",
+      "Poincare.Sums.classify",
+      "Poincare.recognize",
+      "Poincare.sphere_of_local_diffeomorph",
+      "Poincare.injective_cover",
+      "Poincare.same_action",
+      "Transported.action_descends",
+      "Transported.quotient_one"
+    ],
+    "Transported.radial_unique": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.Gluing.smooth",
+      "Poincare.Gluing.binary",
+      "Poincare.Neck.collar_injective",
+      "Poincare.Neck.radial_eq",
+      "Transported.radial_unique"
+    ],
+    "Transported.retract_unique": [
+      "Poincare.from_atlas",
+      "Poincare.from_gluing",
+      "Poincare.from_PLManifold",
+      "Poincare.from_PL",
+      "Poincare.from_smooth",
+      "Poincare.from_topological",
+      "Poincare.compact",
+      "DifferentialGeometry.Topology.Homology.Local.compactViaOmega",
+      "Poincare.zero_of_iso",
+      "Poincare.unique_of_retract",
+      "Transported.retract_unique"
+    ],
+    "Transported.seam_sign": [
+      "Poincare.from_atlas",
+      "Poincare.Atlas.canonical",
+      "DifferentialGeometry.Topology.smoothConnectedSum",
+      "DifferentialGeometry.Topology.exists_manifoldOrientation_of_ballCharts",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.exists_manifoldOrientation_of_pieces",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.rightSmoothOrientation_apply_eq_seamSmoothOrientation",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.map_reflectDifferential_symm_stdOrientationModel",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.map_reflectDifferential_stdOrientationModel",
+      "DifferentialGeometry.Topology.ThreeManifold.ConnectedSum.det_reflectDifferential_pos",
+      "DifferentialGeometry.Topology.ConnectedSumQuotient.det_fderiv_reflectMapInv_pos",
+      "DifferentialGeometry.Topology.ConnectedSumQuotient.det_fderiv_reflectMap_pos",
+      "DifferentialGeometry.Geometry.det_fderiv_shellReflect_pos",
+      "_private.PoincareAtlas.RadialReflection.0.DifferentialGeometry.Geometry.det_fderiv_shellReflectPoint_pos",
+      "Poincare.Atlas.seam_positive",
+      "Transported.seam_sign"
+    ]
+  }
+}

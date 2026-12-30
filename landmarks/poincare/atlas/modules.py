@@ -85,29 +85,33 @@ def sources(release, proof):
     return result
 
 
-def write_sources(release, proof):
+def write_sources(release, proof, source=SOURCE, *, additions=None):
     generated = sources(release, proof)
+    if additions:
+        if generated.keys() & additions.keys():
+            raise ValueError("An additional module would replace the checked atlas")
+        generated.update(additions)
     for name, text in generated.items():
-        target = SOURCE / file(name)
+        target = source / file(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
     return generated
 
 
-def compile_atlas(lean, project, env, generated, graph):
+def compile_atlas(lean, project, env, generated, graph, source=SOURCE, cache=CACHE, *, endpoints=(ROOT,)):
     """Cache the complete files and include all generated predecessor texts in the key."""
     deps = {m: sorted(set(generated).intersection(ds)) for m, ds in graph.items()}
     order = tuple(TopologicalSorter(deps).static_order())
-    if order[-1] != ROOT:
+    if set(generated) - {d for ds in deps.values() for d in ds} != set(endpoints):
         raise RuntimeError("Incomplete connected sum atlas")
-    env["LEAN_PATH"] = str(CACHE) + os.pathsep + env["LEAN_PATH"]
+    env["LEAN_PATH"] = str(cache) + os.pathsep + env["LEAN_PATH"]
     keys = {}
     for i, name in enumerate(order, 1):
         key = hashlib.sha256(generated[name].encode())
         for dep in deps[name]:
             key.update(keys[dep])
         keys[name] = key.digest()
-        target = (CACHE / file(name)).with_suffix(".olean")
+        target = (cache / file(name)).with_suffix(".olean")
         stamp = target.with_suffix(".sha256")
         if stamp.exists():
             try:
@@ -118,15 +122,16 @@ def compile_atlas(lean, project, env, generated, graph):
         print(f"Building {i}/{len(order)} {name}", flush=True)
         target.parent.mkdir(parents=True, exist_ok=True)
         stamp.unlink(missing_ok=True)
-        verify.run([lean, *FLAGS, "-R", SOURCE, "-o", target, SOURCE / file(name)],
+        verify.run([lean, *FLAGS, "-R", source, "-o", target, source / file(name)],
                    cwd=project, env=env)
         stamp.write_text(key.hexdigest() + fingerprint(target))
     print(f"Ready: {len(order)} local atlas modules", flush=True)
 
 
-def atlas(lean, release, proof, roots=(), extra=()):
-    generated = write_sources(release, proof)
-    graph = read_headers(SOURCE, lean, [str(file(n)) for n in generated])
+def atlas(lean, release, proof, roots=(), extra=(), *, work=WORK, additions=None, endpoints=(ROOT,)):
+    source, cache = work / "src", work / "build"
+    generated = write_sources(release, proof, source, additions=additions)
+    graph = read_headers(source, lean, [str(file(n)) for n in generated])
     imports = {d for ds in graph.values() for d in ds} - set(generated)
     upstream = {d for d in imports if d.startswith("DifferentialGeometry.")}
     if upstream.intersection(REDIRECT):
@@ -134,5 +139,5 @@ def atlas(lean, release, proof, roots=(), extra=()):
     leaves = imports - upstream - {"Init"}
     project, env = build(lean, release, False, roots=sorted(upstream.union(roots)),
                          mathlib=sorted(leaves.union(extra)))
-    compile_atlas(lean, project, env, generated, graph)
+    compile_atlas(lean, project, env, generated, graph, source, cache, endpoints=endpoints)
     return project, env
