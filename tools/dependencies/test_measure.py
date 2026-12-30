@@ -2,9 +2,11 @@
 
 import contextlib
 import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from measure import HERE, compile_graph, emit, follow_local, graph_from_lines, reachable, summarize
+from measure import HERE, compile_graph, emit, follow_local, graph_from_lines, local_modules, reachable, summarize, verify
 
 
 class ClosureTest(unittest.TestCase):
@@ -69,3 +71,18 @@ class ClosureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_local_modules_preserve_ownership_and_reject_collisions(self):
+        lean, _ = verify.lean_toolchain()
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            for name in ("First", "Second"):
+                source = work / f"{name}.lean"
+                source.write_text(f"theorem {name}.exampleProof : True := True.intro\n")
+                verify.run([lean, "-j1", "-R", work, "-o", source.with_suffix(".olean"), source])
+            combined = local_modules(work, lean, ("First", "Second"))
+            for name in ("First", "Second"):
+                self.assertEqual(combined[f"{name}.exampleProof"]["module"], name)
+            self.assertNotIn("True.intro", combined)
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                local_modules(work, lean, ("First", "First"))

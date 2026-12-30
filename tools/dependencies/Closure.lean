@@ -75,8 +75,10 @@ private def walk (env : Environment) (roots : Array Name) : IO Unit := do
 def main (args : List String) : IO Unit := do
   let dir :: mod :: roots := args | throw <| IO.userError "expected directory, module and roots"
   if roots.isEmpty then throw <| IO.userError "expected at least one declaration"
-  if roots == ["--local"] then
-    return ← localDeclarations (System.FilePath.mk dir / (mod ++ ".olean")) mod.toName
+  if let "--local" :: others := roots then
+    for name in mod :: others do
+      localDeclarations (System.FilePath.mk dir / (name ++ ".olean")) name.toName
+    return
   initSearchPath (← findSysroot) [dir]
   let env ← importModules #[{ module := mod.toName }] {} (level := .private)
   walk env (roots.toArray.map String.toName)
