@@ -1,0 +1,19 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Each map costs full * rate. Charge the whole family directly to the
+// capacity in the selection theorem, before rounding any dimension.
+public let joint_cost<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, mul: R -> R -> R, zero: R,
+    chain: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    left: (a: R) -> (b: R) -> (c: R) -> le(zero, a) -> le(b, c) -> le(mul(a, b), mul(a, c)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    group: (a: R) -> (b: R) -> (c: R) -> le(mul(a, mul(b, c)), mul(mul(a, b), c)),
+    count: R, full: R, source: R, capacity: R, rate: R,
+    count_sign: le(zero, count), rate_sign: le(zero, rate),
+    compatible: le(full, source), selected: le(mul(count, source), capacity)
+): le(mul(count, mul(full, rate)), mul(capacity, rate)) =
+    chain(mul(count, mul(full, rate)), mul(mul(count, full), rate), mul(capacity, rate),
+        group(count, full, rate),
+        right(mul(count, full), capacity, rate,
+            chain(mul(count, full), mul(count, source), capacity,
+                left(count, full, source, count_sign, compatible), selected), rate_sign));

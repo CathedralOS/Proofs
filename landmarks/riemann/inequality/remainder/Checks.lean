@@ -14,10 +14,10 @@ run_cmd do
       (``Criterion.fromSharpRemainder, ``Criterion.fromArithmetic),
       (``Projection.remainder18, ``Projection.sharp18),
       (``Projection.sharp18, ``Inequality.Covolume.comparison18),
-      (``Inequality.Covolume.comparison18, ``Inequality.Covolume.family),
-      (``Inequality.Covolume.comparison18, ``Inequality.Covolume.exact_long),
+      (``Inequality.Covolume.comparison18, ``Inequality.Covolume.compareFamily),
+      (``Inequality.Covolume.compareFamily, ``Inequality.Covolume.exact_long),
       (``Inequality.Covolume.comparison18, ``Inequality.Covolume.budget18),
-      (``Inequality.Covolume.comparison18, ``Transported.cancel_average),
+      (``Inequality.Covolume.compareFamily, ``Transported.cancel_average),
       (``Inequality.Covolume.exact_long, ``Inequality.Covolume.Bounds.height),
       (``Inequality.Covolume.budget18, ``Transported.deduct),
       (``Inequality.Covolume.budget18, ``Inequality.Spread.budget20)] do
