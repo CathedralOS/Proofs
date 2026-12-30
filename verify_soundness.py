@@ -1,5 +1,7 @@
 """Rebuild and check the mechanized kernel results for the repository's Omega pin."""
+from functools import partial
 from pathlib import Path
+import argparse
 import os
 import sys
 import tempfile
@@ -105,47 +107,58 @@ def check_theorems(report, expectations):
             raise RuntimeError(f"Unexpected axiom report for {theorem}:\n{report}")
 
 
-def checks():
-    lean, version = verify.lean_toolchain()
-    if sys.argv[1:2] == ["--psi-source-measure"]:
-        return psi_compiler.check(lean, check_theorems, sys.argv[2:], sources_only=True)
-    if sys.argv[1:2] == ["--psi-workload"]:
-        return psi_compiler.check_workload(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] == ["--psi-mandatory"]:
-        return psi_compiler.check_mandatory(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] == ["--psi-host-review"]:
-        return psi_compiler.check_host_review(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] == ["--psi-installations"]:
-        return psi_compiler.check_installations(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] == ["--psi-corpus"]:
-        return psi_compiler.check_corpus(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] == ["--psi-dispatch"]:
-        return psi_compiler.check_dispatch(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] == ["--psi-reports"]:
-        return psi_compiler.check_reports(lean, check_theorems, sys.argv[2:])
-    if sys.argv[1:2] in (["--psi-compiler"], ["--psi-build-compiler"]):
-        return psi_compiler.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-compiler")
-    if sys.argv[1:2] in (["--psi-parallel"], ["--psi-build-parallel"]):
-        return psi_parallel.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-parallel")
-    if sys.argv[1:2] in (["--psi-coop"], ["--psi-build-coop"]):
-        return psi_coop.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-coop")
-    if sys.argv[1:2] in (["--psi-native"], ["--psi-build-native"]):
-        return psi_native.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-native")
-    if sys.argv[1:2] in (["--psi-production"], ["--psi-build-production"]):
-        return psi_production.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-production")
-    if sys.argv[1:2] in (["--psi-portable"], ["--psi-build-portable"]):
-        return psi_portable.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-portable")
-    if sys.argv[1:2] in (["--psi-nested"], ["--psi-build-nested"]):
-        return psi_nested.check(lean, check_theorems, sys.argv[2:], build=sys.argv[1] == "--psi-build-nested")
-    if sys.argv[1:2] in (["--psi-sync"], ["--psi-saved"], ["--psi-publish"], ["--psi-build"]):
-        return psi.check(lean, check_theorems, sys.argv[2:], mode=sys.argv[1].removeprefix("--psi-"))
-    if sys.argv[1:2] == ["--synchronization"]:
-        if len(sys.argv) > 3:
-            raise ValueError("Usage: verify_soundness.py --synchronization [Omega-checkout]")
-        compiler = Path(sys.argv[2]).resolve() if len(sys.argv) == 3 else None
+def focused_check(arguments):
+    parser = argparse.ArgumentParser(
+        usage="%(prog)s [MODE [ARG ...]]", allow_abbrev=False,
+        description="With no arguments, run the full kernel suite against the pinned Omega checkout.",
+        epilog="See soundness/synchronization/README.md for Psi arguments and replay revisions.",
+        argument_default=argparse.SUPPRESS,
+    )
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--synchronization", nargs="?", const="", metavar="OMEGA",
+                       help="Check the worker model and optionally compare an Omega checkout.")
+    handlers = {
+        "source-measure": partial(psi_compiler.check, sources_only=True),
+        "workload": psi_compiler.check_workload,
+        "mandatory": psi_compiler.check_mandatory,
+        "host-review": psi_compiler.check_host_review,
+        "installations": psi_compiler.check_installations,
+        "corpus": psi_compiler.check_corpus,
+        "dispatch": psi_compiler.check_dispatch,
+        "reports": psi_compiler.check_reports,
+    }
+    for name, module in (
+        ("compiler", psi_compiler), ("parallel", psi_parallel), ("coop", psi_coop),
+        ("native", psi_native), ("production", psi_production), ("portable", psi_portable),
+        ("nested", psi_nested),
+    ):
+        handlers[name] = partial(module.check, build=False)
+        handlers[f"build-{name}"] = partial(module.check, build=True)
+    for name in ("sync", "saved", "publish", "build"):
+        handlers[name] = partial(psi.check, mode=name)
+    for name in handlers:
+        # Each Psi checker owns its trailing arguments, including --kernel and --cli-*.
+        modes.add_argument(f"--psi-{name}", dest=name, nargs=argparse.REMAINDER)
+    if "-h" in arguments or "--help" in arguments:
+        parser.print_help()
+        return
+    selected = vars(parser.parse_args(arguments))
+    if not selected:
+        parser.error("expected a mode, use --help to list the available checks")
+    mode, values = selected.popitem()
+    lean, _ = verify.lean_toolchain()
+    if mode == "synchronization":
+        compiler = Path(values).resolve() if values else None
         with tempfile.TemporaryDirectory(prefix="omega-synchronization-") as directory:
             check_synchronization(lean, Path(directory), check_theorems, compiler)
         return
+    return handlers[mode](lean, check_theorems, values)
+
+
+def checks():
+    if sys.argv[1:]:
+        return focused_check(sys.argv[1:])
+    lean, version = verify.lean_toolchain()
     omega = verify.prepare_compiler()
     base = ROOT / ".out"
     base.mkdir(exist_ok=True)

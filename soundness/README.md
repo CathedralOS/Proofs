@@ -1,5 +1,18 @@
 # Kernel soundness
 
+## Running the checks
+
+From the repository root, use `python3 -B verify_soundness.py --help` to
+list the modes. With no arguments the runner rebuilds the full suite for
+the [pinned Omega checkout](../omega-revision). See the [prerequisites](#prerequisites).
+
+Historical replays require the Omega revision named in each experiment.
+Use a separate checkout for the [inference cache measurements](arena_tree/CACHE_JOURNAL.md#optimized-named-lambda-check)
+and the [mandatory synchronization manifest](synchronization/PSISYNC-MANDATORY.md#reproduce).
+The [proof plan](PLAN.md) records earlier results and open obligations.
+
+## Scope
+
 The target is a theorem about every successful check by the shipped Omega
 implementation. The caller supplies a judgment and the assumptions it permits.
 If the receiver accepts a certificate, its proof must derive that judgment
@@ -109,8 +122,10 @@ compiled Rust and its toolchain on the recorded inputs.
    the checked judgment. The compiler now checks the generic list double-reversal
    proof with its element type left arbitrary. [Source proof and controls](../mathematics/collections/list/reverse_reverse/)
 
-Run `python -B verify_soundness.py` from the proof repository with the same
-Lean and mbx setup as the theorem ports, and the pinned Verus executable
+## Prerequisites
+
+Run `python3 -B verify_soundness.py` with the same Lean and mbx setup
+as the theorem ports, and the pinned Verus executable
 on PATH or specified by `VERUS`. The equality proof also reads the pinned
 Rust 1.100.0 `rust-src` component. The [universe checks](levels/README.md)
 give its version and scope. The runner records pins, generated Lean,

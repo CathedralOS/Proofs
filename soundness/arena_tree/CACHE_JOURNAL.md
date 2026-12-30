@@ -36,6 +36,11 @@ python -B -m soundness.arena_tree.cache_journal path/to/observed-scopes.log path
 
 ## Optimized named-lambda check
 
+The following three replays are historical compiler comparisons. The
+[optimized observer](current_observer.py) and the [open-variable observer](open_returns_observer.py)
+check exact Omega revisions and kernel trees. Supply the matching checkout
+to `--compiler` and keep the repository's pinned `.omega` for the full suite.
+
 On Omega `cb249322`, the accepted call produced 27 scheduler snapshots and the wrong witness produced 19. The two identical-handle conversions delivered true without inferring a carrier. Lean matches every hit, miss and store in both replays against another Rust observation. It proves the types of all six accepted inference returns using the rows present at each return. The two comparisons and the recovered types establish the requested lambda judgment, and the dependency walk requires assumption zero. The wire receiver checked the request in a separately constructed caller arena. [Observer](current_observer.py) · [Return theorem](../inference_cache/DirectLambdaReturn.lean) · [Grant check](OptimizedCheck.lean.in)
 
 On `eb040787`, the same check reconstructs the six types from three fresh stores and three cache hits. At the function-type store, the scheduler’s nested calls supply the domain and codomain in order. Swapping them fails even though both types are already cached. Dropping the final heap sample also fails. The proof checks every measured return against both its own heap and the final heap. [Call and heap pairing](../inference_cache/CallChildren.lean) · [Return proof](../inference_cache/TypedReturns.lean)

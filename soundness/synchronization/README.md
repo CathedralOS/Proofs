@@ -1,5 +1,11 @@
 # Deadlock freedom for closed workers
 
+Run `python3 -B verify_soundness.py --synchronization` from the repository
+root to check the worker model with Lean alone. The versioned experiments
+below have their own compiler and host requirements. For the
+[historical mandatory admission replay](PSISYNC-MANDATORY.md#reproduce),
+supply a separate Omega checkout at `4829b146` to match the 210 source pins.
+
 [PSISYNC v6](PSISYNC-V6.md) compiles a restricted Omega source profile
 through verified admission. It records [coverage and remaining trust](PSISYNC-V6.json)
 and checks the self-host target gates against the compiler sources.

@@ -7,10 +7,10 @@ by `verify.py`.
 python3 -B inventory/scan.py .out/lean-theorems.jsonl
 ```
 
-The registry also accepts independently authored Lean references such as
-[the odd-square identity](../lean/OddSquare.lean). The reconciliation
-report lists them in `local_references` and excludes them from upstream
-theorem counts. Each check's evidence index records its reference kind.
+The [registry](../verification/ports/) also accepts independently authored
+Lean references, including [the odd-square identity](../lean/OddSquare.lean)
+and [divisibility of a remainder](../lean/CommonDivisor.lean). Each check's
+evidence index records its reference kind.
 
 Each JSON line describes one compiled module and lists its theorem names.
 The scanner checks the Lean commit, enumerates every `.olean` under the
@@ -104,19 +104,25 @@ supply both inventories.
 python3 -B inventory/registered.py .out/lean-theorems.jsonl .out/mathlib-theorems.jsonl
 ```
 
-With 40 entries registered at this measurement, the report resolved 35
-distinct upstream declarations and five entries explicitly marked as
-specializations or applications. Rerun the command as the registry changes.
+The JSON report separates registration counts from upstream coverage.
 
-The JSON report counts registered entries, entries explicitly marked as
-specializations, and distinct referenced upstream declarations. The visibility
-breakdown counts each exact declaration once as exported or private.
+| Field | What it counts |
+| --- | --- |
+| `registered_ports` | Registrations with an upstream Lean reference |
+| `local_references` | Names of registrations with a locally authored reference |
+| `specialized_entries` | The subset of upstream registrations marked as specializations or applications |
+| `distinct_upstream_declarations` | Unique upstream theorem names after resolving specializations |
+| `distinct_by_visibility` | Unique names in each of the exported and private groups |
+
+For the total number of registrations, add the length of `local_references`
+to `registered_ports`. Compare that total with the [verification results](../verification/).
+Several registrations can refer to a single upstream theorem.
+
 For example, `Mathlib.Data.Nat.Dist` contains 22 exported theorem declarations
 and 16 private arithmetic proofs generated after unfolding `Nat.dist`.
 Their names differ even when they prove definitionally equal propositions.
 The private wrappers check the exact kernel constant they cite.
-The report maps the
-known specialized wrapper names to their upstream theorem, then requires one
+The report maps known specializations to their upstream theorem and requires one
 exact declaration-name match in the supplied inventories. An absent or
 ambiguous match fails the command. Lean can emit the same generated equation
 in several compiled modules. A port can specify the exact `inventory_module`
