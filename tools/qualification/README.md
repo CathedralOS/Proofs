@@ -1,17 +1,24 @@
 # Mathematical definition regression probe
 
-From the Proofs root, run both builds or one selected checkout.
+Prepare the [pinned debug compiler and Lean](../../mathematics/README.md#run-the-checks).
+Build each candidate compiler first. From the Proofs root, run both
+builds or one selected checkout.
 
 ```sh
-python -B tools/qualification/mathematical_definition.py
-python -B tools/qualification/mathematical_definition.py --checkout .omega --profile debug
-python -B tools/qualification/mathematical_definition.py --checkout ../Omega --profile release
+lean --run tools/qualification/Definitions.lean
+lean --run tools/qualification/Definitions.lean --checkout .omega --profile debug
+lean --run tools/qualification/Definitions.lean --checkout ../Omega --profile release
 ```
 
-Build the compiler for each checkout first. The script uses its bundled
-library, prints the checkout's HEAD and runs `omega --check give.omg` in
-fresh directories. Use `--binary PATH` with `--checkout` for a custom target directory.
-It assumes the binaries match the checkouts.
+The pinned compiler runs the [Omega generator](definitions/main.omg)
+with `omega run`. It has only standard output authority and emits six
+NUL-terminated source files. The [Lean adapter](Definitions.lean)
+checks normal termination and the [exact output](definitions/frames.sha256),
+selects the candidate's foundation import and runs `omega --check give.omg`
+in a fresh directory for each file. It checks the compiler diagnostics
+and exits unsuccessfully if any selected probe fails. Use `--binary PATH`
+with `--checkout` for a custom target directory. The adapter prints the
+checkout's HEAD and assumes the binary matches that checkout.
 
 ```omega
 use {omega}/language/core/proof/foundation.omg as proof;
@@ -34,6 +41,7 @@ qualification.
 | `c891eae498eab8d6ab3ee430391c3a6ff5e4a381` debug | accepted | refused with `TypeMismatch` |
 | `880393fcec1771ca45caa7750ebfd85cbb1ed369` release | accepted | **incorrectly accepted** |
 | `0e9bb2af197da720d89ae7c130a885059f7696a9` optimized release | accepted | refused with `TypeMismatch` |
+| `923362846aae97bd7802e1f0f926b8bf9e5ad1ab` release | accepted | refused with `TypeMismatch` |
 
 The [specification](https://github.com/CathedralOS/Omega/blob/880393fcec1771ca45caa7750ebfd85cbb1ed369/wiki/spec/proofs/mathematical_bindings.md#named-mathematical-definitions)
 requires a checked term definition. This probe concerns source acceptance.
@@ -43,8 +51,9 @@ It does not establish that the kernel accepted invalid evidence.
 fixed the source checker for this fragment. The tested [submitted
 revision](https://github.com/CathedralOS/Omega/commit/0e9bb2af197da720d89ae7c130a885059f7696a9)
 landed as [`923362846aae97bd7802e1f0f926b8bf9e5ad1ab`](https://github.com/CathedralOS/Omega/commit/923362846aae97bd7802e1f0f926b8bf9e5ad1ab).
-The published patch ID matches the tested patch. We tested the submitted
-revision. A future pin change needs fresh checks on the selected build.
+The published patch ID matches the submitted patch. The Omega generator
+and Lean adapter also reproduced the six verdicts on the merged revision.
+A future pin change needs fresh checks on the selected build.
 
 ## Exercise the mathematical library
 
