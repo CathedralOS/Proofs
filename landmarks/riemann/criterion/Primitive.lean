@@ -4,6 +4,14 @@ namespace Criterion
 
 open DirichletCharacter Filter New
 
+theorem common_divides_remainder {g d b m a r : ℕ}
+    (equation : d * b = m * a + r) (left : g ∣ d) (right : g ∣ m) : g ∣ r :=
+  Transported.common_divides_remainder ℕ (· + ·) (· * ·) Eq (g ∣ ·)
+    (fun _ y h => Nat.dvd_mul_right_of_dvd h y)
+    (fun _ _ e h => e ▸ h)
+    (fun _ _ hx => (Nat.dvd_add_right hx).mp)
+    d b m a r equation left right
+
 private theorem coprimeClass (q : ℕ) [NeZero q] :
     Nat.Coprime (18480 * q / 2 - 1) (18480 * q) := by
   have hq := NeZero.pos q
@@ -16,10 +24,7 @@ private theorem coprimeClass (q : ℕ) [NeZero q] :
   rw [hd, hq'] at identity
   change D.gcd Q = 1
   apply Nat.eq_one_of_dvd_one
-  have div := Nat.dvd_mul_right_of_dvd (Nat.gcd_dvd_right D Q) a
-  apply (Nat.dvd_add_right div).mp
-  rw [← Nat.succ_eq_add_one, ← identity]
-  exact Nat.dvd_mul_right_of_dvd (Nat.gcd_dvd_left D Q) D
+  exact common_divides_remainder identity (Nat.gcd_dvd_left D Q) (Nat.gcd_dvd_right D Q)
 
 theorem primitive (estimate : OneSided) (criterion : ZeroCriterion) :
     Reflection.PrimitiveBound := by
@@ -52,6 +57,7 @@ theorem Criterion.endpoints (estimate : New.OneSided) (criterion : New.ZeroCrite
     DirichletLZerosOnLine ∧ PrimitiveDirichletLZerosOnLine :=
   Reflection.endpoints (Criterion.primitive estimate criterion)
 
+#print axioms Transported.common_divides_remainder
 #print axioms Transported.change_exponent
 #print axioms Transported.exclude_zero
 #print axioms Criterion.primitive

@@ -38,7 +38,10 @@ Then $D≡7\pmod 8$, and $D$ is coprime to $Q=2(D+1)$ since $D$ is odd.
 An [Omega theorem](../../../mathematics/arithmetic/natural/multiplication/odd_square.omg)
 supplies a concrete Bézout identity for the coprimality step. Take
 $a=4620q-1$, so $D=2a+1$. Then $D²=Qa+1$. Every common divisor of $D$
-and $Q$ divides one. The [Lean proof](../../../lean/OddSquare.lean) verifies
+and $Q$ divides one. The [general remainder lemma](../../../mathematics/arithmetic/divisibility/remainder.omg)
+proves this step in Omega for any equation $db=ma+r$. Its translation
+specializes to divisibility by $\gcd(D,Q)$ in Lean with $b=D$ and $r=1$.
+The [Lean proof](../../../lean/OddSquare.lean) verifies
 this identity independently and the checker requires it in the compiled
 dependencies. The connection between the two recursive natural-number
 implementations still requires review.

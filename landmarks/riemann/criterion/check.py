@@ -83,6 +83,7 @@ def check_dependencies(work, lean):
         todo.extend(row["type_refs"] + row["body_refs"] + row["structure_refs"])
     required = {"New.OneSided", "New.ZeroCriterion", "New.primeRemainder", "New.logDerivMean",
                 "New.lambdaKResidueClass", "New.quadTwist", "Criterion.primitive", "OmegaProofs.oddSquare",
+                "Transported.common_divides_remainder", "Criterion.common_divides_remainder",
                 "Transported.change_exponent", "Transported.exclude_zero", "Transported.reflect_zero",
                 "Transported.from_strip", "Transported.right_of_half", "Transported.primitive_strip"}
     if required - reached:
@@ -108,6 +109,15 @@ def main(work):
         return result
 
     source = (HERE / "criterion.omg").read_text()
+    remainder = (ROOT / "mathematics/arithmetic/divisibility/remainder.omg").read_text()
+    divisor = translated(remainder, work)
+    try:
+        check_omega(change(remainder, "multiply(m, a, right)", "multiply(m, a, left)"), work)
+    except ValueError as exc:
+        if "declaration `common_divides_remainder`" not in str(exc) or "TypeMismatch" not in str(exc):
+            raise
+    else:
+        raise RuntimeError("Omega accepted divisibility of the wrong factor")
     transport = translated(source, work)
     omega_controls(source, work)
     compile_lean("Background", background(work), build=True)
@@ -115,10 +125,11 @@ def main(work):
     # source-checked Omega identity. It is not a transported proof.
     odd_square = (ROOT / "lean/OddSquare.lean").read_text()
     challenge = odd_square.removeprefix("import Init.Data.Nat.Lemmas\n") + (HERE / "Primitive.lean").read_text()
-    module = "import Background\n" + transport + challenge
+    module = "import Background\n" + divisor + transport + challenge
     report = compile_lean("Positive", module, build=True)
     compile_lean("Controls", "import Positive\n" + (HERE / "Controls.lean").read_text())
-    expected = ["'Transported.change_exponent' does not depend on any axioms",
+    expected = ["'Transported.common_divides_remainder' does not depend on any axioms",
+                "'Transported.change_exponent' does not depend on any axioms",
                 "'Transported.exclude_zero' does not depend on any axioms",
                 "'Criterion.primitive' depends on axioms: [propext, Classical.choice, Quot.sound]",
                 "'Criterion.endpoints' depends on axioms: [propext, Classical.choice, Quot.sound]"]
@@ -131,7 +142,7 @@ def main(work):
     head, _ = source.split("): F = criterion(")
     weaker = translated(head + "): InducedZero = lift(off_pole(below), zero);", work)
     compile_lean("Weaker", "import Init.Prelude\n" + weaker)
-    compile_lean("WrongGoal", "import Background\n" + weaker + challenge,
+    compile_lean("WrongGoal", "import Background\n" + divisor + weaker + challenge,
                  refusal=("Type mismatch", "Transported.exclude_zero", "False"))
     print("Lean refused the weaker goal and checked the exponent, class and pole counterexamples.")
 
