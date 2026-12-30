@@ -25,8 +25,8 @@ def git(path, *args):
     return subprocess.check_output(["git", *args], cwd=path, text=True).strip()
 
 
-def checkout(repo, revision, fetch):
-    path = CACHE / repo.split("/")[1]
+def checkout(repo, revision, fetch, *, path=None, mathlib=MATHLIB, toolchain="leanprover/lean4:v4.33.1"):
+    path = path or CACHE / repo.split("/")[1]
     if not path.exists():
         if not fetch:
             raise RuntimeError(f"Missing {path}. Use --fetch to obtain both sources.")
@@ -39,9 +39,9 @@ def checkout(repo, revision, fetch):
             or git(path, "rev-parse", "HEAD") != revision or git(path, "status", "--porcelain")):
         raise RuntimeError(f"Expected a clean {repo} checkout at {revision} in {path}")
     manifest = json.loads((path / "lake-manifest.json").read_text())
-    if [p["rev"] for p in manifest["packages"] if p["name"] == "mathlib"] != [MATHLIB]:
+    if [p["rev"] for p in manifest["packages"] if p["name"] == "mathlib"] != [mathlib]:
         raise RuntimeError(f"Unexpected mathlib pin in {repo}")
-    if (path / "lean-toolchain").read_text().strip() != "leanprover/lean4:v4.33.1":
+    if (path / "lean-toolchain").read_text().strip() != toolchain:
         raise RuntimeError(f"Unexpected upstream Lean pin in {repo}")
     return path
 
@@ -52,7 +52,7 @@ def imports(path, lean):
     graph = {}
     for start in range(0, len(files), 512):
         batch = files[start:start + 512]
-        parsed = json.loads(subprocess.check_output([lean, "--deps-json", *batch], cwd=path))
+        parsed = json.loads(subprocess.check_output([lean, "-j1", "--deps-json", *batch], cwd=path))
         if len(parsed["imports"]) != len(batch):
             raise RuntimeError("Lean returned an incomplete batch")
         for file, row in zip(batch, parsed["imports"]):

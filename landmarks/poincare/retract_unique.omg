@@ -1,0 +1,18 @@
+use {omega}/language/core/foundation.omg as proof;
+
+let precompose<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<v>, Y: |proof|::Type<w>>(
+    f: A -> B, test: B -> Y, a: A
+): Y = test(f(a));
+
+// If every a : A equals center and f(p(b)) = b, then every b : B
+// equals f(center). Transport a test of b first to f(p(b)), then
+// precompose the test with f and use uniqueness at p(b).
+public let retract_unique<u: |proof|::Level, v: |proof|::Level, w: |proof|::Level,
+    r: |proof|::Level, A: |proof|::Type<u>, B: |proof|::Type<v>, Y: |proof|::Type<w>>(
+    f: A -> B, p: B -> A, center: A, holds: Y -> |proof|::Strict<r>,
+    unique: (a: A) -> (test: A -> Y) -> holds(test(a)) -> holds(test(center)),
+    lift: (b: B) -> (test: B -> Y) -> holds(test(b)) -> holds(test(f(p(b)))),
+    x: B, test: B -> Y, initial: holds(test(x))
+): holds(test(f(center))) =
+    unique(p(x), precompose::<A, B, Y>(f, test), lift(x, test, initial));

@@ -1,11 +1,16 @@
 # Three-dimensional Poincaré
 
-[Reductions.lean](Reductions.lean) checks the smooth-to-topological and
-topological-to-MathDB implications with the [Proofs mathlib revision](../../mathlib-revision).
-[The sphere check](sphere.py) supplies simple connectivity of the standard
-three-sphere in Lean. Smoothing, smooth Poincaré and compactness of a
-homotopy sphere remain inputs. Both reductions and the sphere proof report
-`propext`, `Classical.choice` and `Quot.sound`.
+[The combined check](Compactness.lean) derives the frozen MathDB problem
+from **topological Poincaré alone**. It supplies compactness and simple
+connectivity from the homotopy equivalence. [Reductions.lean](Reductions.lean)
+also gives a route from two remaining hypotheses, smoothing of topological
+three-manifolds and smooth Poincaré. The classification proof remains open here.
+
+Omega supplies two lemmas used in the Lean arguments below. Lean checks the
+assembled proof terms and verifies direct references along each path from
+`Poincare.from_topological` to the translated Omega lemmas. Both translated
+proofs are axiom-free. The combined reduction reports only `propext`,
+`Classical.choice` and `Quot.sound`.
 
 ## A transported step in the proof for S³
 
@@ -24,11 +29,35 @@ one deprecated Mathlib name. Lean checks the combined argument and its
 application to the MathDB reduction. The translated lemma reports no axioms.
 The surrounding geometry still comes from the upstream Lean project.
 
-Compactness needs a separate argument. The adapter's
-[positive-dimension proof](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
-compares vanishing top homology of noncompact manifolds with nonvanishing
-top homology of the sphere. Its source imports reach 36 project modules,
-including seven upstream Mathlib compatibility modules.
+## Compactness from top homology
+
+For a connected noncompact three-manifold without boundary, top singular
+homology vanishes. A homotopy equivalence with S³ gives an isomorphism
+from the same homology object to the integer coefficients. Those coefficients
+are nonzero, so the manifold must be compact.
+
+[retract_unique.omg](retract_unique.omg) proves that a retract of a singleton
+is a singleton. Given a retraction `f` with section `p`, transport a test
+of `x` to `f(p(x))`, then use uniqueness at `p(x)` with the test pulled back
+along `f`. [Lean](Compactness.lean) applies this twice to the sets of maps
+into and out of an object isomorphic to zero. This gives `Poincare.zero_of_iso`
+and supplies the contradiction in the homology proof. Omega must reject a
+mutation omitting transport along the section law. A separate control restores
+Mathlib's valid zero-object argument and requires the proof-body check to
+detect that the transferred lemma is no longer used.
+
+The [runner](compactness.py) checks that the [adapter's positive-dimensional proof](https://github.com/liao9yuan/differential-geometry-mathdb/blob/9f65eaf95b9ff5f1b39cfb2d2d24e51aed891568/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
+matches [upstream v1.0.0](https://github.com/qinz1yang/differential-geometry/blob/260d78bde1734eea2c25ed8b015c254d680f481f/DifferentialGeometry/Topology/Homology/Local/Noncompact.lean#L108)
+after namespace changes. It substitutes the new zero-object proof for
+`IsZero.of_iso` and rebuilds the sphere argument with `Transported.avoid`.
+The dependencies come from v1.0.0, which uses the [Proofs mathlib pin](../../mathlib-revision)
+and Lean 4.36.0. Its import closure for this argument is 29 local modules.
+The adapter's corresponding 36 modules include seven compatibility modules.
+
+The runner verifies SHA-256 hashes of the frozen problem and its Euclidean
+notation file. It replaces the umbrella import `MathDBUtil` with that notation
+and relies on the existing Mathlib imports. Lean checks `Problem.Target =
+Poincare.MathDB` by reflexivity and rejects a change to dimension two.
 
 ## Composition at the smooth endpoint
 
@@ -90,6 +119,7 @@ Run from the repository root using the [Proofs toolchain](../../lean-toolchain).
 python -B landmarks/poincare/check.py
 python -B tools/correspondence/landmarks.py poincare
 python -B landmarks/poincare/sphere.py
+python -B landmarks/poincare/compactness.py
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
 ```
@@ -99,7 +129,14 @@ python -B landmarks/poincare/inventory.py --fetch
 endpoint, swapped inverse evidence and a missing pullback step. Lean must
 reject replacing the composite with an arbitrary homeomorphism of the same
 type. The sphere check obtains the pinned MathDB checkout if missing and
-uses a single source file. No full DifferentialGeometry build is required.
+uses a single source file.
+
+The combined check also downloads the pinned v1.0.0 checkout and two frozen
+MathDB files on first use. It builds only the 29 modules above, sequentially
+with `lean -j1`. Allow several minutes on a cold cache. Inspect the assembled
+proof at `.out/poincare/homology/Compactness.lean`. Cached local module
+outputs are checked against build fingerprints on later runs. Use
+`python -B landmarks/poincare/compactness.py --rebuild` to recompile them.
 
 The first inventory scan downloads missing Git checkouts into `.out/upstream/`.
 Omit `--fetch` for offline runs. Lean's `--deps-json` reads tracked source
