@@ -1,10 +1,12 @@
 """Instantiate the field data and trace all five endpoints through the saved split proof."""
 import hashlib
 import os
+import subprocess
 from pathlib import Path
 
+from baseline import PIN, REPO
 from certificate import replace_program
-from construction.replay import ADMISSIBLE, MATHLIB, ROOT, lines
+from construction.replay import ADMISSIBLE, MATHLIB, ROOT
 from measure import follow_local, local_modules
 from module_replay import extract, tools, verify
 from reflection.factors.check import translated
@@ -15,28 +17,28 @@ UPSTREAM = "Lib/General/NumberTheory/ImaginaryQuadraticField"
 PARENTS = ("Background", "Positive", "Analytic", "Systems", "Model", "Averaging", "Stabilizers")
 
 
-def template(name, replacements):
-    source = (HERE / f"{name}.lean").read_text()
-    for marker, text in replacements.items():
-        if source.count(marker) != 1:
-            raise ValueError(f"Expected one {marker} marker in {name}")
-        source = source.replace(marker, text)
-    return source
-
-
 def modules(proof):
-    base = lines(UPSTREAM, 96, 114) + "\n\n" + lines(UPSTREAM, 118, 138)
-    # Mathlib renamed this lemma between the two pinned toolchains.
-    base = base.replace("X_pow_sub_C_irreducible_of_prime", "irreducible_X_pow_sub_C_of_prime")
+    folder = HERE / "sources"
+    upstream = subprocess.check_output(
+        ["git", "show", f"{PIN}:grh/src/{UPSTREAM}.lean", f"{PIN}:grh/src/{ADMISSIBLE}.lean"], cwd=REPO)
+    data = upstream + b"".join((HERE / f"{name}.lean").read_bytes()
+                               for name in ("Field", "Split", "Tower", "Discriminant"))
+    if hashlib.sha256(data).hexdigest() != (folder / "input.sha256").read_text().strip():
+        raise ValueError("Changed quadratic sources or templates")
+    output = subprocess.check_output(
+        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], input=data, cwd=folder,
+        env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
+    if hashlib.sha256(output).hexdigest() != (folder / "output.sha256").read_text().strip():
+        raise ValueError("Changed quadratic specialization")
+    field, rest = output.decode().split("-- split\n")
+    split, rest = rest.split("-- tower\n")
+    tower, discr = rest.split("-- discriminant\n")
+    before, after = split.split("-- proof\n")
     return {
-        "Field": template("Field", {"-- @base": base, "-- @norm": lines(UPSTREAM, 181, 202)}),
-        "Split": template("Split", {"-- @omega": proof}),
-        "Tower": template("Tower", {"-- @gauss": lines(UPSTREAM, 146, 167)}),
-        "Discriminant": template("Discriminant", {
-            "-- @betaK": lines(UPSTREAM, 206, 235),
-            "  -- @adjoin": lines(UPSTREAM, 243, 249),
-            "-- @rootDiscr": lines(ADMISSIBLE, 277, 296),
-        }),
+        "Field": field,
+        "Split": before + proof + "\n" + after,
+        "Tower": tower,
+        "Discriminant": discr,
         "Realize": (HERE / "Realize.lean").read_text(),
     }
 
