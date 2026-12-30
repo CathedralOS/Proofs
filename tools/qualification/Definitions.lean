@@ -4,7 +4,21 @@ import Lean.Data.Json
     a fresh directory with the selected compiler and its own library. -/
 open System
 
-private def labels := #["constant", "generic", "helper", "static", "mixed"]
+private structure Pair where
+  label : String
+  valid : String := "p : P"
+  invalid : String := "p : Q"
+  required : List String := ["declaration `give`", "TypeMismatch"]
+
+private def pairs : Array Pair := #[
+  {label := "constant"}, {label := "generic"}, {label := "helper"},
+  {label := "static"}, {label := "mixed"},
+  {label := "match", valid := "head", invalid := "tail",
+   required := ["declaration `fold`", "ArgumentTypeMismatch"]},
+  {label := "recursion", valid := "fold on tail", invalid := "fold on xs",
+   required := ["recursive mathematical call must use a recursive field", "`fold`"]}]
+
+private def labels := pairs.map (·.label)
 
 private structure Options where
   checkout : Option FilePath := none
@@ -60,8 +74,10 @@ private def probe (path : FilePath) (profile : String) (opts : Options)
   let mut passed := true
   for name in (if opts.selected.isEmpty then labels else opts.selected) do
     IO.println s!"  {name}"
-    for claim in #["P", "Q"], i in [:2] do
-      let source := frames[2 * labels.idxOf name + i]!
+    let index := labels.idxOf name
+    let some pair := pairs[index]? | throw <| IO.userError s!"unknown case {name}"
+    for claim in #[pair.valid, pair.invalid], i in [:2] do
+      let source := frames[2 * index + i]!
       let text := if modern then source.replace "/core/foundation.omg" "/core/proof/foundation.omg" else source
       let output ← IO.FS.withTempDir fun dir => do
         IO.FS.writeFile (dir / "give.omg") text
@@ -71,9 +87,9 @@ private def probe (path : FilePath) (profile : String) (opts : Options)
           cwd := some dir, env := #[("OMEGA_LIBRARY_ROOT", some library.toString)] }
       let log := output.stdout ++ output.stderr
       let good := if i == 0 then output.exitCode == 0 && log.contains "compiled "
-        else output.exitCode == 1 && log.contains "declaration `give`" && log.contains "TypeMismatch"
+        else output.exitCode == 1 && pair.required.all (log.contains ·)
       let verdict := if good then "PASS" else "FAIL"
-      IO.println s!"  {verdict}  p : {claim}  exit {output.exitCode}"
+      IO.println s!"  {verdict}  {claim}  exit {output.exitCode}"
       unless good do
         passed := false
         IO.println log.trimAscii

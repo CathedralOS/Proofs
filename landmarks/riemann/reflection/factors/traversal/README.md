@@ -88,3 +88,11 @@ application terms used here. Dependent motives, general inductives and
 arbitrary recursive Lean definitions remain outside it. The
 [insertion proof](../induction/) follows a separate route using an
 abstract structural induction rule.
+
+## Compiler compatibility
+
+The [qualification probes](../../../../../tools/qualification/#generic-list-matches)
+isolate the type of a list field and structural recursion on its tail.
+[Omega #30520](https://github.com/CathedralOS/Omega/issues/30520) records
+the behavior on two later releases. Use the [Proofs pin](../../../../../omega-revision)
+for this replay.

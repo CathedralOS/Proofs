@@ -1,8 +1,8 @@
 use {omega}/language/core/process_authority.omg as streams;
 use {system}/console.omg as io;
 
-// Each NUL-terminated frame is a complete source file. The two members
-// of a pair share every byte except the claimed result type.
+// Each NUL-terminated frame is a complete source file. Each pair
+// changes only one result type or one branch of a match.
 machine entry_start() reaches |streams|::StandardOutput {
     pair(false, false);
     pair(true, false);
@@ -11,6 +11,10 @@ machine entry_start() reaches |streams|::StandardOutput {
     static_claim("Q");
     mixed("P");
     mixed("Q");
+    list_result("head");
+    list_result("tail");
+    list_result("fold::<u, I>(seed, tail)");
+    list_result("fold::<u, I>(seed, xs)");
 }
 
 machine pair(generic: bool, helper: bool) reaches |streams|::StandardOutput {
@@ -82,5 +86,19 @@ machine mixed(result: @[u8]) reaches |streams|::StandardOutput {
     |io|::Console::write("public let give<u: |proof|::Level, v: |proof|::Level, X: |proof|::Type<u>, P: |proof|::Strict<v>, Q: |proof|::Strict<v>>(x: X, p: P, q: Q): ");
     |io|::Console::write(result);
     |io|::Console::write(" = p;\n");
+    |io|::Console::write_byte(0);
+}
+
+// Check the branch types separately from the structural recursion rule.
+machine list_result(arm: @[u8]) reaches |streams|::StandardOutput {
+    |io|::Console::write("use {omega}/language/core/foundation.omg as proof;\n\n");
+    |io|::Console::write("public data Items<I> {\n");
+    |io|::Console::write("    case Nil;\n    case Cons(head: I, tail: Items<I>);\n}\n\n");
+    |io|::Console::write("public let fold<u: |proof|::Level, I: |proof|::Type<u>>(\n");
+    |io|::Console::write("    seed: I, xs: Items<I>\n): I =\n");
+    |io|::Console::write("    match xs {\n        Items::Nil -> seed,\n");
+    |io|::Console::write("        Items::Cons { head, tail } ->\n            ");
+    |io|::Console::write(arm);
+    |io|::Console::write("\n    };\n");
     |io|::Console::write_byte(0);
 }
