@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent / "criterion"
 sys.path.insert(0, str(HERE))
 from saved import ROOT, SOURCES, check, extensions_through
 from dependent import parse_omega
-from criterion import divisibility
+from criterion import covolume, divisibility
 import batch
 
 
@@ -67,7 +67,7 @@ class CriterionTest(unittest.TestCase):
                                              for path in SOURCES[module]})
 
     def test_replay_runs_each_required_stage_in_order(self):
-        stages = ("places", "moments", "stabilizers", "quadratic", "projectors", "divisibility")
+        stages = ("places", "moments", "stabilizers", "quadratic", "projectors", "divisibility", "covolume")
         self.assertEqual(extensions_through(None), ())
         self.assertEqual(extensions_through("systems"), ())
         for index, stage in enumerate(stages):
@@ -81,6 +81,14 @@ class CriterionTest(unittest.TestCase):
         quadratic = json.loads((HERE / "reports/quadratic.json").read_text())
         projectors = json.loads((HERE / "reports/projectors.json").read_text())
         index = json.loads((HERE / "reports/divisibility.json").read_text())
+        volume = json.loads((HERE / "reports/covolume.json").read_text())
+        self.assertEqual(volume["root"], "Criterion.fromCovolume")
+        self.assertEqual(volume["inputs_sha256"], {
+            **index["quadratic_sha256"], "Projectors": index["projectors_sha256"],
+            "Divisibility": index["divisibility_sha256"]})
+        self.assertTrue({index["root"], *index["milestones"],
+                         "Inequality.Covolume.long", "Inequality.Covolume.rational_product",
+                         "Inequality.Covolume.Twists.at_prime"} <= set(volume["milestones"]))
         self.assertEqual(index["root"], "Criterion.fromDivisibility")
         self.assertIn(projectors["root"], index["milestones"])
         self.assertTrue(set(projectors["milestones"]) <= set(index["milestones"]))
@@ -102,7 +110,8 @@ class CriterionTest(unittest.TestCase):
         expected = {n for r in systems["proofs"].values() for n in r["definitions"]}
         for report, key in ((places, "projection"), (moments, "selection"),
                             (stabilizers, "stabilizers"), (quadratic, "quadratic"),
-                            (projectors, "projectors"), (index, "divisibility")):
+                            (projectors, "projectors"), (index, "divisibility"),
+                            (volume, "covolume")):
             for path, row in report[key].items():
                 self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), row["source_sha256"])
                 program = parse_omega((ROOT / path).read_text())
@@ -118,6 +127,14 @@ class CriterionTest(unittest.TestCase):
             (work / "Projectors.lean").write_text("import Realize")
             with self.assertRaisesRegex(ValueError, "Changed input module Projectors"):
                 divisibility.replay(work, parent)
+
+    def test_covolume_rejects_a_replaced_matrix_argument(self):
+        parent = json.loads((HERE / "reports/divisibility.json").read_text())
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "Divisibility.lean").write_text("import Projectors")
+            with self.assertRaisesRegex(ValueError, "Changed input module Divisibility"):
+                covolume.replay(work, parent)
 
     def test_batch_refuses_an_unrelated_number_field_proof(self):
         read_report = batch.report

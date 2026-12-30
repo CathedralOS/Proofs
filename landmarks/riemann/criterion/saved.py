@@ -86,6 +86,7 @@ STAGES = {
     "quadratic": "construct the quadratic and cyclotomic fields",
     "projectors": "derive near-isometry from the two local factors",
     "divisibility": "derive the index bound from source divisibility and local gauges",
+    "covolume": "derive the long-form inequality from determinant heights",
 }
 
 
@@ -102,9 +103,9 @@ def extend(name, directory, report):
     if name == "quadratic":
         from construction.quadratic import check as quadratic
         return quadratic.replay(directory, report)
-    from criterion import divisibility, moments, projectors, stabilizers
+    from criterion import covolume, divisibility, moments, projectors, stabilizers
     stages = {"moments": moments, "stabilizers": stabilizers, "projectors": projectors,
-              "divisibility": divisibility}
+              "divisibility": divisibility, "covolume": covolume}
     return stages[name].replay(directory, report)
 
 

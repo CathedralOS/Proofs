@@ -2,7 +2,9 @@
 
 **Conditional result.** The [number-field proof](../construction/quadratic/)
 specializes the joint argument to the rings of integers of the pinned fields.
-It leaves the construction and estimates for forms as a single hypothesis.
+[The determinant argument](Covolume.lean) reduces the remaining hypothesis
+to the construction of forms with explicit local and global estimates.
+The [latest replay](reports/covolume.json) reaches 43 saved Omega definitions.
 [Systems.lean](Systems.lean) reaches all five pinned
 statements under the [system bounds](../inequality/README.md). It includes
 the [weighted prime number theorem](../tauberian/PNT.md), the
@@ -183,7 +185,8 @@ the combined check. Both arithmetic inputs remain open.
 ## Replay every translated definition
 
 After preparing the same dependencies as for the corresponding source
-check, run one of these commands from the Proofs root.
+check, run one of these commands from the Proofs root. The last stage
+also needs the [height imports](../inequality/covolume/#reproduce).
 
 ```sh
 python -B landmarks/riemann/criterion/saved.py --check
@@ -195,6 +198,7 @@ python -B landmarks/riemann/criterion/saved.py --stabilizers --check
 python -B landmarks/riemann/criterion/saved.py --quadratic --check
 python -B landmarks/riemann/criterion/saved.py --projectors --check
 python -B landmarks/riemann/criterion/saved.py --divisibility --check
+python -B landmarks/riemann/criterion/saved.py --covolume --check
 ```
 
 | Endpoint | Omega modules | Definitions | Report |
@@ -207,6 +211,7 @@ python -B landmarks/riemann/criterion/saved.py --divisibility --check
 | `Criterion.fromQuadratic` | 17 | 38 | [Number fields](reports/quadratic.json) |
 | `Criterion.fromProjectors` | 18 | 40 | [Local projectors](reports/projectors.json) |
 | `Criterion.fromDivisibility` | 19 | 42 | [Local matrices](reports/divisibility.json) |
+| `Criterion.fromCovolume` | 20 | 43 | [Determinant heights](reports/covolume.json) |
 
 The `--places` command first verifies the systems report. It then substitutes the
 [saved ideal-class proof](../construction/record/principal.omg) into the
@@ -298,6 +303,17 @@ Two Omega proofs control its determinant and the sum over primes. The
 [statement check](DivisibilityChallenge.lean) fixes the data, scales and
 conclusions. The argument reaches 42 Omega definitions among 1,233 local
 declarations.
+
+### Pay for completion and index with determinant heights
+
+The [long-form estimate](../inequality/covolume/) completes a large
+independent family to a basis, bounds the enlarged Gram determinant
+and changes the pairing. The [Omega argument](../inequality/covolume/height.omg)
+combines the height estimates. With the original scales the two
+completion charges fit into one loss term, reducing the coefficient
+from three to two. The [statement check](CovolumeChallenge.lean) rejects
+both a cutoff of 44 and a bound with only one loss term. The proof
+retains all five conclusions and uses 1,346 local declarations.
 
 ## How much does inlining save?
 

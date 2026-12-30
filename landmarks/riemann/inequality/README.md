@@ -48,6 +48,10 @@ supply both rules and reduce the single-translate estimate to bounds on
 the original source and a scalar normalization. Realizing these objects
 for the specific number fields and lattices remains open.
 
+[Determinant heights](covolume/) now supply the long-form inequality
+from explicit local and archimedean conditions on this same system.
+The stronger estimate saves one loss term before the comparison.
+
 ## Derivation
 
 1. Select a basis from the union of the translated short sets.
