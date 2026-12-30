@@ -83,7 +83,7 @@ and prepare the extra Mathlib imports in the pinned Lean 4.36 checkout.
 python -B landmarks/riemann/criterion/saved.py --covolume --check
 ```
 
-[The source builder](pairing.py) reads pinned excerpts for Fischer's
+[The Omega source builder](sources/) reads pinned excerpts for Fischer's
 inequality, the determinant pairing, basis extension and extension of
 embeddings. Their original authors and licenses are recorded in the
 [criterion guide](../../criterion/). Lean recompiles these proofs with

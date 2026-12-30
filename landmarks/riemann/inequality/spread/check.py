@@ -1,18 +1,15 @@
 """Check the restricted second-moment argument against System.Bounds."""
 import argparse
 from functools import cache
-import hashlib
 import os
 from pathlib import Path
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
-from inequality.check import MATHLIB, ROOT, imports as geometry_imports, geometry
-from baseline import PIN, REPO
+from inequality.check import MATHLIB, ROOT, imports as geometry_imports, geometry, excerpts
 from reflection.factors.check import translated
 from translate import check_omega, pinned_tools
 import verify
@@ -21,16 +18,9 @@ import verify
 @cache
 def source_parts():
     """Pass pinned blobs to the Omega extractor once per replay."""
-    pinned_tools()
-    prefix = f"{PIN}:grh/src/New/Spanning/SecondMoment/"
-    data = subprocess.check_output(["git", "show", prefix + "PositiveType.lean",
-                                    prefix + "FewTranslates.lean"], cwd=REPO)
-    output = subprocess.check_output(
-        [verify.COMPILER / "target/debug/omega", "run", "build.omg"], input=data,
-        cwd=HERE / "sources", env=dict(os.environ, OMEGA_LIBRARY_ROOT=str(verify.COMPILER / "source/library")))
-    if hashlib.sha256(output).hexdigest() != (HERE / "sources/output.sha256").read_text().strip():
-        raise ValueError("Changed the pinned second moment argument")
-    header, body = output.decode().removesuffix("\n").split("\n\n", 1)
+    prefix = "New/Spanning/SecondMoment/"
+    output = excerpts(HERE / "sources", prefix + "PositiveType", prefix + "FewTranslates")
+    header, body = output.split("\n\n", 1)
     return header + "\n", body
 
 

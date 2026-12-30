@@ -5,7 +5,7 @@ from pathlib import Path
 
 from certificate import replace_program
 from construction.quadratic.check import PARENTS
-from inequality.covolume import pairing
+from inequality.check import excerpts
 from inputs import MATHLIB
 from measure import follow_local, local_modules
 from module_replay import ROOT, extract, tools, verify
@@ -13,7 +13,17 @@ from reflection.factors.check import translated
 from translate import check_omega
 
 HERE = Path(__file__).resolve().parent
+VOLUME = HERE.parent / "inequality/covolume"
 ROOT_THEOREM = "Criterion.fromCovolume"
+
+
+def height_base():
+    prefix = "Lib/General/"
+    source = excerpts(VOLUME / "sources", prefix + "Analysis/GaussianIntegral",
+                      prefix + "LinearAlgebra/MinorProducts", prefix + "LinearAlgebra/HermitianMatrices",
+                      prefix + "LinearAlgebra/GramDeterminant", prefix + "Geometry/GaloisCovers")
+    return "\n\n".join([source, *((VOLUME / f"{name}.lean").read_text() for name in
+                                  ("Orbit", "Formula", "Heights", "Completion", "Volume", "Clearing"))])
 
 
 def controls(source, work):
@@ -76,7 +86,7 @@ def replay(work, previous):
         if digest(work / f"{module}.lean") != expected:
             raise ValueError(f"Changed input module {module}")
     lean, _, receiver = tools()
-    path = pairing.HERE / "height.omg"
+    path = VOLUME / "height.omg"
     record, proof = extract(lean, receiver, work, path)
     if record["definitions"] != ["recover_height"]:
         raise ValueError("Expected the height recovery proof")
@@ -85,9 +95,9 @@ def replay(work, previous):
     restored = replace_program(original, *proof)
     if restored == original:
         raise ValueError("The saved proof was not substituted")
-    modules = {"HeightBase": pairing.source(), "Covolume": "\n".join([
+    modules = {"HeightBase": height_base(), "Covolume": "\n".join([
         "import HeightBase", restored,
-        *((pairing.HERE / f"{name}.lean").read_text() for name in ("Twists", "Costs", "Long")),
+        *((VOLUME / f"{name}.lean").read_text() for name in ("Twists", "Costs", "Long")),
         (HERE / "Covolume.lean").read_text(),
     ])}
     command = [lean.with_name("lake"), "env", lean, "-j1", "-R", work]
