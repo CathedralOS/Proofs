@@ -1,0 +1,35 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A family of rows over the valuation ring tests every stable submodule.
+// Each row can use a different coefficient vector on the same generators.
+let row_term<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, V: |proof|::Type<u>, J: |proof|::Type<u>>(
+    scale: R -> V -> V,
+    same: V -> V -> |proof|::Strict<p>, inside: V -> |proof|::Strict<p>,
+    integral: R -> |proof|::Strict<p>,
+    transfer: (x: V) -> (y: V) -> same(x,y) -> inside(y) -> inside(x),
+    stable: (c: R) -> (v: V) -> integral(c) -> inside(v) -> inside(scale(c,v)),
+    generator: J -> V, coeff: J -> R, terms: J -> V,
+    product: (j: J) -> same(terms(j),scale(coeff(j),generator(j))),
+    small: (j: J) -> integral(coeff(j)), tests: (j: J) -> inside(generator(j)), j: J
+): inside(terms(j)) =
+    transfer(terms(j),scale(coeff(j),generator(j)),product(j),
+        stable(coeff(j),generator(j),small(j),tests(j)));
+
+public let row_span<u: |proof|::Level, p: |proof|::Level,
+    R: |proof|::Type<u>, V: |proof|::Type<u>, J: |proof|::Type<u>>(
+    scale: R -> V -> V, sum: (J -> V) -> V,
+    same: V -> V -> |proof|::Strict<p>, inside: V -> |proof|::Strict<p>,
+    integral: R -> |proof|::Strict<p>,
+    transfer: (x: V) -> (y: V) -> same(x,y) -> inside(y) -> inside(x),
+    stable: (c: R) -> (v: V) -> integral(c) -> inside(v) -> inside(scale(c,v)),
+    closed: (f: J -> V) -> ((j: J) -> inside(f(j))) -> inside(sum(f)),
+    row: V, generator: J -> V, coeff: J -> R,
+    terms: J -> V,
+    expansion: same(row,sum(terms)),
+    product: (j: J) -> same(terms(j),scale(coeff(j),generator(j))),
+    small: (j: J) -> integral(coeff(j)), tests: (j: J) -> inside(generator(j))
+): inside(row) =
+    transfer(row,sum(terms),expansion,
+        closed(terms, row_term::<u,p,R,V,J>(scale,same,inside,integral,transfer,stable,
+            generator,coeff,terms,product,small,tests)));
