@@ -1,0 +1,49 @@
+{
+  "grh_commit": "72fead102f663d5c7a407964a13dc0cf9d977207",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "platform": "Linux x86_64",
+  "lean_workers": 1,
+  "samples": [
+    {
+      "route": "sharedReflection",
+      "source_sha256": "a65939c54cf0c820b2e99da7de377a56b9ceefc3c2c5b1aa77e064c51eef3521",
+      "source_bytes": 5841,
+      "module_bytes": 143056,
+      "wall_seconds": 14.985,
+      "user_seconds": 9.433,
+      "system_seconds": 2.738,
+      "peak_rss_kib": 3857792
+    },
+    {
+      "route": "direct",
+      "source_sha256": "65bc505bdc9beb2c89a807adce8e1ebcbaa521b0fcc38526336127cab9f235a1",
+      "source_bytes": 5793,
+      "module_bytes": 128288,
+      "wall_seconds": 24.971,
+      "user_seconds": 13.224,
+      "system_seconds": 4.985,
+      "peak_rss_kib": 3858112
+    },
+    {
+      "route": "direct",
+      "source_sha256": "65bc505bdc9beb2c89a807adce8e1ebcbaa521b0fcc38526336127cab9f235a1",
+      "source_bytes": 5793,
+      "module_bytes": 128288,
+      "wall_seconds": 20.704,
+      "user_seconds": 11.896,
+      "system_seconds": 3.306,
+      "peak_rss_kib": 3858508
+    },
+    {
+      "route": "sharedReflection",
+      "source_sha256": "a65939c54cf0c820b2e99da7de377a56b9ceefc3c2c5b1aa77e064c51eef3521",
+      "source_bytes": 5841,
+      "module_bytes": 143056,
+      "wall_seconds": 32.533,
+      "user_seconds": 14.699,
+      "system_seconds": 8.542,
+      "peak_rss_kib": 3857964
+    }
+  ]
+}
