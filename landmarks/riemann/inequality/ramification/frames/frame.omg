@@ -1,0 +1,42 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// (a c)* (a c) = c* ((a* a) c), without commuting any factors.
+let gram_right<u: |proof|::Level, p: |proof|::Level, A: |proof|::Type<u>>(
+    mul: A -> A -> A, adj: A -> A, eq: A -> A -> |proof|::Strict<p>,
+    chain: (x: A) -> (y: A) -> (z: A) -> eq(x,y) -> eq(y,z) -> eq(x,z),
+    reverse: (x: A) -> (y: A) -> eq(x,y) -> eq(y,x),
+    left: (x: A) -> (y: A) -> (z: A) -> eq(y,z) -> eq(mul(x,y),mul(x,z)),
+    right: (x: A) -> (y: A) -> (z: A) -> eq(x,y) -> eq(mul(x,z),mul(y,z)),
+    assoc: (x: A) -> (y: A) -> (z: A) -> eq(mul(mul(x,y),z),mul(x,mul(y,z))),
+    flip: (x: A) -> (y: A) -> eq(adj(mul(x,y)),mul(adj(y),adj(x))),
+    a: A, c: A
+): eq(mul(adj(mul(a,c)),mul(a,c)),mul(adj(c),mul(mul(adj(a),a),c))) =
+    chain(mul(adj(mul(a,c)),mul(a,c)),
+        mul(mul(adj(c),adj(a)),mul(a,c)), mul(adj(c),mul(mul(adj(a),a),c)),
+        right(adj(mul(a,c)),mul(adj(c),adj(a)),mul(a,c),flip(a,c)),
+        chain(mul(mul(adj(c),adj(a)),mul(a,c)),
+            mul(adj(c),mul(adj(a),mul(a,c))), mul(adj(c),mul(mul(adj(a),a),c)),
+            assoc(adj(c),adj(a),mul(a,c)),
+            left(adj(c),mul(adj(a),mul(a,c)),mul(mul(adj(a),a),c),
+                reverse(mul(mul(adj(a),a),c),mul(adj(a),mul(a,c)),assoc(adj(a),a,c)))));
+
+// Equal Gram matrices stay equal after the same right change of basis.
+public let replace_frame<u: |proof|::Level, p: |proof|::Level, A: |proof|::Type<u>>(
+    mul: A -> A -> A, adj: A -> A, eq: A -> A -> |proof|::Strict<p>,
+    chain: (x: A) -> (y: A) -> (z: A) -> eq(x,y) -> eq(y,z) -> eq(x,z),
+    reverse: (x: A) -> (y: A) -> eq(x,y) -> eq(y,x),
+    left: (x: A) -> (y: A) -> (z: A) -> eq(y,z) -> eq(mul(x,y),mul(x,z)),
+    right: (x: A) -> (y: A) -> (z: A) -> eq(x,y) -> eq(mul(x,z),mul(y,z)),
+    assoc: (x: A) -> (y: A) -> (z: A) -> eq(mul(mul(x,y),z),mul(x,mul(y,z))),
+    flip: (x: A) -> (y: A) -> eq(adj(mul(x,y)),mul(adj(y),adj(x))),
+    a: A, b: A, c: A, same: eq(mul(adj(a),a),mul(adj(b),b))
+): eq(mul(adj(mul(a,c)),mul(a,c)),mul(adj(mul(b,c)),mul(b,c))) =
+    chain(mul(adj(mul(a,c)),mul(a,c)),
+        mul(adj(c),mul(mul(adj(a),a),c)), mul(adj(mul(b,c)),mul(b,c)),
+        gram_right::<u,p,A>(mul,adj,eq,chain,reverse,left,right,assoc,flip,a,c),
+        chain(mul(adj(c),mul(mul(adj(a),a),c)),
+            mul(adj(c),mul(mul(adj(b),b),c)), mul(adj(mul(b,c)),mul(b,c)),
+            left(adj(c),mul(mul(adj(a),a),c),mul(mul(adj(b),b),c),
+                right(mul(adj(a),a),mul(adj(b),b),c,same)),
+            reverse(mul(adj(mul(b,c)),mul(b,c)),mul(adj(c),mul(mul(adj(b),b),c)),
+                gram_right::<u,p,A>(mul,adj,eq,chain,reverse,left,right,assoc,flip,b,c))));
