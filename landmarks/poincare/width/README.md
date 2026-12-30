@@ -71,6 +71,9 @@ theorem. Its [trace projection](https://github.com/qinz1yang/differential-geomet
 produces a controlled extinct trace. This describes the source. The
 local checks do not build those analytic dependencies.
 
+[The metric reduction](../metric/) constructs the initial metric,
+bounds and comparison records from slab and surgery estimates.
+
 ## Two conclusions
 
 [WidthEndpoints](WidthEndpoints.lean) checks the two applications.
