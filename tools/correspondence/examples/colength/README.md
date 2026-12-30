@@ -54,3 +54,22 @@ substitution.
 The [digests](report.json) distinguish the saved modules. Their exports
 are byte-identical. Source lengths include comments and layout. The
 shorter translation saves no bytes in the proof.
+
+## Receiver timing
+
+[Ten paired samples](samples.tsv) used the [same timing loop](../prices/#receiver-timing)
+as exponent pooling. To repeat them, set `proof` to the output directory
+of the `--colength --check` command above. The loop warms up each version
+once, alternates order and checks every export byte for byte.
+
+| Per process | Native Omega | Lean to Omega |
+| --- | ---: | ---: |
+| Median wall time | 28 ms | 29 ms |
+| Range of wall times | 25–31 ms | 26–45 ms |
+| Median user plus system CPU time | 27.5 ms | 29 ms |
+
+These samples include startup, checking one saved module and writing
+the terms. They exclude compilation and the Lean checks. The debug
+receiver ran on Linux x86-64 with a four-CPU quota on an AMD EPYC 9V74
+shared with other builds. The overlapping timings give no evidence
+of a consistent speed advantage. The result concerns one row operation.
