@@ -24,7 +24,7 @@ original hypotheses.
 
 ## Argument
 
-1. [moments.py](moments.py) reads the pinned proofs of the group average
+1. [The Omega extractor](sources/) reads the pinned proofs of the group average
    and the Cauchy–Schwarz estimate from `New/Spanning/SecondMoment`.
    Lean rechecks the proof of `New.isSpread_of_second_moment`. For every
    subspace `F` some translate has preimage dimension at most

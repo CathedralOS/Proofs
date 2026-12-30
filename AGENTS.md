@@ -8,6 +8,10 @@ maps the research projects, statement checks and remaining obligations.
 - Keep a proof with its subject. Keep a tool with the operation it performs.
   A new folder should explain where to start, how to run its checks and
   which assumptions remain.
+- Prefer Omega for scripts. For a program using the bundled system library,
+  run its explicit `build.omg` with `omega run`. See the [second moment extractor](landmarks/riemann/inequality/spread/sources/).
+  Use Lean for Lean-specific checks. When replacing a script, compare its output
+  and refusal cases before deleting the old implementation.
 - Use descriptive names for program variables, files and proof steps.
   Keep standard mathematical notation where it helps match a statement
   to its reference.
