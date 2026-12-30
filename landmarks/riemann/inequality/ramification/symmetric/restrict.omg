@@ -1,0 +1,23 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The same inclusion l intertwines products, with the factors in order.
+// A and B act on different spaces. L holds rectangular maps between them.
+public let intertwine<u: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, L: |proof|::Type<u>>(
+    ambient: A -> A -> A, small: B -> B -> B,
+    left: A -> L -> L, right: L -> B -> L, eq: L -> L -> |proof|::Strict<p>,
+    chain: (i: L) -> (j: L) -> (k: L) -> eq(i,j) -> eq(j,k) -> eq(i,k),
+    push: (a: A) -> (i: L) -> (j: L) -> eq(i,j) -> eq(left(a,i),left(a,j)),
+    pull: (x: B) -> (i: L) -> (j: L) -> eq(i,j) -> eq(right(i,x),right(j,x)),
+    assocA: (a: A) -> (b: A) -> (l: L) -> eq(left(ambient(a,b),l),left(a,left(b,l))),
+    mixed: (a: A) -> (l: L) -> (y: B) -> eq(left(a,right(l,y)),right(left(a,l),y)),
+    assocB: (l: L) -> (x: B) -> (y: B) -> eq(right(right(l,x),y),right(l,small(x,y))),
+    l: L, a: A, b: A, x: B, y: B,
+    ha: eq(left(a,l),right(l,x)), hb: eq(left(b,l),right(l,y))
+): eq(left(ambient(a,b),l),right(l,small(x,y))) =
+    chain(left(ambient(a,b),l),left(a,left(b,l)),right(l,small(x,y)),assocA(a,b,l),
+        chain(left(a,left(b,l)),left(a,right(l,y)),right(l,small(x,y)),
+            push(a,left(b,l),right(l,y),hb),
+            chain(left(a,right(l,y)),right(left(a,l),y),right(l,small(x,y)),mixed(a,l,y),
+                chain(right(left(a,l),y),right(right(l,x),y),right(l,small(x,y)),
+                    pull(y,left(a,l),right(l,x),ha),assocB(l,x,y)))));
