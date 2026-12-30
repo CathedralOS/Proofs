@@ -1,0 +1,24 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Along the core embedding i and the restricted capping map g,
+// w ∘ g = c ∘ i. Recover injectivity of g from c and v ∘ i.
+// This applies both to points and to tangent vectors.
+public let diagram_injective<u: |proof|::Level, p: |proof|::Level,
+    A: |proof|::Type<u>, B: |proof|::Type<u>, C: |proof|::Type<u>,
+    X: |proof|::Type<u>, Y: |proof|::Type<u>>(
+    i: A -> B, v: B -> X, c: B -> Y, g: A -> C, w: C -> Y,
+    sameA: A -> A -> |proof|::Strict<p>, sameB: B -> B -> |proof|::Strict<p>,
+    sameC: C -> C -> |proof|::Strict<p>, sameX: X -> X -> |proof|::Strict<p>,
+    sameY: Y -> Y -> |proof|::Strict<p>,
+    source: (a: A) -> (b: A) -> sameX(v(i(a)), v(i(b))) -> sameA(a, b),
+    cap: (a: B) -> (b: B) -> sameY(c(a), c(b)) -> sameB(a, b),
+    mapV: (a: B) -> (b: B) -> sameB(a, b) -> sameX(v(a), v(b)),
+    mapW: (a: C) -> (b: C) -> sameC(a, b) -> sameY(w(a), w(b)),
+    commute: (a: A) -> sameY(w(g(a)), c(i(a))),
+    replace: (a: Y) -> (b: Y) -> (d: Y) -> (e: Y) ->
+        sameY(a, b) -> sameY(d, e) -> sameY(a, d) -> sameY(b, e),
+    x: A, y: A, point: sameC(g(x), g(y))
+): sameA(x, y) =
+    source(x, y, mapV(i(x), i(y), cap(i(x), i(y),
+        replace(w(g(x)), c(i(x)), w(g(y)), c(i(y)),
+            commute(x), commute(y), mapW(g(x), g(y), point)))));

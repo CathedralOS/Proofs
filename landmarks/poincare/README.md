@@ -233,6 +233,12 @@ two PL hypotheses remain open. [The trace replay](extinction/README.md#saved-bod
 checks the new theorem against the earlier saved modules and verifies
 all twelve paths from the new endpoint.
 
+[Components untouched by surgery](cuts/) are diffeomorphic to single
+capped components. This discharges every step with an empty tube index.
+For other steps, it suffices to decompose the components containing tube
+midpoints. The new conditional theorem `Poincare.from_cuts` reaches
+[13 saved Omega definitions](cuts/saved.json).
+
 ## Composition at the smooth endpoint
 
 The [last map of the smooth proof](https://github.com/qinz1yang/differential-geometry/blob/7a48598d35109aa99d1cc678e2724c213cdf4ff3/DifferentialGeometry/Geometry/Flow/RicciFlow/Surgery/Skeleton/PoincareEndgame.lean#L110)
@@ -308,6 +314,7 @@ python -B landmarks/poincare/transport/check.py --full
 python -B landmarks/poincare/transport/saved.py --check
 python -B landmarks/poincare/extinction/check.py
 python -B landmarks/poincare/extinction/saved.py --check
+python -B landmarks/poincare/cuts/saved.py
 python -B -m unittest landmarks.poincare.extinction.test_saved
 python -B -m unittest landmarks.poincare.test_inventory
 python -B landmarks/poincare/inventory.py --fetch
