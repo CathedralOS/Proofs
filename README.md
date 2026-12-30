@@ -7,7 +7,7 @@ compare it with Lean, then check what survives in the saved proof.
 | --- | --- | --- |
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | Lean derives a [sharper determinant bound](landmarks/riemann/inequality/covolume/). The five conditional conclusions reach [43 saved Omega definitions](landmarks/riemann/criterion/reports/covolume.json) among 1,346 local declarations. | Construct systems of forms over the chosen fields and prove the [remaining estimates](landmarks/riemann/criterion/Covolume.lean). |
-| [Three-dimensional Poincaré](landmarks/poincare/) | Lean recovers the sphere by [backwards induction from extinction](landmarks/poincare/extinction/). The proof reaches 12 saved Omega definitions in seven files. | Construct controlled extinct traces, decompose each cut and prove PL approximation and compact PL smoothing. |
+| [Three-dimensional Poincaré](landmarks/poincare/) | Lean recovers the sphere by [backwards induction from extinction](landmarks/poincare/extinction/). The [component proof](landmarks/poincare/cuts/) reaches 13 saved Omega definitions in eight files. | Construct controlled extinct traces, split components meeting a cut and prove PL approximation and compact PL smoothing. |
 
 **Riemann and Poincaré remain open in Omega.** Lean supplies much of the
 mathematics in both reductions. The [translation tools](tools/correspondence/#supported-terms)
