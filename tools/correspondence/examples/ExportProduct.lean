@@ -26,4 +26,6 @@ run_meta do
   refuse (bindings.eraseIdx 1) headers "unknown helper Euler.impossible"
   refuse bindings (headers.replace "X: |proof|::Type<u>" "X: |proof|::Type<w>") "invalid carrier level"
   let result ← Lift.moduleSource bindings headers
+  unless result.contains "factor::<X, I>(" && result.contains "at_index::<u, w, v, X, I>(" do
+    throwError "expected inferred levels for the factor and explicit levels for its proof"
   IO.println s!"omega-source {(Json.str result).compress}"

@@ -11,6 +11,7 @@ to prove that no function from a type to its power set can be surjective.
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
 | Handwritten determinant height proof | [Roundtrip.lean](Roundtrip.lean) `--height` | Identical native and translated kernel terms, with the two-loss Gram determinant bound proved in Lean |
+| Dependent conjugate argument | [Roundtrip.lean](Roundtrip.lean) `--gap` | A local Lean proof becomes an Omega helper, then returns to Lean to prove a unitary matrix is the identity |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -130,12 +131,13 @@ and exported terms. With `--check`, the runner also compares the two
 resulting theorem statements and [full proof costs](../dependencies/#cantor-comparison)
 against Mathlib’s `Function.cantor_surjective`.
 
-For the Euler and determinant checks, prepare the corresponding Mathlib
+For the Euler, determinant and unitary trace checks, prepare the corresponding Mathlib
 imports first.
 
 ```sh
 lean --run tools/correspondence/Roundtrip.lean --euler --check
 lean --run tools/correspondence/Roundtrip.lean --height --check
+lean --run tools/correspondence/Roundtrip.lean --gap --check
 ```
 
 The [Euler run](examples/euler.md) re-exports Omega's checked terms
@@ -149,8 +151,11 @@ The strip caller also uses a separate saved reflection certificate.
 The [determinant run](examples/height/) starts from a handwritten Lean
 height calculation. Its translation matches the native Omega proof term
 for term. Both callers derive the same bound on complex Gram determinants.
-This example checks the whole module and a Lean specialization. It has no
-standalone receiver target. The table below covers standalone certificates.
+
+The [trace run](examples/gap/) lifts a local function whose proof argument
+depends on its embedding argument. Re-expanding the saved helper must
+recover the original Lean body. These two runs check whole modules and
+Lean specializations. The table below covers standalone certificates.
 
 | Saved target | Native Omega | Native after inlining | Translated from Lean |
 | --- | ---: | ---: | ---: |
@@ -200,8 +205,10 @@ and the [Poincaré replay](../../landmarks/poincare/atlas/#trace-the-saved-omega
 * [Extract.lean](Extract.lean) reads axiom-free elaborated theorems and
   safe, transparent value definitions such as the [Euler factor](examples/FiniteProduct.lean).
   [Lift.lean](Lift.lean) reads earlier polymorphic helpers and their
-  bound carrier arguments, including partial applications. It uses the
-  redacted signatures of the [Euler module](../../landmarks/riemann/reflection/factors/product.omg).
+  bound carrier arguments, including partial applications. Level names
+  follow the redacted interface. [Callback.lean](Callback.lean) handles
+  a final consumer applied directly to a local function with dependent
+  parameters, given signatures for the helper and its caller.
   [lower.py](lower.py) substitutes local bindings, lifts unary lambdas and
   handles earlier helpers applied to bound carrier types. The supported
   projection unwraps Mathlib's `Set` for Cantor. Nested lambdas, arbitrary

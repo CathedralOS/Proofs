@@ -46,6 +46,7 @@ private structure Helper where
 private structure Context where
   lift : Option Interface := none
   carriers : List (String × String) := []
+  strict : Option String := none
   earlier : List (String × Helper) := []
 
 /-- The elaborator supplies implicit carrier arguments first. A data
@@ -60,7 +61,10 @@ private def helperCall (ctx : Context) (name : String) (args : Array Call) : Exc
     unless x.args.isEmpty do throw "computed carrier argument"
     levels := levels.push level
     carriers := carriers.push x.head
-  let staticArgs := if helper.isProof then levels.push "v" ++ carriers else carriers
+  let staticArgs ← if helper.isProof then do
+    let some level := ctx.strict | throw "proof helper requires a Strict level"
+    pure (levels.push level ++ carriers)
+  else pure carriers
   let head := helper.name ++ "::<" ++ String.intercalate ", " staticArgs.toList ++ ">"
   return { head, args := (args.extract helper.arity args.size).map Call.render }
 
@@ -133,10 +137,10 @@ private def parameters (text : String) : Except String (Array String) := do
   unless depth == 0 do throw "unbalanced binder"
   return names
 
-/-- Read the single-level-per-carrier convention used by the product
-interfaces. Proofs add a final level named v before the carrier binders. -/
+/-- Each carrier uses a distinct level in declaration order. The optional
+final level belongs exclusively to Strict, regardless of its spelling. -/
 private def binders (header name : String) (proof : Bool) :
-    Except String (List (String × String) × Array Call) := do
+    Except String (List (String × String) × Option String × Array Call) := do
   let decl := (header.dropPrefix "public ").toString
   let start := s!"let {name}<"
   unless decl.startsWith start && decl.endsWith " =" do throw "expected a redacted header"
@@ -150,15 +154,18 @@ private def binders (header name : String) (proof : Bool) :
     if ty == "|proof|::Level" && carriers.isEmpty then levels := levels.push binder
     else
       let some u := levels[carriers.size]? | throw "expected an earlier level"
-      unless ty == s!"|proof|::Type<{u}>" && u != "v" do throw "invalid carrier level"
+      unless ty == s!"|proof|::Type<{u}>" do throw "invalid carrier level"
       carriers := carriers.push (binder, u)
-  let used := carriers.map Prod.snd
-  unless !carriers.isEmpty && levels == (if proof then used.push "v" else used) do
+  unless !carriers.isEmpty && levels.size == carriers.size + (if proof then 1 else 0) do
     throw "inconsistent universe roles"
+  let strict := levels[carriers.size]?
+  let sorts := (header.splitOn "|proof|::Strict<").drop 1
+  unless sorts.all (fun s => strict.any (fun level => s.startsWith (level ++ ">"))) do
+    throw "invalid Strict level"
   let names := carriers.map Prod.fst ++ (← parameters args)
   if (Std.HashSet.ofArray (levels ++ names)).size != names.size + levels.size then
     throw "ambiguous binders"
-  return (carriers.toList, names.map fun x => { head := x })
+  return (carriers.toList, strict, names.map fun x => { head := x })
 
 structure Binding where
   lean : Name
@@ -174,9 +181,9 @@ private def moduleWith (read : Binding → Nat → MetaM Json)
       (s.dropPrefix "public ").startsWith s!"let {b.omega}<"
     let [header] := (interfaces.splitOn "\n\n").filter matchesName
       | throwError "expected one header for {b.omega}"
-    let (carriers, scope) ← IO.ofExcept (binders header b.omega b.proof)
+    let (carriers, strict, scope) ← IO.ofExcept (binders header b.omega b.proof)
     let body ← read b scope.size
-    let (call, _) ← IO.ofExcept ((term { carriers, earlier } scope body).run #[])
+    let (call, _) ← IO.ofExcept ((term { carriers, strict, earlier } scope body).run #[])
     lines := lines ++ [header ++ "\n  " ++ call.render ++ ";"]
     earlier := (b.lean.toString, ⟨b.omega, carriers.length, b.proof⟩) :: earlier
   return String.intercalate "\n\n" lines ++ "\n"
