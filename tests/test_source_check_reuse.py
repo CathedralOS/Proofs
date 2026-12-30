@@ -18,7 +18,7 @@ class SourceCheckReuseTest(unittest.TestCase):
         self.builtin.write_text("original library")
         self.omega = self.root / "compiler" / "omega"
         self.omega.write_text("compiler")
-        self.case = self.root / "proofs" / "family"
+        self.case = self.root / "mathematics" / "family"
         self.case.mkdir(parents=True)
         self.source = self.case / "law.omg"
         self.source.write_text("original statement")
