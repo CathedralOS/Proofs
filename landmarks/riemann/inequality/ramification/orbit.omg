@@ -1,0 +1,43 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// A fixed form is constant along an orbit. Transport agreement from
+// one slot to its successor by going backwards in the second form.
+let next_slot<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    I: |proof|::Type<u>, V: |proof|::Type<v>>(
+    same: V -> V -> |proof|::Strict<p>, next: I -> I, x: I -> V, y: I -> V,
+    reverse: (a: V) -> (b: V) -> same(a, b) -> same(b, a),
+    chain: (a: V) -> (b: V) -> (c: V) -> same(a, b) -> same(b, c) -> same(a, c),
+    sx: (i: I) -> same(x(next(i)), x(i)),
+    sy: (i: I) -> same(y(next(i)), y(i)),
+    i: I, agree: same(x(i), y(i))
+): same(x(next(i)), y(next(i))) =
+    chain(x(next(i)), x(i), y(next(i)), sx(i),
+        chain(x(i), y(i), y(next(i)), agree, reverse(y(next(i)), y(i), sy(i))));
+
+public let orbit_unique<u: |proof|::Level, v: |proof|::Level, p: |proof|::Level,
+    I: |proof|::Type<u>, V: |proof|::Type<v>>(
+    same: V -> V -> |proof|::Strict<p>, next: I -> I, x: I -> V, y: I -> V,
+    reverse: (a: V) -> (b: V) -> same(a, b) -> same(b, a),
+    chain: (a: V) -> (b: V) -> (c: V) -> same(a, b) -> same(b, c) -> same(a, c),
+    sx: (i: I) -> same(x(next(i)), x(i)),
+    sy: (i: I) -> same(y(next(i)), y(i)), origin: I,
+    walk: same(x(origin), y(origin)) ->
+        ((i: I) -> same(x(i), y(i)) -> same(x(next(i)), y(next(i)))) ->
+        (i: I) -> same(x(i), y(i)),
+    start: same(x(origin), y(origin)), j: I
+): same(x(j), y(j)) =
+    walk(start, next_slot::<u,v,p,I,V>(same, next, x, y, reverse, chain, sx, sy), j);
+
+// If x = B y and A U x = x with U B = B U, then U y witnesses
+// membership in the image of A B.
+public let joint_preimage<u: |proof|::Level, p: |proof|::Level, V: |proof|::Type<u>>(
+    same: V -> V -> |proof|::Strict<p>, A: V -> V, B: V -> V, U: V -> V,
+    chain: (a: V) -> (b: V) -> (c: V) -> same(a, b) -> same(b, c) -> same(a, c),
+    congruent: (f: V -> V) -> (a: V) -> (b: V) -> same(a, b) -> same(f(a), f(b)),
+    commute: (v: V) -> same(B(U(v)), U(B(v))),
+    x: V, y: V, project: same(A(U(x)), x), prior: same(B(y), x)
+): same(A(B(U(y))), x) =
+    chain(A(B(U(y))), A(U(x)), x,
+        congruent(A, B(U(y)), U(x),
+            chain(B(U(y)), U(B(y)), U(x), commute(y), congruent(U, B(y), x, prior))),
+        project);

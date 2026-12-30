@@ -1,0 +1,56 @@
+# Restricting the space of forms
+
+[Criterion.fromOrbits](FromOrbits.lean) proves the five conditional
+conclusions of [the Hecke route](../places/hecke/) with the same
+remainder coefficient 2.00001. It replaces two dimension inequalities
+and an image equality by the equations and cyclic coordinates of a
+single [restriction](Cut.lean). The [model](RealizeCut.lean) uses the
+same inclusion for selection, the local index and the short vectors.
+
+## What the restriction costs
+
+Let $n$ be the full dimension, $s$ the restricted dimension and $r=N-1$.
+Each of at most $f$ commuting actions has a chart of cyclic shifts of
+length $r$. The restricted vectors are exactly those with zero sum over
+every cycle of each action.
+
+1. [One orbit](Orbit.lean). Two fixed forms agreeing in slot zero
+   agree in every slot. [Omega](orbit.omg) transports agreement to a
+   successor. Lean supplies induction modulo $r$. Evaluation at zero
+   injects the fixed space into $n/r$ coordinates.
+2. [All actions](Differences.lean). For an action $A$, summing the
+   first $r$ partial sums of powers of $A$ and dividing by $r$ gives
+   an operator $U$. Then $(1-A)U$ subtracts the orbit average.
+   On a vector of zero sum it is the identity. Omega constructs a
+   preimage under the product if the previous product commutes with
+   $U$. This proves the reverse inclusion in the image equality.
+3. [Total loss](Cut.lean). The kernel dimension of a product is at most
+   the sum of the kernel dimensions. Rank-nullity gives
+   $n-s\le fn/r$. [Level.lean](Level.lean) proves $f/r\le b^{-8}$
+   from the actual parameter bounds when $\log b\ge45$.
+
+The [pinned argument](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L449-L516)
+uses invariant subspaces and
+[indices of free levels](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/UpperBound/Size/ShortColumns.lean#L820-L964).
+Here each action needs its own cyclic chart. Realizing the charts,
+commutation and zero-sum equations on the arithmetic source remains
+open, as do the lattice generators, local chains, lift estimates and
+[Hecke inputs](../places/hecke/). The new premise has different content
+from the previous one. No unconditional dimension or zeta claim follows.
+
+## Replay
+
+Finish the [Hecke replay](../places/hecke/) first and keep its exported
+`LEAN_PATH`. From the Proofs root run
+
+```sh
+lean --run landmarks/riemann/inequality/ramification/Replay.lean
+```
+
+[Replay](Replay.lean) compiles a fresh Omega module, checks three hashes
+and requires rejection of the wrong shift proof. [ReceiveOrbit](ReceiveOrbit.lean)
+compares the saved types and bodies to independent Lean terms.
+[OrbitChecks](OrbitChecks.lean) checks the endpoint type, axiom limits and
+51 saved Omega definitions reachable through proof bodies. It accepts
+the three-cycle, rules out the periodic identity on the same space
+and excludes the constant one vector from the difference image.

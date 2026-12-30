@@ -36,6 +36,8 @@ of the inverse Hecke ratio. [Keeping the smaller lift cost](inequality/places/co
 gives coefficient 2.00001 on these operator inputs.
 [Local test forms and three exchanges](inequality/places/hecke/) now
 suffice to derive the inverse Hecke bound.
+[Orbit sums](inequality/ramification/) identify the restricted space
+and bound its dimension loss given cyclic charts.
 
 [Short vectors](inequality/short/) span the restricted source given
 small generators of the full lattice, stable translations and the lift
