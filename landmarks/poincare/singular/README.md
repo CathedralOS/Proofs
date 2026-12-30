@@ -8,6 +8,10 @@ regularity on C and regularity on the rest of the inner half-ball.
 The proof uses Lean. It does not prove that a general embedding has
 this form.
 
+[The saved Omega induction](repair/) combines the individual repairs.
+Lean checks the resulting approximation and all the odd-power examples
+again, with the new induction in their compiled proofs.
+
 ## Local form
 
 Near an exceptional point z, write p(x) = k(F(g(x))) where

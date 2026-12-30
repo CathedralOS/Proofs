@@ -1,0 +1,132 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// Once q repairs z, run the smaller repair on q with the remaining half
+// of the budget. The old hypotheses concern p and insert(z, s).
+let continue_with<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, S: |proof|::Type<u>, F: |proof|::Type<u>, B: |proof|::Type<u>>(
+    add: X -> S -> S, half: B -> B, pos: B -> |proof|::Strict<v>,
+    ready: F -> S -> |proof|::Strict<v>, done: F -> B -> |proof|::Strict<v>,
+    repaired: F -> F -> X -> S -> B -> |proof|::Strict<v>,
+    halve: (e: B) -> pos(e) -> pos(half(e)),
+    transfer: (p: F) -> (q: F) -> (z: X) -> (s: S) -> (b: B) ->
+        ready(p, add(z, s)) -> repaired(q, p, z, s, b) -> ready(q, s),
+    compose: (p: F) -> (q: F) -> (z: X) -> (s: S) -> (e: B) ->
+        repaired(q, p, z, s, half(e)) -> done(q, half(e)) -> done(p, e),
+    z: X, s: S, prior: (f: F) -> ready(f, s) -> (b: B) -> pos(b) -> done(f, b),
+    p: F, initial: ready(p, add(z, s)), e: B, positive: pos(e),
+    q: F, first: repaired(q, p, z, s, half(e))
+): done(p, e) =
+    compose(p, q, z, s, e, first,
+        prior(q, transfer(p, q, z, s, half(e), initial, first), half(e), halve(e, positive)));
+
+// One local repair supplies a witness q. The continuation is uniform
+// in q and the one-point rule works for every conclusion.
+let insert_step<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, S: |proof|::Type<u>, F: |proof|::Type<u>, B: |proof|::Type<u>>(
+    add: X -> S -> S, fresh: X -> S -> |proof|::Strict<v>,
+    half: B -> B, pos: B -> |proof|::Strict<v>,
+    ready: F -> S -> |proof|::Strict<v>, done: F -> B -> |proof|::Strict<v>,
+    repaired: F -> F -> X -> S -> B -> |proof|::Strict<v>,
+    halve: (e: B) -> pos(e) -> pos(half(e)),
+    transfer: (p: F) -> (q: F) -> (z: X) -> (s: S) -> (b: B) ->
+        ready(p, add(z, s)) -> repaired(q, p, z, s, b) -> ready(q, s),
+    compose: (p: F) -> (q: F) -> (z: X) -> (s: S) -> (e: B) ->
+        repaired(q, p, z, s, half(e)) -> done(q, half(e)) -> done(p, e),
+    single: (z: X) -> (s: S) -> fresh(z, s) -> (p: F) -> ready(p, add(z, s)) ->
+        (b: B) -> pos(b) -> (G: |proof|::Strict<v>) ->
+        ((q: F) -> repaired(q, p, z, s, b) -> G) -> G,
+    z: X, s: S, absent: fresh(z, s),
+    prior: (f: F) -> ready(f, s) -> (b: B) -> pos(b) -> done(f, b),
+    p: F, initial: ready(p, add(z, s)), e: B, positive: pos(e)
+): done(p, e) =
+    single(z, s, absent, p, initial, half(e), halve(e, positive), done(p, e),
+        continue_with::<u, v, X, S, F, B>(add, half, pos, ready, done, repaired,
+            halve, transfer, compose, z, s, prior, p, initial, e, positive));
+
+// Structural induction knows nothing about charts, repairs or budget splitting.
+public let finite_repair<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, S: |proof|::Type<u>, F: |proof|::Type<u>, B: |proof|::Type<u>>(
+    empty: S, add: X -> S -> S, fresh: X -> S -> |proof|::Strict<v>,
+    half: B -> B, pos: B -> |proof|::Strict<v>,
+    ready: F -> S -> |proof|::Strict<v>, done: F -> B -> |proof|::Strict<v>,
+    repaired: F -> F -> X -> S -> B -> |proof|::Strict<v>,
+    halve: (e: B) -> pos(e) -> pos(half(e)),
+    transfer: (p: F) -> (q: F) -> (z: X) -> (s: S) -> (b: B) ->
+        ready(p, add(z, s)) -> repaired(q, p, z, s, b) -> ready(q, s),
+    compose: (p: F) -> (q: F) -> (z: X) -> (s: S) -> (e: B) ->
+        repaired(q, p, z, s, half(e)) -> done(q, half(e)) -> done(p, e),
+    single: (z: X) -> (s: S) -> fresh(z, s) -> (p: F) -> ready(p, add(z, s)) ->
+        (b: B) -> pos(b) -> (G: |proof|::Strict<v>) ->
+        ((q: F) -> repaired(q, p, z, s, b) -> G) -> G,
+    base: (p: F) -> ready(p, empty) -> (b: B) -> pos(b) -> done(p, b),
+    structural: (P: F -> S -> |proof|::Strict<v>) -> (Q: F -> B -> |proof|::Strict<v>) ->
+        ((f: F) -> P(f, empty) -> (b: B) -> pos(b) -> Q(f, b)) ->
+        ((z: X) -> (s: S) -> fresh(z, s) ->
+            ((f: F) -> P(f, s) -> (b: B) -> pos(b) -> Q(f, b)) ->
+            (p: F) -> P(p, add(z, s)) -> (e: B) -> pos(e) -> Q(p, e)) ->
+        (t: S) -> (f: F) -> P(f, t) -> (b: B) -> pos(b) -> Q(f, b),
+    target: S, p: F, initial: ready(p, target), e: B, positive: pos(e)
+): done(p, e) =
+    structural(ready, done, base,
+        insert_step::<u, v, X, S, F, B>(add, fresh, half, pos, ready, done, repaired,
+            halve, transfer, compose, single), target, p, initial, e, positive);
+
+// Apply this twice: the source equality preserves location, and germ
+// equality preserves charts. Neither condition is needed at the removed point.
+public let carry<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, S: |proof|::Type<u>, F: |proof|::Type<u>>(
+    add: X -> S -> S, member: X -> S -> |proof|::Strict<v>,
+    keep: (x: X) -> (z: X) -> (s: S) -> member(x, s) -> member(x, add(z, s)),
+    label: F -> X -> |proof|::Strict<v>, unchanged: X -> |proof|::Strict<v>,
+    p: F, q: F, z: X, s: S,
+    move: (x: X) -> label(p, x) -> unchanged(x) -> label(q, x),
+    fixed: (x: X) -> member(x, s) -> unchanged(x),
+    prior: (x: X) -> member(x, add(z, s)) -> label(p, x),
+    x: X, chosen: member(x, s)
+): label(q, x) =
+    move(x, prior(x, keep(x, z, s, chosen)), fixed(x, chosen));
+
+// Off the repaired center, being outside s implies being outside insert(z, s).
+let other<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, S: |proof|::Type<u>, F: |proof|::Type<u>>(
+    add: X -> S -> S, outside: X -> S -> |proof|::Strict<v>, apart: X -> X -> |proof|::Strict<v>,
+    exclude: (x: X) -> (z: X) -> (s: S) -> apart(x, z) -> outside(x, s) -> outside(x, add(z, s)),
+    domain: X -> |proof|::Strict<v>, regular: F -> X -> |proof|::Strict<v>,
+    p: F, q: F, z: X, s: S,
+    prior: (x: X) -> domain(x) -> outside(x, add(z, s)) -> regular(p, x),
+    preserve: (x: X) -> regular(p, x) -> regular(q, x),
+    x: X, here: domain(x), out: outside(x, s), away: apart(x, z)
+): regular(q, x) =
+    preserve(x, prior(x, here, exclude(x, z, s, away, out)));
+
+public let regular_after<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, S: |proof|::Type<u>, F: |proof|::Type<u>>(
+    add: X -> S -> S, outside: X -> S -> |proof|::Strict<v>,
+    same: X -> X -> |proof|::Strict<v>, apart: X -> X -> |proof|::Strict<v>,
+    split: (x: X) -> (z: X) -> (G: |proof|::Strict<v>) -> (same(x, z) -> G) -> (apart(x, z) -> G) -> G,
+    exclude: (x: X) -> (z: X) -> (s: S) -> apart(x, z) -> outside(x, s) -> outside(x, add(z, s)),
+    domain: X -> |proof|::Strict<v>, regular: F -> X -> |proof|::Strict<v>,
+    p: F, q: F, z: X, s: S,
+    prior: (x: X) -> domain(x) -> outside(x, add(z, s)) -> regular(p, x),
+    center: (x: X) -> same(x, z) -> regular(q, x),
+    preserve: (x: X) -> regular(p, x) -> regular(q, x),
+    x: X, here: domain(x), out: outside(x, s)
+): regular(q, x) =
+    split(x, z, regular(q, x), center(x),
+        other::<u, v, X, S, F>(add, outside, apart, exclude, domain, regular,
+            p, q, z, s, prior, preserve, x, here, out));
+
+// Bound the total displacement through the actual intermediate map q.
+public let displacement<u: |proof|::Level, v: |proof|::Level,
+    X: |proof|::Type<u>, F: |proof|::Type<u>, B: |proof|::Type<u>>(
+    dist: F -> F -> X -> B, half: B -> B, plus: B -> B -> B,
+    le: B -> B -> |proof|::Strict<v>, lt: B -> B -> |proof|::Strict<v>,
+    triangle: (t: F) -> (q: F) -> (p: F) -> (x: X) -> le(dist(t, p, x), plus(dist(t, q, x), dist(q, p, x))),
+    add_half: (a: B) -> (b: B) -> (e: B) -> lt(a, half(e)) -> lt(b, half(e)) -> lt(plus(a, b), e),
+    trans: (a: B) -> (b: B) -> (c: B) -> le(a, b) -> lt(b, c) -> lt(a, c),
+    p: F, q: F, t: F, e: B,
+    first: (x: X) -> lt(dist(q, p, x), half(e)),
+    second: (x: X) -> lt(dist(t, q, x), half(e)), x: X
+): lt(dist(t, p, x), e) =
+    trans(dist(t, p, x), plus(dist(t, q, x), dist(q, p, x)), e, triangle(t, q, p, x),
+        add_half(dist(t, q, x), dist(q, p, x), e, second(x), first(x)));
