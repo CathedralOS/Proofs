@@ -57,7 +57,15 @@ def main (args : List String) : IO Unit := do
   IO.FS.createDir work
   IO.println s!"Evidence in {work}"
 
-  let source ← IO.FS.readFile (here / "product.omg")
+  -- Run the Lean exporter before reading the native module or its envelope.
+  IO.FS.writeFile (work / "Compare.lean") ((← IO.FS.readFile (bridge / "Compare.lean")) ++
+    (← IO.FS.readFile (bridge / "Inline.lean")))
+  IO.FS.writeFile (work / "Export.lean") ("import Compare\nimport Reference\n" ++
+    (← IO.FS.readFile (bridge / "Lift.lean")) ++ (← IO.FS.readFile (here / "Export.lean")))
+  for file in [bridge / "Extract.lean", work / "Compare.lean", here / "Reference.lean",
+      work / "Export.lean"] do
+    compile work file
+
   let envelope ← IO.FS.readFile "receiver/envelope.omg"
   let test := fun (name input : String) (compileError receiverError : Option String) => do
     let dir := work / name
@@ -76,6 +84,9 @@ def main (args : List String) : IO Unit := do
         IO.FS.writeFile (dir / "terms.json") rows
         IO.println s!"{name} checked {(← psi.metadata).byteSize} bytes"
 
+  test "from-lean" (← IO.FS.readFile (work / "authored.omg")) none none
+  test "from-lean-skip" (← IO.FS.readFile (work / "shallow.omg")) none none
+  let source ← IO.FS.readFile (here / "product.omg")
   test "native" source none none
   test "wrong-proof" (← replaceOnce source "each(j), valid(prior)" "each(j), each(j)")
     (some "ArgumentTypeMismatch") none
@@ -94,10 +105,19 @@ def main (args : List String) : IO Unit := do
     "pack(mul(f(j), value(prior)), closed(f(j), value(prior), each(j), valid(prior)))" "prior") none none
   test "skip-tail" (← replaceOnce source recurse "pack(one, unit)") none none
 
-  IO.FS.writeFile (work / "Compare.lean") ((← IO.FS.readFile (bridge / "Compare.lean")) ++
-    (← IO.FS.readFile (bridge / "Inline.lean")))
-  for file in [bridge / "Receive.lean", work / "Compare.lean", here / "Reference.lean",
-      factors / "Euler.lean", bridge / "examples/FiniteProduct.lean"] do
+  for (native, lifted) in [("native", "from-lean"), ("skip-tail", "from-lean-skip")] do
+    unless (← IO.FS.readFile (work / native / "terms.json")) ==
+        (← IO.FS.readFile (work / lifted / "terms.json")) do
+      throw <| IO.userError s!"different restored terms in {native} and {lifted}"
+    IO.println s!"Matched {native} and {lifted} kernel exports byte for byte."
+
+  let checksum := if Platform.isOSX then "shasum" else "sha256sum"
+  let flags := if Platform.isOSX then #["-a", "256"] else #[]
+  IO.print (← run {
+    cmd := checksum, cwd := some work,
+    args := flags ++ #["-c", (here / "artifacts.sha256").toString]})
+
+  for file in [bridge / "Receive.lean", factors / "Euler.lean", bridge / "examples/FiniteProduct.lean"] do
     compile work file
   let caller ← replaceOnce (← IO.FS.readFile (factors / "Factors.lean"))
     "Transported.product_nonzero" "@Euler.productNonzero"

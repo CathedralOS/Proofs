@@ -21,7 +21,7 @@ to prove that no function from a type to its power set can be surjective.
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
-| A recursive Omega definition | [Euler traversal](../../landmarks/riemann/reflection/factors/traversal/) | Check the list recursor and restore both definitions to prove nonvanishing of the finite product |
+| List recursion in either language | [Euler traversal](../../landmarks/riemann/reflection/factors/traversal/) | Translate Lean list recursion to Omega, check both saved definitions and prove nonvanishing of the finite product |
 | A checked Omega module | [Receive.lean](Receive.lean) with the [Euler example](examples/ReceiveEuler.lean) | Kernel-checked Lean declarations directly from receiver JSON |
 | Saved Omega certificate | [certificate.py](certificate.py) | Lean proof reconstructed from the verified certificate |
 | A small implication proof in either language | [translate.py](translate.py) `--claim FILE` | Proof in the other language checked against an independent claim |
@@ -245,6 +245,12 @@ the [Riemann replay](../../landmarks/riemann/criterion/#replay-every-translated-
 and the [Poincaré replay](../../landmarks/poincare/atlas/#trace-the-saved-omega-proofs).
 
 ## Supported terms
+
+[Recursive products](../../landmarks/riemann/reflection/factors/traversal/) use a separate
+exporter for an explicit `List.rec` on the final parameter with a constant
+motive. It derives signatures and branches from elaborated Lean and
+uses the checked list declaration schema. The Euler argument uses the
+returned artifact. Lean proves agreement with the unordered product.
 
 * [telescope.py](telescope.py) reads dependent binders and universes.
   It interprets Omega `Type<u>` as Lean `Type u` and a separate
