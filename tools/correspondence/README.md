@@ -7,7 +7,7 @@ to prove that no function from a type to its power set can be surjective.
 
 | Input | Tool | Output |
 | --- | --- | --- |
-| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for nine proof modules |
+| Native proof declarations | [Omega interface extractor](interfaces/) via `Roundtrip.lean --interfaces` | Signatures without bodies for ten proof modules |
 | Cantor in either language | [Roundtrip.lean](Roundtrip.lean) | Two independently checked certificates and two axiom-free Lean proofs of non-surjectivity |
 | Handwritten Euler product induction | [Roundtrip.lean](Roundtrip.lean) `--product` | The same finite-product bound before and after replay, used in the conditional Dirichlet strip theorem |
 | Euler cancellation in Omega and Lean | [Roundtrip.lean](Roundtrip.lean) `--euler` | The full product check plus three verified certificates measuring the effect of inlining and regrouping equalities |
@@ -17,6 +17,7 @@ to prove that no function from a type to its power set can be surjective.
 | Intertwining products | [Roundtrip.lean](Roundtrip.lean) `--symmetric` | Three carriers share one universe. The returned law supplies multiplication for unitary symmetric powers. |
 | Frame cost bound | [Roundtrip.lean](Roundtrip.lean) `--prices` | Rebuild the exponent argument from Lean, compare both saved terms and check the real inequality. |
 | Row elimination | [Roundtrip.lean](Roundtrip.lean) `--colength` | Recover the row operation from Lean and check its use in preserving determinant divisibility when discarding a vector. |
+| Planar flow | [Secant arguments](examples/secants/) `--secants` | Recover the two proofs that rule out a zero mean on an interval with no returns. |
 | Omega source | [landmarks.py](landmarks.py) `--emit lean` | Lean proof checked against a landmark |
 | Handwritten Lean | [from_lean.py](from_lean.py) | Omega proof extracted after Lean elaborates the source |
 | Lean emitted by the translator | [landmarks.py](landmarks.py) `--lean FILE --emit omega` | Omega proof using the selected landmark's signatures |
@@ -139,12 +140,15 @@ against Mathlib’s `Function.cantor_surjective`.
 
 The following checks use the [Omega interface
 extractor](interfaces/) to remove the native proof bodies before lifting
-the handwritten Lean terms. The first run checks all nine modules in one
+the handwritten Lean terms. The first run checks all ten modules in one
 batch. Later runs recheck the cached inputs, statuses, controls and header
 hashes. Use `lean --run tools/correspondence/Roundtrip.lean --interfaces`
 to force a fresh batch independently of Mathlib.
 
 For the full checks, prepare the corresponding Mathlib imports first.
+By default the driver builds the definitions receiver. For repeated checks
+after a local build, add `--built` to use `receiver/target/debug/examples/definitions`.
+Rebuild after changing the receiver or its dependencies.
 
 ```sh
 lean --run tools/correspondence/Roundtrip.lean --euler --check
@@ -154,6 +158,7 @@ lean --run tools/correspondence/Roundtrip.lean --helpers --check
 lean --run tools/correspondence/Roundtrip.lean --symmetric --check
 lean --run tools/correspondence/Roundtrip.lean --prices --check
 lean --run tools/correspondence/Roundtrip.lean --colength --check
+lean --run tools/correspondence/Roundtrip.lean --secants --check
 ```
 
 The [Euler run](examples/euler.md) re-exports Omega's checked terms
@@ -196,6 +201,10 @@ The [row elimination check](examples/colength/) follows the recovered
 membership law through the induction that clears a matrix column and
 the determinant expansion that removes it. Replacing the saved proof
 with the handwritten one must fail the dependency check.
+
+The [planar flow check](examples/secants/) follows both recovered proofs
+into the interval argument for the [secant lift](../../landmarks/poincare/secants/).
+It tests what fails when the duration can be zero.
 
 The table below covers standalone certificates.
 
