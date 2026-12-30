@@ -1,13 +1,13 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [Criterion.fromPrincipal](inequality/ramification/stabilizer/FromPrincipal.lean)
+**Conditional result.** [Criterion.fromAdeles](inequality/ramification/adelic/FromAdeles.lean)
 derives all five pinned conclusions from one remaining premise. Some
 fixed cutoff must work for every admissible record with $\log b ≥ 45$.
-The [principal-level argument](inequality/ramification/stabilizer/) uses
-[global norm-one lifts](construction/fractions/) and the unitary trace
-to supply the [double-coset action](inequality/ramification/classes/).
-Its [compiled proof](criterion/reports/principal.json) reaches 58 saved
-Omega definitions among 2,105 local Lean declarations.
+The [finite adelic argument](inequality/ramification/adelic/) constructs
+both congruence subgroups and the [supported scalar action](construction/scalars/)
+used in the [double-coset proof](inequality/ramification/classes/).
+Its [compiled proof](criterion/reports/adelic.json) reaches 59 saved
+Omega definitions among 2,211 local Lean declarations.
 Lean supplies the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the

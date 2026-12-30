@@ -12,6 +12,8 @@ evaluation map and use the sharper adaptive estimate.
 free action under explicit level and scalar hypotheses.
 [Principal levels](stabilizer/) supply trivial stabilizers from a trace
 congruence and scalar surjectivity from global norm-one fractions.
+[Finite adelic matrices](adelic/) construct both congruence subgroups
+and the supported scalar action.
 
 ## What the restriction costs
 
