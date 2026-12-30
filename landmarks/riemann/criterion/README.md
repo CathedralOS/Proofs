@@ -65,9 +65,9 @@ It then applies the existing reflection and strip proofs to obtain all five
    $d≡D\pmod Q$ implies nonvanishing for every character modulo $Q$ at
    $s≠1$ with $\operatorname{Re}s>β$. The threshold may depend on the prime.
 
-[inputs.py](inputs.py) reads those theorem headers from the pinned Git tree,
-turns their binders into universal quantifiers and omits both proofs. It also
-reads the [remainder](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/PrimeError.lean#L32-L66)
+[Omega](../estimate/sources/) keeps the complete binders of both theorems,
+turns them into universal quantifiers and omits both proofs. In the same pass
+it assembles the [remainder](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/New/Reduction/Zeros/PrimeError.lean#L32-L66)
 and [character definitions](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/grh/src/Lib/General/NumberTheory/ImaginaryQuadraticField.lean#L46-L69).
 This keeps the von Mangoldt weight on the class 1, the Legendre twist, both
 finite sums, the logarithmic term and the constant $\operatorname{Re}G_Q(1)$.
@@ -78,7 +78,8 @@ replay does not require building the full upstream Lean 4.35.0 project.
 
 The generated inputs draw on the [Apache-2.0 sources of Luke Sernau and collaborators](https://github.com/lsernau/grh-lean/blob/72fead102f663d5c7a407964a13dc0cf9d977207/LICENSE)
 and [Mathlib](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/LICENSE).
-The line ranges in [inputs.py](inputs.py) refer to those exact revisions.
+[inputs.py](inputs.py) reads the [line ranges](../estimate/sources/ranges)
+at those revisions and checks both stream digests before using the output.
 
 ## Earlier inputs
 
