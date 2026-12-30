@@ -1,3 +1,4 @@
+import Lean.Replay
 import Lean.Environment
 import Lean.Util.ForEachExpr
 import Lean.Util.FoldConsts
@@ -109,6 +110,35 @@ private def compareRoots (env : Environment) (a b : Name) : IO Unit := do
   IO.println (Json.mkObj [("before", first), ("after", second),
     ("shared_declarations", toJson shared)]).pretty
 
+/-- Send only the measured dependency set to a fresh kernel. Read the
+    permitted axiom signatures from the toolchain, outside LEAN_PATH. -/
+private def replayRoot (env reference : Environment) (root : Name) : IO Unit := do
+  let some (.thmInfo _) := env.find? root | throw <| IO.userError s!"expected theorem {root}"
+  let (seen, report) ← summary env root
+  let mut table : Std.HashMap Name ConstantInfo := {}
+  for name in seen do
+    let some info := env.find? name | throw <| IO.userError s!"missing declaration {name}"
+    if info.isUnsafe || info.isPartial then
+      throw <| IO.userError s!"cannot replay unsafe or partial declaration {name}"
+    if let .axiomInfo ax := info then
+      unless [`propext, `Quot.sound, `Classical.choice].contains name do
+        throw <| IO.userError s!"unexpected axiom {name}"
+      let some (.axiomInfo expected) := reference.find? name
+        | throw <| IO.userError s!"missing reference axiom {name}"
+      unless ax.levelParams == expected.levelParams && ax.type == expected.type do
+        throw <| IO.userError s!"wrong axiom signature {name}"
+    table := table.insert name info
+  let empty ← mkEmptyEnvironment
+  let start ← IO.monoMsNow
+  let checked ← empty.toKernelEnv.replay table
+  let elapsed := (← IO.monoMsNow) - start
+  for (name, info) in table do
+    let some result := checked.find? name | throw <| IO.userError s!"skipped {name}"
+    unless kind result == kind info && result.levelParams == info.levelParams && result.type == info.type do
+      throw <| IO.userError s!"changed declaration {name}"
+  IO.eprintln s!"kernel replay of {table.size} declarations for {root} took {elapsed} ms"
+  IO.println report.pretty
+
 def main (args : List String) : IO Unit := do
   let dir :: mod :: roots := args | throw <| IO.userError "expected directory, module and roots"
   if roots.isEmpty then throw <| IO.userError "expected at least one declaration"
@@ -116,6 +146,14 @@ def main (args : List String) : IO Unit := do
     for name in mod :: others do
       localDeclarations (System.FilePath.mk dir / (name ++ ".olean")) name.toName
     return
+  if let "--replay" :: rest := roots then
+    let [root] := rest | throw <| IO.userError "expected one theorem name"
+    let sysroot ← findSysroot
+    searchPathRef.set (← getBuiltinSearchPath sysroot)
+    let reference ← importModules #[{ module := `Init }] {} (level := .private)
+    initSearchPath sysroot [dir]
+    let env ← importModules #[{ module := mod.toName }] {} (level := .private)
+    return ← replayRoot env reference root.toName
   initSearchPath (← findSysroot) [dir]
   let env ← importModules #[{ module := mod.toName }] {} (level := .private)
   if let "--summary" :: rest := roots then
