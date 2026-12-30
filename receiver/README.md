@@ -20,9 +20,11 @@ python -B receiver/definitions.py
 ```
 
 The second command uses the existing Omega binary, builds the receiver
-example and checks four proofs. It also tries each proof against all three
-other targets, first as a Psi file and then as a standalone certificate.
-All 24 substitutions must fail.
+example and checks six proofs. It also tries each proof against the five
+other targets. The receiver must reject all 30 standalone certificate
+substitutions and 28 unrelated Psi substitutions. The two projector
+proofs share a module. Extracting either one from the other run's Psi
+must reproduce the requested certificate byte for byte.
 
 To check a single target, use any of these commands. The original Cantor
 runner selects `missing`.
@@ -31,6 +33,8 @@ runner selects `missing`.
 python -B receiver/cantor.py
 python -B receiver/definitions.py reflect_zero
 python -B receiver/definitions.py impossible
+python -B receiver/definitions.py product_idempotent
+python -B receiver/definitions.py product_symmetric
 python -B receiver/definitions.py avoid
 ```
 
@@ -86,7 +90,29 @@ including finite-product induction, are outside this certificate.
 Run the [conditional check](../landmarks/riemann/criterion/) with
 `--replay DIR` to substitute these three proof bodies and the saved
 reflection proof into the chain to all five endpoints. Use the directory
-printed by the four-target run.
+printed by the full run.
+
+### Commuting projectors
+
+The [two receiver statements](examples/support/projectors.rs) check
+independent facts about a [product](../landmarks/riemann/inequality/isometry/product.omg)
+over an arbitrary carrier. A binary relation stands for equality. Each
+statement takes transitivity, suitable congruence laws and $qp=pq$ as
+hypotheses.
+
+- `product_idempotent` derives $(pq)(pq)=pq$ from the two directions of
+  associativity and $p^2=p$, $q^2=q$. Its negative control replaces the
+  last premise by $q^2=q^2$. Ordinary multiplication with $p=1$, $q=2$
+  refutes that version.
+- `product_symmetric` derives $(pq)^*=pq$ given the reversal law
+  $(ab)^*=b^*a^*$ and the fixed points $p^*=p$, $q^*=q$. Replacing the
+  last premise by $q^*=q^*$ allows the identity matrix and any nonsymmetric
+  matrix under transpose.
+
+The [Lean application](../landmarks/riemann/inequality/isometry/Projection.lean)
+instantiates both statements on endomorphisms. The second certificate
+retains the first declaration in its signature. Its proof does not use
+that declaration, so the reachable terms export contains symmetry alone.
 
 ### Avoidance along a path
 
@@ -122,7 +148,7 @@ the certificate, requires an empty context, reconstructs the target and
 kernel-checks the body against it. Both the transitive assumption closure
 and the set of ordinary axioms in the entire saved prefix must be empty.
 
-All four certificates verified without axioms at Omega `c891eae4`.
+All six certificates verified without axioms at Omega `c891eae4`.
 The matching declarations were in carrier 1, counting from zero.
 
 | Target | Universe parameters | Declaration index | Bare Psi bytes | Augmented Psi bytes | Certificate bytes |
@@ -130,6 +156,8 @@ The matching declarations were in carrier 1, counting from zero.
 | `missing` | 2 | 6 | 619 | 2,254 | 1,012 |
 | `reflect_zero` | 1 | 4 | 619 | 1,977 | 735 |
 | `impossible` | 2 | 6 | 619 | 8,059 | 3,946 |
+| `product_idempotent` | 2 | 4 | 619 | 3,922 | 1,874 |
+| `product_symmetric` | 2 | 5 | 619 | 3,922 | 2,680 |
 | `avoid` | 4 | 4 | 619 | 1,977 | 735 |
 
 The indices and sizes describe the observed run. The receiver selects
@@ -152,12 +180,15 @@ substitutions. Each source specimen gets its own directory.
 - The bare source, a source omitting the requested definition and a
   weaker proof each compile to valid Psi. Extraction must fail for all
   three. The weaker versions return a partial diagonal implication, only
-  the upper bound, the original smallness bound or the original path membership.
+  the upper bound, the original smallness bound, one factor's property or
+  the original path membership. Each projector control leaves the other
+  theorem intact.
 - An invalid source body must fail with `TypeMismatch` before publication.
   For Cantor this changes the helper `refute`.
-- The saved proof must fail against a changed premise. The changes
-  remove the converse, the lower bound, the inverse in the Euler factor
-  or transport to `q`. The kernel must also reject an invalid saved proof body.
+- The saved proof must fail against a changed premise. The projector
+  changes are described above. The other controls remove the converse,
+  the lower bound, the inverse in the Euler factor or transport to `q`.
+  The kernel must also reject an invalid saved proof body.
 - A direct axiom of the exact target type passes the kernel under its
   own signature and fails receiver policy. Even appending an unused
   assumption to the saved prefix fails that policy.
@@ -178,9 +209,9 @@ types and bodies structurally after interpreting a separate `Strict`
 universe as `Prop`. The tool then substitutes the recovered bodies into
 the concrete proof. See the [conditional Riemann replay](../landmarks/riemann/criterion/#replay-every-translated-definition).
 
-For a file containing one of the four targets above, the tool also checks
-the independently specified target and requires its saved terms to match
-the corresponding prefix. Other terms have no handwritten target in the
+For each independently specified target in a file, the tool also requires
+its exported terms to match the declarations reached through its type and
+body in the saved module. Other terms have no handwritten target in the
 receiver. Their check establishes agreement with the source translation
 under this interpretation. It cannot recover the erased proposition level
 from Lean or authenticate the original filenames.

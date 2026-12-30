@@ -39,6 +39,31 @@ def emit_psi(path, source):
     return artifact
 
 
+def target_rows(rows, names, target):
+    """Follow each saved type and body. Earlier declarations may be unrelated."""
+    if len(rows) != len(names) or len(set(names)) != len(names) or target not in names:
+        raise ValueError("Expected one named declaration per saved proof")
+    required = {rows[names.index(target)]["index"]}
+    selected = []
+    for row in reversed(rows):
+        if row["index"] not in required:
+            continue
+        required.remove(row["index"])
+        selected.append(row)
+        pending = [row["type"], row["body"]]
+        while pending:
+            kind, *args = pending.pop()
+            if kind == "const":
+                required.add(args[0])
+            elif kind in ("apply", "lambda", "pi"):
+                pending.extend(args)
+            elif kind not in ("var", "strict", "type"):
+                raise ValueError(f"Unsupported saved term {kind}")
+    if required:
+        raise ValueError(f"Expected earlier helpers in this module: {sorted(required)}")
+    return selected[::-1]
+
+
 def extract(lean, receiver, work, path, *, source=None):
     if source is None:
         source = path.read_text()
@@ -49,7 +74,7 @@ def extract(lean, receiver, work, path, *, source=None):
     rows = json.loads(definitions.receive(receiver, "module", artifact))
     saved = compare(lean, rows, source, name)
     (directory / "Saved.lean").write_text(saved)
-    # Cross-check the prefix for each independently specified target in this module.
+    names = [d.signature.name for d in program]
     targets = []
     for target, example in definitions.EXAMPLES.items():
         if example.path != path.relative_to(ROOT).as_posix():
@@ -57,12 +82,12 @@ def extract(lean, receiver, work, path, *, source=None):
         cert = directory / f"{target}.certificate"
         definitions.receive(receiver, target, "extract", artifact, cert)
         checked = json.loads(definitions.receive(receiver, target, "terms", cert))
-        if checked != rows[:len(checked)]:
+        if checked != target_rows(rows, names, target):
             raise ValueError(f"Inconsistent independent proof of {target}")
         targets.append(target)
     print(f"Checked {path.relative_to(ROOT)} ({len(rows)})", flush=True)
     record = {
-        "definitions": [d.signature.name for d in program],
+        "definitions": names,
         "independent_targets": targets,
         "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
         "psi_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),

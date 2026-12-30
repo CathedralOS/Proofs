@@ -3,6 +3,7 @@ import unittest
 
 from certificate import definitions, saved_module
 from dependent import parse_omega, render
+from module_replay import target_rows
 
 
 def definition(index, levels, ty, body):
@@ -56,7 +57,20 @@ class CertificateTest(unittest.TestCase):
         self.assertNotEqual(parse_omega(weaker)[2].signature, prefix[2].signature)
         self.assertEqual(parse_omega(invalid)[3:], parse_omega(source)[3:])
 
-    def test_each_receiver_slice_matches_a_unique_translated_prefix(self):
+    def test_independent_target_uses_only_reachable_proofs(self):
+        atom = ["strict", 0]
+        rows = [definition(4, 1, atom, atom), definition(5, 1, atom, atom),
+                definition(6, 1, atom, ["const", 4, [0]]),
+                definition(7, 1, ["pi", ["const", 6, [0]], atom], atom)]
+        names = ["first", "other", "through_body", "through_type"]
+        self.assertEqual(target_rows(rows, names, "other"), [rows[1]])
+        self.assertEqual(target_rows(rows, names, "through_type"), [rows[0], *rows[2:]])
+        with self.assertRaisesRegex(ValueError, "earlier helpers"):
+            target_rows(rows[1:], names[1:], "through_body")
+        with self.assertRaisesRegex(ValueError, "one named declaration"):
+            target_rows(rows, names, "missing")
+
+    def test_each_receiver_slice_matches_a_unique_translated_block(self):
         for name, example in definitions.EXAMPLES.items():
             with self.subTest(name=name):
                 prefix = parse_omega(example.slice(name))

@@ -20,10 +20,9 @@ class Example:
     weaker: str
     invalid_body: str
     helper: str | None = None
+    independent: bool = False
 
-    def slice(self, name):
-        # Include the selected definition and all earlier helpers. Its
-        # callers are outside the saved certificate's dependency slice.
+    def prefix(self, name):
         source = (ROOT / self.path).read_text()
         key = f"let {name}<"
         before, rest = source.split(key)
@@ -32,21 +31,37 @@ class Example:
             raise ValueError(f"unterminated declaration: {name}")
         return before + key + body + end + "\n"
 
+    def slice(self, name):
+        prefix = self.prefix(name)
+        if not self.independent:
+            return prefix
+        # The two projector proofs are siblings. Only the selected one is
+        # reachable from its certificate, even when it comes second.
+        header = prefix.split(";", 1)[0] + ";\n\n"
+        return header + prefix[prefix.index(f"public let {name}<"):]
+
     def variants(self, name):
         source = (ROOT / self.path).read_text()
-        before, definition = self.slice(name).split(f"let {name}<")
+        before, definition = self.prefix(name).split(f"let {name}<")
         before = before.removesuffix("public ")
         header, _ = definition.rsplit("): ", 1)
         prefix = before + f"public let {name}<" + header + "): "
         weaker = prefix + self.weaker + ";\n"
+        if self.independent:
+            # Keep the other perfectly valid theorem in both refusal cases.
+            after = source.split(f"let {name}<")[1].split(";", 1)[1]
+            before += after
+            weaker += after
         # Damage either the selected declaration or an earlier helper.
         key = f"let {self.helper or name}<"
         start, rest = source.split(key)
-        signature, rest = rest.split(" = ", 1)
+        signature, rest = rest.split(" =", 1)
         _, end = rest.split(";", 1)
         invalid = start + key + signature + " = " + self.invalid_body + ";" + end
         return source, before, weaker, invalid
 
+
+PRODUCT = "landmarks/riemann/inequality/isometry/product.omg"
 
 EXAMPLES = {
     "missing": Example("mathematics/logic/diagonal/cantor.omg",
@@ -55,6 +70,10 @@ EXAMPLES = {
                             "Upper = direct(descend(zero))", "zero"),
     "impossible": Example("landmarks/riemann/reflection/factors/product.omg",
                           "small(a) = bounded", "bounded"),
+    "product_idempotent": Example(PRODUCT, "same(mul(p, p), p) = square_p",
+                                  "square_q", independent=True),
+    "product_symmetric": Example(PRODUCT, "same(adj(p), p) = fixed_p",
+                                 "fixed_q", independent=True),
     "avoid": Example("landmarks/poincare/avoid.omg", "piece(index, path(t)) = inside", "inside"),
 }
 
@@ -137,11 +156,20 @@ def replay(selected=None):
 
     for requested, supplied in permutations(artifacts, 2):
         psi, cert = artifacts[supplied]
-        refuse_psi(receiver, requested, psi)
+        if EXAMPLES[requested].path == EXAMPLES[supplied].path:
+            # Both Psi files carry both proofs. Requesting either one
+            # must recover exactly the corresponding standalone certificate.
+            other = psi.with_suffix(f".as-{requested}.certificate")
+            receive(receiver, requested, "extract", psi, other)
+            if other.read_bytes() != artifacts[requested][1].read_bytes():
+                raise RuntimeError(f"Inconsistent sibling proof of {requested}")
+            print(f"Recovered {requested} from the shared {supplied} module.")
+        else:
+            refuse_psi(receiver, requested, psi)
         refusal = receive(receiver, requested, "verify", cert, expected=(1,))
         if "different judgment" not in refusal:
             raise RuntimeError(f"Unexpected certificate refusal: {refusal}")
-        print(f"Refused both {supplied} artifacts for {requested}.")
+        print(f"Refused the {supplied} certificate for {requested}.")
 
 
 if __name__ == "__main__":

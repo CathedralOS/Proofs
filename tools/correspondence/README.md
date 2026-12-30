@@ -82,10 +82,15 @@ Wrapping a proof in the identity function preserves its type and must fail
 the body comparison.
 
 To inspect an existing certificate, run `python -B receiver/definitions.py`
-and replace `DIR` below with its printed directory. The four targets are
-`missing`, `reflect_zero`, `impossible` and `avoid`.
+and replace `DIR` below with its printed directory. The six targets are
+`missing`, `reflect_zero`, `impossible`, `avoid`, `product_idempotent` and
+`product_symmetric`. The [two product proofs](../../landmarks/riemann/inequality/isometry/product.omg)
+share a file. Neither uses the other. The receiver exports only reachable
+terms, and the [module checker](module_replay.py) independently traces
+references through the saved types and bodies to check that selection.
 
 ```sh
+python -B tools/correspondence/certificate.py product_symmetric DIR/product_symmetric/product_symmetric.certificate
 python -B tools/correspondence/certificate.py avoid DIR/avoid/avoid.certificate
 python -B tools/correspondence/certificate.py impossible DIR/impossible/impossible.certificate
 ```

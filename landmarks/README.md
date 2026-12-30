@@ -34,7 +34,7 @@ The [first comparison](riemann/reflection/comparison.md) stays at the conductor 
 
 | Goal | What would count as progress |
 | --- | --- |
-| [Riemann and GRH](riemann/) | Construct [systems of forms](riemann/inequality/) over the [concrete number fields](riemann/construction/quadratic/) and verify the [remaining estimates](riemann/criterion/Stabilizers.lean). |
+| [Riemann and GRH](riemann/) | Construct [systems of forms](riemann/inequality/) over the [concrete number fields](riemann/construction/quadratic/) and verify the [remaining estimates](riemann/criterion/Projectors.lean). |
 | [Poincaré](poincare/) | Prove [standard presentations](poincare/transport/Presentation.lean) through controlled extinction and supply the [two PL hypotheses](poincare/Smoothing.lean). |
 | [Correspondence](../tools/correspondence/) | Extend the [Lean-first cancellation argument](../tools/correspondence/examples/euler.md) to the finite product induction. The [forward replay](riemann/criterion/#replay-every-translated-definition) already covers both steps. |
-| [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing and path avoidance. Add more independent targets for the [saved arithmetic proofs](riemann/criterion/#replay-every-translated-definition) and check how concrete arguments bind each hypothesis. |
+| [Replay](../receiver/) | The [definition receiver](../receiver/README.md) covers Cantor, reflection, Euler factor nonvanishing, path avoidance and [two projection laws](riemann/inequality/isometry/). Add more independent targets for the [saved arithmetic proofs](riemann/criterion/#replay-every-translated-definition) and check how concrete arguments bind each hypothesis. |

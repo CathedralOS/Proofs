@@ -78,15 +78,18 @@ class CriterionTest(unittest.TestCase):
         projectors = json.loads((HERE / "reports/projectors.json").read_text())
         self.assertEqual(projectors["root"], "Criterion.fromProjectors")
         self.assertIn(quadratic["root"], projectors["milestones"])
+        product, = projectors["projectors"].values()
+        self.assertEqual(product["independent_targets"], ["product_idempotent", "product_symmetric"])
+        self.assertEqual(product["independent_targets"], product["definitions"])
         self.assertEqual(projectors["quadratic_sha256"], quadratic["generated_sha256"])
-        self.assertEqual(projectors["omega_translations"], quadratic["omega_translations"])
         self.assertEqual(stabilizers["averaging_sha256"], moments["averaging_sha256"])
         self.assertEqual(quadratic["stabilizers_sha256"], stabilizers["stabilizers_sha256"])
         self.assertEqual(places["system_modules_sha256"], systems["generated_sha256"])
         self.assertEqual(moments["model_sha256"], places["model_sha256"])
         expected = {n for r in systems["proofs"].values() for n in r["definitions"]}
         for report, key in ((places, "projection"), (moments, "selection"),
-                            (stabilizers, "stabilizers"), (quadratic, "quadratic")):
+                            (stabilizers, "stabilizers"), (quadratic, "quadratic"),
+                            (projectors, "projectors")):
             for path, row in report[key].items():
                 self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), row["source_sha256"])
                 program = parse_omega((ROOT / path).read_text())

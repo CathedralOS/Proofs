@@ -3,11 +3,12 @@ import hashlib
 import os
 from pathlib import Path
 
+from certificate import replace_program
 from construction.quadratic.check import PARENTS
 from inequality.isometry import check as isometry
 from inputs import MATHLIB
 from measure import follow_local, local_modules
-from module_replay import tools, verify
+from module_replay import ROOT, extract, tools, verify
 
 
 def audit(work, lean, previous):
@@ -28,8 +29,12 @@ def audit(work, lean, previous):
     if required - bodies:
         raise ValueError(f"Missing projection steps: {sorted(required - bodies)}")
     terms = sorted(name for name in bodies if name.startswith("Transported."))
-    if terms != previous["omega_translations"]:
-        raise ValueError("The projection step must retain all prior Omega dependencies")
+    product = ["Transported.product_idempotent", "Transported.product_symmetric"]
+    if not set(product).issubset(graph["Inequality.Isometry.both_projection"]["body_refs"]):
+        raise ValueError("The product projection must use both saved proofs directly")
+    expected = previous["omega_translations"] + product
+    if terms != sorted(expected):
+        raise ValueError(f"Changed projector dependencies: {set(terms) ^ set(expected)}")
     size = len(follow_local(graph, root, full=True))
     print(f"Verified {size} local declarations and {len(terms)} Omega translations from {root}.")
     return {"root": root, "reachable_local_declarations": size, "omega_translations": terms,
@@ -42,18 +47,32 @@ def replay(work, previous):
     for module, digest in previous["generated_sha256"].items():
         if hashlib.sha256((work / f"{module}.lean").read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed input module {module}")
-    lean, _, _ = tools()
+    lean, _, receiver = tools()
+    path = isometry.HERE / "product.omg"
+    record, proof = extract(lean, receiver, work, path)
+    if record["independent_targets"] != ["product_idempotent", "product_symmetric"]:
+        raise ValueError("Missing independent projector certificates")
+    isometry.controls(path.read_text(), work)
+    original = isometry.body(work)
+    restored = replace_program(original, *proof)
+    if original == restored:
+        raise ValueError("Expected the saved product proof to replace the source")
     source = work / "Projectors.lean"
     target = Path(__file__).with_name("Projectors.lean")
-    source.write_text("\n".join(["import Realize", isometry.body(), target.read_text()]))
+    axioms = [f"#print axioms Transported.{name}" for name in record["definitions"]]
+    source.write_text("\n".join(["import Realize", restored, target.read_text(), *axioms]))
     command = [lean.with_name("lake"), "env", lean, "-j1", "-R", work]
     env = dict(os.environ, LEAN_PATH=str(work))
     log = verify.run([*command, "-o", source.with_suffix(".olean"), source], cwd=MATHLIB, env=env)
     challenge = work / "ProjectorChallenge.lean"
     challenge.write_text(target.with_name(challenge.name).read_text())
     verify.run([*command, challenge], cwd=MATHLIB, env=env)
+    for name in record["definitions"]:
+        if f"'Transported.{name}' does not depend on any axioms" not in log.splitlines():
+            raise ValueError(log)
     for name in ("Inequality.Isometry.near", "Projection.localOfProjectors", "Criterion.fromProjectors"):
         if f"'{name}' depends on axioms: [propext, Classical.choice, Quot.sound]" not in log.splitlines():
             raise ValueError(log)
     return {**audit(work, lean, previous), "quadratic_sha256": previous["generated_sha256"],
-            "projectors_sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+            "projectors_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "projectors": {path.relative_to(ROOT).as_posix(): record}}
