@@ -1,11 +1,11 @@
 # Riemann and Dirichlet L-functions
 
-**Conditional result.** [One joint theorem](criterion/Covolume.lean)
+**Conditional result.** [Criterion.fromChain](inequality/short/FromChain.lean)
 derives all five pinned conclusions from a single remaining premise.
 For some fixed cutoff, every admissible record with $\log b ≥ 45$ must
 have a system of forms with the specified estimates. The
-[compiled argument](criterion/reports/covolume.json) reaches 43 saved
-Omega definitions among 1,346 local Lean declarations. Lean supplies
+[compiled argument](criterion/reports/chain.json) reaches 45 saved
+Omega definitions among 1,487 local Lean declarations. Lean supplies
 the surrounding number theory and analysis.
 
 The [number-field construction](construction/quadratic/) supplies the
@@ -31,10 +31,13 @@ over every prime. Its integrality hypotheses concern every permitted twist.
 [Factoring the determinants](inequality/places/ratios/) reduces both
 height estimates to bounds for individual lifts and critical ratios.
 
-Constructing the systems, realizing the group action, spanning the
-source with short forms and verifying the local, pairing and height
-estimates remain open. To replay every stage, [prepare the imports](inequality/covolume/#reproduce)
-and run `python -B landmarks/riemann/criterion/saved.py --covolume --check`.
+[Short vectors](inequality/short/) span the restricted source given
+small generators of the full lattice, stable translations and the lift
+and projection estimates. Constructing those objects, realizing the
+group action and proving the local and height estimates remain open.
+Start with the [covolume replay](inequality/covolume/#reproduce), then
+[check the five routes](inequality/short/#replay) and compare their
+[local proof costs](inequality/short/#local-proof-costs).
 
 ```mermaid
 flowchart TD
