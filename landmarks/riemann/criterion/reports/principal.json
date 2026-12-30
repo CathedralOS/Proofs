@@ -61,5 +61,5 @@
  "reachable_local_declarations": 2105,
  "premise": "Projection.PrincipalEstimates",
  "local_type_nodes": 298403,
- "local_body_nodes": 1584168,
+ "local_body_nodes": 1584362,
  "axioms": ["Classical.choice", "Quot.sound", "propext"]}
