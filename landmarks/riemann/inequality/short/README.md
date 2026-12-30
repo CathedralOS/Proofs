@@ -100,3 +100,6 @@ numerical estimate costs 13,554 extra local nodes, an increase of 0.93%.
 These measurements exclude Mathlib, the open arithmetic inputs and other
 external dependencies. A comparison with a complete proof would require
 those costs too.
+
+For the final pair, [the full count](../threshold/#full-dependency-cost)
+also measures all compiled imports.

@@ -1,37 +1,45 @@
 # Compiled Lean dependencies
 
-When a proof moves into a helper, the endpoint may shrink while its total
-cost grows. This tool measures both from compiled Lean terms. It also checks
-the axioms reachable from each named declaration.
-
-Run from the Proofs root with the pinned Lean on `PATH` or set `LEAN`.
-The Cantor comparison uses the pinned Omega build and Mathlib cache described
-in [proof correspondence](../correspondence/README.md).
-
-```sh
-python -B tools/dependencies/cantor.py
-python -B -m unittest discover -s tools/dependencies
-```
+A proof can move work into helpers and shrink its last line. To see the
+cost of the whole argument, [Closure.lean](Closure.lean) follows compiled
+Lean declarations through all their imports.
 
 ## Cantor comparison
 
-The comparison runs the [transported Cantor challenge](../correspondence/landmarks.py)
-and checks Mathlib's theorem at the same non-surjectivity statement. It compiles
-the resulting Lean module, then measures both named roots. Results on Lean
-`611c117b` with Mathlib `fc4f59e5` follow.
+From the Proofs root with the [pinned tools and Mathlib cache](../correspondence/),
+replay both Omega certificates and check the saved proof costs in one run.
 
-| Root | Endpoint body nodes | Same-module declarations | Full declarations | Full type nodes | Full body nodes | Axioms |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `OmegaProofs.Cantor.transportedCantor` | 15 | 7 | 31 | 397 | 606 | none |
-| `Function.cantor_surjective` | 98 | 2 | 30 | 428 | 524 | none |
+```sh
+lean --run tools/correspondence/Roundtrip.lean --check
+```
 
-The transported proof has a smaller endpoint and a **larger** full closure
-(1,003 versus 952 nodes). Its cost includes the generated Lean helpers and
-the independent reduction to non-surjectivity. Both closures together reach
-41 distinct declarations. For comparison, running the separate hand-written
-`lean/Cantor.lean` command below gives 28 declarations and 900 nodes
-(335 type and 565 body) for `OmegaProofs.Cantor.cantor`, also axiom-free.
-The hand-written proof does not measure the translated Omega term.
+Lean checks non-surjectivity from each recovered proof, using the same
+[challenge](../correspondence/examples/ReceiveCantor.lean). The driver
+then compares both theorem statements and checks the following full
+dependency counts against the recorded reports. The measurements use
+Lean `611c117b` and Mathlib `fc4f59e5`.
+
+| Proof | Declarations | Type nodes | Body nodes | Total | Axioms |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [Native Omega → Lean](cantor/native.json) | 30 | 386 | 595 | 981 | none |
+| [Lean → Omega → Lean](cantor/translated.json) | 29 | 377 | 579 | 956 | none |
+| Mathlib `Function.cantor_surjective` | 30 | 428 | 524 | 952 | none |
+
+Each recovered argument shares 20 declarations with Mathlib's proof.
+Both include the reduction from a missing row to non-surjectivity. The
+translated proof costs four more nodes than Mathlib, the native one 29
+more. These numbers measure the resulting Lean terms. The Omega proof
+artifacts have [separate sizes and digests](../correspondence/examples/cantor.json).
+
+## Compare two theorem statements
+
+Run `lean --run tools/dependencies/Closure.lean DIR MODULE --compare FIRST SECOND`
+with the imports on `LEAN_PATH` and the compiled module in `DIR`. The walker
+requires two theorems whose types match by Lean expression equality after
+renaming universe parameters in order. It performs no definitional reduction.
+It rejects `sorryAx` and lists all other reachable axioms. The caller must
+check the reported assumptions and run the underlying proof checks. For a
+large example see the [Riemann threshold comparison](../../landmarks/riemann/inequality/threshold/#full-dependency-cost).
 
 ## Inspect a different proof
 

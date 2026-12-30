@@ -1,0 +1,15 @@
+{"shared_declarations": 20,
+ "before":
+ {"type_nodes": 386,
+  "total_nodes": 981,
+  "root": "Challenge.native",
+  "declarations": 30,
+  "body_nodes": 595,
+  "axioms": []},
+ "after":
+ {"type_nodes": 428,
+  "total_nodes": 952,
+  "root": "Function.cantor_surjective",
+  "declarations": 30,
+  "body_nodes": 524,
+  "axioms": []}}

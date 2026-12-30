@@ -1,0 +1,15 @@
+{"shared_declarations": 86915,
+ "before":
+ {"type_nodes": 8331248,
+  "total_nodes": 31639384,
+  "root": "Criterion.fromChain",
+  "declarations": 86933,
+  "body_nodes": 23308136,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]},
+ "after":
+ {"type_nodes": 8333583,
+  "total_nodes": 31652938,
+  "root": "Criterion.fromThreshold",
+  "declarations": 86942,
+  "body_nodes": 23319355,
+  "axioms": ["Classical.choice", "Quot.sound", "propext"]}}

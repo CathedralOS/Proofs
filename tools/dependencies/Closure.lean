@@ -24,7 +24,13 @@ private def kind : ConstantInfo → String
 private def names (refs : NameSet) : Json :=
   toJson ((refs.toArray.map Name.toString).qsortOrd)
 
-private def describe (mod : Name) (info : ConstantInfo) : IO NameSet := do
+private structure Counts where
+  types : Nat := 0
+  bodies : Nat := 0
+  axioms : NameSet := {}
+
+private def describe (mod : Name) (info : ConstantInfo) (counts : Option (IO.Ref Counts) := none) :
+    IO NameSet := do
   let n := info.name
   let typeRefs := info.type.getUsedConstantsAsSet
   let mut values := (info.value? (allowOpaque := true)).toList
@@ -41,12 +47,20 @@ private def describe (mod : Name) (info : ConstantInfo) : IO NameSet := do
   for value in values do
     bodyNodes := bodyNodes + (← nodes value)
     bodyRefs := bodyRefs ++ value.getUsedConstantsAsSet
-  IO.println <| (Json.mkObj [
-    ("name", toJson n.toString), ("module", toJson mod.toString),
-    ("kind", toJson (kind info)), ("type_nodes", toJson (← nodes info.type)),
-    ("body_nodes", toJson bodyNodes), ("type_refs", names typeRefs),
-    ("body_refs", names bodyRefs), ("structure_refs", names structureRefs)
-  ]).compress
+  let typeNodes ← nodes info.type
+  match counts with
+  | none =>
+    IO.println <| (Json.mkObj [
+      ("name", toJson n.toString), ("module", toJson mod.toString),
+      ("kind", toJson (kind info)), ("type_nodes", toJson typeNodes),
+      ("body_nodes", toJson bodyNodes), ("type_refs", names typeRefs),
+      ("body_refs", names bodyRefs), ("structure_refs", names structureRefs)
+    ]).compress
+  | some totals =>
+    totals.modify fun c => {
+      types := c.types + typeNodes
+      bodies := c.bodies + bodyNodes
+      axioms := if info matches .axiomInfo _ then c.axioms.insert n else c.axioms }
   return typeRefs ++ bodyRefs ++ structureRefs
 
 /-- Measure one non-module file directly, without mapping its import closure. -/
@@ -59,8 +73,9 @@ private def localDeclarations (file : System.FilePath) (mod : Name) : IO Unit :=
 
 /-- Emit each reachable declaration once. Types and values have separate edges.
     Structural edges include mutual inductive families and their constructors. -/
-private def walk (env : Environment) (roots : Array Name) : IO Unit := do
+private def walk (env : Environment) (roots : Array Name) (emit : Bool) : IO (NameSet × Counts) := do
   let mut queue := roots
+  let counts ← IO.mkRef ({} : Counts)
   let mut seen : NameSet := {}
   while let some n := queue.back? do
     queue := queue.pop
@@ -69,8 +84,30 @@ private def walk (env : Environment) (roots : Array Name) : IO Unit := do
     let some info := env.find? n | throw <| IO.userError s!"missing declaration {n}"
     let some idx := env.getModuleIdxFor? n | throw <| IO.userError s!"no module for {n}"
     let mod := env.header.moduleNames[idx.toNat]!
-    for used in ← describe mod info do
+    for used in ← describe mod info (if emit then none else some counts) do
       if !seen.contains used then queue := queue.push used
+  return (seen, ← counts.get)
+
+private def summary (env : Environment) (root : Name) : IO (NameSet × Json) := do
+  let (seen, counts) ← walk env #[root] false
+  if seen.contains `sorryAx then throw <| IO.userError s!"{root} depends on sorryAx"
+  let result := Json.mkObj [
+    ("root", toJson root.toString), ("declarations", toJson seen.toArray.size),
+    ("type_nodes", toJson counts.types), ("body_nodes", toJson counts.bodies),
+    ("total_nodes", toJson (counts.types + counts.bodies)), ("axioms", names counts.axioms)]
+  return (seen, result)
+
+private def compareRoots (env : Environment) (a b : Name) : IO Unit := do
+  let some (.thmInfo left) := env.find? a | throw <| IO.userError s!"expected theorem {a}"
+  let some (.thmInfo right) := env.find? b | throw <| IO.userError s!"expected theorem {b}"
+  unless left.levelParams.length == right.levelParams.length &&
+      left.type == right.type.instantiateLevelParams right.levelParams (left.levelParams.map Level.param) do
+    throw <| IO.userError "different theorem statements"
+  let (before, first) ← summary env a
+  let (after, second) ← summary env b
+  let shared := (before.toArray.filter after.contains).size
+  IO.println (Json.mkObj [("before", first), ("after", second),
+    ("shared_declarations", toJson shared)]).pretty
 
 def main (args : List String) : IO Unit := do
   let dir :: mod :: roots := args | throw <| IO.userError "expected directory, module and roots"
@@ -81,4 +118,7 @@ def main (args : List String) : IO Unit := do
     return
   initSearchPath (← findSysroot) [dir]
   let env ← importModules #[{ module := mod.toName }] {} (level := .private)
-  walk env (roots.toArray.map String.toName)
+  if let "--compare" :: rest := roots then
+    let [a, b] := rest | throw <| IO.userError "expected two theorem names"
+    return ← compareRoots env a.toName b.toName
+  discard <| walk env (roots.toArray.map String.toName) true

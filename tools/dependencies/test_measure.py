@@ -68,10 +68,6 @@ class ClosureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             graph_from_lines('{"name":"x"}\n{"name":"x"}')
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_local_modules_preserve_ownership_and_reject_collisions(self):
         lean, _ = verify.lean_toolchain()
         with TemporaryDirectory() as directory:
@@ -86,3 +82,7 @@ if __name__ == "__main__":
             self.assertNotIn("True.intro", combined)
             with self.assertRaisesRegex(ValueError, "Ambiguous"):
                 local_modules(work, lean, ("First", "First"))
+
+
+if __name__ == "__main__":
+    unittest.main()

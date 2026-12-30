@@ -109,3 +109,16 @@ def main (args : List String) : IO Unit := do
     let baseline ← IO.ofExcept (Json.parse (← IO.FS.readFile (bridge / "examples/cantor.json")))
     unless report == baseline do throw <| IO.userError s!"compare {work / "report.json"} with the recorded run"
     IO.println "Both routes match the recorded artifact hashes."
+    let lean ← IO.appPath
+    let costs := root / "tools/dependencies"
+    for route in ["native", "translated"] do
+      let comparison ← run {
+        cmd := (lean.withFileName "lake").toString, cwd := some ".out/upstream/mathlib4",
+        args := #["env", lean.toString, "-j1", "-DwarningAsError=true", "--run",
+                  (costs / "Closure.lean").toString, work.toString, "ReceiveCantor",
+                  "--compare", s!"Challenge.{route}", "Function.cantor_surjective"] }
+      let file := s!"{route}.json"
+      IO.FS.writeFile (work / file) comparison
+      unless comparison == (← IO.FS.readFile (costs / "cantor" / file)) do
+        throw <| IO.userError s!"unexpected dependency costs in {work / file}"
+    IO.println "Both theorem statements and dependency counts match Mathlib comparisons."

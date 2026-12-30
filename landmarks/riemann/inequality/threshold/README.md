@@ -47,3 +47,33 @@ conclusions, require a dependency path through the new estimates, and
 exclude the earlier coefficient-10 proof. They also prove that coefficient
 5 cannot pay this particular error budget for any $H\ge L/2$. Further
 improvement would need a better estimate for at least one of the costs.
+
+## Full dependency cost
+
+Counting through Mathlib and the other imports gives the following
+[compiled totals](transitive.json) for the same conditional statement.
+
+| Theorem | Declarations | Type nodes | Body nodes | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `Criterion.fromChain` | 86,933 | 8,331,248 | 23,308,136 | 31,639,384 |
+| `Criterion.fromThreshold` | 86,942 | 8,333,583 | 23,319,355 | 31,652,938 |
+
+The two closures share 86,915 declarations. Both reach `Classical.choice`,
+`Quot.sound` and `propext`. The stronger intermediate estimate adds
+13,554 expression nodes, or 0.043% of the earlier total. This is the same
+increase as in the [local count](../short/#local-proof-costs) with a larger
+denominator. Neither total includes proofs of the outstanding hypotheses.
+These figures cannot establish a size reduction against a full proof of RH.
+
+After [replay](../short/#replay), keep `work` and `evidence` set as before.
+Compile the [Lean walker](../../../../tools/dependencies/#compare-two-theorem-statements)
+for speed and compare the regenerated report from the Proofs root.
+
+```sh
+lean -j1 -DwarningAsError=true -c "$work/Closure.c" tools/dependencies/Closure.lean
+leanc -O2 -o "$work/dependencies" "$work/Closure.c"
+export LEAN_PATH="$(realpath "$evidence"):$(cd .out/upstream/mathlib4 && lake env printenv LEAN_PATH)"
+"$work/dependencies" "$work/run" Tuned --compare \
+  Criterion.fromChain Criterion.fromThreshold > "$work/transitive.json"
+cmp "$work/transitive.json" landmarks/riemann/inequality/threshold/transitive.json
+```

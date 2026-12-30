@@ -38,6 +38,9 @@ python -B verify.py --port Function.cantor_surjective
 lean --run tools/correspondence/Roundtrip.lean --check
 ```
 
+The [proof costs](tools/dependencies/#cantor-comparison) compare each recovered
+argument with Mathlib’s proof of the same statement.
+
 For a proof with a mathematical application inside the Riemann argument,
 try the [Euler factor](tools/correspondence/examples/euler.md).
 
