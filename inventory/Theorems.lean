@@ -1,4 +1,6 @@
-import Lean
+import Lean.Environment
+import Lean.Data.Json
+import Lean.Util.Path
 
 open Lean System
 

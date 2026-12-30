@@ -4,7 +4,7 @@ Run this from the repository root with the same pinned Lean executable used
 by `verify.py`.
 
 ```sh
-python3 -B inventory/scan.py .out/lean-theorems.jsonl
+lean --run inventory/Scan.lean .out/lean-theorems.jsonl
 ```
 
 The [registry](../verification/ports/) also accepts independently authored
@@ -13,19 +13,27 @@ and [divisibility of a remainder](../lean/CommonDivisor.lean). Each check's
 evidence index records its reference kind.
 
 Each JSON line describes one compiled module and lists its theorem names.
-The scanner checks the Lean commit, enumerates every `.olean` under the
-compiler's library root, and reads its module data with Lean. For split
-modules it requires the server and private parts. Lean's final part
+[Scan.lean](Scan.lean) checks the [Lean commit](../lean-revision), enumerates
+every `.olean` under the compiler's library root and runs [Theorems.lean](Theorems.lean)
+in a fresh process for each batch of up to 128 modules. The worker uses
+the same executable by default. A `LEAN` override must match the pin too.
+For split modules it requires the server and private parts. Lean's final part
 distinguishes theorem declarations from axioms even when a normal import
 hides the proof body. Each theorem in the exported module interface appears
 under `exported`. The remaining theorems appear under `private`. Module
 paths and both name lists are sorted. A module with zero theorems still
-gets a row.
+gets a row. The scanner checks the returned module paths and rejects
+duplicate printed theorem names within a module. It publishes the complete
+file by a single rename in the destination directory.
 
-The stock Lean 4.36.0 macOS ARM64 distribution at
-`611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` contains **91,575 theorem
-declarations in 2,591 compiled modules**, with 70,294 exported and 21,281
-private. The SHA-256 of the JSONL file is
+Run `lean --run inventory/Test.lean` to check exact bytes and counts, module
+selection, rejection of incomplete or ambiguous results, and preservation
+of the previous file after a failed scan.
+
+The stock Lean 4.36.0 distributions for macOS ARM64 and Linux x86-64 at
+`611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` produce identical inventories
+of **91,575 theorem declarations in 2,591 compiled modules**, with 70,294
+exported and 21,281 private. The SHA-256 of the JSONL file is
 `e8d7e279bfb358553a45b69a7d81f29a74fc9cf5e8ddae9786144849dd7e2c45`.
 
 This counts Lean's kernel declaration kind `thmInfo`, including
@@ -40,37 +48,20 @@ Mathlib checkout, this command scans each locally available compiled module
 under the `Mathlib` namespace.
 
 ```sh
-python3 -B inventory/scan.py --library .out/upstream/mathlib4/.lake/build/lib/lean --module-prefix Mathlib .out/mathlib-theorems.jsonl
+lean --run inventory/Scan.lean --library .out/upstream/mathlib4/.lake/build/lib/lean --module-prefix Mathlib .out/mathlib-theorems.jsonl
 ```
 
 The verifier fetches the modules required by its registered wrappers and
 their dependencies. To inventory the full namespace, put the pinned Lean
 toolchain’s `bin` directory on `PATH` and fetch the published Mathlib
-cache for every module. Run these commands from the proofs repository.
+cache for every module. Add `--check-mathlib` to require a match with all
+source modules in the Git tree at [mathlib-revision](../mathlib-revision)
+before replacing the inventory.
 
 ```sh
 (cd .out/upstream/mathlib4 && lake exe cache get 'Mathlib.*')
-python3 -B inventory/scan.py --library .out/upstream/mathlib4/.lake/build/lib/lean --module-prefix Mathlib .out/mathlib-theorems.jsonl
-```
-
-Compare the inventory to every tracked source module at the pinned commit.
-
-```sh
-python3 - <<'PYTHON'
-import json
-import subprocess
-from pathlib import Path
-
-checkout = Path(".out/upstream/mathlib4")
-paths = subprocess.check_output(["git", "-C", checkout, "ls-files", "-z",
-                                 "Mathlib.lean", "Mathlib/*.lean"]).decode().split("\0")
-sources = sorted(path[:-5].replace("/", ".") for path in paths if path)
-with open(".out/mathlib-theorems.jsonl", encoding="utf-8") as inventory:
-    modules = sorted(json.loads(line)["module"] for line in inventory)
-if sources != modules:
-    raise SystemExit("Inventory differs from the tracked Mathlib modules")
-print(f"Matched all {len(sources)} tracked Mathlib modules")
-PYTHON
+lean --run inventory/Scan.lean --library .out/upstream/mathlib4/.lake/build/lib/lean \
+  --module-prefix Mathlib --check-mathlib .out/mathlib-theorems.jsonl
 ```
 
 Mathlib v4.36.0 at `fc4f59e577feb1a4956671bc04ac18aaaf8cd842` contains

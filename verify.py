@@ -24,7 +24,7 @@ from verification.report import record_run
 ROOT = Path(__file__).resolve().parent
 COMPILER = ROOT / ".omega"
 PROGRESS_LOCK = Lock()
-LEAN_COMMIT = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+LEAN_COMMIT = (ROOT / "lean-revision").read_text().strip()
 
 
 def run(args, *, cwd=ROOT, env=None, expected=(0,)):
