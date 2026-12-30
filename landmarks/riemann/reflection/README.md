@@ -10,6 +10,9 @@ of an arbitrary character to zeros of its inverse, including characters
 induced from smaller moduli. For our endpoint we only need the **real part**
 of the zero. Changing the character while keeping the same point is enough.
 
+For [zeta at modulus one](zeta/), the same saved Omega proof
+uses the upstream statement on the full nontrivial zero set.
+
 ## Argument
 
 Suppose χ has a zero at s with 0 < Re s < 1.
