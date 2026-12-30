@@ -36,6 +36,8 @@ uses Gram representatives in a compactness argument. Here the finite
 box gives a denominator directly. The premises differ, so these
 counts do not establish a compression ratio.
 
+[The first minimum](../minimum/) shows that every bounded box is
+finite and gives a uniform upper bound on its size.
 The existence of short bases, the unitary coefficient representation
 and the [analytic and Hecke estimates](../classes/FromClasses.lean)
 remain open on this route.

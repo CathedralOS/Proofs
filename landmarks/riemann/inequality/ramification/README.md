@@ -18,6 +18,7 @@ and the supported scalar action.
 [the class norm](hilbert/) realizes the Hilbert space of forms.
 [Uniform denominators](denominators/) bound the number of double cosets.
 [Short rational bases](frames/) give these denominators via integral Gram matrices.
+[The lattice minimum](minimum/) bounds the number of vectors in each box.
 
 ## What the restriction costs
 
