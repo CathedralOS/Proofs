@@ -28,22 +28,22 @@ def Moments : Prop :=
       Spread.Inputs W D.b (D.m * D.totalRemainder)
         (D.f * D.a * D.logB ^ 4) (D.f * D.a * D.logB ^ 3)
 
-theorem sharp21 (h : Moments) {P : Parameters} (D : Data P) (hl : 45 ≤ D.logB) :
-    D.m * D.totalRemainder ≤ 21 * (D.f * D.a * D.logB ^ 4) := by
+theorem sharp20 (h : Moments) {P : Parameters} (D : Data P) (hl : 45 ≤ D.logB) :
+    D.m * D.totalRemainder ≤ 20 * (D.f * D.a * D.logB ^ 4) := by
   obtain ⟨s, t, W, input⟩ := h D hl
   rw [show (D.f : ℝ) * D.a * D.logB ^ 4 = D.logB * (D.f * D.a * D.logB ^ 3) by ring] at input ⊢
   have pl : 0 ≤ D.logB := by linarith
   cases input with
   | intro w short single long =>
-    exact Spread.comparison21 hl (by positivity) w short single long
+    exact Spread.comparison20 hl (by positivity) w short single long
 
 theorem averaged (h : Moments) : Star (large Realized) := by
   rintro P d ⟨⟨D, rfl⟩, hl⟩
   rw [remainder, population]
   change D.m * D.totalRemainder ≤ D.f * D.a * D.logB ^ 5
   have hL : 45 ≤ D.logB := hl
-  apply (sharp21 h D hL).trans
-  exact (mul_le_mul_of_nonneg_right (show 21 ≤ D.logB by linarith)
+  apply (sharp20 h D hL).trans
+  exact (mul_le_mul_of_nonneg_right (show 20 ≤ D.logB by linarith)
     (by positivity : 0 ≤ (D.f : ℝ) * D.a * D.logB ^ 4)).trans_eq (by ring)
 
 end Projection
@@ -56,5 +56,5 @@ theorem Criterion.fromMoments [Construction.Fields] (moments : Projection.Moment
     (Inequality.existsLarge (Projection.available Projection.supplied)) (Projection.averaged moments)
 
 #print axioms Transported.contract
-#print axioms Projection.sharp21
+#print axioms Projection.sharp20
 #print axioms Criterion.fromMoments

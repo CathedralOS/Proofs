@@ -12,8 +12,9 @@ proof term size.
 
 [A second route](spread/) derives the selection bound from a finite
 unitary action with explicit moment estimates and restricted coordinates.
-It replaces the factor 5 in the translate budget with 2 and gives
-$m\,\mathrm{rem} ≤ 21faL^4$ for the same rank threshold. Both proofs
+It replaces the factor 5 in the translate budget with 2. A [sharper choice of the
+number of translates](spread/rounding/) gives
+$m\,\mathrm{rem} ≤ 20faL^4$ for the same rank threshold. Both proofs
 need the short, index and long-form bounds. Realizing the action and its
 estimates for the number-field data remains open.
 

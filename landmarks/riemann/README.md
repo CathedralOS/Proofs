@@ -64,8 +64,8 @@ both proofs saves [601 local body nodes](criterion/characters/#counting-both-con
 
 The [moment argument](criterion/#from-moments-to-all-five-statements)
 derives the selection bound from estimates on a finite group action.
-It reaches 34 saved Omega definitions among 842 local Lean declarations
-and improves the error coefficient from 45 to 21 under those assumptions.
+It reaches 34 saved Omega definitions among 843 local Lean declarations
+and improves the error coefficient from 45 to 20 under those assumptions.
 
 ## Replay from Psi
 

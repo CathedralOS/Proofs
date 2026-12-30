@@ -1,6 +1,6 @@
 {
   "root": "Criterion.fromMoments",
-  "reachable_local_declarations": 842,
+  "reachable_local_declarations": 843,
   "omega_translations": [
     "Transported.advance",
     "Transported.at_index",
@@ -40,19 +40,19 @@
   "milestones": [
     "Construction.available",
     "Criterion.fromArithmetic",
-    "Inequality.Spread.comparison21",
-    "Inequality.Spread.enough",
+    "Inequality.Spread.comparison20",
+    "Inequality.Spread.roundedEnough",
     "New.Data.totalRemainder_eq",
     "New.isSpread_of_second_moment",
     "Projection.averaged",
     "Projection.population",
     "Projection.realize",
     "Projection.remainder",
-    "Projection.sharp21",
+    "Projection.sharp20",
     "Transported.contract"
   ],
   "model_sha256": "c6a56e33080dca6d5f8e14b29d1b23da2a302b5273efd09c04506e10710e29b8",
-  "averaging_sha256": "9e531d7a6cd271389becc8815a41a34c4d15f2e3d7692bc7392698800bb14a4d",
+  "averaging_sha256": "949d7afeab10109079f29d9a641bc11f7a3ca105cf245cc57c4a1a03b82112a9",
   "selection": {
     "landmarks/riemann/inequality/spread/contract.omg": {
       "definitions": [

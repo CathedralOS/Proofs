@@ -85,3 +85,8 @@ alone. Both estimates apply with that data, because `Spread.bounds` also
 recovers the old hypotheses. For positive `e` the new bound is 7/15 of
 the old one. The theorem `budget20Fails` shows that coefficient 20 is
 too small for **this error estimate** with this retained share.
+
+
+[Paying for the last translate](rounding/) sharpens 21 to 20 with the
+same hypotheses. The [combined replay](../../criterion/#from-moments-to-all-five-statements)
+uses the stronger estimate.

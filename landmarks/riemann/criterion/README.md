@@ -237,11 +237,11 @@ Constructing these objects and proving the estimates remain open.
 
 The proof now derives the translate selection bound. The saved
 [contraction argument](../inequality/spread/contract.omg) gives the
-exponential decrease used in the induction. The [smaller family](../inequality/spread/)
-gives $m\,\mathrm{rem} ≤ 21fa(\log b)^4$ for $\log b≥45$.
+exponential decrease used in the induction. The [sharper rounding argument](../inequality/spread/rounding/)
+gives $m\,\mathrm{rem} ≤ 20fa(\log b)^4$ for $\log b≥45$.
 The earlier route with selection supplied as an input proves this
 estimate with coefficient 45. The new proof uses the actual sum over places
-and reaches all 34 saved definitions among 842 local declarations.
+and reaches all 34 saved definitions among 843 local declarations.
 Both routes use the same weighted prime number theorem and zero criterion.
 
 ## How much does inlining save?

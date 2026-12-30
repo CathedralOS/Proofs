@@ -7,6 +7,7 @@ from measure import follow_local, local_modules
 from module_replay import ROOT, extract, tools, verify
 from certificate import replace_program
 from inequality.spread import check as spread
+from inequality.spread.rounding import check as rounding
 
 
 def audit(work, lean, expected_terms):
@@ -19,8 +20,8 @@ def audit(work, lean, expected_terms):
     if set(graph[root]["type_refs"]) != required:
         raise ValueError("Changed conclusion or moment assumptions")
     bodies = follow_local(graph, root)
-    path = {"Projection.averaged", "Projection.sharp21", "Inequality.Spread.comparison21",
-            "Inequality.Spread.enough", "New.isSpread_of_second_moment", "Transported.contract",
+    path = {"Projection.averaged", "Projection.sharp20", "Inequality.Spread.comparison20",
+            "Inequality.Spread.roundedEnough", "New.isSpread_of_second_moment", "Transported.contract",
             "Construction.available", "Projection.realize", "Projection.population",
             "Projection.remainder", "New.Data.totalRemainder_eq", "Criterion.fromArithmetic"}
     if path - bodies:
@@ -42,13 +43,13 @@ def replay(work, projection):
     body = replace_program(spread.body(work), *proof)
     generated = work / "Averaging.lean"
     target = Path(__file__).with_name("Averaging.lean")
-    generated.write_text("\n".join(["import Model", spread.imports(), body, spread.comparison(),
+    generated.write_text("\n".join(["import Model", spread.imports(), body, rounding.comparison(),
                                     target.read_text()]))
     result = verify.run([lean.with_name("lake"), "env", lean, "-j1", "-R", work,
                          "-o", generated.with_suffix(".olean"), generated],
                         cwd=spread.MATHLIB, env=dict(os.environ, LEAN_PATH=str(work)))
     required = {"'Transported.contract' does not depend on any axioms",
-                "'Projection.sharp21' depends on axioms: [propext, Classical.choice, Quot.sound]",
+                "'Projection.sharp20' depends on axioms: [propext, Classical.choice, Quot.sound]",
                 "'Criterion.fromMoments' depends on axioms: [propext, Classical.choice, Quot.sound]"}
     if not required.issubset(result.splitlines()):
         raise ValueError(result)
