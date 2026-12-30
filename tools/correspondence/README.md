@@ -57,12 +57,17 @@ Lean files can execute code.
 ```sh
 python -B tools/correspondence/roundtrip.py --check
 python -B tools/correspondence/euler.py --check
+python -B tools/correspondence/euler.py --product --check
 ```
 
 The [Cantor run](roundtrip.py) checks both routes through the power-set
 theorem. The [Euler run](examples/euler.md) also compares the returned
 bodies directly with the handwritten Lean proof, then checks their use
-in the finite product and the conditional strip argument.
+in the finite product and the conditional strip argument. The
+[`--product` run](examples/euler.md#finite-products-from-lean) starts from
+handwritten Lean for all five definitions, including the function inside
+the product. It replays the entire Omega module and checks both the
+source and the recovered body against the same finite-set theorem.
 
 | Saved target | Native Omega | Native after inlining | Translated from Lean |
 | --- | ---: | ---: | ---: |
@@ -109,7 +114,8 @@ and the [Poincaré replay](../../landmarks/poincare/atlas/#trace-the-saved-omega
 * [dependent.py](dependent.py) reads explicit applications and partial
   helper calls. The canonical Lean parser requires parentheses around
   each application. The checks reparse both renderings.
-* [Extract.lean](Extract.lean) reads axiom-free elaborated theorems.
+* [Extract.lean](Extract.lean) reads axiom-free elaborated theorems and
+  safe, transparent value definitions such as the [Euler factor](examples/FiniteProduct.lean).
   [lower.py](lower.py) substitutes local bindings, lifts unary lambdas and
   handles earlier helpers applied to bound carrier types. The supported
   projection unwraps Mathlib's `Set` for Cantor. Nested lambdas, arbitrary

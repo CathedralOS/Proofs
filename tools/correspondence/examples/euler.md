@@ -12,11 +12,13 @@ and the [reflection imports](../../../landmarks/riemann/reflection/factors/), ru
 ```sh
 python -B -m unittest discover -s tools/correspondence -p test_euler.py
 nice -n 10 python -B tools/correspondence/euler.py --check
+nice -n 10 python -B tools/correspondence/euler.py --product --check
 ```
 
 The runner writes the source, Psi, certificate, returned Lean and report
-to the printed directory. `--check` compares all three runs to
-[the recorded sizes and hashes](euler.json).
+to the printed directory. The default run compares three routes to
+[the recorded sizes and hashes](euler.json). The second run checks the
+[whole product proof](product.json).
 
 | Proof of `impossible` | Definitions | Canonical Omega bytes | Certificate bytes |
 | --- | ---: | ---: | ---: |
@@ -32,10 +34,51 @@ association of the equality chain in `impossible`. The inlined and
 Lean-derived modules have the same signatures and the other four bodies
 match. This measures a single certificate with the pinned encoding.
 
-## Checks
+## Finite products from Lean
+
+For a finite set $S$ and functions $a,b$ into a normed field, both the
+handwritten and recovered proofs establish the same theorem.
+
+$$
+  (\forall i\in S,\; \lVert a_i\rVert \le 1 < \lVert b_i\rVert)
+  \quad\Longrightarrow\quad
+  \prod_{i\in S}(1-a_i b_i^{-1})\ne 0.
+$$
+
+[`FiniteProduct.lean`](FiniteProduct.lean) defines the factor and applies
+`impossible` at every selected index. It instantiates a general product
+induction rule with the predicate “nonzero”, the nonzero unit and closure
+under multiplication. The [concrete caller](../../../landmarks/riemann/reflection/factors/Factors.lean)
+supplies this rule from Mathlib's `Finset.prod_induction`. It works for
+the empty set as well.
+
+With `--product`, the runner joins the two handwritten Lean sources,
+erases all Omega proof bodies before translation and extracts five
+declarations in dependency order. The factor itself is a transparent,
+data-valued definition whose applications occur in the types and proofs
+of later theorems. The translator retains both carrier types. Tests
+reject an opaque factor and a valid proof of just the nonzero unit.
+Omega rejects substituting the coefficient bound for the denominator
+growth estimate or using the smallness of zero as the induction base.
+
+The resulting Omega source and recovered Lean have the same hashes as
+the earlier route that used native Omega for the final three declarations.
+The complete [Psi module](product.json) takes **6,991 bytes** including
+its publication envelope. The 2,869-byte certificate above covers the
+independent receiver judgment for `impossible` only. The other declarations
+are checked through the kernel's module signature and structural comparison
+in Lean.
+
+The checker compares all five recovered definitions directly to the
+handwritten ones. It compiles the same finite-set theorem twice, first
+from `Euler.productNonzero` and then from the saved proof. It checks that
+both compiled bodies use `Finset.prod_induction` and that the conditional
+strip proof uses the saved version.
+
+## Checks shared by both runs
 
 1. [euler.py](../euler.py) uses Lean to typecheck the source against the
-   two interpreted interfaces. [Extract.lean](../Extract.lean) reads its
+   interpreted interfaces. [Extract.lean](../Extract.lean) reads its
    elaborated, axiom-free proof applications. The tests erase every Omega
    proof body before extraction and reject a placeholder or a stronger
    premise.

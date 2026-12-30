@@ -1,0 +1,24 @@
+{
+  "omega": "c891eae498eab8d6ab3ee430391c3a6ff5e4a381",
+  "lean": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "reference_sha256": "64852d071905bca6d31d446a80c22b8af874c1689f958c50317644873a103153",
+  "product_sha256": "2d2a53c39bc29aca2468faedbaa5ca5f31eea26987fb0a7c70a47b50dc8c21f0",
+  "module": {
+    "definitions": [
+      "separate",
+      "impossible",
+      "factor",
+      "at_index",
+      "product_nonzero"
+    ],
+    "independent_targets": [
+      "impossible"
+    ],
+    "source_sha256": "5761164e042e07aa05bc814f70b7573d1ba7401f9960061bba3fda9541dedb13",
+    "psi_sha256": "2d744da50295dca5fdabfab5d7be25e1fa01f62b9fa269e7cf5e93f464b2ff48",
+    "psi_bytes": 6991,
+    "lean_sha256": "0f3e7a1f93a615f05a421cbbbc441263cae6ae9047cf524a0b5ce10f40edc809"
+  },
+  "caller_sha256": "0a3f22eb75d3e4b094006c5a8d447dd8a0fdc13d45f28bd41650fa63f301a962"
+}
