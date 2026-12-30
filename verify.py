@@ -17,6 +17,7 @@ from verification.model import NegativeControl, Port
 from verification.ports import PORTS
 from verification.ports.fixed_width import INTEGER_WIDTHS, check_integer_statement, fixed_width_comparison_ports
 from verification.ports.logic import check_boolean_statement
+from verification.report import record_run
 
 
 ROOT = Path(__file__).resolve().parent
@@ -332,6 +333,11 @@ def verify(omega_revision=None, jobs=1, names=None):
         raise RuntimeError(f"The proof receiver changed during verification: {receiver}")
     for cache in checks:
         cache.finish()
+    record_run(ROOT, out, selected, version,
+               omega_revision or (ROOT / "omega-revision").read_text().strip(),
+               (ROOT / "mathlib-revision").read_text().strip() if mathlib else None,
+               full=names is None)
+    report_progress(f"Verified {len(selected)} ports. Evidence index: {out / 'report.json'}")
 
 
 def verify_artifact_substitutions(out, receiver=None):
