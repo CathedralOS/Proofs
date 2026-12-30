@@ -1,20 +1,40 @@
 """Audit the exact record projection and the conditional number-field interface."""
 import argparse
 import os
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 if __package__:
-    from .projection import RECORD, model
-    from .replay import ROOT, MATHLIB
+    from .replay import HERE, ROOT, MATHLIB
 else:
     from check import main as construction
-    from projection import RECORD, model
-    from replay import ROOT, MATHLIB
+    from replay import HERE, ROOT, MATHLIB
+from inputs import fragments, request, run_projection
 from reflection.factors.check import translated
 from measure import follow_local, local_modules
 from translate import check_omega, pinned_tools
 import verify
+
+
+RECORD = HERE / "record"
+SOURCES = RECORD / "sources"
+
+
+@cache
+def sections():
+    shared = fragments()
+    files = ("Fields", "Limits", "Counts", "Projection", "Realization", "Endpoints")
+    local = b"".join((RECORD / f"{name}.lean").read_bytes() for name in files)
+    headers = (shared.scales + "\n" + shared.construction + "\n").encode()
+    body, endpoints, native = run_projection(SOURCES, request(SOURCES) + local + headers).split("\0")
+    return body, endpoints, native
+
+
+def model(transport, *, systems=False):
+    body, endpoints, _ = sections()
+    return "\n\n".join(["import Systems" if systems else "import Construction",
+                        transport, body + (endpoints if systems else "")])
 
 
 CLAIMS = ("Construction.Fields.classify", "Projection.realize", "Projection.supplied",
@@ -131,8 +151,13 @@ example : Existence (fun _ _ => False) := Projection.available Projection.suppli
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--systems", action="store_true", help="connect both routes to all five endpoints")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--native", action="store_true", help="print the adapter for the upstream Lean build")
+    mode.add_argument("--systems", action="store_true", help="connect both routes to all five endpoints")
     args = parser.parse_args()
+    if args.native:
+        print(sections()[2], end="")
+        raise SystemExit
     with TemporaryDirectory(dir=ROOT / ".out") as directory:
         work = Path(directory)
         if args.systems:

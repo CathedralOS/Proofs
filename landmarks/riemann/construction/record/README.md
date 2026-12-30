@@ -5,7 +5,7 @@ field inputs to this projection. The checks below work for any instance.
 
 With the [construction prerequisites](../#reproduce) run
 `python -B landmarks/riemann/construction/check_projection.py`.
-This includes the preceding check. [projection.py](../projection.py) retains
+This includes the preceding check. [The Omega generator](sources/) retains
 all fields of [the original record][record]. In the Lean 4.36 model,
 the two rings of integers, constants and discriminant are parameters and
 places use the finite unit coordinates in the [construction](../).
@@ -74,7 +74,7 @@ checked against those compiled modules.
 After building the upstream modules with their own toolchain, run
 
 ```sh
-python -B landmarks/riemann/construction/projection.py > .out/NativeProjection.lean
+python -B landmarks/riemann/construction/check_projection.py --native > .out/NativeProjection.lean
 (cd .out/upstream/grh-lean/grh && lake env lean -j1 ../../../NativeProjection.lean)
 ```
 

@@ -8,7 +8,7 @@ bytes. Sizes include each fragment’s final LF.
 | Integer and floor bounds | 1,131 | [Real estimate](../) |
 | Projected numerical scales | 4,607 | [Integer estimate](../#deriving-the-integer-bound) |
 | Character definitions, remainder and two hypotheses | 8,269 | [Zero criterion](../../criterion/) |
-| Original data existence and main inequality | 708 | [Construction adapter](../../construction/projection.py) |
+| Original data existence and main inequality | 708 | [Construction adapter](../../construction/record/sources/) |
 
 The [launcher](../../criterion/inputs.py) reads 30 [inclusive Git ranges](ranges)
 in order. It fetches each of the 14 pinned blobs once and passes 13,633 bytes
