@@ -66,9 +66,15 @@ TERMS = {
         "term": ("point(b, m, a(i)", "point(m, b, a(i)"),
         "weighted_contrast": ("a, t, b, m, twist)", "t, a, b, m, twist)"),
     },
+    "landmarks/riemann/construction/record/principal.omg": {
+        "principal": ("law(i, k)", "law(k, i)"),
+    },
     "landmarks/riemann/construction/windows.omg": {
         "advance": ("successor(d, i)", "successor(i, d)"),
         "separate_windows": ("increasing(add(i, one), j, apart)", "increasing(i, j, apart)"),
+    },
+    "landmarks/riemann/inequality/spread/contract.omg": {
+        "contract": ("tangent, active)", "tangent, positive)"),
     },
     "landmarks/riemann/inequality/cancel.omg": {
         "cancel_average": ("divide(r, limit, n, count,", "divide(r, limit, n, dim,"),
@@ -78,6 +84,9 @@ TERMS = {
         "count_zero": ("positive, regular), residue", "regular, positive), residue"),
         "order_zero": ("bound, vanish), lower(order)", "bound, vanish), lower(total)"),
         "detect": ("sum(order), bound(i)", "order(i), bound(i)"),
+    },
+    "landmarks/poincare/transport/rank_one.omg": {
+        "rank_one": ("observe(D(x), D(y), point)", "observe(D(y), D(x), point)"),
     },
     "landmarks/poincare/atlas/seam_sign.omg": {
         "frame_scale": ("reciprocal(r, radius)),", "reciprocal(gap, radius)),"),
