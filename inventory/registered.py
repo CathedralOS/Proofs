@@ -7,10 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from verify import PORTS
+from verification.ports import PORTS
 
 
-# These entries in verify.py name Omega specializations or groups of callers.
+# These registered names name Omega specializations or groups of callers.
 # Their Lean wrappers directly reference the upstream theorem on the right.
 SPECIALIZATIONS = {
     "mul_left_comm.Bool": "mul_left_comm",

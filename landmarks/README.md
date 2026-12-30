@@ -9,6 +9,7 @@ Start at the [Riemann endpoints](riemann/) and [Poincaré endpoints](poincare/).
 | Reusable definitions and proofs | `mathematics/<subject>/<topic>/` with lowercase names and underscores |
 | Small Lean references for the shared library | `lean/` with Lean module names |
 | Assembly specific to one result, its independent challenge and frozen sources | `landmarks/<result>/` with external checkouts in `.out/upstream/` |
+| Shared proof names, reference statements, expected axioms and negative controls | [verification/ports/](../verification/ports/) grouped by family |
 | Translation and compiler qualification | `tools/`, divided by the operation performed |
 | Evidence about the checker itself | `soundness/` and `receiver/` |
 
