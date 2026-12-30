@@ -1,0 +1,17 @@
+use {omega}/language/core/foundation.omg as proof;
+
+// The raw contraction factor 1 - rate can be negative. Increase that
+// factor before replacing the remaining gap by its inductive bound.
+public let contract<u: |proof|::Level, v: |proof|::Level, R: |proof|::Type<u>>(
+    le: R -> R -> |proof|::Strict<v>, mul: R -> R -> R,
+    trans: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(b, c) -> le(a, c),
+    zero: R, next: R, gap: R, factor: R, decay: R, limit: R,
+    left: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(c, a), mul(c, b)),
+    right: (a: R) -> (b: R) -> (c: R) -> le(a, b) -> le(zero, c) -> le(mul(a, c), mul(b, c)),
+    step: le(next, mul(factor, gap)), active: le(zero, gap), induction: le(gap, limit),
+    tangent: le(factor, decay), positive: le(zero, decay)
+): le(next, mul(decay, limit)) =
+    trans(next, mul(factor, gap), mul(decay, limit), step,
+        trans(mul(factor, gap), mul(decay, gap), mul(decay, limit),
+            right(factor, decay, gap, tangent, active),
+            left(gap, limit, decay, induction, positive)));
