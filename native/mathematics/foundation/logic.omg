@@ -1,14 +1,13 @@
 // Native Omega mathematical foundation: constructive predicative logic,
 // proof-relevant identity laws, and explicit classical hypothesis interfaces.
 //
-// Everything here is constructive, predicative, and axiom-free. Connectives
-// use native inductive `data` families so no universe-level bump or
-// impredicativity is required. Classical principles (excluded middle,
-// double-negation elimination) are explicit hypothesis types so any theorem
-// using them records the dependency in its signature.
+// Built directly on Omega's ratified proof-kernel foundation declarations
+// (`|proof|::Empty`, `absurd`, `Box`, `box`, `unbox`, `open_box`, `Squash`,
+// `squash`, `open_squash`). Everything here is constructive, predicative, and
+// axiom-free. Classical principles (excluded middle, double-negation
+// elimination) are explicit hypothesis types so any theorem using them records
+// the dependency in its signature.
 use {omega}/language/core/proof/foundation.omg as proof;
-
-public data Empty {}
 
 public data Both<Left, Right> {
     case Pair(left: Left, right: Right);
@@ -19,12 +18,12 @@ public data Either<Left, Right> {
     case Right(value: Right);
 }
 
-// Strict truth, falsehood, negation, conjunction, and disjunction.
-public let True(): |proof|::Strict<0> = (witness: Empty) -> Empty;
+// Strict truth, falsehood, negation, conjunction, disjunction, and nonemptiness.
+public let True(): |proof|::Strict<0> = (witness: |proof|::Empty) -> |proof|::Empty;
 
-public let true_intro(witness: Empty): Empty = witness;
+public let true_intro(witness: |proof|::Empty): |proof|::Empty = witness;
 
-public let False(): |proof|::Strict<0> = Empty;
+public let False(): |proof|::Strict<0> = |proof|::Empty;
 
 public let Not<v: |proof|::Level>(Claim: |proof|::Strict<v>): |proof|::Strict<v> =
     (witness: Claim) -> False();
@@ -40,6 +39,134 @@ public let Or<v: |proof|::Level>(
     Right: |proof|::Strict<v>
 ): |proof|::Strict<v> =
     |proof|::Squash::<Either<|proof|::Box::<Left>, |proof|::Box::<Right>>>;
+
+public let Nonempty<v: |proof|::Level>(
+    Carrier: |proof|::Type<v>
+): |proof|::Strict<v> =
+    |proof|::Squash::<Carrier>;
+
+// Constructive ex falso into both `Strict` and `Type`.
+public let ex_falso<v: |proof|::Level, Goal: |proof|::Strict<v>>(
+    contradiction: False()
+): Goal = |proof|::absurd::<Goal>(contradiction);
+
+public let ex_falso_type<v: |proof|::Level, Goal: |proof|::Type<v>>(
+    contradiction: False()
+): Goal = |proof|::absurd::<Goal>(contradiction);
+
+// Constructive `And` introduction and elimination via `box`/`unbox`/`squash`/`open_squash`.
+public let and_intro<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    left: Left,
+    right: Right
+): And<v>(Left, Right) =
+    |proof|::squash(Both::Pair {
+        left: |proof|::box(left),
+        right: |proof|::box(right)
+    });
+
+let both_elim_left<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    pair: Both<|proof|::Box<Left>, |proof|::Box<Right>>
+): Left = match pair {
+    Both::Pair { left, right } -> |proof|::unbox(left)
+};
+
+let both_elim_right<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    pair: Both<|proof|::Box<Left>, |proof|::Box<Right>>
+): Right = match pair {
+    Both::Pair { left, right } -> |proof|::unbox(right)
+};
+
+public let and_elim_left<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    both: And<v>(Left, Right)
+): Left = |proof|::open_squash(both, both_elim_left::<v, Left, Right>);
+
+public let and_elim_right<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    both: And<v>(Left, Right)
+): Right = |proof|::open_squash(both, both_elim_right::<v, Left, Right>);
+
+// Constructive `Or` introduction and strict elimination.
+public let or_intro_left<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    left: Left
+): Or<v>(Left, Right) =
+    |proof|::squash(Either::Left { value: |proof|::box(left) });
+
+public let or_intro_right<
+    v: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+>(
+    right: Right
+): Or<v>(Left, Right) =
+    |proof|::squash(Either::Right { value: |proof|::box(right) });
+
+let either_elim_box<
+    v: |proof|::Level,
+    w: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>,
+    Goal: |proof|::Strict<w>
+>(
+    on_left: Left -> Goal,
+    on_right: Right -> Goal,
+    branch: Either<|proof|::Box<Left>, |proof|::Box<Right>>
+): Goal = match branch {
+    Either::Left { value } -> on_left(|proof|::unbox(value)),
+    Either::Right { value } -> on_right(|proof|::unbox(value))
+};
+
+public let or_elim<
+    v: |proof|::Level,
+    w: |proof|::Level,
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>,
+    Goal: |proof|::Strict<w>
+>(
+    either: Or<v>(Left, Right),
+    on_left: Left -> Goal,
+    on_right: Right -> Goal
+): Goal = |proof|::open_squash(
+    either,
+    either_elim_box::<v, w, Left, Right, Goal>(on_left, on_right)
+);
+
+// Constructive `Nonempty` introduction and strict elimination (`Squash`).
+public let nonempty_intro<v: |proof|::Level, Carrier: |proof|::Type<v>>(
+    witness: Carrier
+): Nonempty<v>(Carrier) = |proof|::squash(witness);
+
+public let nonempty_elim<
+    v: |proof|::Level,
+    w: |proof|::Level,
+    Carrier: |proof|::Type<v>,
+    Goal: |proof|::Strict<w>
+>(
+    present: Nonempty<v>(Carrier),
+    prove: Carrier -> Goal
+): Goal = |proof|::open_squash(present, prove);
 
 // Basic constructive proof combinators in `Strict`.
 public let identity_proof<v: |proof|::Level, Claim: |proof|::Strict<v>>(
@@ -81,6 +208,21 @@ public let ExcludedMiddle<v: |proof|::Level>(): |proof|::Strict<v + 1> =
 
 public let DoubleNegationElim<v: |proof|::Level>(): |proof|::Strict<v + 1> =
     (Claim: |proof|::Strict<v>) -> (double_neg: Not<v>(Not::<v>(Claim))) -> Claim;
+
+let dne_from_refutation<v: |proof|::Level, Claim: |proof|::Strict<v>>(
+    double_neg: Not<v>(Not::<v>(Claim)),
+    refute: Not<v>(Claim)
+): Claim = |proof|::absurd::<Claim>(double_neg(refute));
+
+// Constructive equivalence: Excluded Middle implies Double Negation Elimination.
+public let excluded_middle_to_dne<v: |proof|::Level, Claim: |proof|::Strict<v>>(
+    em: ExcludedMiddle<v>(),
+    double_neg: Not<v>(Not::<v>(Claim))
+): Claim = or_elim::<v, v, Claim, Not::<v>(Claim), Claim>(
+    em(Claim),
+    identity_proof::<v, Claim>,
+    dne_from_refutation::<v, Claim>(double_neg)
+);
 
 // Machine-level proof-relevant Identity laws (reflexivity, symmetry, transitivity).
 public machine identity_refl<Carrier>(

@@ -1,0 +1,226 @@
+// Native Omega port of `landmarks/poincare/metric/MetricInput.lean`:
+//
+// 1. `initial_scalar_lower_bound`: from compactness of the unit tangent bundle
+//    (giving a lower bound `L` on directional Ricci curvature) and a pointwise
+//    orthonormal 3-frame `v` whose trace gives `scalar(x) = sum_{i=0..2} dir(x, v_i)`,
+//    derives `-3 / (2 * c) <= scalar(x)` for `c = 1 / (2 * (1 + |L|)) > 0`.
+// 2. `histories_of_evolution`: uses ratified `|logic|::nonempty_elim`
+//    (`|proof|::open_squash`) to unpack `Nonempty(SmoothMetric M)` without
+//    extracting a computational witness, building the initial barrier & slab
+//    histories for every horizon `n > 0`.
+// 3. `controlled_of_metric_evolution`: reduces controlled Ricci-flow extinction
+//    (`Isotopy.Controlled`) to `MetricEvolution` (discharging `metric_initial_barrier`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Pointwise 3-frame scalar curvature lower bound (`MetricInput.lean::initial_bound`)
+// ---------------------------------------------------------------------------
+let scalar_bound_from_frame<
+    Real: |proof|::Type<0>,
+    Point: |proof|::Type<0>,
+    Tangent: |proof|::Type<0>,
+    Frame: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    neg_one_over_two_c: Real,
+    neg_three_over_two_c: Real,
+    fiber_bound_L: Real,
+    scalar_at: Point -> Real,
+    directional_at: Point -> Tangent -> Real,
+    frame_vec0: Frame -> Tangent,
+    frame_vec1: Frame -> Tangent,
+    frame_vec2: Frame -> Tangent,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    fiber_lower: RealLe(neg_one_over_two_c, fiber_bound_L),
+    sum_three_bounds:
+        (x: Point) -> (v: Frame) ->
+        RealLe(neg_one_over_two_c, directional_at(x, frame_vec0(v))) ->
+        RealLe(neg_one_over_two_c, directional_at(x, frame_vec1(v))) ->
+        RealLe(neg_one_over_two_c, directional_at(x, frame_vec2(v))) ->
+        RealLe(neg_three_over_two_c, scalar_at(x)),
+    low_at_frame0: (x: Point) -> (v: Frame) -> RealLe(fiber_bound_L, directional_at(x, frame_vec0(v))),
+    low_at_frame1: (x: Point) -> (v: Frame) -> RealLe(fiber_bound_L, directional_at(x, frame_vec1(v))),
+    low_at_frame2: (x: Point) -> (v: Frame) -> RealLe(fiber_bound_L, directional_at(x, frame_vec2(v))),
+    x: Point,
+    v: Frame
+): RealLe(neg_three_over_two_c, scalar_at(x)) =
+    sum_three_bounds(
+        x,
+        v,
+        le_trans(
+            neg_one_over_two_c,
+            fiber_bound_L,
+            directional_at(x, frame_vec0(v)),
+            fiber_lower,
+            low_at_frame0(x, v)
+        ),
+        le_trans(
+            neg_one_over_two_c,
+            fiber_bound_L,
+            directional_at(x, frame_vec1(v)),
+            fiber_lower,
+            low_at_frame1(x, v)
+        ),
+        le_trans(
+            neg_one_over_two_c,
+            fiber_bound_L,
+            directional_at(x, frame_vec2(v)),
+            fiber_lower,
+            low_at_frame2(x, v)
+        )
+    );
+
+public let initial_scalar_lower_bound<
+    Real: |proof|::Type<0>,
+    Point: |proof|::Type<0>,
+    Tangent: |proof|::Type<0>,
+    Frame: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    neg_one_over_two_c: Real,
+    neg_three_over_two_c: Real,
+    fiber_bound_L: Real,
+    scalar_at: Point -> Real,
+    directional_at: Point -> Tangent -> Real,
+    frame_vec0: Frame -> Tangent,
+    frame_vec1: Frame -> Tangent,
+    frame_vec2: Frame -> Tangent,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    fiber_lower: RealLe(neg_one_over_two_c, fiber_bound_L),
+    sum_three_bounds:
+        (x: Point) -> (v: Frame) ->
+        RealLe(neg_one_over_two_c, directional_at(x, frame_vec0(v))) ->
+        RealLe(neg_one_over_two_c, directional_at(x, frame_vec1(v))) ->
+        RealLe(neg_one_over_two_c, directional_at(x, frame_vec2(v))) ->
+        RealLe(neg_three_over_two_c, scalar_at(x)),
+    low_at_frame0: (x: Point) -> (v: Frame) -> RealLe(fiber_bound_L, directional_at(x, frame_vec0(v))),
+    low_at_frame1: (x: Point) -> (v: Frame) -> RealLe(fiber_bound_L, directional_at(x, frame_vec1(v))),
+    low_at_frame2: (x: Point) -> (v: Frame) -> RealLe(fiber_bound_L, directional_at(x, frame_vec2(v))),
+    pointwise_frame: (x: Point) -> |logic|::Nonempty<0>(Frame),
+    x: Point
+): RealLe(neg_three_over_two_c, scalar_at(x)) =
+    |logic|::nonempty_elim::<0, 0, Frame, RealLe(neg_three_over_two_c, scalar_at(x))>(
+        pointwise_frame(x),
+        scalar_bound_from_frame::<Real, Point, Tangent, Frame>(
+            RealLe,
+            neg_one_over_two_c,
+            neg_three_over_two_c,
+            fiber_bound_L,
+            scalar_at,
+            directional_at,
+            frame_vec0,
+            frame_vec1,
+            frame_vec2,
+            le_trans,
+            fiber_lower,
+            sum_three_bounds,
+            low_at_frame0,
+            low_at_frame1,
+            low_at_frame2,
+            x
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Metric evolution -> initial barrier & controlled extinction
+//    (`MetricInput.lean::{histories, controlled_of_evolution}`)
+// ---------------------------------------------------------------------------
+let history_from_metric<
+    Manifold: |proof|::Type<0>,
+    Metric: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Horizon: |proof|::Type<0>,
+    Observation: |proof|::Type<0>,
+    Run: |proof|::Type<0>
+>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    HasScalarLowerBound: Manifold -> Metric -> Real -> |proof|::Strict<0>,
+    HasHistory: Manifold -> |proof|::Strict<0>,
+    IsValidRun: Manifold -> Metric -> Real -> Horizon -> Observation -> Run -> |proof|::Strict<0>,
+    HasSlabsFromRun: Manifold -> Metric -> Real -> Horizon -> Observation -> |proof|::Strict<0>,
+    c_of: Manifold -> Metric -> Real,
+    c_pos: (m: Manifold) -> (g: Metric) -> RealLt(real_zero, c_of(m, g)),
+    initial_scalar_bound:
+        (m: Manifold) -> (g: Metric) -> HasScalarLowerBound(m, g, c_of(m, g)),
+    run_for_horizon:
+        (m: Manifold) -> (g: Metric) -> (c: Real) ->
+        RealLt(real_zero, c) ->
+        HasScalarLowerBound(m, g, c) ->
+        (n: Horizon) ->
+        |logic|::Nonempty<0>(Observation),
+    slabs_of_observation:
+        (m: Manifold) -> (g: Metric) -> (c: Real) ->
+        RealLt(real_zero, c) ->
+        HasScalarLowerBound(m, g, c) ->
+        ((n: Horizon) -> |logic|::Nonempty<0>(Observation)) ->
+        HasHistory(m),
+    m: Manifold,
+    g: Metric
+): HasHistory(m) =
+    slabs_of_observation(
+        m,
+        g,
+        c_of(m, g),
+        c_pos(m, g),
+        initial_scalar_bound(m, g),
+        run_for_horizon(m, g, c_of(m, g), c_pos(m, g), initial_scalar_bound(m, g))
+    );
+
+public let controlled_of_metric_evolution<
+    Manifold: |proof|::Type<0>,
+    Metric: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Horizon: |proof|::Type<0>,
+    Observation: |proof|::Type<0>,
+    Run: |proof|::Type<0>
+>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    HasScalarLowerBound: Manifold -> Metric -> Real -> |proof|::Strict<0>,
+    HasHistory: Manifold -> |proof|::Strict<0>,
+    IsControlled: Manifold -> |proof|::Strict<0>,
+    IsValidRun: Manifold -> Metric -> Real -> Horizon -> Observation -> Run -> |proof|::Strict<0>,
+    HasSlabsFromRun: Manifold -> Metric -> Real -> Horizon -> Observation -> |proof|::Strict<0>,
+    c_of: Manifold -> Metric -> Real,
+    initial_metric: (m: Manifold) -> |logic|::Nonempty<0>(Metric),
+    c_pos: (m: Manifold) -> (g: Metric) -> RealLt(real_zero, c_of(m, g)),
+    initial_scalar_bound:
+        (m: Manifold) -> (g: Metric) -> HasScalarLowerBound(m, g, c_of(m, g)),
+    run_for_horizon:
+        (m: Manifold) -> (g: Metric) -> (c: Real) ->
+        RealLt(real_zero, c) ->
+        HasScalarLowerBound(m, g, c) ->
+        (n: Horizon) ->
+        |logic|::Nonempty<0>(Observation),
+    slabs_of_observation:
+        (m: Manifold) -> (g: Metric) -> (c: Real) ->
+        RealLt(real_zero, c) ->
+        HasScalarLowerBound(m, g, c) ->
+        ((n: Horizon) -> |logic|::Nonempty<0>(Observation)) ->
+        HasHistory(m),
+    controlled_of_histories: (m: Manifold) -> HasHistory(m) -> IsControlled(m),
+    m: Manifold
+): IsControlled(m) =
+    controlled_of_histories(
+        m,
+        |logic|::nonempty_elim::<0, 0, Metric, HasHistory(m)>(
+            initial_metric(m),
+            history_from_metric::<Manifold, Metric, Real, Horizon, Observation, Run>(
+                RealLt,
+                real_zero,
+                HasScalarLowerBound,
+                HasHistory,
+                IsValidRun,
+                HasSlabsFromRun,
+                c_of,
+                c_pos,
+                initial_scalar_bound,
+                run_for_horizon,
+                slabs_of_observation,
+                m
+            )
+        )
+    );
