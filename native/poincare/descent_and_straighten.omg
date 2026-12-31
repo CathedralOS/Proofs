@@ -1,0 +1,173 @@
+// Native Omega port of `landmarks/poincare/descent/Descent.lean` and
+// `landmarks/poincare/straighten/StraightenEndpoints.lean`:
+//
+// 1. Strict topological cut-graph descent (`no_return`, `convert_step`,
+//    `convert_walk`, `not_reverse`, `strict_descent`) — zero Lean dependency,
+//    constructive via `|logic|::False` and `|logic|::Not`.
+// 2. Straightened smooth-chart endpoint theorems (`straighten_target_of_extinction`,
+//    `straighten_target_of_minmax`) connecting local straightening + Ricci-flow
+//    extinction / width-minmax supply to `HomotopySpherePoincare3`.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. Strict descent on cut graphs (`landmarks/poincare/descent/Descent.lean`)
+// ---------------------------------------------------------------------------
+public let no_return<Vertex: |proof|::Type<0>>(
+    Reach: Vertex -> Vertex -> |proof|::Strict<0>,
+    c: Vertex,
+    d: Vertex,
+    chain: (x: Vertex) -> Reach(d, x) -> Reach(x, c) -> Reach(d, c),
+    bridge: (Goal: |proof|::Strict<0>) -> Reach(d, c) -> Goal,
+    x: Vertex,
+    pre: Reach(d, x),
+    Goal: |proof|::Strict<0>,
+    back: Reach(x, c)
+): Goal =
+    bridge(Goal, chain(x, pre, back));
+
+public let convert_step<Vertex: |proof|::Type<0>>(
+    KeepA: Vertex -> Vertex -> |proof|::Strict<0>,
+    KeepB: Vertex -> Vertex -> |proof|::Strict<0>,
+    Side: Vertex -> |proof|::Strict<0>,
+    Reach: Vertex -> Vertex -> |proof|::Strict<0>,
+    c: Vertex,
+    d: Vertex,
+    chain: (x: Vertex) -> Reach(d, x) -> Reach(x, c) -> Reach(d, c),
+    bridge: (Goal: |proof|::Strict<0>) -> Reach(d, c) -> Goal,
+    classify:
+        (x: Vertex) -> (y: Vertex) -> KeepB(x, y) ->
+        (Goal: |proof|::Strict<0>) ->
+        (KeepA(x, y) -> Goal) ->
+        (Reach(x, c) -> Goal) ->
+        Goal,
+    append: (x: Vertex) -> (y: Vertex) -> Side(x) -> KeepA(x, y) -> Side(y),
+    x: Vertex,
+    y: Vertex,
+    step: KeepB(x, y),
+    pre: Reach(d, x),
+    prior: Side(x)
+): Side(y) =
+    classify(
+        x,
+        y,
+        step,
+        Side(y),
+        append(x, y, prior),
+        no_return::<Vertex>(Reach, c, d, chain, bridge, x, pre, Side(y))
+    );
+
+public let convert_walk<Vertex: |proof|::Type<0>>(
+    KeepA: Vertex -> Vertex -> |proof|::Strict<0>,
+    KeepB: Vertex -> Vertex -> |proof|::Strict<0>,
+    Side: Vertex -> |proof|::Strict<0>,
+    Reach: Vertex -> Vertex -> |proof|::Strict<0>,
+    c: Vertex,
+    d: Vertex,
+    chain: (x: Vertex) -> Reach(d, x) -> Reach(x, c) -> Reach(d, c),
+    bridge: (Goal: |proof|::Strict<0>) -> Reach(d, c) -> Goal,
+    classify:
+        (x: Vertex) -> (y: Vertex) -> KeepB(x, y) ->
+        (Goal: |proof|::Strict<0>) ->
+        (KeepA(x, y) -> Goal) ->
+        (Reach(x, c) -> Goal) ->
+        Goal,
+    append: (x: Vertex) -> (y: Vertex) -> Side(x) -> KeepA(x, y) -> Side(y),
+    start: Side(c),
+    cross: KeepA(c, d),
+    walk:
+        (v: Vertex) -> Reach(d, v) ->
+        (PropV: Vertex -> |proof|::Strict<0>) ->
+        PropV(d) ->
+        ((x: Vertex) -> (y: Vertex) -> KeepB(x, y) -> Reach(d, x) -> PropV(x) -> PropV(y)) ->
+        PropV(v),
+    v: Vertex,
+    path: Reach(d, v)
+): Side(v) =
+    walk(
+        v,
+        path,
+        Side,
+        append(c, d, start, cross),
+        convert_step::<Vertex>(KeepA, KeepB, Side, Reach, c, d, chain, bridge, classify, append)
+    );
+
+public let not_reverse<Vertex: |proof|::Type<0>>(
+    Side: Vertex -> |proof|::Strict<0>,
+    Reach: Vertex -> Vertex -> |proof|::Strict<0>,
+    c: Vertex,
+    d: Vertex,
+    bridge: (Goal: |proof|::Strict<0>) -> Reach(d, c) -> Goal,
+    start: Side(c),
+    Bottom: |proof|::Strict<0>,
+    rev: (v: Vertex) -> Side(v) -> Reach(d, v)
+): Bottom =
+    bridge(Bottom, rev(c, start));
+
+public let strict_descent<Vertex: |proof|::Type<0>>(
+    KeepA: Vertex -> Vertex -> |proof|::Strict<0>,
+    KeepB: Vertex -> Vertex -> |proof|::Strict<0>,
+    Side: Vertex -> |proof|::Strict<0>,
+    Reach: Vertex -> Vertex -> |proof|::Strict<0>,
+    c: Vertex,
+    d: Vertex,
+    chain: (x: Vertex) -> Reach(d, x) -> Reach(x, c) -> Reach(d, c),
+    bridge: (Goal: |proof|::Strict<0>) -> Reach(d, c) -> Goal,
+    classify:
+        (x: Vertex) -> (y: Vertex) -> KeepB(x, y) ->
+        (Goal: |proof|::Strict<0>) ->
+        (KeepA(x, y) -> Goal) ->
+        (Reach(x, c) -> Goal) ->
+        Goal,
+    append: (x: Vertex) -> (y: Vertex) -> Side(x) -> KeepA(x, y) -> Side(y),
+    start: Side(c),
+    cross: KeepA(c, d),
+    walk:
+        (v: Vertex) -> Reach(d, v) ->
+        (PropV: Vertex -> |proof|::Strict<0>) ->
+        PropV(d) ->
+        ((x: Vertex) -> (y: Vertex) -> KeepB(x, y) -> Reach(d, x) -> PropV(x) -> PropV(y)) ->
+        PropV(v),
+    Bottom: |proof|::Strict<0>,
+    Goal: |proof|::Strict<0>,
+    strict:
+        ((v: Vertex) -> Reach(d, v) -> Side(v)) ->
+        (((v: Vertex) -> Side(v) -> Reach(d, v)) -> Bottom) ->
+        Goal
+): Goal =
+    strict(
+        convert_walk::<Vertex>(KeepA, KeepB, Side, Reach, c, d, chain, bridge, classify, append, start, cross, walk),
+        not_reverse::<Vertex>(Side, Reach, c, d, bridge, start, Bottom)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Straightened smooth-chart endpoints (`StraightenEndpoints.lean`)
+// ---------------------------------------------------------------------------
+public let straighten_target_of_extinction<
+    Controlled: |proof|::Strict<0>,
+    LocalSmooth: |proof|::Strict<0>,
+    Smoothing: |proof|::Strict<0>,
+    SmoothPoincare: |proof|::Strict<0>,
+    Target: |proof|::Strict<0>
+>(
+    smoothing_of_local: LocalSmooth -> Smoothing,
+    smooth_of_extinction: Controlled -> SmoothPoincare,
+    target_of_smooth: Smoothing -> SmoothPoincare -> Target,
+    h_controlled: Controlled,
+    h_local: LocalSmooth
+): Target =
+    target_of_smooth(smoothing_of_local(h_local), smooth_of_extinction(h_controlled));
+
+public let straighten_target_of_minmax<
+    MinmaxSupply: |proof|::Strict<0>,
+    LocalSmooth: |proof|::Strict<0>,
+    Smoothing: |proof|::Strict<0>,
+    SmoothPoincare: |proof|::Strict<0>,
+    Target: |proof|::Strict<0>
+>(
+    smoothing_of_local: LocalSmooth -> Smoothing,
+    smooth_of_families: MinmaxSupply -> SmoothPoincare,
+    target_of_smooth: Smoothing -> SmoothPoincare -> Target,
+    h_supply: MinmaxSupply,
+    h_local: LocalSmooth
+): Target =
+    target_of_smooth(smoothing_of_local(h_local), smooth_of_families(h_supply));

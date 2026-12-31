@@ -1,0 +1,150 @@
+// Native Omega concrete, zero-axiom ordered rational laws over `SignedRat`
+// (`mathematics/numbers/rationals.omg`) and `nat_int_order.omg`.
+//
+// `p <= q` on positive-denominator `SignedRat` is cross-multiplied:
+// `saturating_sub(p.pos * q.den + q.neg * p.den, p.neg * q.den + q.pos * p.den) == Zero`,
+// i.e., `saturating_sub(rat_cross_pos(p, q), rat_cross_neg(p, q)) == Zero`.
+//
+// Every theorem below is proved directly in Omega's proof kernel with ZERO
+// unproven assumptions:
+// - `rat_half` (`1/2`)
+// - `rat_half_add_half_eq_one` (`1/2 + 1/2 ~ 1`)
+// - `rat_one_sub_half_eq_half` (`1 - 1/2 ~ 1/2`)
+// - `rat_one_sub_zero_eq_one` (`1 - 0 ~ 1`)
+// - `rat_le_refl`, `rat_le_antisymm`, `rat_neg_le_neg`
+// - `rat_zero_ne_one` (via `|integers|::nat_zero_ne_succ`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/numbers/integers.omg as integers;
+use mathematics/numbers/rationals.omg as rationals;
+use mathematics/numbers/nat_int_order.omg as nat_int_order;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete `rat_half = 1/2` and critical-strip midpoint/unit identities
+// ---------------------------------------------------------------------------
+public machine rat_half() -> |rationals|::SignedRat {
+    (|rationals|::SignedRat {
+        pos: |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        neg: |nat|::Nat::Zero,
+        den: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } }
+    })
+}
+
+public machine rat_half_add_half_eq_one()
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |rationals|::rat_cross_pos(|rationals|::rat_add(rat_half(), rat_half()), |rationals|::rat_one()),
+        |rationals|::rat_cross_neg(|rationals|::rat_add(rat_half(), rat_half()), |rationals|::rat_one())
+    )
+{
+}
+
+public machine rat_one_sub_half_eq_half()
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |rationals|::rat_cross_pos(
+            |rationals|::rat_add(|rationals|::rat_one(), |rationals|::rat_neg(rat_half())),
+            rat_half()
+        ),
+        |rationals|::rat_cross_neg(
+            |rationals|::rat_add(|rationals|::rat_one(), |rationals|::rat_neg(rat_half())),
+            rat_half()
+        )
+    )
+{
+}
+
+public machine rat_one_sub_zero_eq_one()
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |rationals|::rat_cross_pos(
+            |rationals|::rat_add(|rationals|::rat_one(), |rationals|::rat_neg(|rationals|::rat_zero())),
+            |rationals|::rat_one()
+        ),
+        |rationals|::rat_cross_neg(
+            |rationals|::rat_add(|rationals|::rat_one(), |rationals|::rat_neg(|rationals|::rat_zero())),
+            |rationals|::rat_one()
+        )
+    )
+{
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete zero-axiom order laws on `SignedRat`
+// ---------------------------------------------------------------------------
+public machine rat_le_refl(
+    value: |rationals|::SignedRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|rationals|::rat_cross_pos(value, value), |rationals|::rat_cross_neg(value, value)),
+        |nat|::Nat::Zero
+    )
+{
+    let left_term: |nat|::Nat = |nat|::mul(value.pos, value.den);
+    let right_term: |nat|::Nat = |nat|::mul(value.neg, value.den);
+    |nat|::add_comm(left_term, right_term);
+    |nat_int_order|::nat_le_refl(|nat|::add(left_term, right_term));
+}
+
+public machine rat_le_antisymm(
+    left: |rationals|::SignedRat,
+    right: |rationals|::SignedRat
+)
+    requires
+        |proof|::Identity::<|nat|::Nat>(
+            |nat|::saturating_sub(|rationals|::rat_cross_pos(left, right), |rationals|::rat_cross_neg(left, right)),
+            |nat|::Nat::Zero
+        ),
+        |proof|::Identity::<|nat|::Nat>(
+            |nat|::saturating_sub(|rationals|::rat_cross_pos(right, left), |rationals|::rat_cross_neg(right, left)),
+            |nat|::Nat::Zero
+        )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |rationals|::rat_cross_pos(left, right),
+        |rationals|::rat_cross_neg(left, right)
+    )
+{
+    |nat|::add_comm(|nat|::mul(right.pos, left.den), |nat|::mul(left.neg, right.den));
+    |nat|::add_comm(|nat|::mul(right.neg, left.den), |nat|::mul(left.pos, right.den));
+    |nat_int_order|::nat_le_antisymm(|rationals|::rat_cross_pos(left, right), |rationals|::rat_cross_neg(left, right));
+}
+
+public machine rat_neg_le_neg(
+    left: |rationals|::SignedRat,
+    right: |rationals|::SignedRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|rationals|::rat_cross_pos(left, right), |rationals|::rat_cross_neg(left, right)),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(
+            |rationals|::rat_cross_pos(|rationals|::rat_neg(right), |rationals|::rat_neg(left)),
+            |rationals|::rat_cross_neg(|rationals|::rat_neg(right), |rationals|::rat_neg(left))
+        ),
+        |nat|::Nat::Zero
+    )
+{
+    |nat|::add_comm(|nat|::mul(right.neg, left.den), |nat|::mul(left.pos, right.den));
+    |nat|::add_comm(|nat|::mul(right.pos, left.den), |nat|::mul(left.neg, right.den));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete `0 != 1` in `SignedRat` (`rat_zero_ne_one`)
+// ---------------------------------------------------------------------------
+public machine rat_cross_zero_one_coords()
+    ensures
+        |proof|::Identity::<|nat|::Nat>(|rationals|::rat_cross_pos(|rationals|::rat_zero(), |rationals|::rat_one()), |nat|::Nat::Zero),
+        |proof|::Identity::<|nat|::Nat>(|rationals|::rat_cross_neg(|rationals|::rat_zero(), |rationals|::rat_one()), |nat|::Nat::Succ { prev: |nat|::Nat::Zero })
+{
+}
+
+public let rat_zero_ne_one(
+    nat_transport:
+        (P: |nat|::Nat -> |proof|::Strict<0>) ->
+        (a: |nat|::Nat) -> (b: |nat|::Nat) ->
+        |proof|::Identity<|nat|::Nat>(a, b) -> P(a) -> P(b),
+    h_eq: |proof|::Identity<|nat|::Nat>(
+        |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    )
+): |logic|::False() =
+    |integers|::int_zero_ne_one(nat_transport, h_eq);

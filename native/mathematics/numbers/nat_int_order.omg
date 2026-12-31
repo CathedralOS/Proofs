@@ -1,0 +1,443 @@
+// Native Omega concrete, zero-axiom order theory for Peano naturals (`Nat`)
+// and signed integers (`SignedInt`) over `{omega}/language/core/math/nat.omg`
+// and `mathematics/numbers/integers.omg`.
+//
+// `a <= b` on `Nat` is `Identity<Nat>(saturating_sub(a, b), Zero)`.
+// `p <= q` on `SignedInt` is `NatLe(p.pos + q.neg, q.pos + p.neg)`.
+//
+// Every theorem below is proved directly in Omega's proof kernel with ZERO
+// unproven assumptions:
+// - `nat_zero_sub`, `nat_succ_sub_succ`, `nat_sub_add_cancel_right`
+// - `nat_le_refl`, `nat_le_antisymm`, `nat_le_trans`
+// - `nat_add_le_add_right`, `nat_add_le_add_left`, `nat_add_le_add`
+// - `nat_add_le_cancel_right`, `nat_mul_le_mul_left`, `nat_mul_le_mul_right`
+// - `int_le_refl`, `int_le_antisymm`, `int_le_trans`, `int_neg_le_neg`,
+//   `int_add_le_add_right`, `int_nonpos_to_neg_nonneg`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/numbers/integers.omg as integers;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete zero-axiom `saturating_sub` identities on `Nat`
+// ---------------------------------------------------------------------------
+public machine nat_zero_sub(
+    right: |nat|::Nat
+)
+    terminates by right
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::Nat::Zero, right), |nat|::Nat::Zero)
+{
+    transition right {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(prev)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        previous: |nat|::Nat
+    ) {
+        nat_zero_sub(previous);
+    }
+}
+
+public machine nat_succ_sub_succ(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by right
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::Nat::Succ { prev: left }, |nat|::Nat::Succ { prev: right }),
+        |nat|::saturating_sub(left, right)
+    )
+{
+    transition right {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(left, prev)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        lhs: |nat|::Nat,
+        previous: |nat|::Nat
+    ) {
+        nat_succ_sub_succ(lhs, previous);
+    }
+}
+
+// `(a + c) - (b + c) == a - b` (monus cancellation on the right).
+public machine nat_sub_add_cancel_right(
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    offset: |nat|::Nat
+)
+    terminates by offset
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::add(left, offset), |nat|::add(right, offset)),
+        |nat|::saturating_sub(left, right)
+    )
+{
+    transition offset {
+        |nat|::Nat::Zero -> base_case(left, right),
+        |nat|::Nat::Succ { prev } -> step_case(left, right, prev)
+    }
+
+    machine base_case(
+        lhs: |nat|::Nat,
+        rhs: |nat|::Nat
+    ) {
+        |nat|::add_zero_right(lhs);
+        |nat|::add_zero_right(rhs);
+    }
+
+    machine step_case(
+        lhs: |nat|::Nat,
+        rhs: |nat|::Nat,
+        previous: |nat|::Nat
+    ) {
+        |nat|::add_comm(lhs, |nat|::Nat::Succ { prev: previous });
+        |nat|::add_comm(rhs, |nat|::Nat::Succ { prev: previous });
+        |nat|::add_comm(previous, lhs);
+        |nat|::add_comm(previous, rhs);
+        nat_succ_sub_succ(|nat|::add(lhs, previous), |nat|::add(rhs, previous));
+        nat_sub_add_cancel_right(lhs, rhs, previous);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete zero-axiom partial order laws on `Nat`
+// ---------------------------------------------------------------------------
+public machine nat_le_refl(
+    value: |nat|::Nat
+)
+    terminates by value
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(value, value), |nat|::Nat::Zero)
+{
+    transition value {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(prev)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        previous: |nat|::Nat
+    ) {
+        nat_succ_sub_succ(previous, previous);
+        nat_le_refl(previous);
+    }
+}
+
+public machine nat_le_antisymm(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by left
+    requires
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero),
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(right, left), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(left, right)
+{
+    transition left {
+        |nat|::Nat::Zero -> left_zero(right),
+        |nat|::Nat::Succ { prev } -> left_succ(prev, right)
+    }
+
+    machine left_zero(
+        rhs: |nat|::Nat
+    ) {
+        transition rhs {
+            |nat|::Nat::Zero -> done_zero(),
+            |nat|::Nat::Succ { prev } -> done_zero()
+        }
+    }
+
+    machine done_zero() {
+    }
+
+    machine left_succ(
+        lhs_prev: |nat|::Nat,
+        rhs: |nat|::Nat
+    ) {
+        transition rhs {
+            |nat|::Nat::Zero -> done_zero(),
+            |nat|::Nat::Succ { prev } -> both_succ(lhs_prev, prev)
+        }
+    }
+
+    machine both_succ(
+        a_prev: |nat|::Nat,
+        b_prev: |nat|::Nat
+    ) {
+        nat_succ_sub_succ(a_prev, b_prev);
+        nat_succ_sub_succ(b_prev, a_prev);
+        nat_le_antisymm(a_prev, b_prev);
+    }
+}
+
+public machine nat_le_trans(
+    first: |nat|::Nat,
+    middle: |nat|::Nat,
+    last: |nat|::Nat
+)
+    terminates by first
+    requires
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(first, middle), |nat|::Nat::Zero),
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(middle, last), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(first, last), |nat|::Nat::Zero)
+{
+    transition first {
+        |nat|::Nat::Zero -> first_zero(last),
+        |nat|::Nat::Succ { prev } -> first_succ(prev, middle, last)
+    }
+
+    machine first_zero(
+        target: |nat|::Nat
+    ) {
+        nat_zero_sub(target);
+    }
+
+    machine done_impossible() {
+    }
+
+    machine first_succ(
+        first_prev: |nat|::Nat,
+        mid: |nat|::Nat,
+        target: |nat|::Nat
+    ) {
+        transition mid {
+            |nat|::Nat::Zero -> done_impossible(),
+            |nat|::Nat::Succ { prev } -> mid_succ(first_prev, prev, target)
+        }
+    }
+
+    machine mid_succ(
+        a_prev: |nat|::Nat,
+        b_prev: |nat|::Nat,
+        target_val: |nat|::Nat
+    ) {
+        transition target_val {
+            |nat|::Nat::Zero -> done_impossible(),
+            |nat|::Nat::Succ { prev } -> all_succ(a_prev, b_prev, prev)
+        }
+    }
+
+    machine all_succ(
+        x_prev: |nat|::Nat,
+        y_prev: |nat|::Nat,
+        z_prev: |nat|::Nat
+    ) {
+        nat_succ_sub_succ(x_prev, y_prev);
+        nat_succ_sub_succ(y_prev, z_prev);
+        nat_succ_sub_succ(x_prev, z_prev);
+        nat_le_trans(x_prev, y_prev, z_prev);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete zero-axiom additive & multiplicative monotonicity on `Nat`
+// ---------------------------------------------------------------------------
+public machine nat_add_le_add_right(
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    offset: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(left, offset), |nat|::add(right, offset)), |nat|::Nat::Zero)
+{
+    nat_sub_add_cancel_right(left, right, offset);
+}
+
+public machine nat_add_le_add_left(
+    offset: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(offset, left), |nat|::add(offset, right)), |nat|::Nat::Zero)
+{
+    |nat|::add_comm(offset, left);
+    |nat|::add_comm(offset, right);
+    nat_add_le_add_right(left, right, offset);
+}
+
+public machine nat_add_le_add(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat,
+    d: |nat|::Nat
+)
+    requires
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(a, b), |nat|::Nat::Zero),
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(c, d), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(a, c), |nat|::add(b, d)), |nat|::Nat::Zero)
+{
+    nat_add_le_add_right(a, b, c);
+    nat_add_le_add_left(b, c, d);
+    nat_le_trans(|nat|::add(a, c), |nat|::add(b, c), |nat|::add(b, d));
+}
+
+public machine nat_add_le_cancel_right(
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    offset: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(left, offset), |nat|::add(right, offset)), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+{
+    nat_sub_add_cancel_right(left, right, offset);
+}
+
+public machine nat_mul_le_mul_left(
+    factor: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by factor
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::mul(factor, left), |nat|::mul(factor, right)), |nat|::Nat::Zero)
+{
+    transition factor {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(prev, left, right)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        previous: |nat|::Nat,
+        lhs: |nat|::Nat,
+        rhs: |nat|::Nat
+    ) {
+        nat_mul_le_mul_left(previous, lhs, rhs);
+        nat_add_le_add(lhs, rhs, |nat|::mul(previous, lhs), |nat|::mul(previous, rhs));
+    }
+}
+
+public machine nat_mul_le_mul_right(
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    factor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::mul(left, factor), |nat|::mul(right, factor)), |nat|::Nat::Zero)
+{
+    |nat|::mul_comm(left, factor);
+    |nat|::mul_comm(right, factor);
+    nat_mul_le_mul_left(factor, left, right);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete zero-axiom order laws on `SignedInt`
+//    `IntLe(p, q) := saturating_sub(p.pos + q.neg, q.pos + p.neg) == Zero`
+// ---------------------------------------------------------------------------
+public machine int_le_refl(
+    value: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::add(value.pos, value.neg), |nat|::add(value.pos, value.neg)),
+        |nat|::Nat::Zero
+    )
+{
+    nat_le_refl(|nat|::add(value.pos, value.neg));
+}
+
+public machine int_le_antisymm(
+    left: |integers|::SignedInt,
+    right: |integers|::SignedInt
+)
+    requires
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg)), |nat|::Nat::Zero),
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(right.pos, left.neg), |nat|::add(left.pos, right.neg)), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg))
+{
+    nat_le_antisymm(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg));
+}
+
+machine nat_four_swap(
+    w: |nat|::Nat,
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::add(w, x), |nat|::add(y, z)),
+        |nat|::add(|nat|::add(w, y), |nat|::add(x, z))
+    )
+{
+    |nat|::add_assoc(w, x, |nat|::add(y, z));
+    |nat|::add_assoc(x, y, z);
+    |nat|::add_comm(x, y);
+    |nat|::add_assoc(y, x, z);
+    |nat|::add_assoc(w, y, |nat|::add(x, z));
+}
+
+public machine int_le_trans(
+    first: |integers|::SignedInt,
+    middle: |integers|::SignedInt,
+    last: |integers|::SignedInt
+)
+    requires
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(first.pos, middle.neg), |nat|::add(middle.pos, first.neg)), |nat|::Nat::Zero),
+        |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(middle.pos, last.neg), |nat|::add(last.pos, middle.neg)), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(first.pos, last.neg), |nat|::add(last.pos, first.neg)), |nat|::Nat::Zero)
+{
+    let a: |nat|::Nat = first.pos;
+    let b: |nat|::Nat = first.neg;
+    let c: |nat|::Nat = middle.pos;
+    let d: |nat|::Nat = middle.neg;
+    let e: |nat|::Nat = last.pos;
+    let f: |nat|::Nat = last.neg;
+    // Add `(a + d <= c + b)` and `(c + f <= e + d)` -> `(a + d) + (c + f) <= (c + b) + (e + d)`.
+    nat_add_le_add(|nat|::add(a, d), |nat|::add(c, b), |nat|::add(c, f), |nat|::add(e, d));
+    // Rearrange LHS: `(a + d) + (c + f) == (a + d) + (f + c) == (a + f) + (d + c) == (a + f) + (c + d)`.
+    |nat|::add_comm(c, f);
+    nat_four_swap(a, d, f, c);
+    |nat|::add_comm(d, c);
+    // Rearrange RHS: `(c + b) + (e + d) == (b + c) + (e + d) == (b + e) + (c + d) == (e + b) + (c + d)`.
+    |nat|::add_comm(c, b);
+    nat_four_swap(b, c, e, d);
+    |nat|::add_comm(b, e);
+    // Cancel `(c + d)` on the right!
+    nat_add_le_cancel_right(|nat|::add(a, f), |nat|::add(e, b), |nat|::add(c, d));
+}
+
+public machine int_neg_le_neg(
+    left: |integers|::SignedInt,
+    right: |integers|::SignedInt
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg)), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(
+            |nat|::add(|integers|::int_neg(right).pos, |integers|::int_neg(left).neg),
+            |nat|::add(|integers|::int_neg(left).pos, |integers|::int_neg(right).neg)
+        ),
+        |nat|::Nat::Zero
+    )
+{
+    |nat|::add_comm(right.neg, left.pos);
+    |nat|::add_comm(left.neg, right.pos);
+}
+
+public machine int_nonpos_to_neg_nonneg(
+    value: |integers|::SignedInt
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::add(value.pos, |integers|::int_zero().neg), |nat|::add(|integers|::int_zero().pos, value.neg)),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(
+            |nat|::add(|integers|::int_zero().pos, |integers|::int_neg(value).neg),
+            |nat|::add(|integers|::int_neg(value).pos, |integers|::int_zero().neg)
+        ),
+        |nat|::Nat::Zero
+    )
+{
+    |nat|::add_zero_right(value.pos);
+    |nat|::add_zero_right(value.neg);
+}

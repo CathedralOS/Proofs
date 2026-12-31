@@ -10,7 +10,9 @@ use mathematics/analysis/filters.omg as filters;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/numbers/real_embed.omg as real_embed;
 use mathematics/numbers/integers.omg as integers;
+use mathematics/numbers/nat_int_order.omg as nat_int_order;
 use mathematics/numbers/rationals.omg as rationals;
+use mathematics/numbers/rat_field_order.omg as rat_field_order;
 use mathematics/numbers/complex.omg as complex;
 use mathematics/numbers/complex_ring.omg as complex_ring;
 use mathematics/number_theory/divisibility.omg as divisibility;
@@ -59,6 +61,7 @@ use poincare/secants.omg as poincare_secants;
 use poincare/metric_evolution.omg as poincare_metric_evolution;
 use poincare/atlas_straightening.omg as poincare_atlas_straightening;
 use poincare/neck_quotient.omg as poincare_neck_quotient;
+use poincare/descent_and_straighten.omg as poincare_descent_and_straighten;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {
