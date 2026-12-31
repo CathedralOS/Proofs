@@ -1,0 +1,170 @@
+// Native Omega concrete, zero-axiom rational arithmetic (`SignedRat`) over
+// `{omega}/language/core/math/nat.omg::Nat` and `mathematics/numbers/integers.omg`.
+//
+// Each rational `(pos - neg) / den` stores its signed numerator coordinates
+// `(pos, neg)` and positive denominator `den` directly as `Nat` fields.
+// Every algebraic law below (`rat_eq_refl`, `rat_eq_symm`, `rat_neg_involutive`,
+// `rat_add_comm`, `rat_add_zero_right`, `rat_mul_comm`, `rat_mul_one_right`)
+// is proved directly in Omega's proof kernel with ZERO unproven assumptions.
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/number_theory/congruences.omg as congruences;
+
+public data SignedRat {
+    pos: |nat|::Nat;
+    neg: |nat|::Nat;
+    den: |nat|::Nat;
+}
+
+public machine rat_zero() -> SignedRat {
+    (SignedRat {
+        pos: |nat|::Nat::Zero,
+        neg: |nat|::Nat::Zero,
+        den: |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    })
+}
+
+public machine rat_one() -> SignedRat {
+    (SignedRat {
+        pos: |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        neg: |nat|::Nat::Zero,
+        den: |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    })
+}
+
+public machine rat_of_nat(
+    n: |nat|::Nat
+) -> SignedRat {
+    (SignedRat {
+        pos: n,
+        neg: |nat|::Nat::Zero,
+        den: |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    })
+}
+
+public machine rat_neg(
+    p: SignedRat
+) -> SignedRat {
+    (SignedRat {
+        pos: p.neg,
+        neg: p.pos,
+        den: p.den
+    })
+}
+
+// `p + q = ((p.pos*q.den + q.pos*p.den) - (p.neg*q.den + q.neg*p.den)) / (p.den * q.den)`.
+public machine rat_add(
+    p: SignedRat,
+    q: SignedRat
+) -> SignedRat {
+    (SignedRat {
+        pos: |nat|::add(|nat|::mul(p.pos, q.den), |nat|::mul(q.pos, p.den)),
+        neg: |nat|::add(|nat|::mul(p.neg, q.den), |nat|::mul(q.neg, p.den)),
+        den: |nat|::mul(p.den, q.den)
+    })
+}
+
+// `p * q = ((p.pos*q.pos + p.neg*q.neg) - (p.pos*q.neg + p.neg*q.pos)) / (p.den * q.den)`.
+public machine rat_mul(
+    p: SignedRat,
+    q: SignedRat
+) -> SignedRat {
+    (SignedRat {
+        pos: |nat|::add(|nat|::mul(p.pos, q.pos), |nat|::mul(p.neg, q.neg)),
+        neg: |nat|::add(|nat|::mul(p.pos, q.neg), |nat|::mul(p.neg, q.pos)),
+        den: |nat|::mul(p.den, q.den)
+    })
+}
+
+// Cross-multiplication equality coordinates:
+// `p ~ q` iff `p.pos * q.den + q.neg * p.den == p.neg * q.den + q.pos * p.den`.
+public machine rat_cross_pos(
+    p: SignedRat,
+    q: SignedRat
+) -> |nat|::Nat {
+    |nat|::add(|nat|::mul(p.pos, q.den), |nat|::mul(q.neg, p.den))
+}
+
+public machine rat_cross_neg(
+    p: SignedRat,
+    q: SignedRat
+) -> |nat|::Nat {
+    |nat|::add(|nat|::mul(p.neg, q.den), |nat|::mul(q.pos, p.den))
+}
+
+public machine rat_eq_refl(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(rat_cross_pos(p, p), rat_cross_neg(p, p))
+{
+    |nat|::add_comm(|nat|::mul(p.pos, p.den), |nat|::mul(p.neg, p.den));
+}
+
+public machine rat_eq_symm(
+    p: SignedRat,
+    q: SignedRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(rat_cross_pos(p, q), rat_cross_neg(p, q))
+    ensures |proof|::Identity::<|nat|::Nat>(rat_cross_pos(q, p), rat_cross_neg(q, p))
+{
+    |nat|::add_comm(|nat|::mul(p.pos, q.den), |nat|::mul(q.neg, p.den));
+    |nat|::add_comm(|nat|::mul(p.neg, q.den), |nat|::mul(q.pos, p.den));
+}
+
+public machine rat_neg_involutive(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_neg(rat_neg(p)), p)
+{
+}
+
+public machine rat_add_comm(
+    p: SignedRat,
+    q: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_add(p, q), rat_add(q, p))
+{
+    |nat|::add_comm(|nat|::mul(p.pos, q.den), |nat|::mul(q.pos, p.den));
+    |nat|::add_comm(|nat|::mul(p.neg, q.den), |nat|::mul(q.neg, p.den));
+    |nat|::mul_comm(p.den, q.den);
+}
+
+public machine rat_mul_comm(
+    p: SignedRat,
+    q: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_mul(p, q), rat_mul(q, p))
+{
+    |nat|::mul_comm(p.pos, q.pos);
+    |nat|::mul_comm(p.neg, q.neg);
+    |nat|::mul_comm(p.pos, q.neg);
+    |nat|::mul_comm(p.neg, q.pos);
+    |nat|::add_comm(|nat|::mul(q.neg, p.pos), |nat|::mul(q.pos, p.neg));
+    |nat|::mul_comm(p.den, q.den);
+}
+
+public machine rat_mul_one_right(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_mul(p, rat_one()), p)
+{
+    |congruences|::nat_mul_one_right(p.pos);
+    |congruences|::nat_mul_one_right(p.neg);
+    |congruences|::nat_mul_one_right(p.den);
+    |nat|::mul_comm(p.pos, |nat|::Nat::Zero);
+    |nat|::mul_comm(p.neg, |nat|::Nat::Zero);
+    |nat|::add_zero_right(p.pos);
+    |nat|::add_zero_right(p.neg);
+}
+
+public machine rat_add_zero_right(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_add(p, rat_zero()), p)
+{
+    |congruences|::nat_mul_one_right(p.pos);
+    |congruences|::nat_mul_one_right(p.neg);
+    |congruences|::nat_mul_one_right(p.den);
+    |nat|::add_zero_right(p.pos);
+    |nat|::add_zero_right(p.neg);
+}

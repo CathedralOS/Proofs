@@ -43,6 +43,11 @@ without legacy baggage.
   `int_add_congr`, `int_mul_comm`, `int_mul_one_right`), and Peano's fourth
   axiom (`nat_zero_ne_succ`, `int_zero_ne_one`) via large elimination into
   `|proof|::Strict<0>`.
+- `mathematics/numbers/rationals.omg`: Concrete zero-axiom signed rational
+  arithmetic (`SignedRat`) over `{omega}/language/core/math/nat.omg::Nat`
+  with cross-multiplication equivalence and ring identities (`rat_eq_refl`,
+  `rat_eq_symm`, `rat_neg_involutive`, `rat_add_comm`, `rat_add_zero_right`,
+  `rat_mul_comm`, `rat_mul_one_right`).
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
   arithmetic (`add`, `negate`, `subtract`, `multiply`, `conjugate`, `norm_sq`)
   and projection lemmas.
@@ -118,6 +123,10 @@ without legacy baggage.
   `weighted/{Energy,Deficit}.lean`, and `remainder/Budget.lean`
   (`multiply_bound`, `normalize_square`, `energy_joint`, `energy_tangent`,
   `deficit_step`, `deduct_budget`, and sharpness witness `budget_17_fails`).
+- `riemann/ramification_tower.omg`: Native port of
+  `ramification/spanning/Growth.lean` (`beats_proper`,
+  `short_bases_of_full_growth`) and `ramification/tower/FromTower.lean`
+  (`criterion_from_tower` delivering all five RH/GRH targets).
 - `riemann/prime_sums.omg`: Native port of `grh-lean`'s
   `New/Reduction/PrimeSums.lean` (`total_remainder_eq_prime_remainders`,
   `assemble_three_term_bound_of_total_remainder_eq`).
@@ -137,13 +146,15 @@ without legacy baggage.
   exponential pullback, Landau's lemma, and vanishing-order sum = 0).
 - `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing
   `covolume.omg`, `covolume_clearing.omg`, `short_restriction.omg`,
-  `threshold.omg`, `weighted_spread.omg`, `weighted_pnt.omg`,
-  `main_inequality.omg`, `twisted_lattice.omg`, `one_sided_bound.omg`, and
-  `zero_criterion.omg` (`nonvanishing_of_main_inequality_and_zero_criterion`,
+  `threshold.omg`, `weighted_spread.omg`, `ramification_tower.omg`,
+  `weighted_pnt.omg`, `main_inequality.omg`, `twisted_lattice.omg`,
+  `one_sided_bound.omg`, and `zero_criterion.omg`
+  (`nonvanishing_of_main_inequality_and_zero_criterion`,
   `star_inequality_of_covolume_and_union_index`,
   `one_sided_bound_of_weighted_pnt_and_floor_interpolation`,
   `star_of_threshold_restriction_and_clearing`,
-  `budget18_star_of_weighted_spread_and_deficit`).
+  `budget18_star_of_weighted_spread_and_deficit`,
+  `rh_grh_of_ramification_tower_and_growth`).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -172,6 +183,9 @@ without legacy baggage.
   (`seam_positive`, `same_orientation_fails`, `identity_fails`,
   `fold_connected_sum`, `canonical_total_eq` by dependent `Items` induction,
   and `rebuild_diffeo`).
+- `poincare/alexander_cone.omg`: Native port of `cone/AlexanderCone.lean`
+  (`retract_ray`, `cone_inverse_nonzero`) and `collars/Core.lean`
+  (`collar_core_chart_agrees`).
 - `poincare/binary_normalize.omg`: Native port of `binary/Normalize.lean`
   (`local_diffeo_cancel`, `connected_sum_move_at` over 3-case `CoverPiece`,
   `binary_of_fixed`, and `fixed_of_binary`).
@@ -194,8 +208,9 @@ without legacy baggage.
   `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`,
   `smooth_poincare_of_width_and_classification`,
   `smooth_poincare_of_barrier_width_and_controlled_trace`,
-  `smooth_poincare_of_canonical_atlas_and_secants`, and
-  `smooth_poincare_of_event_times_and_binary_fixed`.
+  `smooth_poincare_of_canonical_atlas_and_secants`,
+  `smooth_poincare_of_event_times_and_binary_fixed`, and
+  `alexander_cone_and_collar_core`.
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal

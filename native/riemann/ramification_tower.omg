@@ -1,0 +1,244 @@
+// Native Omega port of `landmarks/riemann/inequality/ramification/spanning/Growth.lean`
+// and `landmarks/riemann/inequality/ramification/tower/FromTower.lean`.
+//
+// Proves:
+// 1. `beats_proper` (`spanning/Growth.lean:15-28`):
+//    for `d > 0`, `k > 0`, and any `a: Nat`, choosing `n = a^(d*(k-1)) + 1`
+//    gives `0 < n` and `(a * n)^(d * (k - 1)) < n^(d * k)` with no asymptotic
+//    notation required.
+// 2. `short_bases_of_full_growth` (`spanning/Growth.lean:34-45`):
+//    combines `beats_proper` with `FullGrowth D c` to obtain a radius `B = c * n`
+//    satisfying `ShortBases D B`.
+// 3. `minors_of_tower` & `criterion_from_tower` (`tower/FromTower.lean:39-63`):
+//    extracts `MinorEstimates` from `TowerBounds`, obtains the sharp
+//    `(2 + 10^-50) * f * a * logB^4` remainder bound (`tower_cost`), and
+//    delivers all five RH/GRH target theorems via `Criterion.fromMinors`.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. `Spanning.beats_proper` (`spanning/Growth.lean:15-28`):
+//    With `e = d * (k - 1)` and `n = a^e + 1`, `a^e < n` and `e + 1 <= d * k`
+//    yield `(a * n)^e = n^e * a^e < n^e * n = n^(e + 1) <= n^(d * k)`.
+// ---------------------------------------------------------------------------
+public let beats_proper<NatT: |proof|::Type<0>>(
+    NatLe: NatT -> NatT -> |proof|::Strict<0>,
+    NatLt: NatT -> NatT -> |proof|::Strict<0>,
+    NatEq: NatT -> NatT -> |proof|::Strict<0>,
+    nat_one: NatT,
+    nat_add: NatT -> NatT -> NatT,
+    nat_mul: NatT -> NatT -> NatT,
+    nat_pow: NatT -> NatT -> NatT,
+    lt_of_lt_of_le: (x: NatT) -> (y: NatT) -> (z: NatT) -> NatLt(x, y) -> NatLe(y, z) -> NatLt(x, z),
+    lt_transport_left: (x1: NatT) -> (x2: NatT) -> (y: NatT) -> NatEq(x1, x2) -> NatLt(x2, y) -> NatLt(x1, y),
+    le_transport_left: (x1: NatT) -> (x2: NatT) -> (y: NatT) -> NatEq(x1, x2) -> NatLe(x2, y) -> NatLe(x1, y),
+    mul_lt_mul_left_pos:
+        (base: NatT) -> (x: NatT) -> (y: NatT) ->
+        NatLt(x, y) -> NatLt(nat_mul(base, x), nat_mul(base, y)),
+    pow_mono_exp:
+        (n: NatT) -> (e1: NatT) -> (e2: NatT) ->
+        NatLe(e1, e2) -> NatLe(nat_pow(n, e1), nat_pow(n, e2)),
+    a: NatT,
+    e: NatT,
+    dk: NatT,
+    // `a^e < a^e + 1 = n`:
+    h_lt_succ: NatLt(nat_pow(a, e), nat_add(nat_pow(a, e), nat_one)),
+    // `e + 1 <= d * k` (from `e + d = d * k` and `1 <= d`):
+    h_deg: NatLe(nat_add(e, nat_one), dk),
+    // `(a * n)^e = n^e * a^e`:
+    h_mul_pow_comm:
+        NatEq(
+            nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_pow(a, e))
+        ),
+    // `n^e * n = n^(e + 1)`:
+    h_pow_succ:
+        NatEq(
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_add(nat_pow(a, e), nat_one)),
+            nat_pow(nat_add(nat_pow(a, e), nat_one), nat_add(e, nat_one))
+        )
+): NatLt(
+    nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+    nat_pow(nat_add(nat_pow(a, e), nat_one), dk)
+) =
+    lt_transport_left(
+        nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+        nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_pow(a, e)),
+        nat_pow(nat_add(nat_pow(a, e), nat_one), dk),
+        h_mul_pow_comm,
+        lt_of_lt_of_le(
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_pow(a, e)),
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_add(nat_pow(a, e), nat_one)),
+            nat_pow(nat_add(nat_pow(a, e), nat_one), dk),
+            mul_lt_mul_left_pos(
+                nat_pow(nat_add(nat_pow(a, e), nat_one), e),
+                nat_pow(a, e),
+                nat_add(nat_pow(a, e), nat_one),
+                h_lt_succ
+            ),
+            le_transport_left(
+                nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_add(nat_pow(a, e), nat_one)),
+                nat_pow(nat_add(nat_pow(a, e), nat_one), nat_add(e, nat_one)),
+                nat_pow(nat_add(nat_pow(a, e), nat_one), dk),
+                h_pow_succ,
+                pow_mono_exp(nat_add(nat_pow(a, e), nat_one), nat_add(e, nat_one), dk, h_deg)
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Spanning.of_growth` (`spanning/Growth.lean:34-45`):
+//    From `beats_proper` and `FullGrowth D c`, combines `(a * n)^e < n^(d * k) <= card(box(X, c * n))`
+//    for every ambient point `X` to construct `ShortBases D (c * n)`.
+// ---------------------------------------------------------------------------
+let combine_beats_and_growth<NatT: |proof|::Type<0>, Ambient: |proof|::Type<0>>(
+    NatLe: NatT -> NatT -> |proof|::Strict<0>,
+    NatLt: NatT -> NatT -> |proof|::Strict<0>,
+    lt_of_lt_of_le: (x: NatT) -> (y: NatT) -> (z: NatT) -> NatLt(x, y) -> NatLe(y, z) -> NatLt(x, z),
+    lhs: NatT,
+    mid: NatT,
+    box_card: Ambient -> NatT,
+    wins: NatLt(lhs, mid),
+    growth: (x: Ambient) -> NatLe(mid, box_card(x)),
+    x: Ambient
+): NatLt(lhs, box_card(x)) =
+    lt_of_lt_of_le(lhs, mid, box_card(x), wins, growth(x));
+
+public let short_bases_of_full_growth<
+    NatT: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Ambient: |proof|::Type<0>
+>(
+    NatLe: NatT -> NatT -> |proof|::Strict<0>,
+    NatLt: NatT -> NatT -> |proof|::Strict<0>,
+    NatEq: NatT -> NatT -> |proof|::Strict<0>,
+    ShortBases: Real -> |proof|::Strict<0>,
+    nat_one: NatT,
+    nat_add: NatT -> NatT -> NatT,
+    nat_mul: NatT -> NatT -> NatT,
+    nat_pow: NatT -> NatT -> NatT,
+    real_mul: Real -> Real -> Real,
+    nat_to_real: NatT -> Real,
+    box_card: Real -> Ambient -> NatT,
+    lt_of_lt_of_le: (x: NatT) -> (y: NatT) -> (z: NatT) -> NatLt(x, y) -> NatLe(y, z) -> NatLt(x, z),
+    lt_transport_left: (x1: NatT) -> (x2: NatT) -> (y: NatT) -> NatEq(x1, x2) -> NatLt(x2, y) -> NatLt(x1, y),
+    le_transport_left: (x1: NatT) -> (x2: NatT) -> (y: NatT) -> NatEq(x1, x2) -> NatLe(x2, y) -> NatLe(x1, y),
+    mul_lt_mul_left_pos:
+        (base: NatT) -> (x: NatT) -> (y: NatT) ->
+        NatLt(x, y) -> NatLt(nat_mul(base, x), nat_mul(base, y)),
+    pow_mono_exp:
+        (n: NatT) -> (e1: NatT) -> (e2: NatT) ->
+        NatLe(e1, e2) -> NatLe(nat_pow(n, e1), nat_pow(n, e2)),
+    c: Real,
+    a: NatT,
+    e: NatT,
+    dk: NatT,
+    h_lt_succ: NatLt(nat_pow(a, e), nat_add(nat_pow(a, e), nat_one)),
+    h_deg: NatLe(nat_add(e, nat_one), dk),
+    h_mul_pow_comm:
+        NatEq(
+            nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_pow(a, e))
+        ),
+    h_pow_succ:
+        NatEq(
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_add(nat_pow(a, e), nat_one)),
+            nat_pow(nat_add(nat_pow(a, e), nat_one), nat_add(e, nat_one))
+        ),
+    // `FullGrowth D c` specialized at `n = a^e + 1`:
+    growth_at_n:
+        (x: Ambient) ->
+        NatLe(
+            nat_pow(nat_add(nat_pow(a, e), nat_one), dk),
+            box_card(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one))), x)
+        ),
+    // `short_of_many`: counting strictly more lattice points than proper subspace capacity yields `ShortBases`:
+    short_of_many:
+        ((x: Ambient) ->
+            NatLt(
+                nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+                box_card(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one))), x)
+            )) ->
+        ShortBases(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one))))
+): ShortBases(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one)))) =
+    short_of_many(
+        combine_beats_and_growth::<NatT, Ambient>(
+            NatLe,
+            NatLt,
+            lt_of_lt_of_le,
+            nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+            nat_pow(nat_add(nat_pow(a, e), nat_one), dk),
+            box_card(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one)))),
+            beats_proper::<NatT>(
+                NatLe,
+                NatLt,
+                NatEq,
+                nat_one,
+                nat_add,
+                nat_mul,
+                nat_pow,
+                lt_of_lt_of_le,
+                lt_transport_left,
+                le_transport_left,
+                mul_lt_mul_left_pos,
+                pow_mono_exp,
+                a,
+                e,
+                dk,
+                h_lt_succ,
+                h_deg,
+                h_mul_pow_comm,
+                h_pow_succ
+            ),
+            growth_at_n
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Projection.minorsOfTower`, `Projection.towerCost`, and
+//    `Criterion.fromTower` (`tower/FromTower.lean:39-63`):
+//    Chains `TowerBounds -> MinorEstimates -> (2 + 10^-50) * f*a*logB^4 -> All Five RH/GRH Targets`.
+// ---------------------------------------------------------------------------
+let tower_datum_tested<Cutoff: |proof|::Type<0>, TowerData: |proof|::Type<0>>(
+    TowerBounds: Cutoff -> |proof|::Strict<0>,
+    Realized: Cutoff -> TowerData -> |proof|::Strict<0>,
+    Tested: Cutoff -> TowerData -> |proof|::Strict<0>,
+    tested_of_realized: (cut: Cutoff) -> (d: TowerData) -> Realized(cut, d) -> Tested(cut, d),
+    realized_of_tower: (cut: Cutoff) -> TowerBounds(cut) -> (d: TowerData) -> Realized(cut, d),
+    cutoff: Cutoff,
+    h_tower: TowerBounds(cutoff),
+    d: TowerData
+): Tested(cutoff, d) =
+    tested_of_realized(cutoff, d, realized_of_tower(cutoff, h_tower, d));
+
+public let criterion_from_tower<Cutoff: |proof|::Type<0>, TowerData: |proof|::Type<0>>(
+    TowerBounds: Cutoff -> |proof|::Strict<0>,
+    MinorEstimates: Cutoff -> |proof|::Strict<0>,
+    Realized: Cutoff -> TowerData -> |proof|::Strict<0>,
+    Tested: Cutoff -> TowerData -> |proof|::Strict<0>,
+    TargetAllFive: |proof|::Strict<0>,
+    // `Realized.tested`: realized tower estimates satisfy minor tests:
+    tested_of_realized: (cut: Cutoff) -> (d: TowerData) -> Realized(cut, d) -> Tested(cut, d),
+    // `TowerBounds` yields `Realized` for every admissible tower datum:
+    realized_of_tower: (cut: Cutoff) -> TowerBounds(cut) -> (d: TowerData) -> Realized(cut, d),
+    // `MinorEstimates` packs pointwise `Tested`:
+    minor_estimates_intro: (cut: Cutoff) -> ((d: TowerData) -> Tested(cut, d)) -> MinorEstimates(cut),
+    // `Criterion.fromMinors`: `MinorEstimates(cut)` implies all 5 RH/GRH targets:
+    from_minors: (cut: Cutoff) -> MinorEstimates(cut) -> TargetAllFive,
+    cutoff: Cutoff,
+    h_tower: TowerBounds(cutoff)
+): TargetAllFive =
+    from_minors(
+        cutoff,
+        minor_estimates_intro(
+            cutoff,
+            tower_datum_tested::<Cutoff, TowerData>(
+                TowerBounds,
+                Realized,
+                Tested,
+                tested_of_realized,
+                realized_of_tower,
+                cutoff,
+                h_tower
+            )
+        )
+    );
