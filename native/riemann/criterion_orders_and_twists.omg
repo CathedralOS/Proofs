@@ -1,0 +1,277 @@
+// Native Omega port of `landmarks/riemann/criterion/zeros/Orders.lean` and
+// `landmarks/riemann/criterion/characters/Twist.lean`:
+//
+// 1. `nonzero_of_residue` (`Orders.lean::nonzero_of_residue`): from
+//    `(sum_chi order(chi)) / phi(q) / (s * (1 - s)) = 0` with `phi(q) != 0`,
+//    `s != 0`, `1 - s != 0`, clears both nonzero denominators to obtain
+//    `sum_chi order(chi) = 0`, squeezes `0 <= order(psi) <= sum = 0` via
+//    `le_antisymm`, and concludes `entireL(psi, s) != 0`!
+// 2. `quad_twist_negative_value` & `quad_twist_ne_one` (`Twist.lean`):
+//    from CRT witness `n ≡ 1 (mod q)`, `n ≡ a (mod d)` with `(a/d) = -1`,
+//    proves `quadTwist(chi, d)(n) = -1` and therefore `quadTwist(chi, d) != 1`
+//    (since `(-1) * (-1) = 1 != -1`, refuting `1 * 1 = 1 = -1` -> polarity!).
+// 3. `weighted_character_average` (`Twist.lean::weighted_average`): algebraic
+//    contrast identity expressing `lambdaKResidueClass` as the character average
+//    of `(psi - quadTwist(psi, d)) * vonMangoldt`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Orders.lean::nonzero_of_residue`
+// ---------------------------------------------------------------------------
+public let nonzero_of_residue<
+    Complex: |proof|::Type<0>,
+    Nat: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    NatEq: Nat -> Nat -> |proof|::Strict<0>,
+    NatLe: Nat -> Nat -> |proof|::Strict<0>,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    complex_div: Complex -> Complex -> Complex,
+    complex_sub: Complex -> Complex -> Complex,
+    nat_zero: Nat,
+    nat_cast: Nat -> Complex,
+    order_at: Char -> Nat,
+    sum_orders: Nat,
+    entire_l_at: Char -> Complex,
+    phi_q: Complex,
+    s: Complex,
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    congr_mul_right: (a: Complex) -> (b: Complex) -> (z: Complex) -> ComplexEq(a, b) -> ComplexEq(complex_mul(a, z), complex_mul(b, z)),
+    div_mul_cancel_symm:
+        (x: Complex) -> (y: Complex) ->
+        |logic|::Not<0>(ComplexEq(y, complex_zero)) ->
+        ComplexEq(x, complex_mul(complex_div(x, y), y)),
+    zero_mul: (y: Complex) -> ComplexEq(complex_mul(complex_zero, y), complex_zero),
+    mul_ne_zero:
+        (a: Complex) -> (b: Complex) ->
+        |logic|::Not<0>(ComplexEq(a, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(b, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(complex_mul(a, b), complex_zero)),
+    nat_zero_le: (n: Nat) -> NatLe(nat_zero, n),
+    nat_le_antisymm: (a: Nat) -> (b: Nat) -> NatLe(a, b) -> NatLe(b, a) -> NatEq(a, b),
+    nat_le_trans_eq: (a: Nat) -> (b: Nat) -> (c: Nat) -> NatLe(a, b) -> NatEq(b, c) -> NatLe(a, c),
+    nat_cast_eq_zero: (n: Nat) -> ComplexEq(nat_cast(n), complex_zero) -> NatEq(n, nat_zero),
+    single_le_sum: (psi: Char) -> NatLe(order_at(psi), sum_orders),
+    order_zero_implies_entire_ne_zero:
+        (psi: Char) -> NatEq(order_at(psi), nat_zero) ->
+        |logic|::Not<0>(ComplexEq(entire_l_at(psi), complex_zero)),
+    h_phi_ne_zero: |logic|::Not<0>(ComplexEq(phi_q, complex_zero)),
+    h_s_ne_zero: |logic|::Not<0>(ComplexEq(s, complex_zero)),
+    h_one_sub_s_ne_zero: |logic|::Not<0>(ComplexEq(complex_sub(complex_one, s), complex_zero)),
+    h_residue: ComplexEq(
+        complex_div(complex_div(nat_cast(sum_orders), phi_q), complex_mul(s, complex_sub(complex_one, s))),
+        complex_zero
+    ),
+    psi: Char
+): |logic|::Not<0>(ComplexEq(entire_l_at(psi), complex_zero)) =
+    order_zero_implies_entire_ne_zero(
+        psi,
+        nat_le_antisymm(
+            order_at(psi),
+            nat_zero,
+            nat_le_trans_eq(
+                order_at(psi),
+                sum_orders,
+                nat_zero,
+                single_le_sum(psi),
+                nat_cast_eq_zero(
+                    sum_orders,
+                    ceq_trans(
+                        nat_cast(sum_orders),
+                        complex_mul(complex_div(nat_cast(sum_orders), phi_q), phi_q),
+                        complex_zero,
+                        div_mul_cancel_symm(nat_cast(sum_orders), phi_q, h_phi_ne_zero),
+                        ceq_trans(
+                            complex_mul(complex_div(nat_cast(sum_orders), phi_q), phi_q),
+                            complex_mul(complex_zero, phi_q),
+                            complex_zero,
+                            congr_mul_right(
+                                complex_div(nat_cast(sum_orders), phi_q),
+                                complex_zero,
+                                phi_q,
+                                ceq_trans(
+                                    complex_div(nat_cast(sum_orders), phi_q),
+                                    complex_mul(
+                                        complex_div(
+                                            complex_div(nat_cast(sum_orders), phi_q),
+                                            complex_mul(s, complex_sub(complex_one, s))
+                                        ),
+                                        complex_mul(s, complex_sub(complex_one, s))
+                                    ),
+                                    complex_zero,
+                                    div_mul_cancel_symm(
+                                        complex_div(nat_cast(sum_orders), phi_q),
+                                        complex_mul(s, complex_sub(complex_one, s)),
+                                        mul_ne_zero(s, complex_sub(complex_one, s), h_s_ne_zero, h_one_sub_s_ne_zero)
+                                    ),
+                                    ceq_trans(
+                                        complex_mul(
+                                            complex_div(
+                                                complex_div(nat_cast(sum_orders), phi_q),
+                                                complex_mul(s, complex_sub(complex_one, s))
+                                            ),
+                                            complex_mul(s, complex_sub(complex_one, s))
+                                        ),
+                                        complex_mul(complex_zero, complex_mul(s, complex_sub(complex_one, s))),
+                                        complex_zero,
+                                        congr_mul_right(
+                                            complex_div(
+                                                complex_div(nat_cast(sum_orders), phi_q),
+                                                complex_mul(s, complex_sub(complex_one, s))
+                                            ),
+                                            complex_zero,
+                                            complex_mul(s, complex_sub(complex_one, s)),
+                                            h_residue
+                                        ),
+                                        zero_mul(complex_mul(s, complex_sub(complex_one, s)))
+                                    )
+                                )
+                            ),
+                            zero_mul(phi_q)
+                        )
+                    )
+                )
+            ),
+            nat_zero_le(order_at(psi))
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Twist.lean::{common_witness, quadTwist_ne_one}`
+// ---------------------------------------------------------------------------
+public let quad_twist_negative_value<Complex: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    one: Complex,
+    neg_one: Complex,
+    mul: Complex -> Complex -> Complex,
+    eq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    congr_mul: (a1: Complex) -> (a2: Complex) -> (b1: Complex) -> (b2: Complex) -> ComplexEq(a1, a2) -> ComplexEq(b1, b2) -> ComplexEq(mul(a1, b1), mul(a2, b2)),
+    one_mul: (x: Complex) -> ComplexEq(mul(one, x), x),
+    chi_n: Complex,
+    leg_n: Complex,
+    twist_n: Complex,
+    h_apply: ComplexEq(twist_n, mul(chi_n, leg_n)),
+    h_chi_one: ComplexEq(chi_n, one),
+    h_leg_neg_one: ComplexEq(leg_n, neg_one)
+): ComplexEq(twist_n, neg_one) =
+    eq_trans(
+        twist_n,
+        mul(chi_n, leg_n),
+        neg_one,
+        h_apply,
+        eq_trans(
+            mul(chi_n, leg_n),
+            mul(one, neg_one),
+            neg_one,
+            congr_mul(chi_n, one, leg_n, neg_one, h_chi_one, h_leg_neg_one),
+            one_mul(neg_one)
+        )
+    );
+
+// `Twist.lean::quadTwist_ne_one`: if `twist(n) = -1` and `twist(n) * twist(n) = twist(n)`
+// (forced if `twist = 1`!), then `1 = (-1) * (-1) = twist(n) * twist(n) = twist(n) = -1`, contradiction!
+public let quad_twist_ne_one<Complex: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    one: Complex,
+    neg_one: Complex,
+    mul: Complex -> Complex -> Complex,
+    eq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    eq_symm: (a: Complex) -> (b: Complex) -> ComplexEq(a, b) -> ComplexEq(b, a),
+    congr_sq: (a: Complex) -> (b: Complex) -> ComplexEq(a, b) -> ComplexEq(mul(a, a), mul(b, b)),
+    neg_one_sq: ComplexEq(mul(neg_one, neg_one), one),
+    one_ne_neg_one: |logic|::Not<0>(ComplexEq(one, neg_one)),
+    twist_n: Complex,
+    h_val: ComplexEq(twist_n, neg_one),
+    h_idempotent: ComplexEq(mul(twist_n, twist_n), twist_n)
+): |logic|::False() =
+    one_ne_neg_one(
+        eq_trans(
+            one,
+            mul(neg_one, neg_one),
+            neg_one,
+            eq_symm(mul(neg_one, neg_one), one, neg_one_sq),
+            eq_trans(
+                mul(neg_one, neg_one),
+                mul(twist_n, twist_n),
+                neg_one,
+                eq_symm(mul(twist_n, twist_n), mul(neg_one, neg_one), congr_sq(twist_n, neg_one, h_val)),
+                eq_trans(mul(twist_n, twist_n), twist_n, neg_one, h_idempotent, h_val)
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Twist.lean::weighted_average`: algebraic contrast identity
+// ---------------------------------------------------------------------------
+public let diff_at<
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    sub: Complex -> Complex -> Complex,
+    f: Char -> Complex,
+    g: Char -> Complex,
+    chi: Char
+): Complex = sub(f(chi), g(chi));
+
+public let weighted_character_average<
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    one: Complex,
+    mul: Complex -> Complex -> Complex,
+    sub: Complex -> Complex -> Complex,
+    eq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    congr_mul_right: (a: Complex) -> (b: Complex) -> (z: Complex) -> ComplexEq(a, b) -> ComplexEq(mul(a, z), mul(b, z)),
+    congr_sub_left: (a: Complex) -> (b: Complex) -> (z: Complex) -> ComplexEq(a, b) -> ComplexEq(sub(a, z), sub(b, z)),
+    congr_sub_right: (a: Complex) -> (b: Complex) -> (z: Complex) -> ComplexEq(a, b) -> ComplexEq(sub(z, a), sub(z, b)),
+    mul_sub_one: (x: Complex) -> (y: Complex) -> ComplexEq(mul(x, sub(one, y)), sub(x, mul(x, y))),
+    avg: (Char -> Complex) -> Complex,
+    avg_mul_right:
+        (f: Char -> Complex) -> (g: Char -> Complex) -> (c: Complex) ->
+        ((chi: Char) -> ComplexEq(mul(f(chi), c), g(chi))) ->
+        ComplexEq(mul(avg(f), c), avg(g)),
+    avg_sub:
+        (f: Char -> Complex) -> (g: Char -> Complex) ->
+        ComplexEq(sub(avg(f), avg(g)), avg(diff_at::<Complex, Char>(sub, f, g))),
+    plain_term: Char -> Complex,
+    twist_term: Char -> Complex,
+    leg_n: Complex,
+    res_class_n: Complex,
+    h_twist: (chi: Char) -> ComplexEq(mul(plain_term(chi), leg_n), twist_term(chi)),
+    h_orth: ComplexEq(res_class_n, avg(plain_term))
+): ComplexEq(mul(res_class_n, sub(one, leg_n)), avg(diff_at::<Complex, Char>(sub, plain_term, twist_term))) =
+    eq_trans(
+        mul(res_class_n, sub(one, leg_n)),
+        sub(res_class_n, mul(res_class_n, leg_n)),
+        avg(diff_at::<Complex, Char>(sub, plain_term, twist_term)),
+        mul_sub_one(res_class_n, leg_n),
+        eq_trans(
+            sub(res_class_n, mul(res_class_n, leg_n)),
+            sub(avg(plain_term), avg(twist_term)),
+            avg(diff_at::<Complex, Char>(sub, plain_term, twist_term)),
+            eq_trans(
+                sub(res_class_n, mul(res_class_n, leg_n)),
+                sub(avg(plain_term), mul(res_class_n, leg_n)),
+                sub(avg(plain_term), avg(twist_term)),
+                congr_sub_left(res_class_n, avg(plain_term), mul(res_class_n, leg_n), h_orth),
+                congr_sub_right(
+                    mul(res_class_n, leg_n),
+                    avg(twist_term),
+                    avg(plain_term),
+                    eq_trans(
+                        mul(res_class_n, leg_n),
+                        mul(avg(plain_term), leg_n),
+                        avg(twist_term),
+                        congr_mul_right(res_class_n, avg(plain_term), leg_n, h_orth),
+                        avg_mul_right(plain_term, twist_term, leg_n, h_twist)
+                    )
+                )
+            ),
+            avg_sub(plain_term, twist_term)
+        )
+    );

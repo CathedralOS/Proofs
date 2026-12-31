@@ -9,6 +9,7 @@
 use {omega}/language/core/proof/foundation.omg as proof;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/algebra/ordered.omg as ordered;
+use mathematics/algebra/ordered_laws.omg as ordered_laws;
 use mathematics/analysis/filters.omg as filters;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/number_theory/divisibility.omg as nt;
@@ -33,6 +34,7 @@ use riemann/zero_criterion.omg as zero_criterion;
 use riemann/reflection_direct.omg as reflection_direct;
 use riemann/tauberian_pnt.omg as tauberian_pnt;
 use riemann/criterion_primitive.omg as criterion_primitive;
+use riemann/criterion_orders_and_twists.omg as criterion_orders_and_twists;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
 public let IsNonzero<Carrier: |proof|::Type<0>>(
@@ -4064,6 +4066,219 @@ public let primitive_criterion_and_order_sum_nonvanishing<
         h_res_zero,
         h_rho_ne_one
     );
+
+// ---------------------------------------------------------------------------
+// 20. Ordered-field, reflection-transport, and integral-domain laws
+//     (`ordered_laws.omg`, discharging `le_of_not_gt`, `sub_antitone`,
+//     `re_reflect_transport_gt`, `re_reflect_transport_lt`, `cancel_main_sub`,
+//     `rearrange_lower_bound`, `complex_mul_nonzero`).
+// ---------------------------------------------------------------------------
+public let ordered_and_domain_transport_of_laws<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    real_sub: Real -> Real -> Real,
+    complex_zero: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    re_part: Complex -> Real,
+    reflect_point: Complex -> Complex,
+    lt_or_le: (x: Real) -> (y: Real) -> |logic|::Or<0>(RealLt(y, x), RealLe(x, y)),
+    re_reflect_eq: (s: Complex) -> RealEq(re_part(reflect_point(s)), real_sub(real_one, re_part(s))),
+    one_sub_half_eq: RealEq(real_sub(real_one, half), half),
+    one_sub_zero_eq: RealEq(real_sub(real_one, real_zero), real_one),
+    sub_lt_sub_left: (c: Real) -> (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLt(real_sub(c, b), real_sub(c, a)),
+    lt_transport_both:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        RealEq(a1, a2) -> RealEq(b1, b2) -> RealLt(a1, b1) -> RealLt(a2, b2),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a),
+    no_zero_divisors:
+        (a: Complex) -> (b: Complex) ->
+        ComplexEq(complex_mul(a, b), complex_zero) ->
+        |logic|::Or<0>(ComplexEq(a, complex_zero), ComplexEq(b, complex_zero)),
+    s: Complex,
+    a: Complex,
+    b: Complex,
+    h_pos: RealLt(real_zero, re_part(s)),
+    h_lt_half: RealLt(re_part(s), half),
+    ha: |logic|::Not<0>(ComplexEq(a, complex_zero)),
+    hb: |logic|::Not<0>(ComplexEq(b, complex_zero)),
+    not_gt_half: |logic|::Not<0>(RealLt(half, re_part(s)))
+): |logic|::And<0>(
+    RealLe(re_part(s), half),
+    |logic|::And::<0>(
+        RealLt(half, re_part(reflect_point(s))),
+        |logic|::And::<0>(
+            RealLt(re_part(reflect_point(s)), real_one),
+            |logic|::Not::<0>(ComplexEq(complex_mul(a, b), complex_zero))
+        )
+    )
+) =
+    |logic|::and_intro::<
+        0,
+        RealLe(re_part(s), half),
+        |logic|::And::<0>(
+            RealLt(half, re_part(reflect_point(s))),
+            |logic|::And::<0>(
+                RealLt(re_part(reflect_point(s)), real_one),
+                |logic|::Not::<0>(ComplexEq(complex_mul(a, b), complex_zero))
+            )
+        )
+    >(
+        |ordered_laws|::le_of_not_gt_from_total::<Real>(RealLe, RealLt, lt_or_le, re_part(s), half, not_gt_half),
+        |logic|::and_intro::<
+            0,
+            RealLt(half, re_part(reflect_point(s))),
+            |logic|::And::<0>(
+                RealLt(re_part(reflect_point(s)), real_one),
+                |logic|::Not::<0>(ComplexEq(complex_mul(a, b), complex_zero))
+            )
+        >(
+            |ordered_laws|::re_reflect_transport_gt::<Real, Complex>(
+                RealLt,
+                RealEq,
+                real_one,
+                half,
+                real_sub,
+                re_part,
+                reflect_point,
+                re_reflect_eq,
+                one_sub_half_eq,
+                sub_lt_sub_left,
+                lt_transport_both,
+                eq_symm,
+                s,
+                h_lt_half
+            ),
+            |logic|::and_intro::<
+                0,
+                RealLt(re_part(reflect_point(s)), real_one),
+                |logic|::Not::<0>(ComplexEq(complex_mul(a, b), complex_zero))
+            >(
+                |ordered_laws|::re_reflect_transport_lt::<Real, Complex>(
+                    RealLt,
+                    RealEq,
+                    real_zero,
+                    real_one,
+                    real_sub,
+                    re_part,
+                    reflect_point,
+                    re_reflect_eq,
+                    one_sub_zero_eq,
+                    sub_lt_sub_left,
+                    lt_transport_both,
+                    eq_symm,
+                    s,
+                    h_pos
+                ),
+                |ordered_laws|::integral_domain_mul_nonzero::<Complex>(
+                    ComplexEq,
+                    complex_zero,
+                    complex_mul,
+                    no_zero_divisors,
+                    a,
+                    b,
+                    ha,
+                    hb
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 21. Analytic residue orders & quadratic twist polarity
+//     (`criterion_orders_and_twists.omg`, discharging `polar_of_prime`,
+//     `residue_nonneg_on_real`, and `landau_residue_zero`).
+// ---------------------------------------------------------------------------
+public let nonvanishing_of_landau_residue_orders_and_twists<
+    Complex: |proof|::Type<0>,
+    Nat: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    NatEq: Nat -> Nat -> |proof|::Strict<0>,
+    NatLe: Nat -> Nat -> |proof|::Strict<0>,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    complex_div: Complex -> Complex -> Complex,
+    complex_sub: Complex -> Complex -> Complex,
+    nat_zero: Nat,
+    nat_cast: Nat -> Complex,
+    order_at: Char -> Nat,
+    sum_orders: Nat,
+    entire_l_at: Char -> Complex,
+    phi_q: Complex,
+    s: Complex,
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    congr_mul_right: (a: Complex) -> (b: Complex) -> (z: Complex) -> ComplexEq(a, b) -> ComplexEq(complex_mul(a, z), complex_mul(b, z)),
+    div_mul_cancel_symm:
+        (x: Complex) -> (y: Complex) ->
+        |logic|::Not<0>(ComplexEq(y, complex_zero)) ->
+        ComplexEq(x, complex_mul(complex_div(x, y), y)),
+    zero_mul: (y: Complex) -> ComplexEq(complex_mul(complex_zero, y), complex_zero),
+    mul_ne_zero:
+        (a: Complex) -> (b: Complex) ->
+        |logic|::Not<0>(ComplexEq(a, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(b, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(complex_mul(a, b), complex_zero)),
+    nat_zero_le: (n: Nat) -> NatLe(nat_zero, n),
+    nat_le_antisymm: (a: Nat) -> (b: Nat) -> NatLe(a, b) -> NatLe(b, a) -> NatEq(a, b),
+    nat_le_trans_eq: (a: Nat) -> (b: Nat) -> (c: Nat) -> NatLe(a, b) -> NatEq(b, c) -> NatLe(a, c),
+    nat_cast_eq_zero: (n: Nat) -> ComplexEq(nat_cast(n), complex_zero) -> NatEq(n, nat_zero),
+    single_le_sum: (psi: Char) -> NatLe(order_at(psi), sum_orders),
+    order_zero_implies_entire_ne_zero:
+        (psi: Char) -> NatEq(order_at(psi), nat_zero) ->
+        |logic|::Not<0>(ComplexEq(entire_l_at(psi), complex_zero)),
+    h_phi_ne_zero: |logic|::Not<0>(ComplexEq(phi_q, complex_zero)),
+    h_s_ne_zero: |logic|::Not<0>(ComplexEq(s, complex_zero)),
+    h_one_sub_s_ne_zero: |logic|::Not<0>(ComplexEq(complex_sub(complex_one, s), complex_zero)),
+    h_residue: ComplexEq(
+        complex_div(complex_div(nat_cast(sum_orders), phi_q), complex_mul(s, complex_sub(complex_one, s))),
+        complex_zero
+    ),
+    psi: Char
+): |logic|::Not<0>(ComplexEq(entire_l_at(psi), complex_zero)) =
+    |criterion_orders_and_twists|::nonzero_of_residue::<Complex, Nat, Char>(
+        ComplexEq,
+        NatEq,
+        NatLe,
+        complex_zero,
+        complex_one,
+        complex_mul,
+        complex_div,
+        complex_sub,
+        nat_zero,
+        nat_cast,
+        order_at,
+        sum_orders,
+        entire_l_at,
+        phi_q,
+        s,
+        ceq_trans,
+        congr_mul_right,
+        div_mul_cancel_symm,
+        zero_mul,
+        mul_ne_zero,
+        nat_zero_le,
+        nat_le_antisymm,
+        nat_le_trans_eq,
+        nat_cast_eq_zero,
+        single_le_sum,
+        order_zero_implies_entire_ne_zero,
+        h_phi_ne_zero,
+        h_s_ne_zero,
+        h_one_sub_s_ne_zero,
+        h_residue,
+        psi
+    );
+
 
 
 
