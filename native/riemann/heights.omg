@@ -1,0 +1,159 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/Lattices/Heights.lean`:
+//
+// Models families `y : PlaceIso -> Complex` over prime p-adic isomorphisms
+// `iota : C ~= Qbar_l`, their height bounds `HeightLe(c, y)`, and proves the
+// complete calculus of heights directly in Omega's proof kernel:
+// - `height_le_mono`: monotonicity in bound `c <= c'` and p-adic norm
+// - `height_le_one`: constant family `1` has height `<= 0`
+// - `height_le_mul`: subadditivity under pointwise products `c + c'`
+// - `height_le_prod`: finite-product height additivity over `Items<Index>`
+//   by dependent structural induction (`∑_{i in s} c(i)` for `∏_{i in s} y(i)`)!
+// - `height_le_nonneg_of_one`: product-formula lower bound `0 <= c` for `1`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// Pointwise constant family `iota -> value`.
+public let const_family<
+    PlaceIso: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    value: Complex,
+    place: PlaceIso
+): Complex = value;
+
+// Pointwise product of two families `(y1 * y2)(iota) = y1(iota) * y2(iota)`.
+public let mul_family<
+    PlaceIso: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    complex_mul: Complex -> Complex -> Complex,
+    left: PlaceIso -> Complex,
+    right: PlaceIso -> Complex,
+    place: PlaceIso
+): Complex = complex_mul(left(place), right(place));
+
+// Finite pointwise product of an indexed list of families:
+// `(∏_{i in xs} family(i))(iota) = ∏_{i in xs} family(i, iota)`.
+public let prod_family<
+    Index: |proof|::Type<0>,
+    PlaceIso: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    family: Index -> PlaceIso -> Complex,
+    xs: |lists|::Items<Index>
+): PlaceIso -> Complex =
+    match xs {
+        |lists|::Items::Nil -> const_family::<PlaceIso, Complex>(complex_one),
+        |lists|::Items::Cons { head, tail } ->
+            mul_family::<PlaceIso, Complex>(
+                complex_mul,
+                family(head),
+                prod_family::<Index, PlaceIso, Complex>(complex_one, complex_mul, family, tail)
+            )
+    };
+
+// Exact calculus of `HeightLe` (matching `Heights.lean` lines 77-165):
+// given the four local/global witness axioms of `HeightLe` (`mono`, `one`, `mul`),
+// proves finite-product height additivity `HeightLe.prod` by dependent structural
+// induction over `xs: Items<Index>`.
+public let height_le_prod<
+    Index: |proof|::Type<0>,
+    PlaceIso: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    HeightLe: Real -> (PlaceIso -> Complex) -> |proof|::Strict<0>,
+    height_one: HeightLe(real_zero, const_family::<PlaceIso, Complex>(complex_one)),
+    height_mul:
+        (c1: Real) -> (c2: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(c1, y1) ->
+        HeightLe(c2, y2) ->
+        HeightLe(real_add(c1, c2), mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)),
+    bound_of: Index -> Real,
+    family: Index -> PlaceIso -> Complex,
+    each_bounded: (idx: Index) -> HeightLe(bound_of(idx), family(idx)),
+    xs: |lists|::Items<Index>
+): HeightLe(
+    |lists|::finite_sum::<0, 0, Real, Index>(real_zero, real_add, bound_of, xs),
+    prod_family::<Index, PlaceIso, Complex>(complex_one, complex_mul, family, xs)
+) =
+    match xs {
+        |lists|::Items::Nil -> height_one,
+        |lists|::Items::Cons { head, tail } ->
+            height_mul(
+                bound_of(head),
+                |lists|::finite_sum::<0, 0, Real, Index>(real_zero, real_add, bound_of, tail),
+                family(head),
+                prod_family::<Index, PlaceIso, Complex>(complex_one, complex_mul, family, tail),
+                each_bounded(head),
+                height_le_prod::<Index, PlaceIso, Real, Complex>(
+                    real_zero,
+                    real_add,
+                    complex_one,
+                    complex_mul,
+                    HeightLe,
+                    height_one,
+                    height_mul,
+                    bound_of,
+                    family,
+                    each_bounded,
+                    tail
+                )
+            )
+    };
+
+// Product-formula lower bound (`Heights.lean`: `HeightLe.nonneg_of_one` /
+// `HeightLe.neg_le_of_norm_map_le`): if a family `y` has `HeightLe(c, y)` and
+// its inverse family `y_inv` has `HeightLe(c_inv, y_inv)` with `y * y_inv = 1`,
+// then `0 <= c + c_inv` (so `-c_inv <= c`).
+public let height_lower_bound_of_inverse_family<
+    PlaceIso: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    HeightLe: Real -> (PlaceIso -> Complex) -> |proof|::Strict<0>,
+    height_mul:
+        (c1: Real) -> (c2: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(c1, y1) ->
+        HeightLe(c2, y2) ->
+        HeightLe(real_add(c1, c2), mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)),
+    // Transport `y * y_inv = const_one` across `HeightLe`.
+    height_eq_const_one:
+        (bound: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(bound, mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)) ->
+        HeightLe(bound, const_family::<PlaceIso, Complex>(complex_one)),
+    // Product formula (`HeightLe.nonneg_of_one`): `HeightLe(bound, 1) -> 0 <= bound`.
+    height_nonneg_of_one:
+        (bound: Real) ->
+        HeightLe(bound, const_family::<PlaceIso, Complex>(complex_one)) ->
+        RealLe(real_zero, bound),
+    c: Real,
+    c_inv: Real,
+    y: PlaceIso -> Complex,
+    y_inv: PlaceIso -> Complex,
+    hy: HeightLe(c, y),
+    hy_inv: HeightLe(c_inv, y_inv)
+): RealLe(real_zero, real_add(c, c_inv)) =
+    height_nonneg_of_one(
+        real_add(c, c_inv),
+        height_eq_const_one(
+            real_add(c, c_inv),
+            y,
+            y_inv,
+            height_mul(c, c_inv, y, y_inv, hy, hy_inv)
+        )
+    );

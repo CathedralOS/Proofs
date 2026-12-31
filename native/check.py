@@ -30,6 +30,7 @@ MODULES = [
     ("mathematics/foundation/logic.omg", False),
     ("mathematics/algebra/structures.omg", False),
     ("mathematics/algebra/ordered.omg", True),
+    ("mathematics/analysis/filters.omg", False),
     ("mathematics/combinatorics/finite_lists.omg", False),
     ("mathematics/numbers/real_embed.omg", False),
     ("mathematics/numbers/complex.omg", True),
@@ -37,8 +38,12 @@ MODULES = [
     ("mathematics/number_theory/divisibility.omg", True),
     ("mathematics/topology/spaces.omg", True),
     ("riemann/statements.omg", True),
+    ("riemann/heights.omg", True),
+    ("riemann/twisted_lattice.omg", True),
+    ("riemann/one_sided_bound.omg", True),
     ("riemann/reduction.omg", True),
     ("poincare/statements.omg", True),
+    ("poincare/compactness.omg", True),
     ("poincare/reduction.omg", True),
     ("main.omg", False),
 ]
@@ -174,6 +179,95 @@ NEGATIVE_CONTROLS = [
         "new": (
             "        homotopy_sphere_is_simply_connected(manifold, homotopy_eq),\n"
             "        homotopy_sphere_is_closed(manifold, homotopy_eq)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "filters_swapped_max_bounds",
+        "source": "mathematics/analysis/filters.omg",
+        "old": (
+            "        p_ge(point, le_trans(n1, max_fn(n1, n2), point, le_max_left(n1, n2), above)),\n"
+            "        q_ge(point, le_trans(n2, max_fn(n1, n2), point, le_max_right(n1, n2), above))"
+        ),
+        "new": (
+            "        p_ge(point, le_trans(n1, max_fn(n1, n2), point, le_max_right(n1, n2), above)),\n"
+            "        q_ge(point, le_trans(n2, max_fn(n1, n2), point, le_max_left(n1, n2), above))"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "heights_swapped_prod_factors",
+        "source": "riemann/heights.omg",
+        "old": (
+            "                each_bounded(head),\n"
+            "                height_le_prod::<Index, PlaceIso, Real, Complex>(\n"
+            "                    real_zero,\n"
+            "                    real_add,\n"
+            "                    complex_one,\n"
+            "                    complex_mul,\n"
+            "                    HeightLe,\n"
+            "                    height_one,\n"
+            "                    height_mul,\n"
+            "                    bound_of,\n"
+            "                    family,\n"
+            "                    each_bounded,\n"
+            "                    tail\n"
+            "                )"
+        ),
+        "new": (
+            "                height_le_prod::<Index, PlaceIso, Real, Complex>(\n"
+            "                    real_zero,\n"
+            "                    real_add,\n"
+            "                    complex_one,\n"
+            "                    complex_mul,\n"
+            "                    HeightLe,\n"
+            "                    height_one,\n"
+            "                    height_mul,\n"
+            "                    bound_of,\n"
+            "                    family,\n"
+            "                    each_bounded,\n"
+            "                    tail\n"
+            "                ),\n"
+            "                each_bounded(head)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "twisted_lattice_swapped_ratio_heights",
+        "source": "riemann/twisted_lattice.omg",
+        "old": (
+            "            height_of_covolume_and_index(h_cov, h_idx),\n"
+            "            height_of_chain_determinant_ratio"
+        ),
+        "new": (
+            "            height_of_chain_determinant_ratio,\n"
+            "            height_of_covolume_and_index(h_cov, h_idx)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "one_sided_bound_swapped_eventual_filters",
+        "source": "riemann/one_sided_bound.omg",
+        "old": (
+            "        ev_scales,\n"
+            "        ev_pnt,"
+        ),
+        "new": (
+            "        ev_pnt,\n"
+            "        ev_scales,"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "poincare_compactness_swapped_retracts",
+        "source": "poincare/compactness.omg",
+        "old": (
+            "            iso_retract_left(manifold, homotopy_eq),\n"
+            "            iso_retract_right(manifold, homotopy_eq),"
+        ),
+        "new": (
+            "            iso_retract_right(manifold, homotopy_eq),\n"
+            "            iso_retract_left(manifold, homotopy_eq),"
         ),
         "expect": "ArgumentTypeMismatch",
     },

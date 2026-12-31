@@ -24,7 +24,8 @@
         "primitive_nonvanishing_of_theorems_abc",
         "dirichlet_zeros_of_theorems_abc",
         "riemann_hypothesis_of_theorems_abc",
-        "dirichlet_zeros_of_theorems_abc_and_primitivity"
+        "dirichlet_zeros_of_theorems_abc_and_primitivity",
+        "primitive_nonvanishing_of_twisted_lattice_and_filters"
       ],
       "open_assumptions": [
         "le_trans",
@@ -45,11 +46,21 @@
         "euler_factor_nonzero",
         "zero_of_euler_product_eq_zero",
         "functional_equation_reflect",
-        "theorem_c_lower_bound",
+        "height_mul",
+        "height_eq_const_one",
+        "height_nonneg_of_one",
+        "rearrange_lower_bound",
+        "h_cov",
+        "h_idx",
+        "height_of_covolume_and_index",
+        "height_of_chain_determinant_ratio",
         "theorems_ab_upper_bound",
         "combined_errors_within_budget",
-        "one_sided_bound_of_star_inequality",
-        "zero_criterion",
+        "assemble_three_term_bound",
+        "insert_scales_and_pnt",
+        "ev_scales",
+        "ev_pnt",
+        "zero_criterion_of_eventual_bound",
         "zeta_eq_trivial_l",
         "nontrivial_zeta_zero_pos_re",
         "nontrivial_zeta_zero_re_lt_one"
@@ -63,6 +74,7 @@
         "SmoothPoincare3"
       ],
       "discharged_from_statements": [
+        "homotopy_sphere_is_closed",
         "homotopy_sphere_is_simply_connected",
         "diffeomorphic_model_gives_homeomorphism",
         "ricci_flow_extinction",
@@ -71,12 +83,18 @@
       "proved_reductions": [
         "controlled_extinction_of_surgery_history",
         "homotopy_poincare_of_surgery_and_smoothing",
-        "homotopy_poincare_of_surgery_and_connected_sums"
+        "homotopy_poincare_of_surgery_and_connected_sums",
+        "homotopy_poincare_of_surgery_compactness_and_connected_sums"
       ],
       "open_assumptions": [
         "sphere3_simply_connected",
         "pi1_trivial_of_homotopy_equiv",
-        "homotopy_sphere_is_closed",
+        "int_zero_ne_one",
+        "iso_retract_left",
+        "iso_retract_right",
+        "iso_cong",
+        "noncompact_top_homology_zero",
+        "dne",
         "model_homeomorphic",
         "homeomorphic_of_diffeomorphic",
         "homeomorphic_trans",

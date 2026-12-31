@@ -4,6 +4,7 @@ use {omega}/language/core/math/real.omg as real;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/algebra/structures.omg as structures;
 use mathematics/algebra/ordered.omg as ordered;
+use mathematics/analysis/filters.omg as filters;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/numbers/real_embed.omg as real_embed;
 use mathematics/numbers/complex.omg as complex;
@@ -11,8 +12,12 @@ use mathematics/numbers/complex_ring.omg as complex_ring;
 use mathematics/number_theory/divisibility.omg as divisibility;
 use mathematics/topology/spaces.omg as topology;
 use riemann/statements.omg as riemann_statements;
+use riemann/heights.omg as riemann_heights;
+use riemann/twisted_lattice.omg as riemann_twisted_lattice;
+use riemann/one_sided_bound.omg as riemann_one_sided_bound;
 use riemann/reduction.omg as riemann_reduction;
 use poincare/statements.omg as poincare_statements;
+use poincare/compactness.omg as poincare_compactness;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {

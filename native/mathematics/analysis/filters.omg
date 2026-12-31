@@ -1,0 +1,271 @@
+// Native Omega predicative existential quantification and `atTop` filter
+// calculus (`EventuallyAtTop`, `eventually_of_all`, `eventually_mono`,
+// `eventually_and`, `eventually_and3`), used directly by `riemann/one_sided_bound.omg`
+// and downstream analytic number theory modules.
+//
+// Predicative universe discipline: `Exists` over `Witness: Type<0>` and
+// `Prop: Witness -> Strict<0>` lives in `Strict<1>` with zero impredicativity
+// and zero hidden axioms.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public let Exists<Witness: |proof|::Type<0>>(
+    Pred: Witness -> |proof|::Strict<0>
+): |proof|::Strict<1> =
+    (Goal: |proof|::Strict<0>) ->
+    (consume: (witness: Witness) -> Pred(witness) -> Goal) ->
+        Goal;
+
+public let exists_intro<Witness: |proof|::Type<0>>(
+    Pred: Witness -> |proof|::Strict<0>,
+    witness: Witness,
+    holds: Pred(witness),
+    Goal: |proof|::Strict<0>,
+    consume: (candidate: Witness) -> Pred(candidate) -> Goal
+): Goal = consume(witness, holds);
+
+public let exists_elim<Witness: |proof|::Type<0>>(
+    Pred: Witness -> |proof|::Strict<0>,
+    Goal: |proof|::Strict<0>,
+    ex: Exists<Witness>(Pred),
+    consume: (witness: Witness) -> Pred(witness) -> Goal
+): Goal = ex(Goal, consume);
+
+// `ForAllGe(Le, threshold, Pred)` holds when `Pred(x)` holds for every `x >= threshold`.
+public let ForAllGe<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    Pred: Index -> |proof|::Strict<0>,
+    threshold: Index
+): |proof|::Strict<0> =
+    (point: Index) ->
+    (above: Le(threshold, point)) ->
+        Pred(point);
+
+// `EventuallyAtTop(Le, Pred)` holds when there exists a threshold `N` such that
+// `Pred(x)` holds for all `x >= N`.
+public let EventuallyAtTop<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    Pred: Index -> |proof|::Strict<0>
+): |proof|::Strict<1> =
+    Exists::<Index>(ForAllGe::<Index>(Le, Pred));
+
+let everywhere_to_ge<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    Pred: Index -> |proof|::Strict<0>,
+    origin: Index,
+    everywhere: (point: Index) -> Pred(point),
+    point: Index,
+    above: Le(origin, point)
+): Pred(point) = everywhere(point);
+
+public let eventually_of_all<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    Pred: Index -> |proof|::Strict<0>,
+    origin: Index,
+    everywhere: (point: Index) -> Pred(point),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, Pred, threshold) -> Goal
+): Goal =
+    consume(origin, everywhere_to_ge::<Index>(Le, Pred, origin, everywhere));
+
+let mono_ge<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    imp: (point: Index) -> P(point) -> Q(point),
+    threshold: Index,
+    p_ge: ForAllGe<Index>(Le, P, threshold),
+    point: Index,
+    above: Le(threshold, point)
+): Q(point) = imp(point, p_ge(point, above));
+
+let mono_consume<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    imp: (point: Index) -> P(point) -> Q(point),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, Q, threshold) -> Goal,
+    threshold: Index,
+    p_ge: ForAllGe<Index>(Le, P, threshold)
+): Goal =
+    consume(threshold, mono_ge::<Index>(Le, P, Q, imp, threshold, p_ge));
+
+// Monotonicity (`Filter.Eventually.mono`): if `P` holds eventually and `P -> Q`
+// pointwise, then `Q` holds eventually.
+public let eventually_mono<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    imp: (point: Index) -> P(point) -> Q(point),
+    ev_p: EventuallyAtTop<Index>(Le, P),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, Q, threshold) -> Goal
+): Goal =
+    ev_p(Goal, mono_consume::<Index>(Le, P, Q, imp, Goal, consume));
+
+let and_pointwise<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    R: Index -> |proof|::Strict<0>,
+    max_fn: Index -> Index -> Index,
+    le_trans: (a: Index) -> (b: Index) -> (c: Index) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    le_max_left: (a: Index) -> (b: Index) -> Le(a, max_fn(a, b)),
+    le_max_right: (a: Index) -> (b: Index) -> Le(b, max_fn(a, b)),
+    combine: (point: Index) -> P(point) -> Q(point) -> R(point),
+    n1: Index,
+    p_ge: ForAllGe<Index>(Le, P, n1),
+    n2: Index,
+    q_ge: ForAllGe<Index>(Le, Q, n2),
+    point: Index,
+    above: Le(max_fn(n1, n2), point)
+): R(point) =
+    combine(
+        point,
+        p_ge(point, le_trans(n1, max_fn(n1, n2), point, le_max_left(n1, n2), above)),
+        q_ge(point, le_trans(n2, max_fn(n1, n2), point, le_max_right(n1, n2), above))
+    );
+
+let and_inner_consume<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    R: Index -> |proof|::Strict<0>,
+    max_fn: Index -> Index -> Index,
+    le_trans: (a: Index) -> (b: Index) -> (c: Index) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    le_max_left: (a: Index) -> (b: Index) -> Le(a, max_fn(a, b)),
+    le_max_right: (a: Index) -> (b: Index) -> Le(b, max_fn(a, b)),
+    combine: (point: Index) -> P(point) -> Q(point) -> R(point),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, R, threshold) -> Goal,
+    n1: Index,
+    p_ge: ForAllGe<Index>(Le, P, n1),
+    n2: Index,
+    q_ge: ForAllGe<Index>(Le, Q, n2)
+): Goal =
+    consume(
+        max_fn(n1, n2),
+        and_pointwise::<Index>(
+            Le, P, Q, R, max_fn, le_trans, le_max_left, le_max_right, combine, n1, p_ge, n2, q_ge
+        )
+    );
+
+let and_outer_consume<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    R: Index -> |proof|::Strict<0>,
+    max_fn: Index -> Index -> Index,
+    le_trans: (a: Index) -> (b: Index) -> (c: Index) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    le_max_left: (a: Index) -> (b: Index) -> Le(a, max_fn(a, b)),
+    le_max_right: (a: Index) -> (b: Index) -> Le(b, max_fn(a, b)),
+    combine: (point: Index) -> P(point) -> Q(point) -> R(point),
+    ev_q: EventuallyAtTop<Index>(Le, Q),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, R, threshold) -> Goal,
+    n1: Index,
+    p_ge: ForAllGe<Index>(Le, P, n1)
+): Goal =
+    ev_q(
+        Goal,
+        and_inner_consume::<Index>(
+            Le, P, Q, R, max_fn, le_trans, le_max_left, le_max_right, combine, Goal, consume, n1, p_ge
+        )
+    );
+
+// Binary `filter_upwards`: if `P` holds eventually and `Q` holds eventually,
+// and `P(x) -> Q(x) -> R(x)` pointwise, then `R` holds eventually (at `max(n1, n2)`).
+public let eventually_combine2<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    R: Index -> |proof|::Strict<0>,
+    max_fn: Index -> Index -> Index,
+    le_trans: (a: Index) -> (b: Index) -> (c: Index) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    le_max_left: (a: Index) -> (b: Index) -> Le(a, max_fn(a, b)),
+    le_max_right: (a: Index) -> (b: Index) -> Le(b, max_fn(a, b)),
+    combine: (point: Index) -> P(point) -> Q(point) -> R(point),
+    ev_p: EventuallyAtTop<Index>(Le, P),
+    ev_q: EventuallyAtTop<Index>(Le, Q),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, R, threshold) -> Goal
+): Goal =
+    ev_p(
+        Goal,
+        and_outer_consume::<Index>(
+            Le, P, Q, R, max_fn, le_trans, le_max_left, le_max_right, combine, ev_q, Goal, consume
+        )
+    );
+
+let combine3_step<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    R: Index -> |proof|::Strict<0>,
+    S: Index -> |proof|::Strict<0>,
+    combine3: (point: Index) -> P(point) -> Q(point) -> R(point) -> S(point),
+    point: Index,
+    p_holds: P(point),
+    q_holds: Q(point)
+): R(point) -> S(point) = combine3(point, p_holds, q_holds);
+
+let combine3_apply<Index: |proof|::Type<0>>(
+    R: Index -> |proof|::Strict<0>,
+    S: Index -> |proof|::Strict<0>,
+    point: Index,
+    r_to_s: R(point) -> S(point),
+    r_holds: R(point)
+): S(point) = r_to_s(r_holds);
+
+let ImpliesPointwise<Index: |proof|::Type<0>>(
+    R: Index -> |proof|::Strict<0>,
+    S: Index -> |proof|::Strict<0>,
+    point: Index
+): |proof|::Strict<0> = (r_proof: R(point)) -> S(point);
+
+// Ternary `filter_upwards`: combines three eventual properties `P`, `Q`, `R`
+// into `S` via `eventually_combine2` twice (no `Squash`/`Box` needed).
+public let eventually_combine3<Index: |proof|::Type<0>>(
+    Le: Index -> Index -> |proof|::Strict<0>,
+    P: Index -> |proof|::Strict<0>,
+    Q: Index -> |proof|::Strict<0>,
+    R: Index -> |proof|::Strict<0>,
+    S: Index -> |proof|::Strict<0>,
+    max_fn: Index -> Index -> Index,
+    le_trans: (a: Index) -> (b: Index) -> (c: Index) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    le_max_left: (a: Index) -> (b: Index) -> Le(a, max_fn(a, b)),
+    le_max_right: (a: Index) -> (b: Index) -> Le(b, max_fn(a, b)),
+    combine3: (point: Index) -> P(point) -> Q(point) -> R(point) -> S(point),
+    ev_p: EventuallyAtTop<Index>(Le, P),
+    ev_q: EventuallyAtTop<Index>(Le, Q),
+    ev_r: EventuallyAtTop<Index>(Le, R),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: Index) -> ForAllGe<Index>(Le, S, threshold) -> Goal
+): Goal =
+    eventually_combine2::<Index>(
+        Le,
+        ImpliesPointwise::<Index>(R, S),
+        R,
+        S,
+        max_fn,
+        le_trans,
+        le_max_left,
+        le_max_right,
+        combine3_apply::<Index>(R, S),
+        eventually_combine2::<Index>(
+            Le,
+            P,
+            Q,
+            ImpliesPointwise::<Index>(R, S),
+            max_fn,
+            le_trans,
+            le_max_left,
+            le_max_right,
+            combine3_step::<Index>(Le, P, Q, R, S, combine3),
+            ev_p,
+            ev_q
+        ),
+        ev_r,
+        Goal,
+        consume
+    );

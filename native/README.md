@@ -24,6 +24,10 @@ without legacy baggage.
 - `mathematics/algebra/ordered.omg`: Ordered algebraic lemmas (`order_trans`,
   `reflect_lt_half_to_gt_half`, `reflect_pos_to_lt_one`, `strict_order_squeeze`,
   `cancel_two_sided_main_amount`).
+- `mathematics/analysis/filters.omg`: Predicative `Exists` (`Strict<1>`),
+  `ForAllGe`, and `atTop` filter calculus (`EventuallyAtTop`,
+  `eventually_of_all`, `eventually_mono`, `eventually_combine2`,
+  `eventually_combine3`).
 - `mathematics/combinatorics/finite_lists.omg`: Polymorphic `Items<Element>`,
   `fold`, `map`, `append`, `finite_product`, `finite_sum`, and 5 dependent
   structural induction proofs (`fold_invariant`, `finite_product_nonzero`,
@@ -56,24 +60,36 @@ without legacy baggage.
   top-down reductions (`primitive_zeros_of_dirichlet_zeros`,
   `dirichlet_zeros_of_primitive_half_strip`,
   `riemann_zeta_zeros_of_dirichlet`).
+- `riemann/heights.omg`: Native port of `grh-lean`'s `Lattices/Heights.lean`
+  (`const_family`, `mul_family`, `prod_family`, finite-product height
+  subadditivity `height_le_prod` by dependent structural induction, and
+  product-formula inverse lower bound `height_lower_bound_of_inverse_family`).
+- `riemann/twisted_lattice.omg`: Native port of `grh-lean`'s
+  `Lattices/TwistedLattice.lean` and `LongForms.lean` (`index_le_mono`,
+  `theorem_c_of_twisted_lattice`).
+- `riemann/one_sided_bound.omg`: Native port of `grh-lean`'s
+  `OneSidedBound.lean` (`data_prime_remainder_le`,
+  `eventually_prime_remainder_nat_le` via `filters::eventually_combine2`).
 - `riemann/reduction.omg`: Deeper GRH/RH reduction spine discharging
   `primitive_nonvanishing`, `conjugate_is_primitive`, `descent_preserves_zero`,
-  `reflect_gt_half`, `reflect_lt_one`, and `real_squeeze_half` into finite
-  Euler-factor products, ordered reflection/squeeze, character primitivity,
-  `StarInequality` (Theorems A/B/C), `OneSidedPrimeRemainderBound`, and
-  `zero_criterion`.
+  `reflect_gt_half`, `reflect_lt_one`, `real_squeeze_half`,
+  `theorem_c_lower_bound`, and `one_sided_bound_of_star_inequality`.
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
   `topological_poincare_of_smooth_and_smoothing`,
   `smooth_poincare_of_controlled_extinction`).
+- `poincare/compactness.omg`: Native port of `landmarks/poincare/Compactness.lean`
+  (`homotopy_sphere_not_noncompact` via `retract_unique` + top homology
+  vanishing, and `homotopy_sphere_is_compact` via explicit
+  `|logic|::DoubleNegationElim`).
 - `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging
-  `homotopy_sphere_is_simply_connected`, `diffeomorphic_model_gives_homeomorphism`,
-  `ricci_flow_extinction`, and `simply_connected_sphere_sum_is_s3` via finite
-  surgery-event induction, finite connected-sum classification, and homotopy
-  invariance (`controlled_extinction_of_surgery_history`,
+  `homotopy_sphere_is_closed`, `homotopy_sphere_is_simply_connected`,
+  `diffeomorphic_model_gives_homeomorphism`, `ricci_flow_extinction`, and
+  `simply_connected_sphere_sum_is_s3` (`controlled_extinction_of_surgery_history`,
   `homotopy_poincare_of_surgery_and_smoothing`,
-  `homotopy_poincare_of_surgery_and_connected_sums`).
+  `homotopy_poincare_of_surgery_and_connected_sums`,
+  `homotopy_poincare_of_surgery_compactness_and_connected_sums`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal

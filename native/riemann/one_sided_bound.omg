@@ -1,0 +1,190 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/OneSidedBound.lean`:
+//
+// Proves:
+// 1. `data_prime_remainder_le`: derives the pointwise bound on `primeRemainder`
+//    at `D.x` from `StarInequality` + `totalRemainder_eq` + `#Phi_a / #Phi_b <= logB`.
+// 2. `eventually_prime_remainder_nat_le`: combines `eventually_exists_data_scales`
+//    with `eventually_abs_primeRemainder_exp_le` (PNT at `x1`) via
+//    `|filters|::eventually_combine2` to derive the eventual one-sided bound
+//    `R_{q0}(x) <= (64 * phi(q0) + 3) * x^(-1/2 + 6*eps)`!
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/filters.omg as filters;
+
+// `Data.primeRemainder_le` (`OneSidedBound.lean:33-67`):
+// Given `StarInequality` on `datum: AdmissibleData`, derives the explicit
+// three-term upper bound on `prime_remainder_at_x(datum)`.
+public let data_prime_remainder_le<
+    Real: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    prime_remainder_at_x: AdmissibleData -> Real,
+    main_quotient_term: AdmissibleData -> Real,
+    tail_q0_term: AdmissibleData -> Real,
+    tail_one_term: AdmissibleData -> Real,
+    // Algebraic + triangle-inequality assembly (`OneSidedBound.lean:50-67`):
+    // `m * totalRemainder <= f * a * logB^5` plus `totalRemainder_eq` and
+    // `#Phi_a / #Phi_b <= logB` imply `R_{q0}(x) <= phi(q0)*logB^6/m + |R_{q0}(x1)| + logB*|R_1(x1)|`.
+    assemble_three_term_bound:
+        (datum: AdmissibleData) ->
+        RealLe(scaled_remainder(datum), target_budget(datum)) ->
+        RealLe(
+            prime_remainder_at_x(datum),
+            real_add(real_add(main_quotient_term(datum), tail_q0_term(datum)), tail_one_term(datum))
+        ),
+    star: (datum: AdmissibleData) -> RealLe(scaled_remainder(datum), target_budget(datum)),
+    datum: AdmissibleData
+): RealLe(
+    prime_remainder_at_x(datum),
+    real_add(real_add(main_quotient_term(datum), tail_q0_term(datum)), tail_one_term(datum))
+) =
+    assemble_three_term_bound(datum, star(datum));
+
+let combine_scales_and_pnt<
+    NatIndex: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    prime_remainder_at_x: AdmissibleData -> Real,
+    main_quotient_term: AdmissibleData -> Real,
+    tail_q0_term: AdmissibleData -> Real,
+    tail_one_term: AdmissibleData -> Real,
+    data_for_x: NatIndex -> AdmissibleData,
+    ScaleOk: NatIndex -> |proof|::Strict<0>,
+    PntTailOk: NatIndex -> |proof|::Strict<0>,
+    FinalBound: NatIndex -> |proof|::Strict<0>,
+    assemble_three_term_bound:
+        (datum: AdmissibleData) ->
+        RealLe(scaled_remainder(datum), target_budget(datum)) ->
+        RealLe(
+            prime_remainder_at_x(datum),
+            real_add(real_add(main_quotient_term(datum), tail_q0_term(datum)), tail_one_term(datum))
+        ),
+    star: (datum: AdmissibleData) -> RealLe(scaled_remainder(datum), target_budget(datum)),
+    // Inserts `logB <= 2 x^eps`, `sqrt(x) <= m`, and `|R_{q0}(x1)|, |R_1(x1)| <= x^-2`
+    // into the three-term bound (`OneSidedBound.lean:147-155`).
+    insert_scales_and_pnt:
+        (x: NatIndex) ->
+        ScaleOk(x) ->
+        PntTailOk(x) ->
+        RealLe(
+            prime_remainder_at_x(data_for_x(x)),
+            real_add(
+                real_add(main_quotient_term(data_for_x(x)), tail_q0_term(data_for_x(x))),
+                tail_one_term(data_for_x(x))
+            )
+        ) ->
+        FinalBound(x),
+    x: NatIndex,
+    h_scale: ScaleOk(x),
+    h_pnt: PntTailOk(x)
+): FinalBound(x) =
+    insert_scales_and_pnt(
+        x,
+        h_scale,
+        h_pnt,
+        data_prime_remainder_le::<Real, AdmissibleData>(
+            RealLe,
+            real_add,
+            scaled_remainder,
+            target_budget,
+            prime_remainder_at_x,
+            main_quotient_term,
+            tail_q0_term,
+            tail_one_term,
+            assemble_three_term_bound,
+            star,
+            data_for_x(x)
+        )
+    );
+
+// `eventually_primeRemainder_natCast_le` (`OneSidedBound.lean:125-155`):
+// Combines `StarInequality` + `eventually_exists_data_scales` + `eventually_abs_primeRemainder_exp_le`
+// via `|filters|::eventually_combine2` to obtain `EventuallyAtTop(NatLe, FinalBound)`.
+public let eventually_prime_remainder_nat_le<
+    NatIndex: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    NatLe: NatIndex -> NatIndex -> |proof|::Strict<0>,
+    nat_max: NatIndex -> NatIndex -> NatIndex,
+    nat_le_trans:
+        (a: NatIndex) -> (b: NatIndex) -> (c: NatIndex) ->
+        NatLe(a, b) -> NatLe(b, c) -> NatLe(a, c),
+    nat_le_max_left: (a: NatIndex) -> (b: NatIndex) -> NatLe(a, nat_max(a, b)),
+    nat_le_max_right: (a: NatIndex) -> (b: NatIndex) -> NatLe(b, nat_max(a, b)),
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    prime_remainder_at_x: AdmissibleData -> Real,
+    main_quotient_term: AdmissibleData -> Real,
+    tail_q0_term: AdmissibleData -> Real,
+    tail_one_term: AdmissibleData -> Real,
+    data_for_x: NatIndex -> AdmissibleData,
+    ScaleOk: NatIndex -> |proof|::Strict<0>,
+    PntTailOk: NatIndex -> |proof|::Strict<0>,
+    FinalBound: NatIndex -> |proof|::Strict<0>,
+    assemble_three_term_bound:
+        (datum: AdmissibleData) ->
+        RealLe(scaled_remainder(datum), target_budget(datum)) ->
+        RealLe(
+            prime_remainder_at_x(datum),
+            real_add(real_add(main_quotient_term(datum), tail_q0_term(datum)), tail_one_term(datum))
+        ),
+    insert_scales_and_pnt:
+        (x: NatIndex) ->
+        ScaleOk(x) ->
+        PntTailOk(x) ->
+        RealLe(
+            prime_remainder_at_x(data_for_x(x)),
+            real_add(
+                real_add(main_quotient_term(data_for_x(x)), tail_q0_term(data_for_x(x))),
+                tail_one_term(data_for_x(x))
+            )
+        ) ->
+        FinalBound(x),
+    star: (datum: AdmissibleData) -> RealLe(scaled_remainder(datum), target_budget(datum)),
+    ev_scales: |filters|::EventuallyAtTop<NatIndex>(NatLe, ScaleOk),
+    ev_pnt: |filters|::EventuallyAtTop<NatIndex>(NatLe, PntTailOk),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: NatIndex) -> |filters|::ForAllGe<NatIndex>(NatLe, FinalBound, threshold) -> Goal
+): Goal =
+    |filters|::eventually_combine2::<NatIndex>(
+        NatLe,
+        ScaleOk,
+        PntTailOk,
+        FinalBound,
+        nat_max,
+        nat_le_trans,
+        nat_le_max_left,
+        nat_le_max_right,
+        combine_scales_and_pnt::<NatIndex, Real, AdmissibleData>(
+            RealLe,
+            real_add,
+            scaled_remainder,
+            target_budget,
+            prime_remainder_at_x,
+            main_quotient_term,
+            tail_q0_term,
+            tail_one_term,
+            data_for_x,
+            ScaleOk,
+            PntTailOk,
+            FinalBound,
+            assemble_three_term_bound,
+            star,
+            insert_scales_and_pnt
+        ),
+        ev_scales,
+        ev_pnt,
+        Goal,
+        consume
+    );
