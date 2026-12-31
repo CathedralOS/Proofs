@@ -55,6 +55,10 @@ without legacy baggage.
   `exact_division_divides`, `exact_division_divides_commuted`,
   `euclid_gcd_step`) directly over `{omega}/language/core/math/nat.omg`
   (unlocked by `CathedralOS/Omega#30604`).
+- `mathematics/number_theory/congruences.omg`: Concrete kernel-checked `Nat`
+  distributivity and `odd_square_identity` (`(2a + 1)^2 == (4a + 4) * a + 1`,
+  zero axioms), plus polymorphic `common_divides_remainder`,
+  `coprime_of_square_mod_one`, and `even_class_residue_dichotomy`.
 - `mathematics/topology/spaces.omg`: General topology and 3D Poincaré building
   blocks (`retract_unique`, `gluing_short_leg_bound`, `gluing_inverse_bound`,
   `homotopy_equiv_preserves_simply_connected`, `homeomorphic_via_smooth_model`,
@@ -73,6 +77,16 @@ without legacy baggage.
 - `riemann/twisted_lattice.omg`: Native port of `grh-lean`'s
   `Lattices/TwistedLattice.lean` and `LongForms.lean` (`index_le_mono`,
   `theorem_c_of_twisted_lattice`).
+- `riemann/covolume.omg`: Native port of `Gram.lean`, `Index.lean`, and
+  `covolume/{Heights,Completion,Costs,Long}.lean` (`gram_trace_bound`,
+  `uniform_gram_bound`, `places_index_union` over `Items`,
+  `valuation_height_power` over `Nat`, `recover_completed_gram_height`, and
+  `covolume_long_lower_bound`).
+- `riemann/isometry.omg`: Native port of `isometry/{Convolution,Residual,Trace,Projection}.lean`
+  and `stabilizers/Frames.lean` (`product_idempotent`, `product_symmetric`,
+  `convolution_contraction`, `coefficients_pair_bound`, `factor_prime_bound`,
+  `near_isometry_of_two_factors`, `stabilizer_absorb`, and
+  `stabilizer_downward_bound` over `Nat`).
 - `riemann/second_moment.omg`: Native port of `grh-lean`'s
   `New/Spanning/SecondMoment/FewTranslates.lean` (`is_spread_of_second_moment`
   via Cauchy–Schwarz + AM-GM + pigeonhole + preimage near-isometry, and
@@ -84,6 +98,10 @@ without legacy baggage.
 - `riemann/prime_sums.omg`: Native port of `grh-lean`'s
   `New/Reduction/PrimeSums.lean` (`total_remainder_eq_prime_remainders`,
   `assemble_three_term_bound_of_total_remainder_eq`).
+- `riemann/weighted_pnt.omg`: Native port of `tauberian/{Lipschitz,Weighted}.lean`
+  and `estimate/{Floor,Integer,Estimate}.lean` (`clipped_shift_bound`,
+  `weighted_sum_bound`, `floor_loss_bound`, `interpolate_one_sided_bound`,
+  `mean_zero_free_region`, and `weighted_pnt_of_tauberian_and_region`).
 - `riemann/main_inequality.omg`: Native port of `grh-lean`'s
   `MainInequality.lean` (`star_inequality_full`, assembling Hadamard covolume,
   `index_le_mono`, Theorem C, main-amount cancellation, and density division).
@@ -95,8 +113,11 @@ without legacy baggage.
   `l_function_ne_zero_of_prime_remainder_le` via twist-prime selection,
   exponential pullback, Landau's lemma, and vanishing-order sum = 0).
 - `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing
-  `main_inequality.omg`, `twisted_lattice.omg`, `one_sided_bound.omg`, and
-  `zero_criterion.omg` (`nonvanishing_of_main_inequality_and_zero_criterion`).
+  `covolume.omg`, `weighted_pnt.omg`, `main_inequality.omg`,
+  `twisted_lattice.omg`, `one_sided_bound.omg`, and `zero_criterion.omg`
+  (`nonvanishing_of_main_inequality_and_zero_criterion`,
+  `star_inequality_of_covolume_and_union_index`,
+  `one_sided_bound_of_weighted_pnt_and_floor_interpolation`).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -113,17 +134,28 @@ without legacy baggage.
   `landmarks/poincare/width/WidthControl.lean` (`propagate_envelope_along_slabs`
   and `extinction_horizon_le_threshold` bounding the Ricci-flow horizon by
   `extinctionThreshold`).
+- `poincare/barrier.omg`: Native port of `width/{WidthBarrier,WidthObservation}.lean`
+  and `barrier/ScalarPropagation.lean` (`width_slab_comparison`,
+  `cut_preserve_of_points`, `scalar_propagation_starts` over `Nat`,
+  `scalar_cut_excludes_drop`, and `observation_extinct_of_horizon_gt_threshold`).
 - `poincare/classification.omg`: Native port of
   `landmarks/poincare/Classification.lean` (`action_descends`,
   `injective_cover`, `not_product`, `sphere_of_local_diffeomorph`,
   `recognize_standard_piece`, `sphere_total`).
+- `poincare/isotopy_trace.omg`: Native port of `isotopy/{Leaf,Trace}.lean` and
+  `secants/{Periodic,Evacuation}.lean` (`leaf_rejoin`, `leaf_reconstruct`,
+  `trace_caps_good`, `trace_backward_component`, `trace_all_stages_good`,
+  `smooth_poincare_of_controlled_trace`, `secants_aperiodic`, and
+  `flow_no_recurrence`).
 - `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging 7/8
   statement-level assumptions (`homotopy_sphere_is_closed`,
   `homotopy_sphere_is_simply_connected`, `smoothing_preserves_closed`,
   `smoothing_preserves_simply_connected`,
   `diffeomorphic_model_gives_homeomorphism`, `ricci_flow_extinction`, and
   `simply_connected_sphere_sum_is_s3`) via
-  `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`.
+  `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`,
+  `smooth_poincare_of_width_and_classification`, and
+  `smooth_poincare_of_barrier_width_and_controlled_trace`.
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal

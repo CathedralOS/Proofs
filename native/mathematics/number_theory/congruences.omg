@@ -1,0 +1,359 @@
+// Native Omega number-theoretic congruence and coprimality library,
+// combining:
+// 1. Concrete kernel-checked Peano arithmetic identities over
+//    `{omega}/language/core/math/nat.omg` (`nat_add_succ_right`,
+//    `nat_mul_one_right`, `nat_add_mul_right`, `nat_mul_add_left`,
+//    and `odd_square_identity`: `(2a + 1)^2 == (4a + 4) * a + 1`,
+//    checked with zero unproven assumptions!).
+// 2. Polymorphic divisibility/coprimality reductions porting
+//    `landmarks/riemann/criterion/Primitive.lean` (`common_divides_remainder`,
+//    `coprime_of_linear_remainder_one`) and
+//    `landmarks/riemann/estimate/Estimate.lean` (`even_class_residue_dichotomy`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete kernel-checked `Nat` identities over `core/math/nat.omg`
+// ---------------------------------------------------------------------------
+
+// `add(a, Succ(b)) == Succ(add(a, b))` by structural induction on `a`.
+public machine nat_add_succ_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(a, |nat|::Nat::Succ { prev: b }),
+        |nat|::Nat::Succ { prev: |nat|::add(a, b) }
+    )
+{
+    transition a {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(prev, b)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        previous: |nat|::Nat,
+        rhs: |nat|::Nat
+    ) {
+        nat_add_succ_right(previous, rhs);
+    }
+}
+
+// `mul(a, Succ(Zero)) == a` via `mul_comm` + `add_zero_right`.
+public machine nat_mul_one_right(
+    a: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(a, |nat|::Nat::Succ { prev: |nat|::Nat::Zero }),
+        a
+    )
+{
+    |nat|::mul_comm(a, |nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |nat|::add_zero_right(a);
+}
+
+// Right distributivity: `mul(add(a, b), c) == add(mul(a, c), mul(b, c))`
+// by structural induction on `a`.
+public machine nat_add_mul_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(|nat|::add(a, b), c),
+        |nat|::add(|nat|::mul(a, c), |nat|::mul(b, c))
+    )
+{
+    transition a {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(prev, b, c)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        previous: |nat|::Nat,
+        second: |nat|::Nat,
+        factor: |nat|::Nat
+    ) {
+        nat_add_mul_right(previous, second, factor);
+        |nat|::add_assoc(factor, |nat|::mul(previous, factor), |nat|::mul(second, factor));
+    }
+}
+
+// Left distributivity: `mul(c, add(a, b)) == add(mul(c, a), mul(c, b))`.
+public machine nat_mul_add_left(
+    c: |nat|::Nat,
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(c, |nat|::add(a, b)),
+        |nat|::add(|nat|::mul(c, a), |nat|::mul(c, b))
+    )
+{
+    |nat|::mul_comm(c, |nat|::add(a, b));
+    nat_add_mul_right(a, b, c);
+    |nat|::mul_comm(a, c);
+    |nat|::mul_comm(b, c);
+}
+
+// `(x + y) + (z + w) == (x + z) + (y + w)` over `core/math/nat.omg::Nat`.
+machine nat_add_four_swap(
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat,
+    w: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::add(x, y), |nat|::add(z, w)),
+        |nat|::add(|nat|::add(x, z), |nat|::add(y, w))
+    )
+{
+    |nat|::add_assoc(x, y, |nat|::add(z, w));
+    |nat|::add_assoc(y, z, w);
+    |nat|::add_comm(y, z);
+    |nat|::add_assoc(z, y, w);
+    |nat|::add_assoc(x, z, |nat|::add(y, w));
+}
+
+// `(2a + 1) * (2a + 1) == ((2a + 2a) + (2a*a + 2a*a)) + 1`.
+machine odd_square_lhs(
+    a: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(
+            |nat|::Nat::Succ { prev: |nat|::add(a, a) },
+            |nat|::Nat::Succ { prev: |nat|::add(a, a) }
+        ),
+        |nat|::add(
+            |nat|::add(
+                |nat|::add(|nat|::add(a, a), |nat|::add(a, a)),
+                |nat|::add(
+                    |nat|::mul(|nat|::add(a, a), a),
+                    |nat|::mul(|nat|::add(a, a), a)
+                )
+            ),
+            |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+        )
+    )
+{
+    let two_a: |nat|::Nat = |nat|::add(a, a);
+    let odd: |nat|::Nat = |nat|::Nat::Succ { prev: two_a };
+    let core: |nat|::Nat = |nat|::add(
+        |nat|::add(two_a, two_a),
+        |nat|::add(|nat|::mul(two_a, a), |nat|::mul(two_a, a))
+    );
+    |nat|::mul_comm(two_a, odd);
+    nat_mul_add_left(two_a, a, a);
+    |nat|::add_assoc(two_a, two_a, |nat|::add(|nat|::mul(two_a, a), |nat|::mul(two_a, a)));
+    nat_add_succ_right(core, |nat|::Nat::Zero);
+    |nat|::add_zero_right(core);
+}
+
+// `((2a + 2) + (2a + 2)) * a == (2a + 2a) + (2a*a + 2a*a)`.
+machine odd_square_rhs(
+    a: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(
+            |nat|::add(
+                |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::add(a, a) } },
+                |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::add(a, a) } }
+            ),
+            a
+        ),
+        |nat|::add(
+            |nat|::add(|nat|::add(a, a), |nat|::add(a, a)),
+            |nat|::add(
+                |nat|::mul(|nat|::add(a, a), a),
+                |nat|::mul(|nat|::add(a, a), a)
+            )
+        )
+    )
+{
+    let two_a: |nat|::Nat = |nat|::add(a, a);
+    let even_succ: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: two_a } };
+    nat_add_mul_right(even_succ, even_succ, a);
+    |nat|::add_assoc(a, a, |nat|::mul(two_a, a));
+    nat_add_four_swap(two_a, |nat|::mul(two_a, a), two_a, |nat|::mul(two_a, a));
+}
+
+// `OmegaProofs.oddSquare` (`landmarks/riemann/criterion/Primitive.lean:23`):
+// For every `a: Nat`, with `d = 2a + 1 = Succ(a + a)` and
+// `q = 4a + 4 = Succ(d) + Succ(d)`, we have `d * d == q * a + 1`.
+public machine odd_square_identity(
+    a: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(
+            |nat|::Nat::Succ { prev: |nat|::add(a, a) },
+            |nat|::Nat::Succ { prev: |nat|::add(a, a) }
+        ),
+        |nat|::add(
+            |nat|::mul(
+                |nat|::add(
+                    |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::add(a, a) } },
+                    |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::add(a, a) } }
+                ),
+                a
+            ),
+            |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+        )
+    )
+{
+    odd_square_lhs(a);
+    odd_square_rhs(a);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Polymorphic congruence & coprimality lemmas
+//    (`Criterion.common_divides_remainder`, `Criterion.coprimeClass`,
+//     `Estimate.evenClass`).
+// ---------------------------------------------------------------------------
+
+// If `d * b = m * a + r` and `g | d` and `g | m`, then `g | r`
+// (`landmarks/riemann/criterion/Primitive.lean:7-13`).
+public let common_divides_remainder<NatT: |proof|::Type<0>>(
+    NatEq: NatT -> NatT -> |proof|::Strict<0>,
+    Divides: NatT -> NatT -> |proof|::Strict<0>,
+    nat_add: NatT -> NatT -> NatT,
+    nat_mul: NatT -> NatT -> NatT,
+    dvd_mul_right:
+        (g: NatT) -> (x: NatT) -> (y: NatT) ->
+        Divides(g, x) -> Divides(g, nat_mul(x, y)),
+    dvd_transport_eq:
+        (g: NatT) -> (x: NatT) -> (y: NatT) ->
+        NatEq(x, y) -> Divides(g, x) -> Divides(g, y),
+    dvd_of_dvd_add_left:
+        (g: NatT) -> (x: NatT) -> (y: NatT) ->
+        Divides(g, x) -> Divides(g, nat_add(x, y)) -> Divides(g, y),
+    g: NatT,
+    d: NatT,
+    b: NatT,
+    m: NatT,
+    a: NatT,
+    r: NatT,
+    equation: NatEq(nat_mul(d, b), nat_add(nat_mul(m, a), r)),
+    g_dvd_d: Divides(g, d),
+    g_dvd_m: Divides(g, m)
+): Divides(g, r) =
+    dvd_of_dvd_add_left(
+        g,
+        nat_mul(m, a),
+        r,
+        dvd_mul_right(g, m, a, g_dvd_m),
+        dvd_transport_eq(
+            g,
+            nat_mul(d, b),
+            nat_add(nat_mul(m, a), r),
+            equation,
+            dvd_mul_right(g, d, b, g_dvd_d)
+        )
+    );
+
+// `Criterion.coprimeClass` (`Primitive.lean:15-27`):
+// From `d * d = m * a + 1`, `gcd(d, m) | d`, `gcd(d, m) | m`, and
+// `x | 1 -> x = 1`, proves `gcd(d, m) = 1` (i.e., `Coprime(d, m)`).
+public let coprime_of_square_mod_one<NatT: |proof|::Type<0>>(
+    NatEq: NatT -> NatT -> |proof|::Strict<0>,
+    Divides: NatT -> NatT -> |proof|::Strict<0>,
+    nat_one: NatT,
+    nat_add: NatT -> NatT -> NatT,
+    nat_mul: NatT -> NatT -> NatT,
+    nat_gcd: NatT -> NatT -> NatT,
+    dvd_mul_right:
+        (g: NatT) -> (x: NatT) -> (y: NatT) ->
+        Divides(g, x) -> Divides(g, nat_mul(x, y)),
+    dvd_transport_eq:
+        (g: NatT) -> (x: NatT) -> (y: NatT) ->
+        NatEq(x, y) -> Divides(g, x) -> Divides(g, y),
+    dvd_of_dvd_add_left:
+        (g: NatT) -> (x: NatT) -> (y: NatT) ->
+        Divides(g, x) -> Divides(g, nat_add(x, y)) -> Divides(g, y),
+    gcd_dvd_left: (x: NatT) -> (y: NatT) -> Divides(nat_gcd(x, y), x),
+    gcd_dvd_right: (x: NatT) -> (y: NatT) -> Divides(nat_gcd(x, y), y),
+    eq_one_of_dvd_one: (g: NatT) -> Divides(g, nat_one) -> NatEq(g, nat_one),
+    d: NatT,
+    m: NatT,
+    a: NatT,
+    square_eq: NatEq(nat_mul(d, d), nat_add(nat_mul(m, a), nat_one))
+): NatEq(nat_gcd(d, m), nat_one) =
+    eq_one_of_dvd_one(
+        nat_gcd(d, m),
+        common_divides_remainder::<NatT>(
+            NatEq,
+            Divides,
+            nat_add,
+            nat_mul,
+            dvd_mul_right,
+            dvd_transport_eq,
+            dvd_of_dvd_add_left,
+            nat_gcd(d, m),
+            d,
+            d,
+            m,
+            a,
+            nat_one,
+            square_eq,
+            gcd_dvd_left(d, m),
+            gcd_dvd_right(d, m)
+        )
+    );
+
+// `Estimate.evenClass` (`landmarks/riemann/estimate/Estimate.lean:9-15`):
+// For an even modulus `q = 2k` (`k > 0`) and residue class `d = k - 1 (mod 2k)`,
+// `d + 1 = k (mod 2k)` implies BOTH `2k | 2 * (d + 1)` and `~(2k | d + 1)`.
+public let even_class_residue_dichotomy<NatT: |proof|::Type<0>>(
+    Divides: NatT -> NatT -> |proof|::Strict<0>,
+    ModEq: NatT -> NatT -> NatT -> |proof|::Strict<0>,
+    nat_two: NatT,
+    nat_one: NatT,
+    nat_add: NatT -> NatT -> NatT,
+    nat_mul: NatT -> NatT -> NatT,
+    q: NatT,
+    k: NatT,
+    d: NatT,
+    // `d + 1 = k (mod q)` shifted from `d = k - 1 (mod q)`.
+    shifted_cong: ModEq(q, nat_add(d, nat_one), k),
+    // Doubling preserves congruence: `a = b (mod q) -> 2*a = 2*b (mod q)`.
+    mod_eq_mul_two:
+        (a: NatT) -> (b: NatT) ->
+        ModEq(q, a, b) -> ModEq(q, nat_mul(nat_two, a), nat_mul(nat_two, b)),
+    // Congruence transfers divisibility: `a = b (mod q) -> q | b -> q | a`.
+    dvd_of_mod_eq:
+        (a: NatT) -> (b: NatT) ->
+        ModEq(q, a, b) -> Divides(q, b) -> Divides(q, a),
+    // Converse direction: `a = b (mod q) -> q | a -> q | b`.
+    dvd_of_mod_eq_symm:
+        (a: NatT) -> (b: NatT) ->
+        ModEq(q, a, b) -> Divides(q, a) -> Divides(q, b),
+    // `q | 2 * k` (since `q = 2 * k`).
+    q_dvd_two_k: Divides(q, nat_mul(nat_two, k)),
+    // `~(q | k)` (since `0 < k < 2 * k = q`).
+    q_not_dvd_k: |logic|::Not<0>(Divides(q, k)),
+    Goal: |proof|::Strict<0>,
+    both_witness:
+        Divides(q, nat_mul(nat_two, nat_add(d, nat_one))) ->
+        |logic|::Not<0>(Divides(q, nat_add(d, nat_one))) ->
+        Goal
+): Goal =
+    both_witness(
+        dvd_of_mod_eq(
+            nat_mul(nat_two, nat_add(d, nat_one)),
+            nat_mul(nat_two, k),
+            mod_eq_mul_two(nat_add(d, nat_one), k, shifted_cong),
+            q_dvd_two_k
+        ),
+        |logic|::contrapositive::<0, 0, Divides(q, nat_add(d, nat_one)), Divides(q, k)>(
+            dvd_of_mod_eq_symm(nat_add(d, nat_one), k, shifted_cong),
+            q_not_dvd_k
+        )
+    );

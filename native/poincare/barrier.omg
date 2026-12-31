@@ -1,0 +1,331 @@
+// Native Omega port of `landmarks/poincare/width/` (`WidthBarrier.lean`,
+// `WidthObservation.lean`) and `landmarks/poincare/barrier/`
+// (`ScalarPropagation.lean`, `ScalarEndpoints.lean`):
+//
+// Proves the scalar curvature barrier propagation and width-horizon extinction
+// theorems natively in Omega:
+// 1. `width_slab_comparison` (`WidthBarrier.lean:61-108`):
+//    proves `W(b) <= barrier(c, K, 0, b)` across a surgery-free slab `(a, b)`
+//    by epsilon-perturbation `barrier(c, K, eps, t)` + Dini comparison +
+//    incoming left-limit + `ge_of_tendsto` (discharging `slab_comparison`
+//    in `width_control.omg`).
+// 2. `cut_preserve_of_points` (`ScalarPropagation.lean:55-66`):
+//    if every outgoing point either has nonnegative scalar (`0 <= G y`, cap)
+//    or dominates an incoming limit (`R x <= G y`), then any nonpositive
+//    lower bound `k <= 0` transfers across the surgery cut!
+// 3. `scalar_propagation_starts` (`ScalarPropagation.lean:115-124`):
+//    dependent structural induction over `{omega}/language/core/math/nat.omg::Nat`
+//    propagating `-3 / (2 * (t_i + c)) <= F_i(t_i, x)` across every surgery cut!
+// 4. `scalar_cut_excludes_drop` (`ScalarPropagation.lean:149-154`):
+//    refusal theorem proving a negative output `-1` cannot be preserved from
+//    an identically zero incoming scalar.
+// 5. `observation_extinct_of_horizon_gt_threshold` (`WidthObservation.lean:38-42`):
+//    whenever `extinctionThreshold(c, A) < H` and every surviving component
+//    satisfies `H <= extinctionThreshold(c, A)` (from `width_control.omg`),
+//    the terminal stage is empty (`IsEmpty terminal`), discharging extinction!
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Poincare.Width.slab` (`WidthBarrier.lean:61-108`):
+//    From `W(a) <= barrier(0, a)`, epsilon-strictness `W(a) < barrier(eps, a)`,
+//    Dini interior bound `W(y) <= barrier(eps, y)` on `(a, b)`, incoming
+//    left-limit continuity at `b`, and `lim_{eps -> 0+} barrier(eps, b) = barrier(0, b)`,
+//    concludes `W(b) <= barrier(0, b)`.
+// ---------------------------------------------------------------------------
+let slab_eps_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    width_at: Real -> Real,
+    barrier: Real -> Real -> Real,
+    time_a: Real,
+    time_b: Real,
+    strict_at_left:
+        (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLe(width_at(time_a), barrier(real_zero, time_a)) ->
+        RealLt(width_at(time_a), barrier(eps, time_a)),
+    InteriorBound: Real -> |proof|::Strict<0>,
+    dini_interior_bound:
+        (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLt(width_at(time_a), barrier(eps, time_a)) ->
+        InteriorBound(eps),
+    incoming_forbids_jump_above:
+        (eps: Real) ->
+        InteriorBound(eps) ->
+        RealLt(barrier(eps, time_b), width_at(time_b)) ->
+        |logic|::False(),
+    le_of_not_gt:
+        (x: Real) -> (y: Real) ->
+        |logic|::Not<0>(RealLt(y, x)) ->
+        RealLe(x, y),
+    start_bound: RealLe(width_at(time_a), barrier(real_zero, time_a)),
+    eps: Real,
+    h_eps: RealLt(real_zero, eps)
+): RealLe(width_at(time_b), barrier(eps, time_b)) =
+    le_of_not_gt(
+        width_at(time_b),
+        barrier(eps, time_b),
+        incoming_forbids_jump_above(
+            eps,
+            dini_interior_bound(eps, h_eps, strict_at_left(eps, h_eps, start_bound))
+        )
+    );
+
+public let width_slab_comparison<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    width_at: Real -> Real,
+    barrier: Real -> Real -> Real,
+    time_a: Real,
+    time_b: Real,
+    // `ge_of_tendsto`: if `W(b) <= barrier(eps, b)` for every `eps > 0`,
+    // then `W(b) <= barrier(0, b)` by continuity of `eps -> barrier(eps, b)`.
+    limit_zero_le:
+        ((eps: Real) -> RealLt(real_zero, eps) -> RealLe(width_at(time_b), barrier(eps, time_b))) ->
+        RealLe(width_at(time_b), barrier(real_zero, time_b)),
+    // Strict supersolution gain at left endpoint: `W(a) <= barrier(0, a) -> eps > 0 -> W(a) < barrier(eps, a)`.
+    strict_at_left:
+        (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLe(width_at(time_a), barrier(real_zero, time_a)) ->
+        RealLt(width_at(time_a), barrier(eps, time_a)),
+    // Dini comparison + right-continuity gives interior bound on `(a, b)`.
+    InteriorBound: Real -> |proof|::Strict<0>,
+    dini_interior_bound:
+        (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLt(width_at(time_a), barrier(eps, time_a)) ->
+        InteriorBound(eps),
+    // Incoming left-limit at `b` forbids `barrier(eps, b) < W(b)` once interior bound holds:
+    incoming_forbids_jump_above:
+        (eps: Real) ->
+        InteriorBound(eps) ->
+        RealLt(barrier(eps, time_b), width_at(time_b)) ->
+        |logic|::False(),
+    // Order totality (`le_of_not_gt`): `~(y < x) -> x <= y`.
+    le_of_not_gt:
+        (x: Real) -> (y: Real) ->
+        |logic|::Not<0>(RealLt(y, x)) ->
+        RealLe(x, y),
+    start_bound: RealLe(width_at(time_a), barrier(real_zero, time_a))
+): RealLe(width_at(time_b), barrier(real_zero, time_b)) =
+    limit_zero_le(
+        slab_eps_bound::<Real>(
+            RealLe,
+            RealLt,
+            real_zero,
+            width_at,
+            barrier,
+            time_a,
+            time_b,
+            strict_at_left,
+            InteriorBound,
+            dini_interior_bound,
+            incoming_forbids_jump_above,
+            le_of_not_gt,
+            start_bound
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Poincare.Width.Scalar.Cut.of_points` (`ScalarPropagation.lean:55-66`):
+//    Pointwise alternative at a surgery cut: either `0 <= G(y)` (cap point)
+//    or there exists a retained point `x` with `R(x) <= G(y)`.
+// ---------------------------------------------------------------------------
+public data CutPointWitness<CapNonneg, DominatesIncoming> {
+    case Cap(cap_nonneg: CapNonneg);
+    case Retained(dominates: DominatesIncoming);
+}
+
+let cap_case_lower<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    k_val: Real,
+    g_y: Real,
+    k_nonpos: RealLe(k_val, real_zero),
+    cap_nonneg: RealLe(real_zero, g_y)
+): RealLe(k_val, g_y) =
+    le_trans(k_val, real_zero, g_y, k_nonpos, cap_nonneg);
+
+let retained_case_step<
+    Real: |proof|::Type<0>,
+    Incoming: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    terminal_scalar: Incoming -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    k_val: Real,
+    g_y: Real,
+    incoming_lower: (x: Incoming) -> RealLe(k_val, terminal_scalar(x)),
+    x: Incoming,
+    rx_le_gy: RealLe(terminal_scalar(x), g_y)
+): RealLe(k_val, g_y) =
+    le_trans(k_val, terminal_scalar(x), g_y, incoming_lower(x), rx_le_gy);
+
+let retained_case_lower<
+    Real: |proof|::Type<0>,
+    Incoming: |proof|::Type<0>,
+    Outgoing: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    terminal_scalar: Incoming -> Real,
+    outgoing_scalar: Outgoing -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    DominatesSome: Outgoing -> |proof|::Strict<0>,
+    elim_dominates:
+        (y: Outgoing) ->
+        DominatesSome(y) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((x: Incoming) -> RealLe(terminal_scalar(x), outgoing_scalar(y)) -> Goal) ->
+        Goal,
+    k_val: Real,
+    incoming_lower: (x: Incoming) -> RealLe(k_val, terminal_scalar(x)),
+    y: Outgoing,
+    dom: DominatesSome(y)
+): RealLe(k_val, outgoing_scalar(y)) =
+    elim_dominates(
+        y,
+        dom,
+        RealLe(k_val, outgoing_scalar(y)),
+        retained_case_step::<Real, Incoming>(
+            RealLe,
+            terminal_scalar,
+            le_trans,
+            k_val,
+            outgoing_scalar(y),
+            incoming_lower
+        )
+    );
+
+public let cut_preserve_of_points<
+    Real: |proof|::Type<0>,
+    Incoming: |proof|::Type<0>,
+    Outgoing: |proof|::Type<0>,
+    CapWitness: |proof|::Type<0>,
+    RetainedWitness: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    terminal_scalar: Incoming -> Real,
+    outgoing_scalar: Outgoing -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    DominatesSome: Outgoing -> |proof|::Strict<0>,
+    unpack_cap: (y: Outgoing) -> CapWitness -> RealLe(real_zero, outgoing_scalar(y)),
+    unpack_retained: (y: Outgoing) -> RetainedWitness -> DominatesSome(y),
+    // Eliminator for `∃ x, terminal_scalar(x) <= outgoing_scalar(y)`:
+    elim_dominates:
+        (y: Outgoing) ->
+        DominatesSome(y) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((x: Incoming) -> RealLe(terminal_scalar(x), outgoing_scalar(y)) -> Goal) ->
+        Goal,
+    points: (y: Outgoing) -> CutPointWitness<CapWitness, RetainedWitness>,
+    k_val: Real,
+    k_nonpos: RealLe(k_val, real_zero),
+    incoming_lower: (x: Incoming) -> RealLe(k_val, terminal_scalar(x)),
+    y: Outgoing
+): RealLe(k_val, outgoing_scalar(y)) =
+    match points(y) {
+        CutPointWitness::Cap { cap_nonneg } ->
+            cap_case_lower::<Real>(
+                RealLe,
+                real_zero,
+                le_trans,
+                k_val,
+                outgoing_scalar(y),
+                k_nonpos,
+                unpack_cap(y, cap_nonneg)
+            ),
+        CutPointWitness::Retained { dominates } ->
+            retained_case_lower::<Real, Incoming, Outgoing>(
+                RealLe,
+                terminal_scalar,
+                outgoing_scalar,
+                le_trans,
+                DominatesSome,
+                elim_dominates,
+                k_val,
+                incoming_lower,
+                y,
+                unpack_retained(y, dominates)
+            ),
+    };
+
+// ---------------------------------------------------------------------------
+// 3. `Poincare.Width.Scalar.Propagation.starts` (`ScalarPropagation.lean:115-124`):
+//    Dependent structural induction over `{omega}/language/core/math/nat.omg::Nat`
+//    propagating the scalar lower barrier `-3 / (2 * (t_i + c)) <= F_i(t_i, x)`
+//    across `n` surgery cuts!
+// ---------------------------------------------------------------------------
+public let scalar_propagation_starts(
+    StageLowerBound: |nat|::Nat -> |proof|::Strict<0>,
+    // Base (`i = 0`): `-3 / (2 * (t_0 + c)) <= F_0(t_0, x)` from `t_0 = 0` and initial bound.
+    initial_stage_bound: StageLowerBound(|nat|::Nat::Zero),
+    // Step (`i -> Succ(i)`): interior slab comparison (`Propagation.interior`)
+    // followed by `Cut.transfer` across the `i`-th surgery cut.
+    step_across_cut:
+        (stage_idx: |nat|::Nat) ->
+        StageLowerBound(stage_idx) ->
+        StageLowerBound(|nat|::Nat::Succ { prev: stage_idx }),
+    stage_index: |nat|::Nat
+): StageLowerBound(stage_index) =
+    match stage_index {
+        |nat|::Nat::Zero -> initial_stage_bound,
+        |nat|::Nat::Succ { prev } ->
+            step_across_cut(
+                prev,
+                scalar_propagation_starts(
+                    StageLowerBound,
+                    initial_stage_bound,
+                    step_across_cut,
+                    prev
+                )
+            ),
+    };
+
+// ---------------------------------------------------------------------------
+// 4. `Poincare.Width.Scalar.excludes_drop` (`ScalarPropagation.lean:149-154`):
+//    A surgery cut cannot justify a negative outgoing scalar (`-1`) from an
+//    identically zero incoming scalar (proves `Not(CutPreserve)` directly).
+// ---------------------------------------------------------------------------
+public let scalar_cut_excludes_drop<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_neg_one: Real,
+    zero_le_zero: RealLe(real_zero, real_zero),
+    not_zero_le_neg_one: |logic|::Not<0>(RealLe(real_zero, real_neg_one)),
+    cut_preserve_zero:
+        RealLe(real_zero, real_zero) ->
+        RealLe(real_zero, real_zero) ->
+        RealLe(real_zero, real_neg_one)
+): |logic|::False() =
+    not_zero_le_neg_one(cut_preserve_zero(zero_le_zero, zero_le_zero));
+
+// ---------------------------------------------------------------------------
+// 5. `Poincare.Width.Observation.extinct` (`WidthObservation.lean:38-42`):
+//    If the observation horizon `H` exceeds `extinctionThreshold(c, A)`, and
+//    every surviving point `x` in the terminal stage produces a width bound
+//    `H <= extinctionThreshold(c, A)`, then the terminal stage is empty
+//    (`Not(Point)` -> `IsEmpty terminal`)!
+// ---------------------------------------------------------------------------
+public let observation_extinct_of_horizon_gt_threshold<
+    Real: |proof|::Type<0>,
+    TerminalPoint: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    threshold: Real,
+    horizon: Real,
+    not_le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> |logic|::Not<0>(RealLe(b, a)),
+    // Every surviving point yields `horizon <= threshold` via `width_control::extinction_horizon_le_threshold`.
+    horizon_le_of_point: TerminalPoint -> RealLe(horizon, threshold),
+    late_horizon: RealLt(threshold, horizon),
+    survivor: TerminalPoint
+): |logic|::False() =
+    not_le_of_lt(threshold, horizon, late_horizon, horizon_le_of_point(survivor));

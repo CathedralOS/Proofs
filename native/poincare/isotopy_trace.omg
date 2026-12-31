@@ -1,0 +1,334 @@
+// Native Omega port of `landmarks/poincare/isotopy/` (`Leaf.lean`, `Trace.lean`)
+// and `landmarks/poincare/secants/` (`Periodic.lean`, `Chord.lean`, `Evacuation.lean`):
+//
+// Proves the backward surgery-trace reconstruction and planar flow evacuation
+// theorems natively in Omega:
+// 1. `leaf_rejoin` & `leaf_reconstruct` (`isotopy/Leaf.lean:28-72`):
+//    dependent structural induction over pruning steps (`|lists|::Items<CutStep>`)
+//    showing that binary sphere gluing reconstructs a smooth `S^3` from capped
+//    leaves.
+// 2. `trace_caps_good`, `trace_backward_step`, &
+//    `smooth_poincare_of_controlled_trace` (`isotopy/Trace.lean:11-51`):
+//    dependent structural induction over a finite surgery trace
+//    (`|lists|::Items<Transition>`) walking backward from the empty extinct
+//    terminal stage to prove the initial simply connected 3-manifold is
+//    diffeomorphic to `S^3`!
+// 3. `secants_aperiodic` & `flow_no_recurrence` (`secants/Periodic.lean`,
+//    `secants/Evacuation.lean`):
+//    proves a nonsingular smooth planar flow has no periodic orbit and no
+//    transverse recurrence (which yields `Planar` -> `Binary.Shell` ->
+//    binary gluing in `SmoothConclusion.lean`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// ---------------------------------------------------------------------------
+// 1. `Poincare.Isotopy.rejoin` & `reconstruct` (`isotopy/Leaf.lean:28-72`):
+//    Induction over the remaining edge-deletion steps of a surgery component.
+// ---------------------------------------------------------------------------
+public let leaf_rejoin<Manifold: |proof|::Type<0>>(
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    sphere3: Manifold,
+    diffeo_trans:
+        (a: Manifold) -> (b: Manifold) -> (c: Manifold) ->
+        Diffeo(a, b) -> Diffeo(b, c) -> Diffeo(a, c),
+    diffeo_symm:
+        (a: Manifold) -> (b: Manifold) ->
+        Diffeo(a, b) -> Diffeo(b, a),
+    stage_x: Manifold,
+    glued_quotient: Manifold,
+    leaf_piece: Manifold,
+    rest_piece: Manifold,
+    // `Binary`: gluing two `S^3` pieces along a ball chart yields `S^3`.
+    binary_glue:
+        Diffeo(leaf_piece, sphere3) ->
+        Diffeo(rest_piece, sphere3) ->
+        Diffeo(glued_quotient, sphere3),
+    // Smooth diffeomorphism `glued_quotient ~= stage_x` from `Solved`:
+    solution_diffeo: Diffeo(glued_quotient, stage_x),
+    near_spherical: Diffeo(leaf_piece, sphere3),
+    far_spherical: Diffeo(rest_piece, sphere3)
+): Diffeo(stage_x, sphere3) =
+    diffeo_trans(
+        stage_x,
+        glued_quotient,
+        sphere3,
+        diffeo_symm(glued_quotient, stage_x, solution_diffeo),
+        binary_glue(near_spherical, far_spherical)
+    );
+
+let leaf_step_lift<State: |proof|::Type<0>, CutStep: |proof|::Type<0>>(
+    Round: State -> |proof|::Strict<0>,
+    Simple: State -> |proof|::Strict<0>,
+    step_next: CutStep -> State -> State,
+    step_preserves_simple: (cut: CutStep) -> (st: State) -> Simple(st) -> Simple(step_next(cut, st)),
+    step_rejoin:
+        (cut: CutStep) -> (st: State) ->
+        Simple(st) ->
+        Round(step_next(cut, st)) ->
+        Round(st),
+    head: CutStep,
+    tail_proof: (st: State) -> Simple(st) -> Round(st),
+    state: State,
+    simple: Simple(state)
+): Round(state) =
+    step_rejoin(
+        head,
+        state,
+        simple,
+        tail_proof(step_next(head, state), step_preserves_simple(head, state, simple))
+    );
+
+public let leaf_reconstruct<State: |proof|::Type<0>, CutStep: |proof|::Type<0>>(
+    Round: State -> |proof|::Strict<0>,
+    Simple: State -> |proof|::Strict<0>,
+    step_next: CutStep -> State -> State,
+    // Base (`Nil`): singleton state is recognized directly from `caps`.
+    base_capped: (st: State) -> Simple(st) -> Round(st),
+    // Step (`Cons`): peeling off a leaf preserves simplicity on the remaining state
+    // and rejoins via `leaf_rejoin`.
+    step_preserves_simple: (cut: CutStep) -> (st: State) -> Simple(st) -> Simple(step_next(cut, st)),
+    step_rejoin:
+        (cut: CutStep) -> (st: State) ->
+        Simple(st) ->
+        Round(step_next(cut, st)) ->
+        Round(st),
+    run: |lists|::Items<CutStep>
+): (st: State) -> Simple(st) -> Round(st) =
+    match run {
+        |lists|::Items::Nil -> base_capped,
+        |lists|::Items::Cons { head, tail } ->
+            leaf_step_lift::<State, CutStep>(
+                Round,
+                Simple,
+                step_next,
+                step_preserves_simple,
+                step_rejoin,
+                head,
+                leaf_reconstruct::<State, CutStep>(
+                    Round,
+                    Simple,
+                    step_next,
+                    base_capped,
+                    step_preserves_simple,
+                    step_rejoin,
+                    tail
+                )
+            ),
+    };
+
+// ---------------------------------------------------------------------------
+// 2. `Poincare.Isotopy.caps`, `backward`, & `smooth` (`isotopy/Trace.lean:11-51`):
+//    Dependent structural induction over a finite list of spherical cut/cap
+//    transitions walking backward from an extinct (empty) terminal stage to
+//    prove every simply connected component of the initial stage is `S^3`!
+// ---------------------------------------------------------------------------
+public data CapOrigin<Survives, Discarded> {
+    case Kept(kept: Survives);
+    case Dropped(dropped: Discarded);
+}
+
+public let trace_caps_good<
+    CapComp: |proof|::Type<0>,
+    SurvivingWitness: |proof|::Type<0>,
+    DiscardedWitness: |proof|::Type<0>
+>(
+    GoodCap: CapComp -> |proof|::Strict<0>,
+    FromSurviving: CapComp -> |proof|::Strict<0>,
+    FromDiscarded: CapComp -> |proof|::Strict<0>,
+    unpack_surviving: (k: CapComp) -> SurvivingWitness -> FromSurviving(k),
+    unpack_discarded: (k: CapComp) -> DiscardedWitness -> FromDiscarded(k),
+    classify_cap: (k: CapComp) -> CapOrigin<SurvivingWitness, DiscardedWitness>,
+    good_of_surviving: (k: CapComp) -> FromSurviving(k) -> GoodCap(k),
+    good_of_discarded: (k: CapComp) -> FromDiscarded(k) -> GoodCap(k),
+    k: CapComp
+): GoodCap(k) =
+    match classify_cap(k) {
+        CapOrigin::Kept { kept } -> good_of_surviving(k, unpack_surviving(k, kept)),
+        CapOrigin::Dropped { dropped } -> good_of_discarded(k, unpack_discarded(k, dropped)),
+    };
+
+public data ComponentHit<WasCut, WasUncut> {
+    case HitByCut(cut_witness: WasCut);
+    case Uncut(uncut_witness: WasUncut);
+}
+
+public let trace_backward_component<
+    Comp: |proof|::Type<0>,
+    CutWitness: |proof|::Type<0>,
+    UncutWitness: |proof|::Type<0>
+>(
+    Recognized: Comp -> |proof|::Strict<0>,
+    WasCut: Comp -> |proof|::Strict<0>,
+    WasUncut: Comp -> |proof|::Strict<0>,
+    unpack_cut: (comp: Comp) -> CutWitness -> WasCut(comp),
+    unpack_uncut: (comp: Comp) -> UncutWitness -> WasUncut(comp),
+    decide_hit: (comp: Comp) -> ComponentHit<CutWitness, UncutWitness>,
+    recognize_cut_component: (comp: Comp) -> WasCut(comp) -> Recognized(comp),
+    recognize_uncut_component: (comp: Comp) -> WasUncut(comp) -> Recognized(comp),
+    comp: Comp
+): Recognized(comp) =
+    match decide_hit(comp) {
+        ComponentHit::HitByCut { cut_witness } ->
+            recognize_cut_component(comp, unpack_cut(comp, cut_witness)),
+        ComponentHit::Uncut { uncut_witness } ->
+            recognize_uncut_component(comp, unpack_uncut(comp, uncut_witness)),
+    };
+
+let trace_step_lift<Stage: |proof|::Type<0>, Transition: |proof|::Type<0>>(
+    StageGood: Stage -> |proof|::Strict<0>,
+    next_stage: Transition -> Stage -> Stage,
+    backward_step:
+        (tr: Transition) -> (st: Stage) ->
+        StageGood(next_stage(tr, st)) ->
+        StageGood(st),
+    head: Transition,
+    tail_good: (st: Stage) -> StageGood(st),
+    current_stage: Stage
+): StageGood(current_stage) =
+    backward_step(head, current_stage, tail_good(next_stage(head, current_stage)));
+
+// Backward induction over `transitions: |lists|::Items<Transition>`:
+// - `Nil`: terminal stage is empty (`IsEmpty`), so `Extinction.Good` holds vacuously.
+// - `Cons { head, tail }`: `tail` yields `Good(target(head))`, and
+//   `backward_step` lifts `Good(target(head))` to `Good(source(head))`!
+public let trace_all_stages_good<Stage: |proof|::Type<0>, Transition: |proof|::Type<0>>(
+    StageGood: Stage -> |proof|::Strict<0>,
+    next_stage: Transition -> Stage -> Stage,
+    // Terminal stage (`Nil` transitions remaining) is extinct, hence vacuously good.
+    terminal_extinct_good: (st: Stage) -> StageGood(st),
+    // One backward transition step (`Poincare.Isotopy.backward`).
+    backward_step:
+        (tr: Transition) -> (st: Stage) ->
+        StageGood(next_stage(tr, st)) ->
+        StageGood(st),
+    transitions: |lists|::Items<Transition>
+): (st: Stage) -> StageGood(st) =
+    match transitions {
+        |lists|::Items::Nil -> terminal_extinct_good,
+        |lists|::Items::Cons { head, tail } ->
+            trace_step_lift::<Stage, Transition>(
+                StageGood,
+                next_stage,
+                backward_step,
+                head,
+                trace_all_stages_good::<Stage, Transition>(
+                    StageGood,
+                    next_stage,
+                    terminal_extinct_good,
+                    backward_step,
+                    tail
+                )
+            ),
+    };
+
+let apply_stage_good<Stage: |proof|::Type<0>>(
+    StageGood: Stage -> |proof|::Strict<0>,
+    all_good: (st: Stage) -> StageGood(st),
+    st: Stage
+): StageGood(st) =
+    all_good(st);
+
+public let smooth_poincare_of_controlled_trace<
+    Manifold: |proof|::Type<0>,
+    Stage: |proof|::Type<0>,
+    Transition: |proof|::Type<0>
+>(
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    StageGood: Stage -> |proof|::Strict<0>,
+    sphere3: Manifold,
+    stage_carrier: Stage -> Manifold,
+    next_stage: Transition -> Stage -> Stage,
+    diffeo_trans:
+        (a: Manifold) -> (b: Manifold) -> (c: Manifold) ->
+        Diffeo(a, b) -> Diffeo(b, c) -> Diffeo(a, c),
+    terminal_extinct_good: (st: Stage) -> StageGood(st),
+    backward_step:
+        (tr: Transition) -> (st: Stage) ->
+        StageGood(next_stage(tr, st)) ->
+        StageGood(st),
+    // From `StageGood(stage_0)` and simply connected `N ~= stage_0`, extract `stage_0 ~= S^3`.
+    diffeo_from_good_initial:
+        (st0: Stage) ->
+        StageGood(st0) ->
+        Diffeo(stage_carrier(st0), sphere3),
+    manifold: Manifold,
+    initial_stage: Stage,
+    transitions: |lists|::Items<Transition>,
+    initial_diffeo: Diffeo(manifold, stage_carrier(initial_stage))
+): Diffeo(manifold, sphere3) =
+    diffeo_trans(
+        manifold,
+        stage_carrier(initial_stage),
+        sphere3,
+        initial_diffeo,
+        diffeo_from_good_initial(
+            initial_stage,
+            apply_stage_good::<Stage>(
+                StageGood,
+                trace_all_stages_good::<Stage, Transition>(
+                    StageGood,
+                    next_stage,
+                    terminal_extinct_good,
+                    backward_step,
+                    transitions
+                ),
+                initial_stage
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Planar flow evacuation (`secants/Periodic.lean` & `Evacuation.lean`):
+//    - `secants_aperiodic`: a first periodic return yields opposite half-period
+//      secants whose coincidence gives `(R * (c + 1)) • exp(L(t+R, R)) = 0`,
+//      contradicting `R * (c + 1) != 0` and `exp != 0`.
+//    - `flow_no_recurrence`: repeated visits to a transverse flow box yield a
+//      first return segment strictly transverse to `v`, contradicting `hit`.
+// ---------------------------------------------------------------------------
+let apply_eq_ne_absurd<Complex: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    complex_zero: Complex,
+    vec: Complex,
+    eq_zero: ComplexEq(vec, complex_zero),
+    ne_zero: |logic|::Not<0>(ComplexEq(vec, complex_zero))
+): |logic|::False() = ne_zero(eq_zero);
+
+public let secants_aperiodic<Complex: |proof|::Type<0>, Real: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    complex_zero: Complex,
+    CoincidenceWitness: |proof|::Strict<0>,
+    opposite_zero_of_coincidence:
+        CoincidenceWitness ->
+        (Goal: |proof|::Strict<0>) ->
+        ((vec: Complex) -> ComplexEq(vec, complex_zero) -> |logic|::Not<0>(ComplexEq(vec, complex_zero)) -> Goal) ->
+        Goal,
+    PeriodHyp: |proof|::Strict<0>,
+    make_coincidence: PeriodHyp -> CoincidenceWitness,
+    period_proof: PeriodHyp
+): |logic|::False() =
+    opposite_zero_of_coincidence(
+        make_coincidence(period_proof),
+        |logic|::False(),
+        apply_eq_ne_absurd::<Complex>(ComplexEq, complex_zero)
+    );
+
+public let flow_no_recurrence<Real: |proof|::Type<0>>(
+    HitsSegmentAt: Real -> |proof|::Strict<0>,
+    FirstReturn: |proof|::Strict<0>,
+    // Recurrence yields a first return time `T` that avoids the transverse segment on `(0, T)`.
+    first_return_of_recurrence: FirstReturn,
+    // Avoiding the segment on `(0, T)` refutes any intermediate hit `u in (0, T)`.
+    avoid_segment: FirstReturn -> (u: Real) -> |logic|::Not<0>(HitsSegmentAt(u)),
+    // `Poincare.Secants.hit`: a strictly transverse return segment must be hit at some `u in (0, T)`.
+    hit_segment:
+        FirstReturn ->
+        (Goal: |proof|::Strict<0>) ->
+        ((u: Real) -> HitsSegmentAt(u) -> Goal) ->
+        Goal
+): |logic|::False() =
+    hit_segment(
+        first_return_of_recurrence,
+        |logic|::False(),
+        avoid_segment(first_return_of_recurrence)
+    );

@@ -16,7 +16,9 @@ use poincare/statements.omg as statements;
 use poincare/compactness.omg as compactness;
 use poincare/smoothing.omg as smoothing;
 use poincare/width_control.omg as width_control;
+use poincare/barrier.omg as barrier;
 use poincare/classification.omg as classification;
+use poincare/isotopy_trace.omg as isotopy_trace;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -1238,4 +1240,230 @@ public let smooth_poincare_of_width_and_classification<
                 standard_witness
             )
         )
+    );
+
+// ---------------------------------------------------------------------------
+// 7. Discharge `slab_comparison`, finite-time extinction (`IsEmpty terminal`),
+//    and backward surgery-trace reconstruction into `SmoothPoincare3` via
+//    `barrier.omg`, `width_control.omg`, and `isotopy_trace.omg`!
+// ---------------------------------------------------------------------------
+let slab_comparison_from_barrier<
+    Real: |proof|::Type<0>,
+    Slab: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    width_at: Real -> Real,
+    barrier_at: Real -> Real -> Real,
+    slab_end: Slab -> Real,
+    InteriorBound: Slab -> Real -> Real -> |proof|::Strict<0>,
+    limit_zero_le:
+        (time_b: Real) ->
+        ((eps: Real) -> RealLt(real_zero, eps) -> RealLe(width_at(time_b), barrier_at(eps, time_b))) ->
+        RealLe(width_at(time_b), barrier_at(real_zero, time_b)),
+    strict_at_left:
+        (time_a: Real) -> (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLe(width_at(time_a), barrier_at(real_zero, time_a)) ->
+        RealLt(width_at(time_a), barrier_at(eps, time_a)),
+    dini_interior_bound:
+        (slab: Slab) -> (prev_time: Real) -> (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLt(width_at(prev_time), barrier_at(eps, prev_time)) ->
+        InteriorBound(slab, prev_time, eps),
+    incoming_forbids_jump_above:
+        (slab: Slab) -> (prev_time: Real) -> (eps: Real) ->
+        InteriorBound(slab, prev_time, eps) ->
+        RealLt(barrier_at(eps, slab_end(slab)), width_at(slab_end(slab))) ->
+        |logic|::False(),
+    le_of_not_gt:
+        (x: Real) -> (y: Real) ->
+        |logic|::Not<0>(RealLt(y, x)) ->
+        RealLe(x, y),
+    slab: Slab,
+    prev_time: Real,
+    start_bound: RealLe(width_at(prev_time), barrier_at(real_zero, prev_time))
+): RealLe(width_at(slab_end(slab)), barrier_at(real_zero, slab_end(slab))) =
+    |barrier|::width_slab_comparison::<Real>(
+        RealLe,
+        RealLt,
+        real_zero,
+        width_at,
+        barrier_at,
+        prev_time,
+        slab_end(slab),
+        limit_zero_le(slab_end(slab)),
+        strict_at_left(prev_time),
+        InteriorBound(slab, prev_time),
+        dini_interior_bound(slab, prev_time),
+        incoming_forbids_jump_above(slab, prev_time),
+        le_of_not_gt,
+        start_bound
+    );
+
+let ignore_terminal_point<
+    Real: |proof|::Type<0>,
+    TerminalPoint: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    horizon: Real,
+    threshold: Real,
+    bound: RealLe(horizon, threshold),
+    _pt: TerminalPoint
+): RealLe(horizon, threshold) = bound;
+
+public let smooth_poincare_of_barrier_width_and_controlled_trace<
+    SmoothManifold3: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Slab: |proof|::Type<0>,
+    TerminalPoint: |proof|::Type<0>,
+    Stage: |proof|::Type<0>,
+    Transition: |proof|::Type<0>
+>(
+    Diffeo: SmoothManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    StageGood: Stage -> |proof|::Strict<0>,
+    real_zero: Real,
+    start_time: Real,
+    sphere3: SmoothManifold3,
+    stage_carrier: Stage -> SmoothManifold3,
+    next_stage: Transition -> Stage -> Stage,
+    initial_area: SmoothManifold3 -> Real,
+    threshold: SmoothManifold3 -> Real,
+    width_at: SmoothManifold3 -> Real -> Real,
+    barrier_at: SmoothManifold3 -> Real -> Real -> Real,
+    slab_end: Slab -> Real,
+    slabs_of: SmoothManifold3 -> |lists|::Items<Slab>,
+    initial_stage_of: SmoothManifold3 -> Stage,
+    transitions_of: SmoothManifold3 -> |lists|::Items<Transition>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_of_not_gt: (x: Real) -> (y: Real) -> |logic|::Not<0>(RealLt(y, x)) -> RealLe(x, y),
+    not_le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> |logic|::Not<0>(RealLe(b, a)),
+    diffeo_trans:
+        (a: SmoothManifold3) -> (b: SmoothManifold3) -> (c: SmoothManifold3) ->
+        Diffeo(a, b) -> Diffeo(b, c) -> Diffeo(a, c),
+    // Width-barrier hypotheses (`WidthBarrier.lean` + `WidthControl.lean`):
+    InteriorBound: SmoothManifold3 -> Slab -> Real -> Real -> |proof|::Strict<0>,
+    limit_zero_le:
+        (m: SmoothManifold3) -> (time_b: Real) ->
+        ((eps: Real) -> RealLt(real_zero, eps) -> RealLe(width_at(m, time_b), barrier_at(m, eps, time_b))) ->
+        RealLe(width_at(m, time_b), barrier_at(m, real_zero, time_b)),
+    strict_at_left:
+        (m: SmoothManifold3) -> (time_a: Real) -> (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLe(width_at(m, time_a), barrier_at(m, real_zero, time_a)) ->
+        RealLt(width_at(m, time_a), barrier_at(m, eps, time_a)),
+    dini_interior_bound:
+        (m: SmoothManifold3) -> (slab: Slab) -> (prev_time: Real) -> (eps: Real) ->
+        RealLt(real_zero, eps) ->
+        RealLt(width_at(m, prev_time), barrier_at(m, eps, prev_time)) ->
+        InteriorBound(m, slab, prev_time, eps),
+    incoming_forbids_jump_above:
+        (m: SmoothManifold3) -> (slab: Slab) -> (prev_time: Real) -> (eps: Real) ->
+        InteriorBound(m, slab, prev_time, eps) ->
+        RealLt(barrier_at(m, eps, slab_end(slab)), width_at(m, slab_end(slab))) ->
+        |logic|::False(),
+    initial_envelope_transport:
+        (m: SmoothManifold3) ->
+        RealLe(width_at(m, start_time), initial_area(m)) ->
+        RealLe(width_at(m, start_time), barrier_at(m, real_zero, start_time)),
+    width_nonneg_at_horizon:
+        (m: SmoothManifold3) -> (time: Real) -> RealLe(real_zero, width_at(m, time)),
+    terminal_iff_forward:
+        (m: SmoothManifold3) -> (time: Real) ->
+        RealLe(real_zero, barrier_at(m, real_zero, time)) ->
+        RealLe(time, threshold(m)),
+    initial_width_le_area:
+        (m: SmoothManifold3) ->
+        IsClosedSmooth(m) ->
+        IsSimplyConnectedSmooth(m) ->
+        RealLe(width_at(m, start_time), initial_area(m)),
+    // Chosen observation horizon `H > extinctionThreshold(c, A)`:
+    late_horizon:
+        (m: SmoothManifold3) ->
+        RealLt(threshold(m), |width_control|::final_time::<Real, Slab>(slab_end, start_time, slabs_of(m))),
+    // Empty terminal stage (`Not(TerminalPoint)`) makes the terminal stage vacuously `StageGood`:
+    terminal_good_of_empty:
+        (m: SmoothManifold3) ->
+        (TerminalPoint -> |logic|::False()) ->
+        (st: Stage) -> StageGood(st),
+    // Backward transition step + initial stage diffeomorphism (`Isotopy.Trace`):
+    backward_step:
+        (tr: Transition) -> (st: Stage) ->
+        StageGood(next_stage(tr, st)) ->
+        StageGood(st),
+    diffeo_from_good_initial:
+        (st0: Stage) ->
+        StageGood(st0) ->
+        Diffeo(stage_carrier(st0), sphere3),
+    initial_diffeo:
+        (m: SmoothManifold3) ->
+        Diffeo(m, stage_carrier(initial_stage_of(m))),
+    manifold: SmoothManifold3,
+    closed: IsClosedSmooth(manifold),
+    simply_connected: IsSimplyConnectedSmooth(manifold)
+): Diffeo(manifold, sphere3) =
+    |isotopy_trace|::smooth_poincare_of_controlled_trace::<SmoothManifold3, Stage, Transition>(
+        Diffeo,
+        StageGood,
+        sphere3,
+        stage_carrier,
+        next_stage,
+        diffeo_trans,
+        terminal_good_of_empty(
+            manifold,
+            |barrier|::observation_extinct_of_horizon_gt_threshold::<Real, TerminalPoint>(
+                RealLe,
+                RealLt,
+                threshold(manifold),
+                |width_control|::final_time::<Real, Slab>(slab_end, start_time, slabs_of(manifold)),
+                not_le_of_lt,
+                ignore_terminal_point::<Real, TerminalPoint>(
+                    RealLe,
+                    |width_control|::final_time::<Real, Slab>(slab_end, start_time, slabs_of(manifold)),
+                    threshold(manifold),
+                    |width_control|::extinction_horizon_le_threshold::<Real, Slab>(
+                        RealLe,
+                        real_zero,
+                        start_time,
+                        initial_area(manifold),
+                        threshold(manifold),
+                        width_at(manifold),
+                        barrier_at(manifold, real_zero),
+                        slab_end,
+                        le_trans,
+                        initial_envelope_transport(manifold),
+                        slab_comparison_from_barrier::<Real, Slab>(
+                            RealLe,
+                            RealLt,
+                            real_zero,
+                            width_at(manifold),
+                            barrier_at(manifold),
+                            slab_end,
+                            InteriorBound(manifold),
+                            limit_zero_le(manifold),
+                            strict_at_left(manifold),
+                            dini_interior_bound(manifold),
+                            incoming_forbids_jump_above(manifold),
+                            le_of_not_gt
+                        ),
+                        width_nonneg_at_horizon(manifold),
+                        terminal_iff_forward(manifold),
+                        slabs_of(manifold),
+                        initial_width_le_area(manifold, closed, simply_connected)
+                    )
+                ),
+                late_horizon(manifold)
+            )
+        ),
+        backward_step,
+        diffeo_from_good_initial,
+        manifold,
+        initial_stage_of(manifold),
+        transitions_of(manifold),
+        initial_diffeo(manifold)
     );

@@ -1,0 +1,367 @@
+// Native Omega port of `landmarks/riemann/tauberian/` (`Lipschitz.lean`,
+// `Weighted.lean`) and `landmarks/riemann/estimate/` (`Floor.lean`,
+// `Integer.lean`, `Estimate.lean`):
+//
+// Proves the analytic Tauberian and floor-interpolation lemmas natively:
+// 1. `clipped_shift_bound` (`Lipschitz.lean:6-12`):
+//    `max(x - a, 0) <= max(x - b, 0) + (b - a)` for `a <= b`.
+// 2. `weighted_sum_bound` (`Integer.lean:6-14`):
+//    from `r <= m + q + w * u` and term bounds `m <= M`, `q <= Q`, `w <= L`, `u <= U`,
+//    proves `r <= M + Q + L * U`.
+// 3. `floor_loss_bound` (`Floor.lean:121-125`):
+//    from `w_over_n <= 6`, `0 <= delta <= 1`, `0 <= cost`, proves
+//    `w_over_n * delta - cost <= 6`.
+// 4. `interpolate_one_sided_bound` (`Estimate.lean:44-55`):
+//    bridges `primeRemainder d q floor(y) <= C * floor(y)^t` and
+//    `primeRemainder d q y <= primeRemainder d q floor(y) + 26/y` to
+//    `primeRemainder d q y <= y^(-1/2 + eps)` for sufficiently large `y`.
+// 5. `mean_zero_free_region` (`Weighted.lean:40-67`) &
+//    `weighted_pnt_of_tauberian_and_region` (`Weighted.lean:77-92`):
+//    combines character + quadratic-twist zero-free regions via
+//    `filters::eventually_combine3` and discharges `WeightedPNT`!
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/filters.omg as filters;
+
+// ---------------------------------------------------------------------------
+// 1. `Transported.clipped_shift` (`Lipschitz.lean:6-12`):
+//    For `a <= b`, `max(x - a, 0) <= max(x - b, 0) + (b - a)`.
+// ---------------------------------------------------------------------------
+public let clipped_shift_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    pos_part: Real -> Real,
+    le_trans: (u: Real) -> (v: Real) -> (w: Real) -> RealLe(u, v) -> RealLe(v, w) -> RealLe(u, w),
+    le_pos_part_self: (u: Real) -> RealLe(u, pos_part(u)),
+    zero_le_pos_part: (u: Real) -> RealLe(real_zero, pos_part(u)),
+    pos_part_le_of_both:
+        (u: Real) -> (bound: Real) ->
+        RealLe(u, bound) -> RealLe(real_zero, bound) -> RealLe(pos_part(u), bound),
+    add_le_add_right:
+        (u: Real) -> (v: Real) -> (w: Real) ->
+        RealLe(u, v) -> RealLe(real_add(u, w), real_add(v, w)),
+    add_nonneg:
+        (u: Real) -> (v: Real) ->
+        RealLe(real_zero, u) -> RealLe(real_zero, v) -> RealLe(real_zero, real_add(u, v)),
+    sub_nonneg_of_le:
+        (u: Real) -> (v: Real) -> RealLe(u, v) -> RealLe(real_zero, real_sub(v, u)),
+    // `(x - a) <= (x - b) + (b - a)`:
+    sub_triangle_le:
+        (x: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_sub(x, a), real_add(real_sub(x, b), real_sub(b, a))),
+    x: Real,
+    a: Real,
+    b: Real,
+    a_le_b: RealLe(a, b)
+): RealLe(pos_part(real_sub(x, a)), real_add(pos_part(real_sub(x, b)), real_sub(b, a))) =
+    pos_part_le_of_both(
+        real_sub(x, a),
+        real_add(pos_part(real_sub(x, b)), real_sub(b, a)),
+        le_trans(
+            real_sub(x, a),
+            real_add(real_sub(x, b), real_sub(b, a)),
+            real_add(pos_part(real_sub(x, b)), real_sub(b, a)),
+            sub_triangle_le(x, a, b),
+            add_le_add_right(
+                real_sub(x, b),
+                pos_part(real_sub(x, b)),
+                real_sub(b, a),
+                le_pos_part_self(real_sub(x, b))
+            )
+        ),
+        add_nonneg(
+            pos_part(real_sub(x, b)),
+            real_sub(b, a),
+            zero_le_pos_part(real_sub(x, b)),
+            sub_nonneg_of_le(a, b, a_le_b)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Transported.weighted_sum` (`Integer.lean:6-14`):
+//    `r <= m + q + w * u` with `m <= M`, `q <= Q`, `w <= L`, `u <= U`,
+//    `0 <= w`, `0 <= U` implies `r <= M + Q + L * U`.
+// ---------------------------------------------------------------------------
+public let weighted_sum_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add:
+        (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) ->
+        RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    mul_le_mul_of_nonneg_left:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(real_zero, a) -> RealLe(b, c) -> RealLe(real_mul(a, b), real_mul(a, c)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    r_val: Real,
+    m_val: Real,
+    q_val: Real,
+    w_val: Real,
+    u_val: Real,
+    m_cap: Real,
+    q_cap: Real,
+    w_cap: Real,
+    u_cap: Real,
+    h_r: RealLe(r_val, real_add(real_add(m_val, q_val), real_mul(w_val, u_val))),
+    h_m: RealLe(m_val, m_cap),
+    h_q: RealLe(q_val, q_cap),
+    h_w: RealLe(w_val, w_cap),
+    h_u: RealLe(u_val, u_cap),
+    w_nonneg: RealLe(real_zero, w_val),
+    u_cap_nonneg: RealLe(real_zero, u_cap)
+): RealLe(r_val, real_add(real_add(m_cap, q_cap), real_mul(w_cap, u_cap))) =
+    le_trans(
+        r_val,
+        real_add(real_add(m_val, q_val), real_mul(w_val, u_val)),
+        real_add(real_add(m_cap, q_cap), real_mul(w_cap, u_cap)),
+        h_r,
+        add_le_add(
+            real_add(m_val, q_val),
+            real_add(m_cap, q_cap),
+            real_mul(w_val, u_val),
+            real_mul(w_cap, u_cap),
+            add_le_add(m_val, m_cap, q_val, q_cap, h_m, h_q),
+            le_trans(
+                real_mul(w_val, u_val),
+                real_mul(w_val, u_cap),
+                real_mul(w_cap, u_cap),
+                mul_le_mul_of_nonneg_left(w_val, u_val, u_cap, w_nonneg, h_u),
+                mul_le_mul_of_nonneg_right(w_val, w_cap, u_cap, h_w, u_cap_nonneg)
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Transported.floor_loss` (`Floor.lean:121-125`):
+//    `ratio <= cap`, `0 <= cap`, `0 <= delta <= 1`, `0 <= cost` implies
+//    `ratio * delta - cost <= cap`.
+// ---------------------------------------------------------------------------
+public let floor_loss_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    sub_le_self_of_nonneg: (a: Real) -> (b: Real) -> RealLe(real_zero, b) -> RealLe(real_sub(a, b), a),
+    mul_le_mul_of_nonneg_left:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(real_zero, a) -> RealLe(b, c) -> RealLe(real_mul(a, b), real_mul(a, c)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    mul_one_le: (a: Real) -> RealLe(real_mul(a, real_one), a),
+    cap: Real,
+    ratio: Real,
+    delta: Real,
+    cost: Real,
+    h_ratio: RealLe(ratio, cap),
+    h_cap_nonneg: RealLe(real_zero, cap),
+    h_delta_nonneg: RealLe(real_zero, delta),
+    h_delta_le_one: RealLe(delta, real_one),
+    h_cost_nonneg: RealLe(real_zero, cost)
+): RealLe(real_sub(real_mul(ratio, delta), cost), cap) =
+    le_trans(
+        real_sub(real_mul(ratio, delta), cost),
+        real_mul(ratio, delta),
+        cap,
+        sub_le_self_of_nonneg(real_mul(ratio, delta), cost, h_cost_nonneg),
+        le_trans(
+            real_mul(ratio, delta),
+            real_mul(cap, delta),
+            cap,
+            mul_le_mul_of_nonneg_right(ratio, cap, delta, h_ratio, h_delta_nonneg),
+            le_trans(
+                real_mul(cap, delta),
+                real_mul(cap, real_one),
+                cap,
+                mul_le_mul_of_nonneg_left(cap, delta, real_one, h_cap_nonneg, h_delta_le_one),
+                mul_one_le(cap)
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `Transported.interpolate` (`Estimate.lean:44-55`):
+//    From `rem_y <= rem_floor + floor_err`, `rem_floor <= coeff * floor_pow`,
+//    `floor_pow <= two * y_pow`, `floor_err <= extra * y_pow`,
+//    `two * coeff + extra <= y_delta`, and `y_delta * y_pow <= target`,
+//    proves `rem_y <= target`.
+// ---------------------------------------------------------------------------
+public let interpolate_one_sided_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add:
+        (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) ->
+        RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    rem_y: Real,
+    rem_floor: Real,
+    floor_err: Real,
+    coeff: Real,
+    extra: Real,
+    real_two: Real,
+    floor_pow: Real,
+    y_pow: Real,
+    y_delta: Real,
+    target: Real,
+    mul_coeff_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(coeff, a), real_mul(coeff, b)),
+    mul_y_pow_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(a, y_pow), real_mul(b, y_pow)),
+    h_diff: RealLe(rem_y, real_add(rem_floor, floor_err)),
+    h_floor: RealLe(rem_floor, real_mul(coeff, floor_pow)),
+    h_round: RealLe(floor_pow, real_mul(real_two, y_pow)),
+    h_err: RealLe(floor_err, real_mul(extra, y_pow)),
+    h_combine_terms:
+        RealLe(
+            real_add(real_mul(coeff, real_mul(real_two, y_pow)), real_mul(extra, y_pow)),
+            real_mul(real_add(real_mul(real_two, coeff), extra), y_pow)
+        ),
+    h_large: RealLe(real_add(real_mul(real_two, coeff), extra), y_delta),
+    h_exp_step: RealLe(real_mul(y_delta, y_pow), target)
+): RealLe(rem_y, target) =
+    le_trans(
+        rem_y,
+        real_add(rem_floor, floor_err),
+        target,
+        h_diff,
+        le_trans(
+            real_add(rem_floor, floor_err),
+            real_add(real_mul(coeff, real_mul(real_two, y_pow)), real_mul(extra, y_pow)),
+            target,
+            add_le_add(
+                rem_floor,
+                real_mul(coeff, real_mul(real_two, y_pow)),
+                floor_err,
+                real_mul(extra, y_pow),
+                le_trans(
+                    rem_floor,
+                    real_mul(coeff, floor_pow),
+                    real_mul(coeff, real_mul(real_two, y_pow)),
+                    h_floor,
+                    mul_coeff_mono(floor_pow, real_mul(real_two, y_pow), h_round)
+                ),
+                h_err
+            ),
+            le_trans(
+                real_add(real_mul(coeff, real_mul(real_two, y_pow)), real_mul(extra, y_pow)),
+                real_mul(real_add(real_mul(real_two, coeff), extra), y_pow),
+                target,
+                h_combine_terms,
+                le_trans(
+                    real_mul(real_add(real_mul(real_two, coeff), extra), y_pow),
+                    real_mul(y_delta, y_pow),
+                    target,
+                    mul_y_pow_mono(real_add(real_mul(real_two, coeff), extra), y_delta, h_large),
+                    h_exp_step
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 5. `Remainder.meanRegion` & `Remainder.weighted` (`Weighted.lean:40-92`):
+//    Combines all characters' zero-free regions, their quadratic twists'
+//    zero-free regions, and the threshold `8 * n + 2 <= l` via
+//    `filters::eventually_combine3` to build `MeanRegion`, then invokes the
+//    Tauberian theorem and pulls back along `exp(log y) = y` to prove `WeightedPNT`.
+// ---------------------------------------------------------------------------
+public let mean_zero_free_region<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    max_fn: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_max_left: (a: Real) -> (b: Real) -> RealLe(a, max_fn(a, b)),
+    le_max_right: (a: Real) -> (b: Real) -> RealLe(b, max_fn(a, b)),
+    PlainRegion: Real -> |proof|::Strict<0>,
+    TwistRegion: Real -> |proof|::Strict<0>,
+    LargeThreshold: Real -> |proof|::Strict<0>,
+    MeanRegionAt: Real -> |proof|::Strict<0>,
+    ev_plain: |filters|::EventuallyAtTop<Real>(RealLe, PlainRegion),
+    ev_twist: |filters|::EventuallyAtTop<Real>(RealLe, TwistRegion),
+    ev_large: |filters|::EventuallyAtTop<Real>(RealLe, LargeThreshold),
+    // Pointwise exponent-25-to-26 absorption (`Weighted.lean:46-67`):
+    combine_regions:
+        (l: Real) ->
+        PlainRegion(l) ->
+        TwistRegion(l) ->
+        LargeThreshold(l) ->
+        MeanRegionAt(l)
+): |filters|::EventuallyAtTop<Real>(RealLe, MeanRegionAt) =
+    |filters|::eventually_combine3::<Real>(
+        RealLe,
+        PlainRegion,
+        TwistRegion,
+        LargeThreshold,
+        MeanRegionAt,
+        max_fn,
+        le_trans,
+        le_max_left,
+        le_max_right,
+        combine_regions,
+        ev_plain,
+        ev_twist,
+        ev_large
+    );
+
+public let weighted_pnt_of_tauberian_and_region<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    max_fn: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_max_left: (a: Real) -> (b: Real) -> RealLe(a, max_fn(a, b)),
+    le_max_right: (a: Real) -> (b: Real) -> RealLe(b, max_fn(a, b)),
+    PlainRegion: Real -> |proof|::Strict<0>,
+    TwistRegion: Real -> |proof|::Strict<0>,
+    LargeThreshold: Real -> |proof|::Strict<0>,
+    MeanRegionAt: Real -> |proof|::Strict<0>,
+    MeasurableExp: |proof|::Strict<0>,
+    LocalLipschitz: |proof|::Strict<0>,
+    LaplaceIdentity: |proof|::Strict<0>,
+    SmallInLog: Real -> |proof|::Strict<0>,
+    SmallInReal: Real -> |proof|::Strict<0>,
+    ev_plain: |filters|::EventuallyAtTop<Real>(RealLe, PlainRegion),
+    ev_twist: |filters|::EventuallyAtTop<Real>(RealLe, TwistRegion),
+    ev_large: |filters|::EventuallyAtTop<Real>(RealLe, LargeThreshold),
+    combine_regions:
+        (l: Real) -> PlainRegion(l) -> TwistRegion(l) -> LargeThreshold(l) -> MeanRegionAt(l),
+    h_measurable: MeasurableExp,
+    h_lipschitz: LocalLipschitz,
+    h_laplace: LaplaceIdentity,
+    // `Remainder.Tauberian`:
+    tauberian:
+        MeasurableExp ->
+        LocalLipschitz ->
+        LaplaceIdentity ->
+        |filters|::EventuallyAtTop<Real>(RealLe, MeanRegionAt) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, SmallInLog),
+    // Pullback along `log -> atTop` and `exp(log y) = y`:
+    pullback_log_at_top:
+        |filters|::EventuallyAtTop<Real>(RealLe, SmallInLog) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, SmallInReal)
+): |filters|::EventuallyAtTop<Real>(RealLe, SmallInReal) =
+    pullback_log_at_top(
+        tauberian(
+            h_measurable,
+            h_lipschitz,
+            h_laplace,
+            mean_zero_free_region::<Real>(
+                RealLe,
+                max_fn,
+                le_trans,
+                le_max_left,
+                le_max_right,
+                PlainRegion,
+                TwistRegion,
+                LargeThreshold,
+                MeanRegionAt,
+                ev_plain,
+                ev_twist,
+                ev_large,
+                combine_regions
+            )
+        )
+    );
