@@ -11,6 +11,7 @@
 use {omega}/language/core/proof/foundation.omg as proof;
 use {omega}/language/core/math/nat.omg as nat;
 use mathematics/foundation/logic.omg as logic;
+use mathematics/foundation/classical.omg as classical;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/topology/spaces.omg as topology;
 use mathematics/topology/homotopy_and_homeo.omg as homeo;
@@ -2693,8 +2694,62 @@ public let poincare_singular_shell_and_one_tube<
         )
     );
 
-
-
-
-
-
+// ---------------------------------------------------------------------------
+// 19. Discharge `dne` in 3D Poincaré compactness via kernel-tracked
+//     `boundary let classical_excluded_middle` (`|classical|::classical_dne`).
+// ---------------------------------------------------------------------------
+public let poincare_classical_compactness_of_boundary_dne<
+    TopManifold3: |proof|::Type<0>,
+    HomologyElem: |proof|::Type<0>,
+    IntCoeff: |proof|::Type<0>
+>(
+    HomotopyEquivSphere3: TopManifold3 -> |proof|::Strict<0>,
+    IsCompact: TopManifold3 -> |proof|::Strict<0>,
+    EqInt: IntCoeff -> IntCoeff -> |proof|::Strict<0>,
+    EqHom: HomologyElem -> HomologyElem -> |proof|::Strict<0>,
+    int_zero: IntCoeff,
+    int_one: IntCoeff,
+    int_zero_ne_one: |logic|::Not<0>(EqInt(int_zero, int_one)),
+    iso_to_int: TopManifold3 -> HomologyElem -> IntCoeff,
+    iso_from_int: TopManifold3 -> IntCoeff -> HomologyElem,
+    iso_retract_left:
+        (manifold: TopManifold3) ->
+        HomotopyEquivSphere3(manifold) ->
+        (x: IntCoeff) -> (y: IntCoeff) ->
+        EqInt(iso_to_int(manifold, iso_from_int(manifold, x)), y) ->
+        EqInt(x, y),
+    iso_retract_right:
+        (manifold: TopManifold3) ->
+        HomotopyEquivSphere3(manifold) ->
+        (x: IntCoeff) -> (y: IntCoeff) ->
+        EqInt(x, iso_to_int(manifold, iso_from_int(manifold, y))) ->
+        EqInt(x, y),
+    iso_cong:
+        (manifold: TopManifold3) ->
+        (u: HomologyElem) -> (v: HomologyElem) ->
+        EqHom(u, v) -> EqInt(iso_to_int(manifold, u), iso_to_int(manifold, v)),
+    noncompact_top_homology_zero:
+        (manifold: TopManifold3) ->
+        |logic|::Not<0>(IsCompact(manifold)) ->
+        (u: HomologyElem) -> (v: HomologyElem) -> EqHom(u, v),
+    manifold: TopManifold3,
+    homotopy_eq: HomotopyEquivSphere3(manifold)
+): IsCompact(manifold) =
+    |compactness|::homotopy_sphere_is_compact::<TopManifold3, HomologyElem, IntCoeff>(
+        HomotopyEquivSphere3,
+        IsCompact,
+        EqInt,
+        EqHom,
+        int_zero,
+        int_one,
+        int_zero_ne_one,
+        iso_to_int,
+        iso_from_int,
+        iso_retract_left,
+        iso_retract_right,
+        iso_cong,
+        noncompact_top_homology_zero,
+        |classical|::classical_dne::<0>,
+        manifold,
+        homotopy_eq
+    );

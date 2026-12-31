@@ -22,6 +22,13 @@ without legacy baggage.
   `eq_transport`, `eq_transport_strict`), explicit classical hypothesis
   interfaces (`ExcludedMiddle`, `DoubleNegationElim`), and machine-level
   `Identity` reflexivity/symmetry/transitivity.
+- `mathematics/foundation/classical.omg`: Explicit classical axioms declared
+  via Omega `boundary let` (`classical_choice`, `classical_excluded_middle`,
+  `Omega #30676`/`#30762`) with kernel-tracked assumption closure, derived
+  classical theorems (`classical_dne`, `classical_by_contradiction`,
+  `classical_not_forall_to_exists`, `classical_choice_witness`,
+  `classical_choice_value`), and constructive companion
+  (`constructive_not_not_intro`).
 - `mathematics/algebra/structures.omg`: Algebraic trait hierarchy (`Monoid`,
   `Group`, `AbelianGroup`, `CommutativeRing`, `Field`) and 11 kernel-checked
   abstract algebraic theorems (`monoid_identity_unique`, `group_left_cancel`,
@@ -58,11 +65,14 @@ without legacy baggage.
   (`real_add_comm`, `real_mul_comm` via `Quotient::induct`); the Grothendieck
   integer set-quotient `QuotientInt = SignedInt % SameDiff` with checked
   `MereEquivalence`, lifted `Quotient::define` operations (`qint_neg`,
-  `qint_add`), and Abelian-group laws via `Quotient::induct`
-  (`qint_neg_involutive`, `qint_add_comm`, `qint_add_assoc`,
-  `qint_add_zero_right`, `qint_add_neg_right`); and `ZMod2 = ParityPair %
-  SameParity` exercising checked `Quotient::{set_proof, sound, effective}`,
-  derived `coverage`, and `zmod2_zero_ne_one` (`0 != 1` in `ZMod2`).
+  `qint_add`, `qint_mul`), and full commutative-ring laws on
+  `Identity<QuotientInt>` via nested `Quotient::induct` (`qint_neg_involutive`,
+  `qint_add_comm`, `qint_add_assoc`, `qint_add_zero_right`,
+  `qint_add_neg_right`, `qint_mul_comm`, `qint_mul_one_right`,
+  `qint_mul_zero_right`, `qint_mul_add_left`, `qint_mul_assoc`); and
+  `ZMod2 = ParityPair % SameParity` exercising checked
+  `Quotient::{set_proof, sound, effective}`, derived `coverage`, and
+  `zmod2_zero_ne_one` (`0 != 1` in `ZMod2`).
 - `mathematics/numbers/integers.omg`: Concrete zero-axiom signed integer ring
   (`SignedInt`) over `{omega}/language/core/math/nat.omg::Nat` with Peano
   cancellation (`nat_succ_inj`, `nat_add_cancel_left`, `nat_add_cancel_right`),
@@ -298,10 +308,11 @@ without legacy baggage.
   `one-tube/{Ends,Puncture,Joint,Annulus,Sides,Direct}.lean` using `#30677`
   dependent records (`SingularChartBundle`, `EuclideanShellBundle`,
   `OneTubeBundle`) with strict `requires` constraints.
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 18
-  verified reduction theorems and discharging 7 statement-level plus 27
-  reduction-level assumptions (2 open spine assumptions:
-  `noncompact_top_homology_zero`, `dne`; 5 upstream frontier pillars audited in
+- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 19
+  verified reduction theorems and discharging 7 statement-level plus 28
+  reduction-level assumptions (including `dne` via kernel-tracked
+  `boundary let classical_excluded_middle`; 1 open spine assumption:
+  `noncompact_top_homology_zero`; 5 upstream frontier pillars audited in
   `ledger.json`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.

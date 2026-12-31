@@ -161,7 +161,8 @@
         "homeomorphic_trans": ["mathematics/topology/homotopy_and_homeo.omg", "homeomorphic_trans"],
         "smooth_structure_preserves_compact": ["mathematics/topology/homotopy_and_homeo.omg", "homeo_preserves_compact"],
         "smooth_structure_preserves_simply_connected": ["mathematics/topology/homotopy_and_homeo.omg", "homeo_preserves_simply_connected"],
-        "sphere3_is_s3": ["mathematics/topology/homotopy_and_homeo.omg", "homeomorphic_refl"]
+        "sphere3_is_s3": ["mathematics/topology/homotopy_and_homeo.omg", "homeomorphic_refl"],
+        "dne": ["mathematics/foundation/classical.omg", "classical_dne"]
       },
       "proved_reductions": [
         "controlled_extinction_of_surgery_history",
@@ -181,15 +182,15 @@
         "poincare_homeo_and_iso_invariance",
         "poincare_strict_descent_and_straighten_target",
         "poincare_minmax_width_and_radial_gluing",
-        "poincare_singular_shell_and_one_tube"
+        "poincare_singular_shell_and_one_tube",
+        "poincare_classical_compactness_of_boundary_dne"
       ],
       "open_assumptions": [
-        "noncompact_top_homology_zero",
-        "dne"
+        "noncompact_top_homology_zero"
       ],
       "frontier_pillars": {
         "concrete_noncompact_3manifold_top_homology_zero": ["poincare/compactness.omg", "homotopy_sphere_is_compact"],
-        "classical_double_negation_elimination": ["mathematics/foundation/logic.omg", "excluded_middle_to_dne"],
+        "classical_double_negation_elimination": ["mathematics/foundation/classical.omg", "classical_dne"],
         "concrete_perelman_ricci_flow_surgery_extinction": ["poincare/metric_evolution.omg", "controlled_of_metric_evolution"],
         "concrete_moise_bing_pl_3manifold_smoothing": ["poincare/atlas_straightening.omg", "target_of_extinction_and_straightening"],
         "concrete_van_kampen_and_3manifold_recognition": ["poincare/neck_quotient.omg", "quotient_free_product"]
