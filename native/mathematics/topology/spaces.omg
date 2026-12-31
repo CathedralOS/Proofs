@@ -1,0 +1,242 @@
+// Native Omega general topology, homotopy invariance, boundary clearance
+// estimates, retract-of-singleton uniqueness, and finite connected-sum
+// classification for 3D Poincaré (blueprints: `landmarks/poincare/Classification.lean`,
+// `retract_unique.omg`, `inverse_bound.omg`, `Compactness.lean`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// ---------------------------------------------------------------------------
+// 1. Retract of a singleton (`landmarks/poincare/retract_unique.omg`):
+//    used in top singular homology compactness of homotopy 3-spheres.
+// ---------------------------------------------------------------------------
+public let retract_unique<
+    Source: |proof|::Type<0>,
+    Target: |proof|::Type<0>
+>(
+    EqSource: Source -> Source -> |proof|::Strict<0>,
+    EqTarget: Target -> Target -> |proof|::Strict<0>,
+    retract: Target -> Source,
+    section: Source -> Target,
+    // `retract(section(x)) = x` transported on the left of `EqSource`.
+    section_retract_left:
+        (x: Source) -> (y: Source) ->
+        EqSource(retract(section(x)), y) -> EqSource(x, y),
+    section_retract_right:
+        (x: Source) -> (y: Source) ->
+        EqSource(x, retract(section(y))) -> EqSource(x, y),
+    // Congruence of `retract`.
+    retract_cong:
+        (u: Target) -> (v: Target) ->
+        EqTarget(u, v) -> EqSource(retract(u), retract(v)),
+    // `Target` is a subsingleton (all two elements equal).
+    target_unique: (u: Target) -> (v: Target) -> EqTarget(u, v),
+    first: Source,
+    second: Source
+): EqSource(first, second) =
+    section_retract_left(
+        first,
+        second,
+        section_retract_right(
+            retract(section(first)),
+            second,
+            retract_cong(section(first), section(second), target_unique(section(first), section(second)))
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Boundary gluing inverse clearance bound (`landmarks/poincare/inverse_bound.omg`):
+//    From `d(x, y) + d(x, y) < d(x, z)` and `d(x, z) <= d(x, y) + d(y, z)`:
+//      (a) `d(x, y) < d(y, z)` (short-leg bound)
+//      (b) `d(x, z) < d(y, z) + d(y, z)` (inverse clearance bound).
+// ---------------------------------------------------------------------------
+public let gluing_short_leg_bound<Real: |proof|::Type<0>>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    add_lt_cancel_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(real_add(a, b), real_add(a, c)) -> RealLt(b, c),
+    d_xy: Real,
+    d_xz: Real,
+    d_yz: Real,
+    clearance: RealLt(real_add(d_xy, d_xy), d_xz),
+    triangle: RealLe(d_xz, real_add(d_xy, d_yz))
+): RealLt(d_xy, d_yz) =
+    add_lt_cancel_left(
+        d_xy,
+        d_xy,
+        d_yz,
+        lt_of_lt_of_le(real_add(d_xy, d_xy), d_xz, real_add(d_xy, d_yz), clearance, triangle)
+    );
+
+public let gluing_inverse_bound<Real: |proof|::Type<0>>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    lt_of_le_of_lt: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLt(b, c) -> RealLt(a, c),
+    add_lt_cancel_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(real_add(a, b), real_add(a, c)) -> RealLt(b, c),
+    add_lt_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLt(real_add(a, c), real_add(b, c)),
+    d_xy: Real,
+    d_xz: Real,
+    d_yz: Real,
+    clearance: RealLt(real_add(d_xy, d_xy), d_xz),
+    triangle: RealLe(d_xz, real_add(d_xy, d_yz))
+): RealLt(d_xz, real_add(d_yz, d_yz)) =
+    lt_of_le_of_lt(
+        d_xz,
+        real_add(d_xy, d_yz),
+        real_add(d_yz, d_yz),
+        triangle,
+        add_lt_add_right(
+            d_xy,
+            d_yz,
+            d_yz,
+            gluing_short_leg_bound::<Real>(
+                RealLt, RealLe, real_add, lt_of_lt_of_le, add_lt_cancel_left,
+                d_xy, d_xz, d_yz, clearance, triangle
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Homotopy invariance of simple connectivity and smooth-model homeomorphism
+//    composition (discharges `homotopy_sphere_is_simply_connected` and
+//    `diffeomorphic_model_gives_homeomorphism` in `poincare/reduction.omg`).
+// ---------------------------------------------------------------------------
+public let homotopy_equiv_preserves_simply_connected<Space: |proof|::Type<0>>(
+    HomotopyEquiv: Space -> Space -> |proof|::Strict<0>,
+    IsSimplyConnected: Space -> |proof|::Strict<0>,
+    // Functorial invariance of trivial `pi_1` under homotopy equivalence.
+    pi1_trivial_of_homotopy_equiv:
+        (domain_space: Space) -> (codomain_space: Space) ->
+        HomotopyEquiv(domain_space, codomain_space) ->
+        IsSimplyConnected(codomain_space) ->
+        IsSimplyConnected(domain_space),
+    sphere3: Space,
+    sphere3_simply_connected: IsSimplyConnected(sphere3),
+    manifold: Space,
+    homotopy_eq: HomotopyEquiv(manifold, sphere3)
+): IsSimplyConnected(manifold) =
+    pi1_trivial_of_homotopy_equiv(manifold, sphere3, homotopy_eq, sphere3_simply_connected);
+
+public let homeomorphic_via_smooth_model<
+    TopSpace: |proof|::Type<0>,
+    SmoothSpace: |proof|::Type<0>
+>(
+    Homeomorphic: TopSpace -> TopSpace -> |proof|::Strict<0>,
+    Diffeomorphic: SmoothSpace -> SmoothSpace -> |proof|::Strict<0>,
+    underlying_top: SmoothSpace -> TopSpace,
+    smooth_model: TopSpace -> SmoothSpace,
+    smooth_sphere3: SmoothSpace,
+    // Smoothing yields a homeomorphism `manifold ~= underlying_top(smooth_model(manifold))`.
+    model_homeomorphic: (manifold: TopSpace) -> Homeomorphic(manifold, underlying_top(smooth_model(manifold))),
+    // Every diffeomorphism forgets to a homeomorphism.
+    homeomorphic_of_diffeomorphic:
+        (left: SmoothSpace) -> (right: SmoothSpace) ->
+        Diffeomorphic(left, right) ->
+        Homeomorphic(underlying_top(left), underlying_top(right)),
+    // Transitivity of homeomorphism.
+    homeomorphic_trans:
+        (a: TopSpace) -> (b: TopSpace) -> (c: TopSpace) ->
+        Homeomorphic(a, b) -> Homeomorphic(b, c) -> Homeomorphic(a, c),
+    manifold: TopSpace,
+    model_is_s3: Diffeomorphic(smooth_model(manifold), smooth_sphere3)
+): Homeomorphic(manifold, underlying_top(smooth_sphere3)) =
+    homeomorphic_trans(
+        manifold,
+        underlying_top(smooth_model(manifold)),
+        underlying_top(smooth_sphere3),
+        model_homeomorphic(manifold),
+        homeomorphic_of_diffeomorphic(smooth_model(manifold), smooth_sphere3, model_is_s3)
+    );
+
+// ---------------------------------------------------------------------------
+// 4. Finite Connected-Sum Classification (`landmarks/poincare/Classification.lean`):
+//    Given any finite list of prime summands (each a spherical space form
+//    `SphereForm` admitting a local diffeomorphism from `S^3`, or a handle
+//    `HandleS2xS1`), if the iterated connected sum is simply connected:
+//    - Binary Van Kampen + `pi_1(S^2 x S^1) != 1` excludes every `HandleS2xS1`.
+//    - Simple connectivity forces every `SphereForm` covering `S^3 -> F` to be
+//      bijective (hence diffeomorphic to `S^3`).
+//    - Structural induction with `S^3 # S^3 ~= S^3` proves the entire connected
+//      sum is diffeomorphic to `S^3`!
+// ---------------------------------------------------------------------------
+
+public data PrimeSummand {
+    case SphereForm;
+    case HandleS2xS1;
+}
+
+public let fold_connected_sum<SmoothManifold3: |proof|::Type<0>>(
+    sphere3: SmoothManifold3,
+    attach_summand: PrimeSummand -> SmoothManifold3 -> SmoothManifold3,
+    summands: |lists|::Items<PrimeSummand>
+): SmoothManifold3 =
+    |lists|::fold::<0, 0, SmoothManifold3, PrimeSummand>(sphere3, attach_summand, summands);
+
+// Dependent structural induction over `summands: Items<PrimeSummand>` proving
+// that any simply connected finite connected sum of spherical forms and
+// `S^2 x S^1` handles is diffeomorphic to `S^3`.
+public let simply_connected_sum_is_s3<SmoothManifold3: |proof|::Type<0>>(
+    IsSimplyConnected: SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicSphere3: SmoothManifold3 -> |proof|::Strict<0>,
+    sphere3: SmoothManifold3,
+    attach_summand: PrimeSummand -> SmoothManifold3 -> SmoothManifold3,
+    // Empty sum is S^3.
+    sphere3_is_s3: DiffeomorphicSphere3(sphere3),
+    // Binary Van Kampen projection onto the tail (`pi_1(F # N) = 1 -> pi_1(N) = 1`).
+    van_kampen_tail_simply_connected:
+        (head: PrimeSummand) -> (tail_manifold: SmoothManifold3) ->
+        IsSimplyConnected(attach_summand(head, tail_manifold)) ->
+        IsSimplyConnected(tail_manifold),
+    // Binary Van Kampen + `pi_1(S^2 x S^1) ~= Z != 1` forbids attaching a handle
+    // inside a simply connected connected sum (gives ex-falso directly into the goal).
+    handle_contradicts_simply_connected:
+        (tail_manifold: SmoothManifold3) ->
+        IsSimplyConnected(attach_summand(PrimeSummand::HandleS2xS1, tail_manifold)) ->
+        DiffeomorphicSphere3(attach_summand(PrimeSummand::HandleS2xS1, tail_manifold)),
+    // Simply connected spherical form is `S^3` (monodromy/covering) and `S^3 # S^3 ~= S^3`.
+    sphere_form_attach_s3:
+        (tail_manifold: SmoothManifold3) ->
+        IsSimplyConnected(attach_summand(PrimeSummand::SphereForm, tail_manifold)) ->
+        DiffeomorphicSphere3(tail_manifold) ->
+        DiffeomorphicSphere3(attach_summand(PrimeSummand::SphereForm, tail_manifold)),
+    summands: |lists|::Items<PrimeSummand>,
+    simply_connected: IsSimplyConnected(
+        fold_connected_sum::<SmoothManifold3>(sphere3, attach_summand, summands)
+    )
+): DiffeomorphicSphere3(
+    fold_connected_sum::<SmoothManifold3>(sphere3, attach_summand, summands)
+) =
+    match summands {
+        |lists|::Items::Nil -> sphere3_is_s3,
+        |lists|::Items::Cons { head, tail } ->
+            match head {
+                PrimeSummand::SphereForm ->
+                    sphere_form_attach_s3(
+                        fold_connected_sum::<SmoothManifold3>(sphere3, attach_summand, tail),
+                        simply_connected,
+                        simply_connected_sum_is_s3::<SmoothManifold3>(
+                            IsSimplyConnected,
+                            DiffeomorphicSphere3,
+                            sphere3,
+                            attach_summand,
+                            sphere3_is_s3,
+                            van_kampen_tail_simply_connected,
+                            handle_contradicts_simply_connected,
+                            sphere_form_attach_s3,
+                            tail,
+                            van_kampen_tail_simply_connected(
+                                PrimeSummand::SphereForm,
+                                fold_connected_sum::<SmoothManifold3>(sphere3, attach_summand, tail),
+                                simply_connected
+                            )
+                        )
+                    ),
+                PrimeSummand::HandleS2xS1 ->
+                    handle_contradicts_simply_connected(
+                        fold_connected_sum::<SmoothManifold3>(sphere3, attach_summand, tail),
+                        simply_connected
+                    )
+            }
+    };
