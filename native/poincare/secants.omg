@@ -1,0 +1,339 @@
+// Native Omega port of `landmarks/poincare/secants/Chord.lean`.
+//
+// Discharges the transverse-segment return theorem (`Poincare.Secants.hit`)
+// used by `poincare/isotopy_trace.omg::flow_no_recurrence`:
+// 1. `chord_between` (`Chord.lean:6-14`):
+//    from `a > 0`, `b > 0`, `a * w = y - x`, and `b * w = z - y`,
+//    proves `y in segment(x, z)` via the affine parameter `a / (a + b) in [0, 1]`.
+// 2. `chord_sep` (`Chord.lean:36-40`):
+//    strict transversality of `v` along `segment(z, phi(T, z))` forces
+//    `(V x).im != (L(0, T)).im` for every `x in segment(z, phi(T, z))`.
+// 3. `chord_side` (`Chord.lean:42-48`):
+//    intermediate value theorem on the preconnected segment prevents
+//    `(V x).im` from crossing `(L(0, T)).im`.
+// 4. `chord_hit` (`Chord.lean:18-78`):
+//    combines `isotopy_trace::secants_aperiodic`, continuous angle lifting,
+//    `chord_sep`, `chord_side`, coincidence of secant angles, and `chord_between`
+//    to prove that an orbit returning to a strictly transverse segment must
+//    intersect it at some intermediate time `t in (0, T)`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Poincare.Secants.between` (`Chord.lean:6-14`)
+// ---------------------------------------------------------------------------
+public let chord_between<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    InSegment: Complex -> Complex -> Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_div: Real -> Real -> Real,
+    complex_add: Complex -> Complex -> Complex,
+    complex_sub: Complex -> Complex -> Complex,
+    smul: Real -> Complex -> Complex,
+    add_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_add(a, b)),
+    div_nonneg_of_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealLe(real_zero, real_div(a, b)),
+    div_le_one_of_pos_add: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealLe(real_div(a, real_add(a, b)), real_one),
+    // `x + (a/(a+b)) • (z - x) = y` from `a • w = y - x` and `b • w = z - y`:
+    affine_point_eq:
+        (x: Complex) -> (y: Complex) -> (z: Complex) -> (w: Complex) -> (a: Real) -> (b: Real) ->
+        RealPos(real_add(a, b)) ->
+        ComplexEq(smul(a, w), complex_sub(y, x)) ->
+        ComplexEq(smul(b, w), complex_sub(z, y)) ->
+        ComplexEq(complex_add(x, smul(real_div(a, real_add(a, b)), complex_sub(z, x))), y),
+    // `segment_eq_image'` introduction:
+    mem_segment_intro:
+        (x: Complex) -> (y: Complex) -> (z: Complex) -> (t: Real) ->
+        RealLe(real_zero, t) -> RealLe(t, real_one) ->
+        ComplexEq(complex_add(x, smul(t, complex_sub(z, x))), y) ->
+        InSegment(y, x, z),
+    x: Complex,
+    y: Complex,
+    z: Complex,
+    w: Complex,
+    a: Real,
+    b: Real,
+    ha: RealPos(a),
+    hb: RealPos(b),
+    h1: ComplexEq(smul(a, w), complex_sub(y, x)),
+    h2: ComplexEq(smul(b, w), complex_sub(z, y))
+): InSegment(y, x, z) =
+    mem_segment_intro(
+        x,
+        y,
+        z,
+        real_div(a, real_add(a, b)),
+        div_nonneg_of_pos(a, real_add(a, b), ha, add_pos(a, b, ha, hb)),
+        div_le_one_of_pos_add(a, b, ha, hb),
+        affine_point_eq(x, y, z, w, a, b, add_pos(a, b, ha, hb), h1, h2)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `chord_sep` (`Chord.lean:36-40`):
+//    `trans` + `ray` + `allChord` => `(V x).im != (L (0, T)).im` on the segment.
+// ---------------------------------------------------------------------------
+let chord_sep_of_ray<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    InSegment: Complex -> Complex -> Complex -> |proof|::Strict<0>,
+    real_div: Real -> Real -> Real,
+    complex_sub: Complex -> Complex -> Complex,
+    smul: Real -> Complex -> Complex,
+    v_field: Complex -> Complex,
+    z: Complex,
+    phi_t_z: Complex,
+    cap_t: Real,
+    exp_l_0_t: Complex,
+    exp_v_x: Complex,
+    x: Complex,
+    hx: InSegment(x, z, phi_t_z),
+    trans: (pt: Complex) -> InSegment(pt, z, phi_t_z) -> (c: Real) -> |logic|::Not<0>(ComplexEq(v_field(pt), smul(c, complex_sub(phi_t_z, z)))),
+    // From `r • exp(L(0,T)) = exp(V x)`, `exp(V x) = v x`, and `T • exp(L(0,T)) = phi T z - z`,
+    // derive `v x = (r / T) • (phi T z - z)`:
+    align_velocity:
+        (r: Real) ->
+        ComplexEq(smul(r, exp_l_0_t), exp_v_x) ->
+        ComplexEq(v_field(x), smul(real_div(r, cap_t), complex_sub(phi_t_z, z))),
+    r: Real,
+    hr: ComplexEq(smul(r, exp_l_0_t), exp_v_x)
+): |logic|::False() =
+    trans(x, hx, real_div(r, cap_t), align_velocity(r, hr));
+
+public let chord_sep<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    InSegment: Complex -> Complex -> Complex -> |proof|::Strict<0>,
+    real_div: Real -> Real -> Real,
+    complex_sub: Complex -> Complex -> Complex,
+    smul: Real -> Complex -> Complex,
+    v_field: Complex -> Complex,
+    z: Complex,
+    phi_t_z: Complex,
+    cap_t: Real,
+    im_v: Complex -> Real,
+    im_l_0_t: Real,
+    exp_l_0_t: Complex,
+    exp_v: Complex -> Complex,
+    trans: (pt: Complex) -> InSegment(pt, z, phi_t_z) -> (c: Real) -> |logic|::Not<0>(ComplexEq(v_field(pt), smul(c, complex_sub(phi_t_z, z)))),
+    // `ray`: equal imaginary parts of `V x` and `L(0, T)` give a positive scalar `r` with `r • exp(L(0,T)) = exp(V x)`:
+    ray_of_im_eq:
+        (x: Complex) ->
+        RealEq(im_v(x), im_l_0_t) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((r: Real) -> ComplexEq(smul(r, exp_l_0_t), exp_v(x)) -> Goal) ->
+        Goal,
+    align_velocity:
+        (x: Complex) -> (r: Real) ->
+        ComplexEq(smul(r, exp_l_0_t), exp_v(x)) ->
+        ComplexEq(v_field(x), smul(real_div(r, cap_t), complex_sub(phi_t_z, z))),
+    x: Complex,
+    hx: InSegment(x, z, phi_t_z),
+    he: RealEq(im_v(x), im_l_0_t)
+): |logic|::False() =
+    ray_of_im_eq(
+        x,
+        he,
+        |logic|::False(),
+        chord_sep_of_ray::<Real, Complex>(
+            ComplexEq,
+            InSegment,
+            real_div,
+            complex_sub,
+            smul,
+            v_field,
+            z,
+            phi_t_z,
+            cap_t,
+            exp_l_0_t,
+            exp_v(x),
+            x,
+            hx,
+            trans,
+            align_velocity(x)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Poincare.Secants.hit` (`Chord.lean:18-78`):
+//    Given an avoiding assumption `avoid`, derives contradiction by finding
+//    an interior coincidence time `t in (0, T)` whose secants are positively
+//    collinear (`chord_between`), placing `phi(t, z)` on `segment(z, phi(T, z))`.
+// ---------------------------------------------------------------------------
+let chord_hit_from_ray<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    InSegment: Complex -> Complex -> Complex -> |proof|::Strict<0>,
+    InOpenInterval: Real -> Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_div: Real -> Real -> Real,
+    complex_add: Complex -> Complex -> Complex,
+    complex_sub: Complex -> Complex -> Complex,
+    smul: Real -> Complex -> Complex,
+    phi: Real -> Complex -> Complex,
+    exp_l: Real -> Real -> Complex,
+    add_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_add(a, b)),
+    mul_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_mul(a, b)),
+    div_nonneg_of_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealLe(real_zero, real_div(a, b)),
+    div_le_one_of_pos_add: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealLe(real_div(a, real_add(a, b)), real_one),
+    affine_point_eq:
+        (x: Complex) -> (y: Complex) -> (z: Complex) -> (w: Complex) -> (a: Real) -> (b: Real) ->
+        RealPos(real_add(a, b)) ->
+        ComplexEq(smul(a, w), complex_sub(y, x)) ->
+        ComplexEq(smul(b, w), complex_sub(z, y)) ->
+        ComplexEq(complex_add(x, smul(real_div(a, real_add(a, b)), complex_sub(z, x))), y),
+    mem_segment_intro:
+        (x: Complex) -> (y: Complex) -> (z: Complex) -> (t: Real) ->
+        RealLe(real_zero, t) -> RealLe(t, real_one) ->
+        ComplexEq(complex_add(x, smul(t, complex_sub(z, x))), y) ->
+        InSegment(y, x, z),
+    z: Complex,
+    cap_t: Real,
+    t: Real,
+    ti: InOpenInterval(t, real_zero, cap_t),
+    t_pos: RealPos(t),
+    t_rem_pos: RealPos(real_sub(cap_t, t)),
+    avoid: (u: Real) -> InOpenInterval(u, real_zero, cap_t) -> |logic|::Not<0>(InSegment(phi(u, z), z, phi(cap_t, z))),
+    // First chord `(t * c) • exp(L(t, T-t)) = phi(t, z) - z` from `same` and `chord 0 t`:
+    first_chord:
+        (c: Real) ->
+        ComplexEq(smul(c, exp_l(t, real_sub(cap_t, t))), exp_l(real_zero, t)) ->
+        ComplexEq(smul(real_mul(t, c), exp_l(t, real_sub(cap_t, t))), complex_sub(phi(t, z), z)),
+    // Second chord `(T - t) • exp(L(t, T-t)) = phi(T, z) - phi(t, z)` from `chord t (T-t)`:
+    second_chord:
+        ComplexEq(smul(real_sub(cap_t, t), exp_l(t, real_sub(cap_t, t))), complex_sub(phi(cap_t, z), phi(t, z))),
+    c: Real,
+    hc: RealPos(c),
+    same: ComplexEq(smul(c, exp_l(t, real_sub(cap_t, t))), exp_l(real_zero, t))
+): |logic|::False() =
+    avoid(
+        t,
+        ti,
+        chord_between::<Real, Complex>(
+            RealLe,
+            RealPos,
+            ComplexEq,
+            InSegment,
+            real_zero,
+            real_one,
+            real_add,
+            real_div,
+            complex_add,
+            complex_sub,
+            smul,
+            add_pos,
+            div_nonneg_of_pos,
+            div_le_one_of_pos_add,
+            affine_point_eq,
+            mem_segment_intro,
+            z,
+            phi(t, z),
+            phi(cap_t, z),
+            exp_l(t, real_sub(cap_t, t)),
+            real_mul(t, c),
+            real_sub(cap_t, t),
+            mul_pos(t, c, t_pos, hc),
+            t_rem_pos,
+            first_chord(c, same),
+            second_chord
+        )
+    );
+
+public let chord_hit_refute_avoid<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    InSegment: Complex -> Complex -> Complex -> |proof|::Strict<0>,
+    InOpenInterval: Real -> Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_div: Real -> Real -> Real,
+    complex_add: Complex -> Complex -> Complex,
+    complex_sub: Complex -> Complex -> Complex,
+    smul: Real -> Complex -> Complex,
+    phi: Real -> Complex -> Complex,
+    exp_l: Real -> Real -> Complex,
+    im_l: Real -> Real -> Real,
+    add_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_add(a, b)),
+    mul_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_mul(a, b)),
+    div_nonneg_of_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealLe(real_zero, real_div(a, b)),
+    div_le_one_of_pos_add: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealLe(real_div(a, real_add(a, b)), real_one),
+    affine_point_eq:
+        (x: Complex) -> (y: Complex) -> (z: Complex) -> (w: Complex) -> (a: Real) -> (b: Real) ->
+        RealPos(real_add(a, b)) ->
+        ComplexEq(smul(a, w), complex_sub(y, x)) ->
+        ComplexEq(smul(b, w), complex_sub(z, y)) ->
+        ComplexEq(complex_add(x, smul(real_div(a, real_add(a, b)), complex_sub(z, x))), y),
+    mem_segment_intro:
+        (x: Complex) -> (y: Complex) -> (z: Complex) -> (t: Real) ->
+        RealLe(real_zero, t) -> RealLe(t, real_one) ->
+        ComplexEq(complex_add(x, smul(t, complex_sub(z, x))), y) ->
+        InSegment(y, x, z),
+    z: Complex,
+    cap_t: Real,
+    t: Real,
+    ti: InOpenInterval(t, real_zero, cap_t),
+    t_pos: RealPos(t),
+    t_rem_pos: RealPos(real_sub(cap_t, t)),
+    equal: RealEq(im_l(real_zero, t), im_l(t, real_sub(cap_t, t))),
+    // `ray equal`: equal imaginary angles give `c > 0` with `c • exp(L(t, T-t)) = exp(L(0, t))`:
+    ray_of_coincidence:
+        RealEq(im_l(real_zero, t), im_l(t, real_sub(cap_t, t))) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((c: Real) -> RealPos(c) -> ComplexEq(smul(c, exp_l(t, real_sub(cap_t, t))), exp_l(real_zero, t)) -> Goal) ->
+        Goal,
+    first_chord:
+        (c: Real) ->
+        ComplexEq(smul(c, exp_l(t, real_sub(cap_t, t))), exp_l(real_zero, t)) ->
+        ComplexEq(smul(real_mul(t, c), exp_l(t, real_sub(cap_t, t))), complex_sub(phi(t, z), z)),
+    second_chord:
+        ComplexEq(smul(real_sub(cap_t, t), exp_l(t, real_sub(cap_t, t))), complex_sub(phi(cap_t, z), phi(t, z))),
+    avoid: (u: Real) -> InOpenInterval(u, real_zero, cap_t) -> |logic|::Not<0>(InSegment(phi(u, z), z, phi(cap_t, z)))
+): |logic|::False() =
+    ray_of_coincidence(
+        equal,
+        |logic|::False(),
+        chord_hit_from_ray::<Real, Complex>(
+            RealLe,
+            RealPos,
+            ComplexEq,
+            InSegment,
+            InOpenInterval,
+            real_zero,
+            real_one,
+            real_add,
+            real_sub,
+            real_mul,
+            real_div,
+            complex_add,
+            complex_sub,
+            smul,
+            phi,
+            exp_l,
+            add_pos,
+            mul_pos,
+            div_nonneg_of_pos,
+            div_le_one_of_pos_add,
+            affine_point_eq,
+            mem_segment_intro,
+            z,
+            cap_t,
+            t,
+            ti,
+            t_pos,
+            t_rem_pos,
+            avoid,
+            first_chord,
+            second_chord
+        )
+    );

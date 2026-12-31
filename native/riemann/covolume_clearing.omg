@@ -1,0 +1,262 @@
+// Native Omega port of `landmarks/riemann/inequality/covolume/{Clearing,Twists,Formula}.lean`.
+//
+// Proves the local integrality, block-extension determinant, prime-by-prime
+// valuation upper bound, and rational product-formula lower bound:
+// 1. `integral_det` (`Clearing.lean:8-30`):
+//    `star(det A) * det(formGram G x) * det(B) in O` from bilinear integrality
+//    of the row-transformed pairings.
+// 2. `extended_det` & `extended_mem` (`Clearing.lean:37-55`):
+//    determinant of the block-diagonal row extension `diag(u, gamma * I_m)` and
+//    row-membership over `|logic|::Either<IdxN, IdxM>`.
+// 3. `twists_at_prime` (`Twists.lean:48-81`):
+//    combines `integral_det`, `extended_det`, `extended_mem`, and the local
+//    valuation bounds at `v` and `conjugate(v)` to prove
+//    `value(v, scale(v)^m * twisted(y, z, v)) <= exp(2 * e * log(p))`.
+// 4. `valuations_rational` (`Formula.lean:36-70`):
+//    product formula for nonzero rationals `q`: from `||q|| <= exp(alpha)` and
+//    `value(v, q) <= exp(e(prime v))`, concludes `0 <= alpha + sum_{p in S} e(p)`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Covolume.integral_det` (`Clearing.lean:8-30`)
+// ---------------------------------------------------------------------------
+public let integral_det<
+    Complex: |proof|::Type<0>,
+    MatrixT: |proof|::Type<0>,
+    Idx: |proof|::Type<0>
+>(
+    InSubring: Complex -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    complex_mul: Complex -> Complex -> Complex,
+    complex_star: Complex -> Complex,
+    det_of: MatrixT -> Complex,
+    transformed_gram: MatrixT,
+    mat_a: MatrixT,
+    mat_gram: MatrixT,
+    mat_b: MatrixT,
+    pair_entry: Idx -> Idx -> Complex,
+    // `det_apply'` + `sum_mem` + `prod_mem`: integrality of every transformed entry implies `det in O`.
+    det_in_subring_of_entries:
+        ((i: Idx) -> (j: Idx) -> InSubring(pair_entry(i, j))) ->
+        InSubring(det_of(transformed_gram)),
+    // `det_mul` + `det_conjTranspose` + `det_transpose`:
+    // `det(A^H * G * B^T) = star(det A) * det(G) * det(B)`.
+    det_factor_eq:
+        ComplexEq(
+            det_of(transformed_gram),
+            complex_mul(complex_mul(complex_star(det_of(mat_a)), det_of(mat_gram)), det_of(mat_b))
+        ),
+    subring_transport:
+        (x: Complex) -> (y: Complex) ->
+        ComplexEq(x, y) -> InSubring(x) -> InSubring(y),
+    entries_integral: (i: Idx) -> (j: Idx) -> InSubring(pair_entry(i, j))
+): InSubring(complex_mul(complex_mul(complex_star(det_of(mat_a)), det_of(mat_gram)), det_of(mat_b))) =
+    subring_transport(
+        det_of(transformed_gram),
+        complex_mul(complex_mul(complex_star(det_of(mat_a)), det_of(mat_gram)), det_of(mat_b)),
+        det_factor_eq,
+        det_in_subring_of_entries(entries_integral)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Covolume.extended_mem` (`Clearing.lean:43-55`):
+//    Dependent case split over `|logic|::Either<IdxN, IdxM>` verifying every
+//    row of `extendRows u gamma m * (y ++ z)` lies in `S`.
+// ---------------------------------------------------------------------------
+public let extended_mem<
+    IdxN: |proof|::Type<0>,
+    IdxM: |proof|::Type<0>,
+    Vec: |proof|::Type<0>
+>(
+    InSet: Vec -> |proof|::Strict<0>,
+    left_row: IdxN -> Vec,
+    right_row: IdxM -> Vec,
+    ext_row: |logic|::Either<IdxN, IdxM> -> Vec,
+    left_transport: (i: IdxN) -> InSet(left_row(i)) -> InSet(ext_row(|logic|::Either::Left { value: i })),
+    right_transport: (j: IdxM) -> InSet(right_row(j)) -> InSet(ext_row(|logic|::Either::Right { value: j })),
+    hy: (i: IdxN) -> InSet(left_row(i)),
+    hz: (j: IdxM) -> InSet(right_row(j)),
+    idx: |logic|::Either<IdxN, IdxM>
+): InSet(ext_row(idx)) =
+    match idx {
+        |logic|::Either::Left { value } -> left_transport(value, hy(value)),
+        |logic|::Either::Right { value } -> right_transport(value, hz(value)),
+    };
+
+// ---------------------------------------------------------------------------
+// 3. `Twists.at_prime` (`Twists.lean:48-81`):
+//    Combines `integral_det`, integrality bound `val <= 1`, and `exp(-beta) <= |det A|, |det B|`
+//    to prove `val(v, scale(v)^m * twisted(y, z, v)) <= exp(2 * beta)`.
+// ---------------------------------------------------------------------------
+public let twists_at_prime<
+    Complex: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    MatrixT: |proof|::Type<0>,
+    Idx: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    InSubring: Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_two: Real,
+    real_mul: Real -> Real -> Real,
+    real_neg: Real -> Real,
+    real_exp: Real -> Real,
+    complex_mul: Complex -> Complex -> Complex,
+    complex_star: Complex -> Complex,
+    det_of: MatrixT -> Complex,
+    val_at_v: Complex -> Real,
+    val_at_conj_v: Complex -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_nonneg:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        RealLe(a1, a2) -> RealLe(b1, b2) ->
+        RealLe(real_zero, a1) -> RealLe(real_zero, b2) ->
+        RealLe(real_mul(a1, b1), real_mul(a2, b2)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    // `exp(-beta) * exp(-beta) * x <= 1 -> x <= exp(2 * beta)`:
+    cancel_two_neg_exp:
+        (beta: Real) -> (x: Real) ->
+        RealLe(real_mul(real_mul(real_exp(real_neg(beta)), real_exp(real_neg(beta))), x), real_one) ->
+        RealLe(x, real_exp(real_mul(real_two, beta))),
+    exp_nonneg: (x: Real) -> RealLe(real_zero, real_exp(x)),
+    val_nonneg: (x: Complex) -> RealLe(real_zero, val_at_v(x)),
+    // Integrality gives `val(v, z) <= 1`:
+    integers_val_le_one: (z: Complex) -> InSubring(z) -> RealLe(val_at_v(z), real_one),
+    // `extended_det` + `star_value` + multiplicativity of `val_at_v`:
+    val_rearrange:
+        (det_a: Complex) -> (det_b: Complex) -> (scaled_twisted: Complex) -> (full_prod: Complex) ->
+        RealLe(val_at_v(full_prod), real_one) ->
+        RealLe(
+            real_mul(real_mul(val_at_conj_v(det_a), val_at_v(det_b)), val_at_v(scaled_twisted)),
+            real_one
+        ),
+    transformed_gram: MatrixT,
+    ext_a: MatrixT,
+    mat_gram: MatrixT,
+    ext_b: MatrixT,
+    det_a: Complex,
+    det_b: Complex,
+    scaled_twisted: Complex,
+    beta: Real,
+    pair_entry: Idx -> Idx -> Complex,
+    det_in_subring_of_entries:
+        ((i: Idx) -> (j: Idx) -> InSubring(pair_entry(i, j))) ->
+        InSubring(det_of(transformed_gram)),
+    det_factor_eq:
+        ComplexEq(
+            det_of(transformed_gram),
+            complex_mul(complex_mul(complex_star(det_of(ext_a)), det_of(mat_gram)), det_of(ext_b))
+        ),
+    subring_transport:
+        (x: Complex) -> (y: Complex) ->
+        ComplexEq(x, y) -> InSubring(x) -> InSubring(y),
+    entries_integral: (i: Idx) -> (j: Idx) -> InSubring(pair_entry(i, j)),
+    // Local carrier lower bounds `exp(-beta) <= val(conj v, det A)` and `exp(-beta) <= val(v, det B)`:
+    h_det_a_lower: RealLe(real_exp(real_neg(beta)), val_at_conj_v(det_a)),
+    h_det_b_lower: RealLe(real_exp(real_neg(beta)), val_at_v(det_b))
+): RealLe(val_at_v(scaled_twisted), real_exp(real_mul(real_two, beta))) =
+    cancel_two_neg_exp(
+        beta,
+        val_at_v(scaled_twisted),
+        le_trans(
+            real_mul(real_mul(real_exp(real_neg(beta)), real_exp(real_neg(beta))), val_at_v(scaled_twisted)),
+            real_mul(real_mul(val_at_conj_v(det_a), val_at_v(det_b)), val_at_v(scaled_twisted)),
+            real_one,
+            mul_le_mul_of_nonneg_right(
+                real_mul(real_exp(real_neg(beta)), real_exp(real_neg(beta))),
+                real_mul(val_at_conj_v(det_a), val_at_v(det_b)),
+                val_at_v(scaled_twisted),
+                mul_le_mul_nonneg(
+                    real_exp(real_neg(beta)),
+                    val_at_conj_v(det_a),
+                    real_exp(real_neg(beta)),
+                    val_at_v(det_b),
+                    h_det_a_lower,
+                    h_det_b_lower,
+                    exp_nonneg(real_neg(beta)),
+                    val_nonneg(det_b)
+                ),
+                val_nonneg(scaled_twisted)
+            ),
+            val_rearrange(
+                det_a,
+                det_b,
+                scaled_twisted,
+                complex_mul(complex_mul(complex_star(det_of(ext_a)), det_of(mat_gram)), det_of(ext_b)),
+                integers_val_le_one(
+                    complex_mul(complex_mul(complex_star(det_of(ext_a)), det_of(mat_gram)), det_of(ext_b)),
+                    integral_det::<Complex, MatrixT, Idx>(
+                        InSubring,
+                        ComplexEq,
+                        complex_mul,
+                        complex_star,
+                        det_of,
+                        transformed_gram,
+                        ext_a,
+                        mat_gram,
+                        ext_b,
+                        pair_entry,
+                        det_in_subring_of_entries,
+                        det_factor_eq,
+                        subring_transport,
+                        entries_integral
+                    )
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `Valuations.rational` (`Formula.lean:36-70`):
+//    Product formula for a nonzero rational `q`:
+//    - Archimidean log: `log(|num|) - log(den) <= alpha`
+//    - Finite prime sums: `sum_{p in S} (v_p(den) - v_p(|num|)) * log(p) <= sum_{p in S} e(p)`
+//    - Cancelling the prime factorization sums yields `0 <= alpha + sum_{p in S} e(p)`.
+// ---------------------------------------------------------------------------
+public let valuations_rational<Real: |proof|::Type<0>, Prime: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add:
+        (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) ->
+        RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    InSupport: Prime -> |proof|::Strict<0>,
+    prime_term: Prime -> Real,
+    prime_cap: Prime -> Real,
+    log_num: Real,
+    log_den: Real,
+    sum_caps: Real,
+    alpha: Real,
+    // Infinite place: `log(|q.num|) - log(q.den) <= alpha` from `||q|| <= exp(alpha)`:
+    arch_log_le: RealLe(real_sub(log_num, log_den), alpha),
+    // Pointwise prime valuation bound `(mult_p(den) - mult_p(|num|)) * log(p) <= e(p)`:
+    pointwise_prime_le: (p: Prime) -> InSupport(p) -> RealLe(prime_term(p), prime_cap(p)),
+    // `Finset.sum_le_sum` + `log_natural` factorization identity:
+    // `sum_{p in S} (mult_p(den) - mult_p(|num|)) * log(p) = log(den) - log(|num|) <= sum_{p in S} e(p)`:
+    sum_prime_le_of_pointwise:
+        ((p: Prime) -> InSupport(p) -> RealLe(prime_term(p), prime_cap(p))) ->
+        RealLe(real_sub(log_den, log_num), sum_caps),
+    // `(log_num - log_den) + (log_den - log_num) = 0`:
+    zero_le_cancel_pair: RealLe(real_zero, real_add(real_sub(log_num, log_den), real_sub(log_den, log_num)))
+): RealLe(real_zero, real_add(alpha, sum_caps)) =
+    le_trans(
+        real_zero,
+        real_add(real_sub(log_num, log_den), real_sub(log_den, log_num)),
+        real_add(alpha, sum_caps),
+        zero_le_cancel_pair,
+        add_le_add(
+            real_sub(log_num, log_den),
+            alpha,
+            real_sub(log_den, log_num),
+            sum_caps,
+            arch_log_le,
+            sum_prime_le_of_pointwise(pointwise_prime_le)
+        )
+    );

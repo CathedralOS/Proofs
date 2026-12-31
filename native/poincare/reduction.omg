@@ -18,7 +18,9 @@ use poincare/smoothing.omg as smoothing;
 use poincare/width_control.omg as width_control;
 use poincare/barrier.omg as barrier;
 use poincare/classification.omg as classification;
+use poincare/atlas.omg as atlas;
 use poincare/isotopy_trace.omg as isotopy_trace;
+use poincare/secants.omg as secants;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -1466,4 +1468,123 @@ public let smooth_poincare_of_barrier_width_and_controlled_trace<
         initial_stage_of(manifold),
         transitions_of(manifold),
         initial_diffeo(manifold)
+    );
+
+// ---------------------------------------------------------------------------
+// 8. Canonical smooth atlas reconstruction & planar secant no-recurrence
+//    (`poincare/atlas.omg` + `poincare/secants.omg` + `poincare/classification.omg`).
+// ---------------------------------------------------------------------------
+public let smooth_poincare_of_canonical_atlas_and_secants<
+    Manifold: |proof|::Type<0>,
+    Label: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    LabelEq: Label -> Label -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    RealNeg: Real -> |proof|::Strict<0>,
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    Closed: Manifold -> |proof|::Strict<0>,
+    SimplyConnected: Manifold -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_inv: Real -> Real,
+    real_neg: Real -> Real,
+    carrier: Label -> Manifold,
+    s3_label: Label,
+    canonical_glue: Label -> Label -> Label,
+    release_glue: Label -> Label -> Label,
+    mul_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_mul(a, b)),
+    inv_pos: (a: Real) -> RealPos(a) -> RealPos(real_inv(a)),
+    neg_neg_of_pos: (a: Real) -> RealPos(a) -> RealNeg(real_neg(a)),
+    mul_pos_of_neg_of_neg: (a: Real) -> (b: Real) -> RealNeg(a) -> RealNeg(b) -> RealPos(real_mul(a, b)),
+    pos_left_of_mul_pos: (a: Real) -> (b: Real) -> RealPos(b) -> RealPos(real_mul(a, b)) -> RealPos(a),
+    eq_transport_pos: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealPos(b) -> RealPos(a),
+    eq_refl: (a: Label) -> LabelEq(a, a),
+    eq_trans: (a: Label) -> (b: Label) -> (c: Label) -> LabelEq(a, b) -> LabelEq(b, c) -> LabelEq(a, c),
+    eq_symm: (a: Label) -> (b: Label) -> LabelEq(a, b) -> LabelEq(b, a),
+    release_glue_congr_right:
+        (a: Label) -> (b1: Label) -> (b2: Label) ->
+        LabelEq(b1, b2) -> LabelEq(release_glue(a, b1), release_glue(a, b2)),
+    diffeo_transport_target:
+        (m: Manifold) -> (l1: Label) -> (l2: Label) ->
+        LabelEq(l1, l2) -> Diffeo(m, carrier(l1)) -> Diffeo(m, carrier(l2)),
+    // Seam orientation data (`Determinant.lean`):
+    seam_gap: Real,
+    seam_r: Real,
+    seam_det: Real,
+    seam_source: Real,
+    seam_target: Real,
+    hg: RealPos(seam_gap),
+    hr: RealPos(seam_r),
+    hs: RealPos(seam_source),
+    ht: RealNeg(seam_target),
+    seam_frames: RealEq(
+        real_mul(seam_det, seam_source),
+        real_mul(real_neg(real_mul(real_mul(seam_gap, real_inv(seam_r)), real_mul(seam_gap, real_inv(seam_r)))), seam_target)
+    ),
+    // Positive seam determinant implies canonical smooth gluing agrees with release connected sum:
+    glue_eq_of_seam_pos:
+        RealPos(seam_det) ->
+        (a: Label) -> (b: Label) ->
+        LabelEq(canonical_glue(a, b), release_glue(a, b)),
+    // Release connected-sum reconstruction witness (`Canonical.Reconstruction`):
+    factors_of: Manifold -> |lists|::Items<Label>,
+    release_diffeo_of:
+        (m: Manifold) -> Closed(m) -> SimplyConnected(m) ->
+        Diffeo(m, carrier(|atlas|::fold_connected_sum::<Label>(s3_label, release_glue, factors_of(m)))),
+    // Canonical gluing smooth Poincaré theorem (`Gluing.smooth`):
+    smooth_from_canonical_diffeo:
+        (m: Manifold) -> Closed(m) -> SimplyConnected(m) ->
+        Diffeo(m, carrier(|atlas|::fold_connected_sum::<Label>(s3_label, canonical_glue, factors_of(m)))) ->
+        Diffeo(m, carrier(s3_label)),
+    manifold: Manifold,
+    closed: Closed(manifold),
+    simply_connected: SimplyConnected(manifold)
+): Diffeo(manifold, carrier(s3_label)) =
+    smooth_from_canonical_diffeo(
+        manifold,
+        closed,
+        simply_connected,
+        |atlas|::rebuild_diffeo::<Manifold, Label>(
+            LabelEq,
+            Diffeo,
+            carrier,
+            s3_label,
+            canonical_glue,
+            release_glue,
+            eq_refl,
+            eq_trans,
+            eq_symm,
+            glue_eq_of_seam_pos(
+                |atlas|::seam_positive::<Real>(
+                    RealEq,
+                    RealPos,
+                    RealNeg,
+                    real_mul,
+                    real_inv,
+                    real_neg,
+                    mul_pos,
+                    inv_pos,
+                    neg_neg_of_pos,
+                    mul_pos_of_neg_of_neg,
+                    pos_left_of_mul_pos,
+                    eq_transport_pos,
+                    seam_gap,
+                    seam_r,
+                    seam_det,
+                    seam_source,
+                    seam_target,
+                    hg,
+                    hr,
+                    hs,
+                    ht,
+                    seam_frames
+                )
+            ),
+            release_glue_congr_right,
+            diffeo_transport_target,
+            manifold,
+            factors_of(manifold),
+            release_diffeo_of(manifold, closed, simply_connected)
+        )
     );

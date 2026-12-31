@@ -17,9 +17,12 @@ use riemann/statements.omg as riemann_statements;
 use riemann/heights.omg as riemann_heights;
 use riemann/twisted_lattice.omg as riemann_twisted_lattice;
 use riemann/covolume.omg as riemann_covolume;
+use riemann/covolume_clearing.omg as riemann_covolume_clearing;
 use riemann/isometry.omg as riemann_isometry;
 use riemann/second_moment.omg as riemann_second_moment;
 use riemann/short_and_enough.omg as riemann_short_and_enough;
+use riemann/short_restriction.omg as riemann_short_restriction;
+use riemann/threshold.omg as riemann_threshold;
 use riemann/prime_sums.omg as riemann_prime_sums;
 use riemann/weighted_pnt.omg as riemann_weighted_pnt;
 use riemann/main_inequality.omg as riemann_main_inequality;
@@ -32,7 +35,9 @@ use poincare/smoothing.omg as poincare_smoothing;
 use poincare/width_control.omg as poincare_width_control;
 use poincare/barrier.omg as poincare_barrier;
 use poincare/classification.omg as poincare_classification;
+use poincare/atlas.omg as poincare_atlas;
 use poincare/isotopy_trace.omg as poincare_isotopy_trace;
+use poincare/secants.omg as poincare_secants;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {
