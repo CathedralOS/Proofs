@@ -53,6 +53,7 @@ MODULES = [
     ("riemann/threshold.omg", True),
     ("riemann/weighted_spread.omg", True),
     ("riemann/ramification_tower.omg", True),
+    ("riemann/projection_construction.omg", True),
     ("riemann/prime_sums.omg", False),
     ("riemann/weighted_pnt.omg", True),
     ("riemann/main_inequality.omg", True),
@@ -67,6 +68,7 @@ MODULES = [
     ("poincare/classification.omg", True),
     ("poincare/atlas.omg", True),
     ("poincare/alexander_cone.omg", True),
+    ("poincare/cylinder_and_flanks.omg", True),
     ("poincare/binary_normalize.omg", True),
     ("poincare/event_times.omg", True),
     ("poincare/isotopy_trace.omg", True),
@@ -501,6 +503,20 @@ NEGATIVE_CONTROLS = [
         "new": "        collar_eq(q, h_pos),",
         "expect": "ArgumentTypeMismatch",
     },
+    {
+        "name": "projection_construction_swapped_left_and_right_bounds",
+        "source": "riemann/projection_construction.omg",
+        "old": "            left_upper,\n            window_gap_lt(base, width, left_idx, right_idx, width_lt_double, idx_step)",
+        "new": "            right_lower,\n            window_gap_lt(base, width, left_idx, right_idx, width_lt_double, idx_step)",
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "cylinder_and_flanks_swapped_stage_eq_args",
+        "source": "poincare/cylinder_and_flanks.omg",
+        "old": "                hz_on_port,\n                stage_eq_symm(homeo_map(v_out), port(w_hit), hv_on_port)",
+        "new": "                hv_on_port,\n                stage_eq_symm(homeo_map(v_out), port(w_hit), hv_on_port)",
+        "expect": "ArgumentTypeMismatch",
+    },
 ]
 
 
@@ -595,6 +611,7 @@ def check_ledger() -> list[str]:
             failures.append(f"ledger landmark `{landmark}` references missing {entry['module']}")
             continue
         text = source_file.read_text(encoding="utf-8")
+        open_set = set(entry.get("open_assumptions", []))
         for assumption in entry.get("open_assumptions", []):
             if assumption not in text:
                 failures.append(
@@ -605,11 +622,33 @@ def check_ledger() -> list[str]:
                 failures.append(
                     f"ledger reduction `{theorem}` not declared in {entry['module']}"
                 )
+        for assumption, evidence in entry.get("discharged_in_reduction", {}).items():
+            if assumption in open_set:
+                failures.append(
+                    f"ledger assumption `{assumption}` appears in both open and discharged for `{landmark}`"
+                )
+                continue
+            mod_rel, thm = evidence
+            mod_file = NATIVE_DIR / mod_rel
+            if not mod_file.is_file():
+                failures.append(
+                    f"discharged assumption `{assumption}` references missing module {mod_rel}"
+                )
+                continue
+            mod_text = mod_file.read_text(encoding="utf-8")
+            if f"public let {thm}" not in mod_text and f"public machine {thm}" not in mod_text:
+                failures.append(
+                    f"discharged assumption `{assumption}` cites undeclared `{thm}` in {mod_rel}"
+                )
     if not failures:
         riemann_n = len(ledger["landmarks"]["riemann"]["open_assumptions"])
+        riemann_d = len(ledger["landmarks"]["riemann"].get("discharged_in_reduction", {}))
         poincare_n = len(ledger["landmarks"]["poincare"]["open_assumptions"])
+        poincare_d = len(ledger["landmarks"]["poincare"].get("discharged_in_reduction", {}))
         print(
-            f"[PASS] native/ledger.json (open assumptions: riemann={riemann_n}, poincare={poincare_n})"
+            f"[PASS] native/ledger.json "
+            f"(open assumptions: riemann={riemann_n} [{riemann_d} discharged], "
+            f"poincare={poincare_n} [{poincare_d} discharged])"
         )
     else:
         for failure in failures:

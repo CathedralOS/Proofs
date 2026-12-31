@@ -24,6 +24,7 @@ use riemann/short_restriction.omg as short_restriction;
 use riemann/threshold.omg as threshold;
 use riemann/weighted_spread.omg as weighted_spread;
 use riemann/ramification_tower.omg as ramification_tower;
+use riemann/projection_construction.omg as projection_construction;
 use riemann/prime_sums.omg as prime_sums;
 use riemann/weighted_pnt.omg as weighted_pnt;
 use riemann/main_inequality.omg as main_inequality;
@@ -3562,3 +3563,49 @@ public let rh_grh_of_ramification_tower_and_growth<
             )
         )
     );
+
+// ---------------------------------------------------------------------------
+// 16. Eventual admissible scale availability from projection construction
+//     and prime-window levels (`projection_construction.omg`, discharging
+//     `ev_scales` in `OneSidedBound`).
+// ---------------------------------------------------------------------------
+public let ev_scales_of_projection_construction_and_levels<
+    Scale: |proof|::Type<0>
+>(
+    ScaleLe: Scale -> Scale -> |proof|::Strict<0>,
+    scale_max: Scale -> Scale -> Scale,
+    scale_le_trans: (a: Scale) -> (b: Scale) -> (c: Scale) -> ScaleLe(a, b) -> ScaleLe(b, c) -> ScaleLe(a, c),
+    max_le_left: (a: Scale) -> (b: Scale) -> ScaleLe(a, scale_max(a, b)),
+    max_le_right: (a: Scale) -> (b: Scale) -> ScaleLe(b, scale_max(a, b)),
+    IsLargeScale: Scale -> |proof|::Strict<0>,
+    HasPrimeWindows: Scale -> |proof|::Strict<0>,
+    HasSupportedScales: Scale -> |proof|::Strict<0>,
+    HasAdmissibleScales: Scale -> |proof|::Strict<0>,
+    at_scale:
+        (x: Scale) ->
+        IsLargeScale(x) ->
+        HasPrimeWindows(x) ->
+        HasSupportedScales(x),
+    complete_admissible:
+        (x: Scale) ->
+        HasSupportedScales(x) ->
+        HasAdmissibleScales(x),
+    ev_large: |filters|::EventuallyAtTop<Scale>(ScaleLe, IsLargeScale),
+    ev_window: |filters|::EventuallyAtTop<Scale>(ScaleLe, HasPrimeWindows)
+): |filters|::EventuallyAtTop<Scale>(ScaleLe, HasAdmissibleScales) =
+    |projection_construction|::projection_available_and_existence::<Scale>(
+        ScaleLe,
+        scale_max,
+        scale_le_trans,
+        max_le_left,
+        max_le_right,
+        IsLargeScale,
+        HasPrimeWindows,
+        HasSupportedScales,
+        HasAdmissibleScales,
+        at_scale,
+        complete_admissible,
+        ev_large,
+        ev_window
+    );
+

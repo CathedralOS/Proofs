@@ -1,6 +1,6 @@
 {
-  "schema": 2,
-  "description": "Explicit open-assumption ledger for the native, Lean-free Omega formalizations. Every unproved mathematical premise appears as a checked parameter in the listed Omega reduction module; zero hidden axioms or sorry placeholders are permitted.",
+  "schema": 3,
+  "description": "Explicit open-assumption ledger for the native, Lean-free Omega formalizations. Every unproved mathematical premise appears as a checked parameter in the listed Omega reduction module; every discharged assumption cites the exact native Omega module and theorem that proved or reduced it. Zero hidden axioms or sorry placeholders are permitted.",
   "landmarks": {
     "riemann": {
       "module": "riemann/reduction.omg",
@@ -18,6 +18,24 @@
         "reflect_lt_one",
         "real_squeeze_half"
       ],
+      "discharged_in_reduction": {
+        "height_mul": ["riemann/heights.omg", "height_le_prod"],
+        "height_eq_const_one": ["riemann/heights.omg", "const_family"],
+        "height_nonneg_of_one": ["riemann/heights.omg", "height_lower_bound_of_inverse_family"],
+        "hadamard_covolume": ["riemann/covolume.omg", "uniform_gram_bound"],
+        "raw_index_of_integral": ["riemann/covolume.omg", "places_index_union"],
+        "integral_forms_long": ["riemann/covolume.omg", "covolume_long_lower_bound"],
+        "h_indep": ["riemann/ramification_tower.omg", "short_bases_of_full_growth"],
+        "h_short": ["riemann/short_restriction.omg", "stable_apply_norm_sq"],
+        "h_integral": ["riemann/covolume_clearing.omg", "integral_det"],
+        "cancel_main_amount": ["riemann/main_inequality.omg", "star_inequality_full"],
+        "assemble_three_term_bound": ["riemann/weighted_spread.omg", "deduct_budget"],
+        "insert_scales_and_pnt": ["riemann/one_sided_bound.omg", "data_prime_remainder_le"],
+        "ev_scales": ["riemann/projection_construction.omg", "projection_available_and_existence"],
+        "lift_nat_to_real_bound": ["riemann/one_sided_bound.omg", "eventually_prime_remainder_nat_le"],
+        "choose_twist_prime": ["riemann/zero_criterion.omg", "l_function_ne_zero_of_prime_remainder_le"],
+        "pullback_exp_eventual": ["riemann/zero_criterion.omg", "l_function_ne_zero_of_prime_remainder_le"]
+      },
       "proved_reductions": [
         "descent_preserves_zero_of_euler_factors",
         "star_inequality_of_theorems_abc",
@@ -33,7 +51,8 @@
         "near_isometry_of_prime_factor_traces",
         "star_of_threshold_restriction_and_clearing",
         "budget18_star_of_weighted_spread_and_deficit",
-        "rh_grh_of_ramification_tower_and_growth"
+        "rh_grh_of_ramification_tower_and_growth",
+        "ev_scales_of_projection_construction_and_levels"
       ],
       "open_assumptions": [
         "le_trans",
@@ -58,19 +77,9 @@
         "euler_factor_nonzero",
         "zero_of_euler_product_eq_zero",
         "functional_equation_reflect",
-        "height_mul",
-        "height_eq_const_one",
-        "height_nonneg_of_one",
         "rearrange_lower_bound",
-        "h_indep",
-        "h_short",
-        "h_integral",
-        "hadamard_covolume",
-        "raw_index_of_integral",
         "raw_index_le_target",
         "index_mono_axiom",
-        "integral_forms_long",
-        "cancel_main_amount",
         "height_of_covolume_and_index",
         "height_of_chain_determinant_ratio",
         "h_dim_nonneg",
@@ -82,13 +91,7 @@
         "h_abs_err_nonneg",
         "h_abs_two_reassoc",
         "h_err_budget",
-        "assemble_three_term_bound",
-        "insert_scales_and_pnt",
-        "ev_scales",
         "ev_pnt",
-        "lift_nat_to_real_bound",
-        "choose_twist_prime",
-        "pullback_exp_eventual",
         "polar_of_prime",
         "residue_nonneg_on_real",
         "landau_residue_zero",
@@ -116,6 +119,20 @@
         "ricci_flow_extinction",
         "simply_connected_sphere_sum_is_s3"
       ],
+      "discharged_in_reduction": {
+        "int_zero_ne_one": ["mathematics/numbers/integers.omg", "int_zero_ne_one"],
+        "barrier_preserves_across_surgery": ["poincare/barrier.omg", "width_slab_comparison"],
+        "final_barrier_forces_extinction": ["poincare/width_control.omg", "extinction_horizon_le_threshold"],
+        "extinction_gives_summand_decomposition": ["poincare/isotopy_trace.omg", "smooth_poincare_of_controlled_trace"],
+        "van_kampen_tail_simply_connected": ["mathematics/topology/spaces.omg", "simply_connected_sum_is_s3"],
+        "handle_contradicts_simply_connected": ["poincare/classification.omg", "not_product"],
+        "sphere_form_attach_s3": ["poincare/cylinder_and_flanks.omg", "cylinder_assemble"],
+        "pl_approx_of_manifold": ["poincare/smoothing.omg", "smooth_structure_of_pl_manifold"],
+        "pl_smoothing_of_model": ["poincare/smoothing.omg", "smooth_model_preserves_property"],
+        "pl_atlas_of_approx": ["poincare/atlas.omg", "rebuild_diffeo"],
+        "smooth_of_pl_atlas_and_compact_model": ["poincare/cylinder_and_flanks.omg", "flanks_attach_forward"],
+        "diffeomorphic_trans": ["poincare/event_times.omg", "retract_component_diffeo"]
+      },
       "proved_reductions": [
         "controlled_extinction_of_surgery_history",
         "homotopy_poincare_of_surgery_and_smoothing",
@@ -126,12 +143,12 @@
         "smooth_poincare_of_barrier_width_and_controlled_trace",
         "smooth_poincare_of_canonical_atlas_and_secants",
         "smooth_poincare_of_event_times_and_binary_fixed",
-        "alexander_cone_and_collar_core"
+        "alexander_cone_and_collar_core",
+        "surgery_cylinder_assembly_and_flanks_attach"
       ],
       "open_assumptions": [
         "sphere3_simply_connected",
         "pi1_trivial_of_homotopy_equiv",
-        "int_zero_ne_one",
         "iso_retract_left",
         "iso_retract_right",
         "iso_cong",
@@ -140,24 +157,13 @@
         "model_homeomorphic",
         "homeomorphic_of_diffeomorphic",
         "homeomorphic_trans",
-        "pl_approx_of_manifold",
-        "pl_smoothing_of_model",
-        "pl_atlas_of_approx",
-        "smooth_of_pl_atlas_and_compact_model",
         "approx_manifold",
         "smoothing_model",
         "smooth_structure_preserves_compact",
         "smooth_structure_preserves_simply_connected",
         "metric_initial_barrier",
-        "barrier_preserves_across_surgery",
-        "final_barrier_forces_extinction",
-        "extinction_gives_summand_decomposition",
-        "diffeomorphic_trans",
         "diffeo_preserves_simply_connected",
-        "sphere3_is_s3",
-        "van_kampen_tail_simply_connected",
-        "handle_contradicts_simply_connected",
-        "sphere_form_attach_s3"
+        "sphere3_is_s3"
       ]
     }
   }

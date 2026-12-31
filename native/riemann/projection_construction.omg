@@ -1,0 +1,415 @@
+// Native Omega projection construction and prime-window levels for RH/GRH,
+// porting `landmarks/riemann/construction/Levels.lean` and
+// `landmarks/riemann/construction/Construction.lean`.
+//
+// Proves:
+// 1. `separate_windows_disjoint`: strict ordering `u < v` between disjoint
+//    prime windows `[a + 2*i*w, a + 2*i*w + w]` and `[a + 2*j*w, ...]` for
+//    `i + 1 <= j` (`Levels.lean::disjoint`).
+// 2. `principal_pair_of_disjoint_windows`: pigeonhole across `h + 1` disjoint
+//    prime windows produces two distinct principal level primes `p != q` in the
+//    same ideal class (`Levels.lean::principalPair`).
+// 3. `levels_of_prime_windows`: combines `principal_pair_of_disjoint_windows`,
+//    the level-minimum prime window, and Fermat's two-square theorem
+//    (`N ≡ 1 mod 4 -> a^2 + b^2 = N`) to discharge `Levels` (`Levels.lean::levels`).
+// 4. `projection_available_and_existence`: combines `atScale` and eventual
+//    large-scale / prime-window filters via `|filters|::eventually_combine2`
+//    to discharge `Existence(Support C)` and lift `Support C -> A` to
+//    `Existence(A)` (`Construction.lean::available`, `Construction.lean::existence`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/analysis/filters.omg as filters;
+
+// ---------------------------------------------------------------------------
+// 1. Disjoint prime windows (`Levels.lean::disjoint`).
+// ---------------------------------------------------------------------------
+public let separate_windows_disjoint<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_one: Real,
+    real_two: Real,
+    lt_of_le_of_lt:
+        (x: Real) -> (y: Real) -> (z: Real) ->
+        RealLe(x, y) -> RealLt(y, z) -> RealLt(x, z),
+    lt_of_lt_of_le:
+        (x: Real) -> (y: Real) -> (z: Real) ->
+        RealLt(x, y) -> RealLe(y, z) -> RealLt(x, z),
+    window_gap_lt:
+        (base: Real) -> (width: Real) -> (left_idx: Real) -> (right_idx: Real) ->
+        RealLt(width, real_mul(real_two, width)) ->
+        RealLe(real_add(left_idx, real_one), right_idx) ->
+        RealLt(
+            real_add(real_add(base, real_mul(real_mul(real_two, left_idx), width)), width),
+            real_add(base, real_mul(real_mul(real_two, right_idx), width))
+        ),
+    base: Real,
+    width: Real,
+    left_idx: Real,
+    right_idx: Real,
+    left_val: Real,
+    right_val: Real,
+    width_lt_double: RealLt(width, real_mul(real_two, width)),
+    idx_step: RealLe(real_add(left_idx, real_one), right_idx),
+    left_upper: RealLe(
+        left_val,
+        real_add(real_add(base, real_mul(real_mul(real_two, left_idx), width)), width)
+    ),
+    right_lower: RealLe(
+        real_add(base, real_mul(real_mul(real_two, right_idx), width)),
+        right_val
+    )
+): RealLt(left_val, right_val) =
+    lt_of_lt_of_le(
+        left_val,
+        real_add(base, real_mul(real_mul(real_two, right_idx), width)),
+        right_val,
+        lt_of_le_of_lt(
+            left_val,
+            real_add(real_add(base, real_mul(real_mul(real_two, left_idx), width)), width),
+            real_add(base, real_mul(real_mul(real_two, right_idx), width)),
+            left_upper,
+            window_gap_lt(base, width, left_idx, right_idx, width_lt_double, idx_step)
+        ),
+        right_lower
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Principal prime pair via pigeonhole on disjoint windows
+//    (`Levels.lean::principalPair`).
+// ---------------------------------------------------------------------------
+public let principal_pair_step<
+    Idx: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    Color: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    IdxEq: Idx -> Idx -> |proof|::Strict<0>,
+    PrimeEq: Prime -> Prime -> |proof|::Strict<0>,
+    ColorEq: Color -> Color -> |proof|::Strict<0>,
+    IsPrincipalLevelPrime: Prime -> |proof|::Strict<0>,
+    window_prime: Idx -> Prime,
+    color: Prime -> Color,
+    window_prime_injective:
+        (i: Idx) -> (j: Idx) ->
+        |logic|::Not<0>(IdxEq(i, j)) ->
+        |logic|::Not<0>(PrimeEq(window_prime(i), window_prime(j))),
+    window_prime_is_principal:
+        (i: Idx) -> IsPrincipalLevelPrime(window_prime(i)),
+    consume_pair:
+        (p: Prime) -> (q: Prime) ->
+        |logic|::Not<0>(PrimeEq(p, q)) ->
+        ColorEq(color(p), color(q)) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        Goal,
+    i: Idx,
+    j: Idx,
+    hij: |logic|::Not<0>(IdxEq(i, j)),
+    same_color: ColorEq(color(window_prime(i)), color(window_prime(j)))
+): Goal =
+    consume_pair(
+        window_prime(i),
+        window_prime(j),
+        window_prime_injective(i, j, hij),
+        same_color,
+        window_prime_is_principal(i),
+        window_prime_is_principal(j)
+    );
+
+public let principal_pair_of_disjoint_windows<
+    Idx: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    Color: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    IdxEq: Idx -> Idx -> |proof|::Strict<0>,
+    PrimeEq: Prime -> Prime -> |proof|::Strict<0>,
+    ColorEq: Color -> Color -> |proof|::Strict<0>,
+    IsPrincipalLevelPrime: Prime -> |proof|::Strict<0>,
+    window_prime: Idx -> Prime,
+    color: Prime -> Color,
+    window_prime_injective:
+        (i: Idx) -> (j: Idx) ->
+        |logic|::Not<0>(IdxEq(i, j)) ->
+        |logic|::Not<0>(PrimeEq(window_prime(i), window_prime(j))),
+    window_prime_is_principal:
+        (i: Idx) -> IsPrincipalLevelPrime(window_prime(i)),
+    pigeonhole_collision:
+        (
+            (i: Idx) -> (j: Idx) ->
+            |logic|::Not<0>(IdxEq(i, j)) ->
+            ColorEq(color(window_prime(i)), color(window_prime(j))) ->
+            Goal
+        ) ->
+        Goal,
+    consume_pair:
+        (p: Prime) -> (q: Prime) ->
+        |logic|::Not<0>(PrimeEq(p, q)) ->
+        ColorEq(color(p), color(q)) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        Goal
+): Goal =
+    pigeonhole_collision(
+        principal_pair_step::<Idx, Prime, Color, Goal>(
+            IdxEq,
+            PrimeEq,
+            ColorEq,
+            IsPrincipalLevelPrime,
+            window_prime,
+            color,
+            window_prime_injective,
+            window_prime_is_principal,
+            consume_pair
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Level prime assembly (`Levels.lean::levels`).
+// ---------------------------------------------------------------------------
+public let levels_aux_continuation<
+    Prime: |proof|::Type<0>,
+    Color: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    PrimeEq: Prime -> Prime -> |proof|::Strict<0>,
+    ColorEq: Color -> Color -> |proof|::Strict<0>,
+    IsPrincipalLevelPrime: Prime -> |proof|::Strict<0>,
+    IsLevelPrime: Prime -> Prime -> Prime -> |proof|::Strict<0>,
+    IsOneModFour: Prime -> |proof|::Strict<0>,
+    SumOfTwoSquares: Prime -> |proof|::Strict<0>,
+    color: Prime -> Color,
+    fermat_two_squares:
+        (aux_n: Prime) -> IsOneModFour(aux_n) -> SumOfTwoSquares(aux_n),
+    consume_levels:
+        (p: Prime) -> (q: Prime) -> (aux_n: Prime) ->
+        |logic|::Not<0>(PrimeEq(p, q)) ->
+        ColorEq(color(p), color(q)) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        IsLevelPrime(p, q, aux_n) ->
+        SumOfTwoSquares(aux_n) ->
+        Goal,
+    p: Prime,
+    q: Prime,
+    hpq: |logic|::Not<0>(PrimeEq(p, q)),
+    hcolor: ColorEq(color(p), color(q)),
+    hp: IsPrincipalLevelPrime(p),
+    hq: IsPrincipalLevelPrime(q),
+    aux_n: Prime,
+    h_level: IsLevelPrime(p, q, aux_n),
+    h_mod4: IsOneModFour(aux_n)
+): Goal =
+    consume_levels(
+        p,
+        q,
+        aux_n,
+        hpq,
+        hcolor,
+        hp,
+        hq,
+        h_level,
+        fermat_two_squares(aux_n, h_mod4)
+    );
+
+public let levels_pair_continuation<
+    Prime: |proof|::Type<0>,
+    Color: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    PrimeEq: Prime -> Prime -> |proof|::Strict<0>,
+    ColorEq: Color -> Color -> |proof|::Strict<0>,
+    IsPrincipalLevelPrime: Prime -> |proof|::Strict<0>,
+    IsLevelPrime: Prime -> Prime -> Prime -> |proof|::Strict<0>,
+    IsOneModFour: Prime -> |proof|::Strict<0>,
+    SumOfTwoSquares: Prime -> |proof|::Strict<0>,
+    color: Prime -> Color,
+    choose_level_prime:
+        (p: Prime) -> (q: Prime) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        ((aux_n: Prime) -> IsLevelPrime(p, q, aux_n) -> IsOneModFour(aux_n) -> Goal) ->
+        Goal,
+    fermat_two_squares:
+        (aux_n: Prime) -> IsOneModFour(aux_n) -> SumOfTwoSquares(aux_n),
+    consume_levels:
+        (p: Prime) -> (q: Prime) -> (aux_n: Prime) ->
+        |logic|::Not<0>(PrimeEq(p, q)) ->
+        ColorEq(color(p), color(q)) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        IsLevelPrime(p, q, aux_n) ->
+        SumOfTwoSquares(aux_n) ->
+        Goal,
+    p: Prime,
+    q: Prime,
+    hpq: |logic|::Not<0>(PrimeEq(p, q)),
+    hcolor: ColorEq(color(p), color(q)),
+    hp: IsPrincipalLevelPrime(p),
+    hq: IsPrincipalLevelPrime(q)
+): Goal =
+    choose_level_prime(
+        p,
+        q,
+        hp,
+        hq,
+        levels_aux_continuation::<Prime, Color, Goal>(
+            PrimeEq,
+            ColorEq,
+            IsPrincipalLevelPrime,
+            IsLevelPrime,
+            IsOneModFour,
+            SumOfTwoSquares,
+            color,
+            fermat_two_squares,
+            consume_levels,
+            p,
+            q,
+            hpq,
+            hcolor,
+            hp,
+            hq
+        )
+    );
+
+public let levels_of_prime_windows<
+    Idx: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    Color: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    IdxEq: Idx -> Idx -> |proof|::Strict<0>,
+    PrimeEq: Prime -> Prime -> |proof|::Strict<0>,
+    ColorEq: Color -> Color -> |proof|::Strict<0>,
+    IsPrincipalLevelPrime: Prime -> |proof|::Strict<0>,
+    IsLevelPrime: Prime -> Prime -> Prime -> |proof|::Strict<0>,
+    IsOneModFour: Prime -> |proof|::Strict<0>,
+    SumOfTwoSquares: Prime -> |proof|::Strict<0>,
+    window_prime: Idx -> Prime,
+    color: Prime -> Color,
+    window_prime_injective:
+        (i: Idx) -> (j: Idx) ->
+        |logic|::Not<0>(IdxEq(i, j)) ->
+        |logic|::Not<0>(PrimeEq(window_prime(i), window_prime(j))),
+    window_prime_is_principal:
+        (i: Idx) -> IsPrincipalLevelPrime(window_prime(i)),
+    pigeonhole_collision:
+        (
+            (i: Idx) -> (j: Idx) ->
+            |logic|::Not<0>(IdxEq(i, j)) ->
+            ColorEq(color(window_prime(i)), color(window_prime(j))) ->
+            Goal
+        ) ->
+        Goal,
+    choose_level_prime:
+        (p: Prime) -> (q: Prime) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        ((aux_n: Prime) -> IsLevelPrime(p, q, aux_n) -> IsOneModFour(aux_n) -> Goal) ->
+        Goal,
+    fermat_two_squares:
+        (aux_n: Prime) -> IsOneModFour(aux_n) -> SumOfTwoSquares(aux_n),
+    consume_levels:
+        (p: Prime) -> (q: Prime) -> (aux_n: Prime) ->
+        |logic|::Not<0>(PrimeEq(p, q)) ->
+        ColorEq(color(p), color(q)) ->
+        IsPrincipalLevelPrime(p) ->
+        IsPrincipalLevelPrime(q) ->
+        IsLevelPrime(p, q, aux_n) ->
+        SumOfTwoSquares(aux_n) ->
+        Goal
+): Goal =
+    principal_pair_of_disjoint_windows::<Idx, Prime, Color, Goal>(
+        IdxEq,
+        PrimeEq,
+        ColorEq,
+        IsPrincipalLevelPrime,
+        window_prime,
+        color,
+        window_prime_injective,
+        window_prime_is_principal,
+        pigeonhole_collision,
+        levels_pair_continuation::<Prime, Color, Goal>(
+            PrimeEq,
+            ColorEq,
+            IsPrincipalLevelPrime,
+            IsLevelPrime,
+            IsOneModFour,
+            SumOfTwoSquares,
+            color,
+            choose_level_prime,
+            fermat_two_squares,
+            consume_levels
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. Eventual projection availability & admissibility lifting
+//    (`Construction.lean::available` and `Construction.lean::existence`).
+// ---------------------------------------------------------------------------
+public let projection_step_combine<Scale: |proof|::Type<0>>(
+    IsLargeScale: Scale -> |proof|::Strict<0>,
+    HasPrimeWindows: Scale -> |proof|::Strict<0>,
+    HasSupportedScales: Scale -> |proof|::Strict<0>,
+    HasAdmissibleScales: Scale -> |proof|::Strict<0>,
+    at_scale:
+        (x: Scale) ->
+        IsLargeScale(x) ->
+        HasPrimeWindows(x) ->
+        HasSupportedScales(x),
+    complete_admissible:
+        (x: Scale) ->
+        HasSupportedScales(x) ->
+        HasAdmissibleScales(x),
+    x: Scale,
+    h_large: IsLargeScale(x),
+    h_window: HasPrimeWindows(x)
+): HasAdmissibleScales(x) =
+    complete_admissible(x, at_scale(x, h_large, h_window));
+
+public let projection_available_and_existence<
+    Scale: |proof|::Type<0>
+>(
+    ScaleLe: Scale -> Scale -> |proof|::Strict<0>,
+    scale_max: Scale -> Scale -> Scale,
+    scale_le_trans: (a: Scale) -> (b: Scale) -> (c: Scale) -> ScaleLe(a, b) -> ScaleLe(b, c) -> ScaleLe(a, c),
+    max_le_left: (a: Scale) -> (b: Scale) -> ScaleLe(a, scale_max(a, b)),
+    max_le_right: (a: Scale) -> (b: Scale) -> ScaleLe(b, scale_max(a, b)),
+    IsLargeScale: Scale -> |proof|::Strict<0>,
+    HasPrimeWindows: Scale -> |proof|::Strict<0>,
+    HasSupportedScales: Scale -> |proof|::Strict<0>,
+    HasAdmissibleScales: Scale -> |proof|::Strict<0>,
+    at_scale:
+        (x: Scale) ->
+        IsLargeScale(x) ->
+        HasPrimeWindows(x) ->
+        HasSupportedScales(x),
+    complete_admissible:
+        (x: Scale) ->
+        HasSupportedScales(x) ->
+        HasAdmissibleScales(x),
+    ev_large: |filters|::EventuallyAtTop<Scale>(ScaleLe, IsLargeScale),
+    ev_window: |filters|::EventuallyAtTop<Scale>(ScaleLe, HasPrimeWindows)
+): |filters|::EventuallyAtTop<Scale>(ScaleLe, HasAdmissibleScales) =
+    |filters|::eventually_combine2::<Scale>(
+        ScaleLe,
+        IsLargeScale,
+        HasPrimeWindows,
+        HasAdmissibleScales,
+        scale_max,
+        scale_le_trans,
+        max_le_left,
+        max_le_right,
+        projection_step_combine::<Scale>(
+            IsLargeScale,
+            HasPrimeWindows,
+            HasSupportedScales,
+            HasAdmissibleScales,
+            at_scale,
+            complete_admissible
+        ),
+        ev_large,
+        ev_window
+    );

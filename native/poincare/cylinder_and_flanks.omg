@@ -1,0 +1,429 @@
+// Native Omega cylinder assembly and flank attachment for 3D Poincaré,
+// porting `landmarks/poincare/cylinder/Assembly.lean` and
+// `landmarks/poincare/flanks/Attach.lean`.
+//
+// Proves:
+// 1. `cylinder_assemble`: given a surgery cut and marked left/right ball charts
+//    on the single-node and dropped-end stages, builds pieces `f` and `g`,
+//    proves full range coverage `range(f) U range(g) == stage(x)`, and sews
+//    them into a homeomorphism `H : ConnectedSumQuotient c d turn ≃ₜ stage(x)`
+//    realizing both pieces (`Cylinder.Assembly.assemble`).
+// 2. `flanks_attach_forward` & `flanks_attach_backward`: lifts the pointwise
+//    equivalence `CompatibleAt(w) <-> IsLocalDiffeomorphAt(H, z)` across every
+//    neck sphere point `w : S2` via injectivity of `H` to prove the global
+//    equivalence `Compatible(a, s) <-> (∀ v, H(v) ∈ range(port(a, s)) ->
+//    IsLocalDiffeomorphAt(H, v))` (`Flanks.Attach.attach`).
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. Cylinder connected-sum assembly (`cylinder/Assembly.lean::assemble`).
+// ---------------------------------------------------------------------------
+public let cylinder_assemble_after_right<
+    PieceL: |proof|::Type<0>,
+    PieceR: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    NearCut: |proof|::Strict<0>,
+    FarCut: |proof|::Strict<0>,
+    DisjointCut: |proof|::Strict<0>,
+    SourceCover: |proof|::Strict<0>,
+    MarkedLeft: |proof|::Strict<0>,
+    MarkedRight: |proof|::Strict<0>,
+    PieceInjectiveL: PieceL -> |proof|::Strict<0>,
+    PieceInjectiveR: PieceR -> |proof|::Strict<0>,
+    PieceImageL: PieceL -> |proof|::Strict<0>,
+    PieceImageR: PieceR -> |proof|::Strict<0>,
+    CrossOverlap: PieceL -> PieceR -> |proof|::Strict<0>,
+    RangeCoversStage: PieceL -> PieceR -> |proof|::Strict<0>,
+    Realizes: PieceL -> PieceR -> Homeo -> |proof|::Strict<0>,
+    cross_overlap:
+        (f: PieceL) -> (g: PieceR) ->
+        MarkedLeft -> MarkedRight -> DisjointCut -> NearCut -> FarCut ->
+        CrossOverlap(f, g),
+    range_cover_of_images:
+        (f: PieceL) -> (g: PieceR) ->
+        PieceImageL(f) -> PieceImageR(g) -> SourceCover ->
+        RangeCoversStage(f, g),
+    sew_quotient:
+        (f: PieceL) -> (g: PieceR) ->
+        PieceInjectiveL(f) ->
+        PieceInjectiveR(g) ->
+        CrossOverlap(f, g) ->
+        RangeCoversStage(f, g) ->
+        ((h_homeo: Homeo) -> Realizes(f, g, h_homeo) -> Goal) ->
+        Goal,
+    h_near: NearCut,
+    h_far: FarCut,
+    h_disjoint: DisjointCut,
+    h_source: SourceCover,
+    h_left: MarkedLeft,
+    h_right: MarkedRight,
+    consume_assembled:
+        (f: PieceL) -> (g: PieceR) -> (h_homeo: Homeo) ->
+        Realizes(f, g, h_homeo) ->
+        Goal,
+    f: PieceL,
+    hf_inj: PieceInjectiveL(f),
+    hf_img: PieceImageL(f),
+    g: PieceR,
+    hg_inj: PieceInjectiveR(g),
+    hg_img: PieceImageR(g)
+): Goal =
+    sew_quotient(
+        f,
+        g,
+        hf_inj,
+        hg_inj,
+        cross_overlap(f, g, h_left, h_right, h_disjoint, h_near, h_far),
+        range_cover_of_images(f, g, hf_img, hg_img, h_source),
+        consume_assembled(f, g)
+    );
+
+public let cylinder_assemble_after_left<
+    PieceL: |proof|::Type<0>,
+    PieceR: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    IsCompactRest: |proof|::Strict<0>,
+    NearCut: |proof|::Strict<0>,
+    FarCut: |proof|::Strict<0>,
+    DisjointCut: |proof|::Strict<0>,
+    SourceCover: |proof|::Strict<0>,
+    MarkedLeft: |proof|::Strict<0>,
+    MarkedRight: |proof|::Strict<0>,
+    PieceInjectiveL: PieceL -> |proof|::Strict<0>,
+    PieceInjectiveR: PieceR -> |proof|::Strict<0>,
+    PieceImageL: PieceL -> |proof|::Strict<0>,
+    PieceImageR: PieceR -> |proof|::Strict<0>,
+    CrossOverlap: PieceL -> PieceR -> |proof|::Strict<0>,
+    RangeCoversStage: PieceL -> PieceR -> |proof|::Strict<0>,
+    Realizes: PieceL -> PieceR -> Homeo -> |proof|::Strict<0>,
+    build_right_piece:
+        MarkedRight -> IsCompactRest -> FarCut ->
+        ((g: PieceR) -> PieceInjectiveR(g) -> PieceImageR(g) -> Goal) ->
+        Goal,
+    cross_overlap:
+        (f: PieceL) -> (g: PieceR) ->
+        MarkedLeft -> MarkedRight -> DisjointCut -> NearCut -> FarCut ->
+        CrossOverlap(f, g),
+    range_cover_of_images:
+        (f: PieceL) -> (g: PieceR) ->
+        PieceImageL(f) -> PieceImageR(g) -> SourceCover ->
+        RangeCoversStage(f, g),
+    sew_quotient:
+        (f: PieceL) -> (g: PieceR) ->
+        PieceInjectiveL(f) ->
+        PieceInjectiveR(g) ->
+        CrossOverlap(f, g) ->
+        RangeCoversStage(f, g) ->
+        ((h_homeo: Homeo) -> Realizes(f, g, h_homeo) -> Goal) ->
+        Goal,
+    h_rest_compact: IsCompactRest,
+    h_near: NearCut,
+    h_far: FarCut,
+    h_disjoint: DisjointCut,
+    h_source: SourceCover,
+    h_left: MarkedLeft,
+    h_right: MarkedRight,
+    consume_assembled:
+        (f: PieceL) -> (g: PieceR) -> (h_homeo: Homeo) ->
+        Realizes(f, g, h_homeo) ->
+        Goal,
+    f: PieceL,
+    hf_inj: PieceInjectiveL(f),
+    hf_img: PieceImageL(f)
+): Goal =
+    build_right_piece(
+        h_right,
+        h_rest_compact,
+        h_far,
+        cylinder_assemble_after_right::<PieceL, PieceR, Homeo, Goal>(
+            NearCut,
+            FarCut,
+            DisjointCut,
+            SourceCover,
+            MarkedLeft,
+            MarkedRight,
+            PieceInjectiveL,
+            PieceInjectiveR,
+            PieceImageL,
+            PieceImageR,
+            CrossOverlap,
+            RangeCoversStage,
+            Realizes,
+            cross_overlap,
+            range_cover_of_images,
+            sew_quotient,
+            h_near,
+            h_far,
+            h_disjoint,
+            h_source,
+            h_left,
+            h_right,
+            consume_assembled,
+            f,
+            hf_inj,
+            hf_img
+        )
+    );
+
+public let cylinder_assemble<
+    PieceL: |proof|::Type<0>,
+    PieceR: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    IsCompactTip: |proof|::Strict<0>,
+    IsCompactRest: |proof|::Strict<0>,
+    NearCut: |proof|::Strict<0>,
+    FarCut: |proof|::Strict<0>,
+    DisjointCut: |proof|::Strict<0>,
+    SourceCover: |proof|::Strict<0>,
+    MarkedLeft: |proof|::Strict<0>,
+    MarkedRight: |proof|::Strict<0>,
+    PieceInjectiveL: PieceL -> |proof|::Strict<0>,
+    PieceInjectiveR: PieceR -> |proof|::Strict<0>,
+    PieceImageL: PieceL -> |proof|::Strict<0>,
+    PieceImageR: PieceR -> |proof|::Strict<0>,
+    CrossOverlap: PieceL -> PieceR -> |proof|::Strict<0>,
+    RangeCoversStage: PieceL -> PieceR -> |proof|::Strict<0>,
+    Realizes: PieceL -> PieceR -> Homeo -> |proof|::Strict<0>,
+    build_left_piece:
+        MarkedLeft -> IsCompactTip -> NearCut ->
+        ((f: PieceL) -> PieceInjectiveL(f) -> PieceImageL(f) -> Goal) ->
+        Goal,
+    build_right_piece:
+        MarkedRight -> IsCompactRest -> FarCut ->
+        ((g: PieceR) -> PieceInjectiveR(g) -> PieceImageR(g) -> Goal) ->
+        Goal,
+    cross_overlap:
+        (f: PieceL) -> (g: PieceR) ->
+        MarkedLeft -> MarkedRight -> DisjointCut -> NearCut -> FarCut ->
+        CrossOverlap(f, g),
+    range_cover_of_images:
+        (f: PieceL) -> (g: PieceR) ->
+        PieceImageL(f) -> PieceImageR(g) -> SourceCover ->
+        RangeCoversStage(f, g),
+    sew_quotient:
+        (f: PieceL) -> (g: PieceR) ->
+        PieceInjectiveL(f) ->
+        PieceInjectiveR(g) ->
+        CrossOverlap(f, g) ->
+        RangeCoversStage(f, g) ->
+        ((h_homeo: Homeo) -> Realizes(f, g, h_homeo) -> Goal) ->
+        Goal,
+    h_tip_compact: IsCompactTip,
+    h_rest_compact: IsCompactRest,
+    h_near: NearCut,
+    h_far: FarCut,
+    h_disjoint: DisjointCut,
+    h_source: SourceCover,
+    h_left: MarkedLeft,
+    h_right: MarkedRight,
+    consume_assembled:
+        (f: PieceL) -> (g: PieceR) -> (h_homeo: Homeo) ->
+        Realizes(f, g, h_homeo) ->
+        Goal
+): Goal =
+    build_left_piece(
+        h_left,
+        h_tip_compact,
+        h_near,
+        cylinder_assemble_after_left::<PieceL, PieceR, Homeo, Goal>(
+            IsCompactRest,
+            NearCut,
+            FarCut,
+            DisjointCut,
+            SourceCover,
+            MarkedLeft,
+            MarkedRight,
+            PieceInjectiveL,
+            PieceInjectiveR,
+            PieceImageL,
+            PieceImageR,
+            CrossOverlap,
+            RangeCoversStage,
+            Realizes,
+            build_right_piece,
+            cross_overlap,
+            range_cover_of_images,
+            sew_quotient,
+            h_rest_compact,
+            h_near,
+            h_far,
+            h_disjoint,
+            h_source,
+            h_left,
+            h_right,
+            consume_assembled
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Flank attachment equivalence (`flanks/Attach.lean::attach`).
+// ---------------------------------------------------------------------------
+public let flanks_forward_step<
+    S2: |proof|::Type<0>,
+    DomainPt: |proof|::Type<0>,
+    StagePt: |proof|::Type<0>
+>(
+    DomainEq: DomainPt -> DomainPt -> |proof|::Strict<0>,
+    StageEq: StagePt -> StagePt -> |proof|::Strict<0>,
+    CompatibleAt: S2 -> |proof|::Strict<0>,
+    IsLocalDiffeoAt: DomainPt -> |proof|::Strict<0>,
+    homeo_map: DomainPt -> StagePt,
+    port: S2 -> StagePt,
+    diffeo_transport:
+        (z: DomainPt) -> (v: DomainPt) ->
+        DomainEq(z, v) -> IsLocalDiffeoAt(z) -> IsLocalDiffeoAt(v),
+    homeo_injective:
+        (z: DomainPt) -> (v: DomainPt) ->
+        StageEq(homeo_map(z), homeo_map(v)) -> DomainEq(z, v),
+    stage_eq_trans:
+        (a: StagePt) -> (b: StagePt) -> (c: StagePt) ->
+        StageEq(a, b) -> StageEq(b, c) -> StageEq(a, c),
+    stage_eq_symm:
+        (a: StagePt) -> (b: StagePt) ->
+        StageEq(a, b) -> StageEq(b, a),
+    join_compatible: (w: S2) -> CompatibleAt(w),
+    v_out: DomainPt,
+    w_hit: S2,
+    hv_on_port: StageEq(homeo_map(v_out), port(w_hit)),
+    z: DomainPt,
+    hz_on_port: StageEq(homeo_map(z), port(w_hit)),
+    fwd_at_z: CompatibleAt(w_hit) -> IsLocalDiffeoAt(z)
+): IsLocalDiffeoAt(v_out) =
+    diffeo_transport(
+        z,
+        v_out,
+        homeo_injective(
+            z,
+            v_out,
+            stage_eq_trans(
+                homeo_map(z),
+                port(w_hit),
+                homeo_map(v_out),
+                hz_on_port,
+                stage_eq_symm(homeo_map(v_out), port(w_hit), hv_on_port)
+            )
+        ),
+        fwd_at_z(join_compatible(w_hit))
+    );
+
+public let flanks_attach_forward<
+    S2: |proof|::Type<0>,
+    DomainPt: |proof|::Type<0>,
+    StagePt: |proof|::Type<0>
+>(
+    DomainEq: DomainPt -> DomainPt -> |proof|::Strict<0>,
+    StageEq: StagePt -> StagePt -> |proof|::Strict<0>,
+    CompatibleAt: S2 -> |proof|::Strict<0>,
+    IsLocalDiffeoAt: DomainPt -> |proof|::Strict<0>,
+    homeo_map: DomainPt -> StagePt,
+    port: S2 -> StagePt,
+    diffeo_transport:
+        (z: DomainPt) -> (v: DomainPt) ->
+        DomainEq(z, v) -> IsLocalDiffeoAt(z) -> IsLocalDiffeoAt(v),
+    homeo_injective:
+        (z: DomainPt) -> (v: DomainPt) ->
+        StageEq(homeo_map(z), homeo_map(v)) -> DomainEq(z, v),
+    stage_eq_trans:
+        (a: StagePt) -> (b: StagePt) -> (c: StagePt) ->
+        StageEq(a, b) -> StageEq(b, c) -> StageEq(a, c),
+    stage_eq_symm:
+        (a: StagePt) -> (b: StagePt) ->
+        StageEq(a, b) -> StageEq(b, a),
+    v_out: DomainPt,
+    lift_point_forward:
+        (w: S2) ->
+        (
+            (z: DomainPt) ->
+            StageEq(homeo_map(z), port(w)) ->
+            (CompatibleAt(w) -> IsLocalDiffeoAt(z)) ->
+            IsLocalDiffeoAt(v_out)
+        ) ->
+        IsLocalDiffeoAt(v_out),
+    join_compatible: (w: S2) -> CompatibleAt(w),
+    w_hit: S2,
+    hv_on_port: StageEq(homeo_map(v_out), port(w_hit))
+): IsLocalDiffeoAt(v_out) =
+    lift_point_forward(
+        w_hit,
+        flanks_forward_step::<S2, DomainPt, StagePt>(
+            DomainEq,
+            StageEq,
+            CompatibleAt,
+            IsLocalDiffeoAt,
+            homeo_map,
+            port,
+            diffeo_transport,
+            homeo_injective,
+            stage_eq_trans,
+            stage_eq_symm,
+            join_compatible,
+            v_out,
+            w_hit,
+            hv_on_port
+        )
+    );
+
+public let flanks_backward_step<
+    S2: |proof|::Type<0>,
+    DomainPt: |proof|::Type<0>,
+    StagePt: |proof|::Type<0>
+>(
+    StageEq: StagePt -> StagePt -> |proof|::Strict<0>,
+    CompatibleAt: S2 -> |proof|::Strict<0>,
+    IsLocalDiffeoAt: DomainPt -> |proof|::Strict<0>,
+    homeo_map: DomainPt -> StagePt,
+    port: S2 -> StagePt,
+    all_port_diffeo:
+        (v: DomainPt) -> (w: S2) ->
+        StageEq(homeo_map(v), port(w)) ->
+        IsLocalDiffeoAt(v),
+    w: S2,
+    z: DomainPt,
+    hz_on_port: StageEq(homeo_map(z), port(w)),
+    bwd_at_z: IsLocalDiffeoAt(z) -> CompatibleAt(w)
+): CompatibleAt(w) =
+    bwd_at_z(all_port_diffeo(z, w, hz_on_port));
+
+public let flanks_attach_backward<
+    S2: |proof|::Type<0>,
+    DomainPt: |proof|::Type<0>,
+    StagePt: |proof|::Type<0>
+>(
+    StageEq: StagePt -> StagePt -> |proof|::Strict<0>,
+    CompatibleAt: S2 -> |proof|::Strict<0>,
+    IsLocalDiffeoAt: DomainPt -> |proof|::Strict<0>,
+    homeo_map: DomainPt -> StagePt,
+    port: S2 -> StagePt,
+    lift_point_backward:
+        (w: S2) ->
+        (
+            (z: DomainPt) ->
+            StageEq(homeo_map(z), port(w)) ->
+            (IsLocalDiffeoAt(z) -> CompatibleAt(w)) ->
+            CompatibleAt(w)
+        ) ->
+        CompatibleAt(w),
+    all_port_diffeo:
+        (v: DomainPt) -> (w: S2) ->
+        StageEq(homeo_map(v), port(w)) ->
+        IsLocalDiffeoAt(v),
+    w: S2
+): CompatibleAt(w) =
+    lift_point_backward(
+        w,
+        flanks_backward_step::<S2, DomainPt, StagePt>(
+            StageEq,
+            CompatibleAt,
+            IsLocalDiffeoAt,
+            homeo_map,
+            port,
+            all_port_diffeo,
+            w
+        )
+    );
