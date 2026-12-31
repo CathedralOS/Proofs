@@ -12,12 +12,16 @@ without legacy baggage.
 
 - `mathematics/foundation/logic.omg`: Constructive predicative logic over
   ratified kernel `|proof|::Empty`, `absurd`, `Box`/`box`/`unbox`/`open_box`,
-  and `Squash`/`squash`/`open_squash` (`True`, `False`, `Not`, `And`, `Or`,
-  `Nonempty`, `ex_falso`, `ex_falso_type`, `and_intro`, `and_elim_left`,
-  `and_elim_right`, `or_intro_left`, `or_intro_right`, `or_elim`,
-  `nonempty_intro`, `nonempty_elim`, `excluded_middle_to_dne`), explicit
-  classical hypothesis interfaces (`ExcludedMiddle`, `DoubleNegationElim`), and
-  machine-level `Identity` reflexivity/symmetry/transitivity.
+  `Squash`/`squash`/`open_squash`, `reflexivity`, `eliminate_identity`,
+  `maximum_level`, and `{omega}/language/core/proof/equality.omg` (`True`,
+  `False`, `Not`, `And`, `Or`, `And2`, `Or2`, `Nonempty`, `ex_falso`,
+  `ex_falso_type`, `and_intro`, `and_elim_left/right`, `and2_intro`,
+  `and2_elim_left/right`, `or_intro_left/right`, `or_elim`,
+  `or2_intro_left/right`, `or2_elim`, `nonempty_intro`, `nonempty_elim`,
+  `excluded_middle_to_dne`, `eq_refl`, `eq_symm`, `eq_trans`, `eq_congr`,
+  `eq_transport`, `eq_transport_strict`), explicit classical hypothesis
+  interfaces (`ExcludedMiddle`, `DoubleNegationElim`), and machine-level
+  `Identity` reflexivity/symmetry/transitivity.
 - `mathematics/algebra/structures.omg`: Algebraic trait hierarchy (`Monoid`,
   `Group`, `AbelianGroup`, `CommutativeRing`, `Field`) and 11 kernel-checked
   abstract algebraic theorems (`monoid_identity_unique`, `group_left_cancel`,
@@ -97,6 +101,12 @@ without legacy baggage.
   distributivity and `odd_square_identity` (`(2a + 1)^2 == (4a + 4) * a + 1`,
   zero axioms), plus polymorphic `common_divides_remainder`,
   `coprime_of_square_mod_one`, and `even_class_residue_dichotomy`.
+- `mathematics/number_theory/zmod_and_characters.omg`: Concrete zero-axiom `Nat`
+  multiplication associativity (`nat_mul_assoc`) and modular congruence laws
+  (`nat_mod_eq_refl`, `nat_mod_eq_symm`, `nat_mod_eq_add_congr`,
+  `nat_mod_eq_mul_right`), plus native `|proof|::Identity` Dirichlet character
+  orthogonality (`char_map_one_of_nonzero`, `char_eval_unit_nonzero`,
+  `char_orthogonality_nonprincipal`).
 - `mathematics/topology/spaces.omg`: General topology and 3D Poincaré building
   blocks (`retract_unique`, `gluing_short_leg_bound`, `gluing_inverse_bound`,
   `homotopy_equiv_preserves_simply_connected`, `homeomorphic_via_smooth_model`,
@@ -268,7 +278,11 @@ without legacy baggage.
   and `straighten/StraightenEndpoints.lean` (`no_return`, `convert_step`,
   `convert_walk`, `not_reverse`, `strict_descent`,
   `straighten_target_of_extinction`, `straighten_target_of_minmax`).
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 16
+- `poincare/minmax_and_radial.omg`: Native port of `minmax/Minmax.lean`
+  (`minmax_presentation_nonneg`, `minmax_comparison`,
+  `minmax_increment_of_variation`) and `radial/{Fit,Bicollar,Global,Trace}.lean`
+  (`radial_fits_of_bicollar`, `radial_glue_of_two_ends`).
+- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 17
   verified reduction theorems and discharging 7 statement-level plus 27
   reduction-level assumptions (2 open spine assumptions:
   `noncompact_top_homology_zero`, `dne`; 5 upstream frontier pillars audited in

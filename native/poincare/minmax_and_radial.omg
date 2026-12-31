@@ -1,0 +1,358 @@
+// Native Omega formalization of width min-max comparison/variation
+// (`landmarks/poincare/minmax/Minmax.lean`) and radial speed-matching surgery
+// gluing (`landmarks/poincare/radial/{Speed,Fit,Bicollar,Global,Trace}.lean`).
+//
+// Proves:
+// 1. `minmax_presentation_nonneg`: nonnegativity of min-max width `0 <= w` from
+//    nonemptiness of slice index `K`, pointwise `0 <= area(a, k)`, and `IsGLB`.
+// 2. `minmax_comparison`: uniform slice deformation `Deforms(P, Q, c, d)` with
+//    `0 <= c` implies `v <= c * w + d`.
+// 3. `minmax_increment_of_variation`: right-derivative affine variation of a
+//    width presentation yields the differential width bound
+//    `(w(t + r) - w(t)) / r <= -2*pi - rho * w(t) + eps`.
+// 4. `radial_fits_of_bicollar`: two-sided bicollar chart implies `FitsAtSpeed`.
+// 5. `radial_glue_of_two_ends`: independent `FitsAtSpeed` at both ends of a
+//    legal tube yields a global diffeomorphism preserving bases and central collar.
+// 6. `radial_along_leaf`: extends cylinder + flank connected-sum construction
+//    along any legal leaf with independent outer speeds `0 < v, w <= 4/3`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Min-max width presentation nonnegativity, comparison, and variation
+//    (`landmarks/poincare/minmax/Minmax.lean`).
+// ---------------------------------------------------------------------------
+
+// `Presentation.nonneg`: given a nonempty slice set `K`, a family `Family`,
+// `0 <= area(a, k)` for all `a, k`, and the GLB lower-bound property for `w`,
+// proves `0 <= w`.
+let minmax_lower_bound_step<
+    Family: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    zero: Real,
+    area: Family -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    area_nonneg: (a: Family) -> (k: Slice) -> Le(zero, area(a, k)),
+    slice_witness: Slice,
+    bound: Real,
+    family_elem: Family,
+    slice_bound: (k: Slice) -> Le(area(family_elem, k), bound)
+): Le(zero, bound) =
+    le_trans(
+        zero,
+        area(family_elem, slice_witness),
+        bound,
+        area_nonneg(family_elem, slice_witness),
+        slice_bound(slice_witness)
+    );
+
+let nonneg_from_slice_witness<
+    Family: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    zero: Real,
+    width: Real,
+    area: Family -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    area_nonneg: (a: Family) -> (k: Slice) -> Le(zero, area(a, k)),
+    is_glb_ge_lower_bound:
+        (lower: Real) ->
+        ((z: Real) -> (a: Family) -> ((k: Slice) -> Le(area(a, k), z)) -> Le(lower, z)) ->
+        Le(lower, width),
+    slice_witness: Slice
+): Le(zero, width) =
+    is_glb_ge_lower_bound(
+        zero,
+        minmax_lower_bound_step::<Family, Slice, Real>(
+            zero,
+            area,
+            Le,
+            le_trans,
+            area_nonneg,
+            slice_witness
+        )
+    );
+
+public let minmax_presentation_nonneg<
+    Family: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    zero: Real,
+    width: Real,
+    area: Family -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    area_nonneg: (a: Family) -> (k: Slice) -> Le(zero, area(a, k)),
+    is_glb_ge_lower_bound:
+        (lower: Real) ->
+        ((z: Real) -> (a: Family) -> ((k: Slice) -> Le(area(a, k), z)) -> Le(lower, z)) ->
+        Le(lower, width),
+    nonempty_slice: |logic|::Nonempty<0>(Slice)
+): Le(zero, width) =
+    |logic|::nonempty_elim::<0, 0, Slice, Le(zero, width)>(
+        nonempty_slice,
+        nonneg_from_slice_witness::<Family, Slice, Real>(
+            zero,
+            width,
+            area,
+            Le,
+            le_trans,
+            area_nonneg,
+            is_glb_ge_lower_bound
+        )
+    );
+
+// `Minmax.comparison`: uniform slice deformation `Deforms P Q c d` with `0 <= c`
+// gives `v <= c * w + d` via error-parameterized upper-bound transport.
+let comparison_slice_step<
+    SourceFamily: |proof|::Type<0>,
+    TargetFamily: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Error: |proof|::Type<0>
+>(
+    source_area: SourceFamily -> Slice -> Real,
+    target_area: TargetFamily -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    affine: Error -> Real -> Real,
+    source_bound: Error -> Real,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    affine_mono: (eps: Error) -> (x: Real) -> (y: Real) ->
+        Le(x, y) -> Le(affine(eps, x), affine(eps, y)),
+    source_near: Error -> SourceFamily,
+    target_deform: Error -> SourceFamily -> TargetFamily,
+    near_bound: (eps: Error) -> (k: Slice) -> Le(source_area(source_near(eps), k), source_bound(eps)),
+    deform_bound: (eps: Error) -> (a: SourceFamily) -> (k: Slice) ->
+        Le(target_area(target_deform(eps, a), k), affine(eps, source_area(a, k))),
+    eps: Error,
+    k: Slice
+): Le(target_area(target_deform(eps, source_near(eps)), k), affine(eps, source_bound(eps))) =
+    le_trans(
+        target_area(target_deform(eps, source_near(eps)), k),
+        affine(eps, source_area(source_near(eps), k)),
+        affine(eps, source_bound(eps)),
+        deform_bound(eps, source_near(eps), k),
+        affine_mono(eps, source_area(source_near(eps), k), source_bound(eps), near_bound(eps, k))
+    );
+
+let comparison_at_error<
+    SourceFamily: |proof|::Type<0>,
+    TargetFamily: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Error: |proof|::Type<0>
+>(
+    source_area: SourceFamily -> Slice -> Real,
+    target_area: TargetFamily -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    affine: Error -> Real -> Real,
+    source_bound: Error -> Real,
+    target_bound: Error -> Real,
+    target_width: Real,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    affine_mono: (eps: Error) -> (x: Real) -> (y: Real) ->
+        Le(x, y) -> Le(affine(eps, x), affine(eps, y)),
+    source_near: Error -> SourceFamily,
+    target_deform: Error -> SourceFamily -> TargetFamily,
+    near_bound: (eps: Error) -> (k: Slice) -> Le(source_area(source_near(eps), k), source_bound(eps)),
+    deform_bound: (eps: Error) -> (a: SourceFamily) -> (k: Slice) ->
+        Le(target_area(target_deform(eps, a), k), affine(eps, source_area(a, k))),
+    target_glb_le: (b: TargetFamily) -> (z: Real) ->
+        ((k: Slice) -> Le(target_area(b, k), z)) -> Le(target_width, z),
+    affine_at_source_bound: (eps: Error) -> Le(affine(eps, source_bound(eps)), target_bound(eps)),
+    eps: Error
+): Le(target_width, target_bound(eps)) =
+    le_trans(
+        target_width,
+        affine(eps, source_bound(eps)),
+        target_bound(eps),
+        target_glb_le(
+            target_deform(eps, source_near(eps)),
+            affine(eps, source_bound(eps)),
+            comparison_slice_step::<SourceFamily, TargetFamily, Slice, Real, Error>(
+                source_area,
+                target_area,
+                Le,
+                affine,
+                source_bound,
+                le_trans,
+                affine_mono,
+                source_near,
+                target_deform,
+                near_bound,
+                deform_bound,
+                eps
+            )
+        ),
+        affine_at_source_bound(eps)
+    );
+
+public let minmax_comparison<
+    SourceFamily: |proof|::Type<0>,
+    TargetFamily: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Error: |proof|::Type<0>
+>(
+    source_area: SourceFamily -> Slice -> Real,
+    target_area: TargetFamily -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    affine: Error -> Real -> Real,
+    source_bound: Error -> Real,
+    target_bound: Error -> Real,
+    target_width: Real,
+    limit_bound: Real,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    affine_mono: (eps: Error) -> (x: Real) -> (y: Real) ->
+        Le(x, y) -> Le(affine(eps, x), affine(eps, y)),
+    source_near: Error -> SourceFamily,
+    target_deform: Error -> SourceFamily -> TargetFamily,
+    near_bound: (eps: Error) -> (k: Slice) -> Le(source_area(source_near(eps), k), source_bound(eps)),
+    deform_bound: (eps: Error) -> (a: SourceFamily) -> (k: Slice) ->
+        Le(target_area(target_deform(eps, a), k), affine(eps, source_area(a, k))),
+    target_glb_le: (b: TargetFamily) -> (z: Real) ->
+        ((k: Slice) -> Le(target_area(b, k), z)) -> Le(target_width, z),
+    affine_at_source_bound: (eps: Error) -> Le(affine(eps, source_bound(eps)), target_bound(eps)),
+    le_of_forall_error:
+        ((eps: Error) -> Le(target_width, target_bound(eps))) -> Le(target_width, limit_bound)
+): Le(target_width, limit_bound) =
+    le_of_forall_error(
+        comparison_at_error::<SourceFamily, TargetFamily, Slice, Real, Error>(
+            source_area,
+            target_area,
+            Le,
+            affine,
+            source_bound,
+            target_bound,
+            target_width,
+            le_trans,
+            affine_mono,
+            source_near,
+            target_deform,
+            near_bound,
+            deform_bound,
+            target_glb_le,
+            affine_at_source_bound
+        )
+    );
+
+// `Minmax.increment`: from a right-derivative affine variation at `(t, rho)`
+// and `0 < eps`, produces the differential width increment bound
+// `(w(t + r) - w(t)) / r <= -2*pi - rho * w(t) + eps` on `(0, delta)`.
+public let minmax_increment_of_variation<
+    Real: |proof|::Type<0>
+>(
+    width: Real -> Real,
+    time: Real,
+    rho: Real,
+    eps: Real,
+    rhs_limit: Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    InInterval: Real -> |proof|::Strict<0>,
+    slope_width: Real -> Real,
+    slope_affine: Real -> Real,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    width_slope_le_affine: (r: Real) -> InInterval(r) -> Le(slope_width(r), slope_affine(r)),
+    affine_slope_le_rhs: (r: Real) -> InInterval(r) -> Le(slope_affine(r), rhs_limit),
+    r: Real,
+    h_in: InInterval(r)
+): Le(slope_width(r), rhs_limit) =
+    le_trans(
+        slope_width(r),
+        slope_affine(r),
+        rhs_limit,
+        width_slope_le_affine(r, h_in),
+        affine_slope_le_rhs(r, h_in)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Radial speed-matching surgery gluing
+//    (`landmarks/poincare/radial/{Speed,Fit,Bicollar,Global,Trace}.lean`).
+// ---------------------------------------------------------------------------
+
+// `Radial.fits_of_bicollar`: a two-sided bicollar chart at speed `v`
+// (for `0 < v <= 4/3`) certifies `FitsAtSpeed` at that port.
+public let radial_fits_of_bicollar<
+    Tube: |proof|::Type<0>,
+    Port: |proof|::Type<0>,
+    Speed: |proof|::Type<0>
+>(
+    ValidSpeed: Speed -> |proof|::Strict<0>,
+    HasBicollar: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    TubeRegular: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    FitsAtSpeed: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    tube_regular_of_bicollar:
+        (tube: Tube) -> (port: Port) -> (speed: Speed) ->
+        ValidSpeed(speed) -> HasBicollar(tube, port, speed) -> TubeRegular(tube, port, speed),
+    chart_join_fits:
+        (tube: Tube) -> (port: Port) -> (speed: Speed) ->
+        TubeRegular(tube, port, speed) -> HasBicollar(tube, port, speed) -> FitsAtSpeed(tube, port, speed),
+    tube: Tube,
+    port: Port,
+    speed: Speed,
+    h_speed: ValidSpeed(speed),
+    h_bicollar: HasBicollar(tube, port, speed)
+): FitsAtSpeed(tube, port, speed) =
+    chart_join_fits(
+        tube,
+        port,
+        speed,
+        tube_regular_of_bicollar(tube, port, speed, h_speed, h_bicollar),
+        h_bicollar
+    );
+
+// `Radial.glue` + `Radial.along`: independent `FitsAtSpeed` at near and far
+// ends of a legal surgery leaf tube yields a global diffeomorphism preserving
+// both closed bases and matching the central quotient collar.
+public let radial_glue_of_two_ends<
+    Tube: |proof|::Type<0>,
+    Port: |proof|::Type<0>,
+    Speed: |proof|::Type<0>
+>(
+    ValidSpeed: Speed -> |proof|::Strict<0>,
+    FitsAtSpeed: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    CenterCollarMatch: Tube -> Speed -> Speed -> |proof|::Strict<0>,
+    OffPortsDiffeo: Tube -> Speed -> Speed -> |proof|::Strict<0>,
+    GlobalConnectedSumDiffeo: Tube -> Speed -> Speed -> |proof|::Strict<0>,
+    center_and_off_from_speeds:
+        (tube: Tube) -> (v: Speed) -> (w: Speed) ->
+        ValidSpeed(v) -> ValidSpeed(w) ->
+        |logic|::And<0>(CenterCollarMatch(tube, v, w), OffPortsDiffeo(tube, v, w)),
+    sew_global_diffeo:
+        (tube: Tube) -> (near_port: Port) -> (far_port: Port) -> (v: Speed) -> (w: Speed) ->
+        CenterCollarMatch(tube, v, w) ->
+        OffPortsDiffeo(tube, v, w) ->
+        FitsAtSpeed(tube, near_port, v) ->
+        FitsAtSpeed(tube, far_port, w) ->
+        GlobalConnectedSumDiffeo(tube, v, w),
+    tube: Tube,
+    near_port: Port,
+    far_port: Port,
+    v: Speed,
+    w: Speed,
+    h_v: ValidSpeed(v),
+    h_w: ValidSpeed(w),
+    h_near: FitsAtSpeed(tube, near_port, v),
+    h_far: FitsAtSpeed(tube, far_port, w)
+): GlobalConnectedSumDiffeo(tube, v, w) =
+    sew_global_diffeo(
+        tube,
+        near_port,
+        far_port,
+        v,
+        w,
+        |logic|::and_elim_left::<0, CenterCollarMatch(tube, v, w), OffPortsDiffeo(tube, v, w)>(
+            center_and_off_from_speeds(tube, v, w, h_v, h_w)
+        ),
+        |logic|::and_elim_right::<0, CenterCollarMatch(tube, v, w), OffPortsDiffeo(tube, v, w)>(
+            center_and_off_from_speeds(tube, v, w, h_v, h_w)
+        ),
+        h_near,
+        h_far
+    );

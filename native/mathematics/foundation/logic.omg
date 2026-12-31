@@ -8,6 +8,7 @@
 // elimination) are explicit hypothesis types so any theorem using them records
 // the dependency in its signature.
 use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/equality.omg as eq_core;
 
 public data Both<Left, Right> {
     case Pair(left: Left, right: Right);
@@ -27,6 +28,15 @@ public let False(): |proof|::Strict<0> = |proof|::Empty;
 
 public let Not<v: |proof|::Level>(Claim: |proof|::Strict<v>): |proof|::Strict<v> =
     (witness: Claim) -> False();
+
+public let NotType<v: |proof|::Level>(Carrier: |proof|::Type<v>): |proof|::Strict<v> =
+    (witness: Carrier) -> False();
+
+public let NotEq<v: |proof|::Level, Carrier: |proof|::Type<v>>(
+    left: Carrier,
+    right: Carrier
+): |proof|::Strict<v> =
+    (equality: |proof|::Identity::<Carrier>(left, right)) -> False();
 
 public let And<v: |proof|::Level>(
     Left: |proof|::Strict<v>,
@@ -250,3 +260,207 @@ public machine identity_trans<Carrier>(
     ensures |proof|::Identity::<Carrier>(left, right)
 {
 }
+
+// ---------------------------------------------------------------------------
+// Term-level proof-relevant Identity combinators (via `core/proof/equality.omg`
+// and `|proof|::reflexivity`, `|proof|::eliminate_identity` from Omega #30698).
+// ---------------------------------------------------------------------------
+public let eq_refl<level: |proof|::Level, Carrier: |proof|::Type<level>>(
+    value: Carrier
+): |proof|::Identity::<Carrier>(value, value) =
+    |proof|::reflexivity(value);
+
+public let eq_symm<level: |proof|::Level, Carrier: |proof|::Type<level>>(
+    start: Carrier,
+    end: Carrier,
+    equality: |proof|::Identity::<Carrier>(start, end)
+): |proof|::Identity::<Carrier>(end, start) =
+    |eq_core|::symmetry::<level, Carrier>(start, end, equality);
+
+public let eq_trans<level: |proof|::Level, Carrier: |proof|::Type<level>>(
+    start: Carrier,
+    middle: Carrier,
+    end: Carrier,
+    left_eq: |proof|::Identity::<Carrier>(start, middle),
+    right_eq: |proof|::Identity::<Carrier>(middle, end)
+): |proof|::Identity::<Carrier>(start, end) =
+    |eq_core|::transitivity::<level, Carrier>(start, middle, end, left_eq, right_eq);
+
+public let eq_congr<
+    domain_level: |proof|::Level,
+    codomain_level: |proof|::Level,
+    Domain: |proof|::Type<domain_level>,
+    Codomain: |proof|::Type<codomain_level>
+>(
+    function: Domain -> Codomain,
+    start: Domain,
+    end: Domain,
+    equality: |proof|::Identity::<Domain>(start, end)
+): |proof|::Identity::<Codomain>(function(start), function(end)) =
+    |eq_core|::congruence::<domain_level, codomain_level, Domain, Codomain>(
+        function,
+        start,
+        end,
+        equality
+    );
+
+public let eq_transport<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>
+>(
+    family: Carrier -> |proof|::Type<family_level>,
+    start: Carrier,
+    end: Carrier,
+    equality: |proof|::Identity::<Carrier>(start, end),
+    witness: family(start)
+): family(end) =
+    |eq_core|::transport::<carrier_level, family_level, Carrier>(
+        family,
+        start,
+        end,
+        equality,
+        witness
+    );
+
+public let eq_transport_strict<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>
+>(
+    predicate: Carrier -> |proof|::Strict<predicate_level>,
+    start: Carrier,
+    end: Carrier,
+    equality: |proof|::Identity::<Carrier>(start, end),
+    evidence: predicate(start)
+): predicate(end) =
+    |eq_core|::transport_strict::<carrier_level, predicate_level, Carrier>(
+        predicate,
+        start,
+        end,
+        equality,
+        evidence
+    );
+
+// ---------------------------------------------------------------------------
+// Cross-universe conjunction and disjunction via `|proof|::maximum_level`.
+// ---------------------------------------------------------------------------
+public let And2<left_level: |proof|::Level, right_level: |proof|::Level>(
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+): |proof|::Strict<|proof|::maximum_level(left_level, right_level)> =
+    |proof|::Squash::<Both<|proof|::Box::<Left>, |proof|::Box::<Right>>>;
+
+public let Or2<left_level: |proof|::Level, right_level: |proof|::Level>(
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+): |proof|::Strict<|proof|::maximum_level(left_level, right_level)> =
+    |proof|::Squash::<Either<|proof|::Box::<Left>, |proof|::Box::<Right>>>;
+
+public let and2_intro<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    left: Left,
+    right: Right
+): And2<left_level, right_level>(Left, Right) =
+    |proof|::squash(Both::Pair {
+        left: |proof|::box(left),
+        right: |proof|::box(right)
+    });
+
+let both2_elim_left<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    pair: Both<|proof|::Box<Left>, |proof|::Box<Right>>
+): Left = match pair {
+    Both::Pair { left, right } -> |proof|::unbox(left)
+};
+
+let both2_elim_right<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    pair: Both<|proof|::Box<Left>, |proof|::Box<Right>>
+): Right = match pair {
+    Both::Pair { left, right } -> |proof|::unbox(right)
+};
+
+public let and2_elim_left<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    both: And2<left_level, right_level>(Left, Right)
+): Left =
+    |proof|::open_squash(both, both2_elim_left::<left_level, right_level, Left, Right>);
+
+public let and2_elim_right<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    both: And2<left_level, right_level>(Left, Right)
+): Right =
+    |proof|::open_squash(both, both2_elim_right::<left_level, right_level, Left, Right>);
+
+public let or2_intro_left<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    left: Left
+): Or2<left_level, right_level>(Left, Right) =
+    |proof|::squash(Either::Left { value: |proof|::box(left) });
+
+public let or2_intro_right<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>
+>(
+    right: Right
+): Or2<left_level, right_level>(Left, Right) =
+    |proof|::squash(Either::Right { value: |proof|::box(right) });
+
+let either2_elim_box<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    goal_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>,
+    Goal: |proof|::Strict<goal_level>
+>(
+    on_left: Left -> Goal,
+    on_right: Right -> Goal,
+    branch: Either<|proof|::Box<Left>, |proof|::Box<Right>>
+): Goal = match branch {
+    Either::Left { value } -> on_left(|proof|::unbox(value)),
+    Either::Right { value } -> on_right(|proof|::unbox(value))
+};
+
+public let or2_elim<
+    left_level: |proof|::Level,
+    right_level: |proof|::Level,
+    goal_level: |proof|::Level,
+    Left: |proof|::Strict<left_level>,
+    Right: |proof|::Strict<right_level>,
+    Goal: |proof|::Strict<goal_level>
+>(
+    either: Or2<left_level, right_level>(Left, Right),
+    on_left: Left -> Goal,
+    on_right: Right -> Goal
+): Goal = |proof|::open_squash(
+    either,
+    either2_elim_box::<left_level, right_level, goal_level, Left, Right, Goal>(on_left, on_right)
+);
