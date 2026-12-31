@@ -73,6 +73,19 @@ without legacy baggage.
   `ZMod2 = ParityPair % SameParity` exercising checked
   `Quotient::{set_proof, sound, effective}`, derived `coverage`, and
   `zmod2_zero_ne_one` (`0 != 1` in `ZMod2`).
+- `mathematics/numbers/quotient_rationals.omg`: Concrete zero-axiom set-quotient
+  rational field `QuotientRat = PosRat % SameRat` where `PosRat` stores
+  `(pos, neg, den_prev)` encoding `(pos - neg) / Succ(den_prev)` (strictly
+  positive denominator by construction): checked `MereEquivalence` via Peano
+  multiplication cancellation (`nat_mul_cancel_right`), lifted
+  `Quotient::define` operations (`qrat_neg`, `qrat_add`, `qrat_mul`), full
+  commutative-ring laws on `Identity<QuotientRat>` via nested `Quotient::induct`
+  (`qrat_neg_involutive`, `qrat_add_comm`, `qrat_add_zero_right`,
+  `qrat_add_neg_right`, `qrat_add_assoc`, `qrat_mul_comm`, `qrat_mul_one_right`,
+  `qrat_mul_zero_right`, `qrat_mul_assoc`, `qrat_mul_add_left`), midpoint
+  identities (`qrat_half_add_half_eq_one`, `qrat_one_sub_half_eq_half`), and
+  concrete nonzero multiplicative inverses (`qrat_mul_inv_pos`,
+  `qrat_mul_inv_neg`).
 - `mathematics/numbers/integers.omg`: Concrete zero-axiom signed integer ring
   (`SignedInt`) over `{omega}/language/core/math/nat.omg::Nat` with Peano
   cancellation (`nat_succ_inj`, `nat_add_cancel_left`, `nat_add_cancel_right`),

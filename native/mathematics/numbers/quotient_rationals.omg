@@ -1,0 +1,1055 @@
+// Native Omega concrete, zero-axiom set-quotient rational field (`QuotientRat`)
+// over `{omega}/language/core/math/nat.omg::Nat` and `{omega}/language/core/proof/relation.omg`.
+//
+// Each representative `PosRat { pos, neg, den_prev }` encodes `(pos - neg) / Succ(den_prev)`
+// so the denominator is strictly positive (`>= 1`) by construction.
+// Under cross-multiplication equivalence `SameRat`, `QuotientRat = PosRat % SameRat`
+// forms a checked set-quotient (`SameRatEquiv satisfies MereEquivalence`) carrying:
+// 1. Lifted arithmetic via `Quotient::define`: `qrat_neg`, `qrat_add`, `qrat_mul`.
+// 2. Full commutative-ring laws on `Identity<QuotientRat>` via `Quotient::induct`:
+//    `qrat_neg_involutive`, `qrat_add_comm`, `qrat_add_zero_right`,
+//    `qrat_add_neg_right`, `qrat_add_assoc`, `qrat_mul_comm`,
+//    `qrat_mul_one_right`, `qrat_mul_zero_right`, `qrat_mul_assoc`,
+//    `qrat_mul_add_left`.
+// 3. Critical-strip midpoint identities on `Identity<QuotientRat>`:
+//    `qrat_half_add_half_eq_one` (`1/2 + 1/2 == 1`) and
+//    `qrat_one_sub_half_eq_half` (`1 + (-1/2) == 1/2`).
+// 4. Concrete multiplicative inverses on `Identity<QuotientRat>` for both
+//    strictly positive (`p.pos == p.neg + Succ(gap)`) and strictly negative
+//    (`p.neg == p.pos + Succ(gap)`) rationals (`qrat_mul_inv_pos`, `qrat_mul_inv_neg`).
+//
+// Proved directly in Omega's proof kernel with ZERO unproven assumptions.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/relation.omg;
+use mathematics/number_theory/congruences.omg;
+use mathematics/number_theory/zmod_and_characters.omg as zmod;
+use mathematics/numbers/integers.omg;
+use mathematics/numbers/nat_int_order.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Positive-denominator rational representatives (`PosRat`)
+// ---------------------------------------------------------------------------
+public data PosRat {
+    pos: |nat|::Nat;
+    neg: |nat|::Nat;
+    den_prev: |nat|::Nat;
+}
+
+public machine posrat_den(
+    value: PosRat
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: value.den_prev }
+}
+
+// Product denominator predecessor: `Succ(add(b, mul(a, Succ(b)))) == mul(Succ(a), Succ(b))`.
+machine mul_den_prev(
+    left_prev: |nat|::Nat,
+    right_prev: |nat|::Nat
+) -> |nat|::Nat {
+    |nat|::add(right_prev, |nat|::mul(left_prev, |nat|::Nat::Succ { prev: right_prev }))
+}
+
+public machine posrat_zero(
+) -> PosRat {
+    (PosRat { pos: |nat|::Nat::Zero, neg: |nat|::Nat::Zero, den_prev: |nat|::Nat::Zero })
+}
+
+public machine posrat_one(
+) -> PosRat {
+    (PosRat { pos: |nat|::Nat::Succ { prev: |nat|::Nat::Zero }, neg: |nat|::Nat::Zero, den_prev: |nat|::Nat::Zero })
+}
+
+public machine posrat_half(
+) -> PosRat {
+    (PosRat { pos: |nat|::Nat::Succ { prev: |nat|::Nat::Zero }, neg: |nat|::Nat::Zero, den_prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } })
+}
+
+public machine posrat_of_nat(
+    n: |nat|::Nat
+) -> PosRat {
+    (PosRat { pos: n, neg: |nat|::Nat::Zero, den_prev: |nat|::Nat::Zero })
+}
+
+public machine posrat_neg(
+    value: PosRat
+) -> PosRat {
+    (PosRat { pos: value.neg, neg: value.pos, den_prev: value.den_prev })
+}
+
+public machine posrat_add(
+    left: PosRat,
+    right: PosRat
+) -> PosRat {
+    (PosRat {
+        pos: |nat|::add(|nat|::mul(left.pos, posrat_den(right)), |nat|::mul(right.pos, posrat_den(left))),
+        neg: |nat|::add(|nat|::mul(left.neg, posrat_den(right)), |nat|::mul(right.neg, posrat_den(left))),
+        den_prev: mul_den_prev(left.den_prev, right.den_prev)
+    })
+}
+
+public machine posrat_mul(
+    left: PosRat,
+    right: PosRat
+) -> PosRat {
+    (PosRat {
+        pos: |nat|::add(|nat|::mul(left.pos, right.pos), |nat|::mul(left.neg, right.neg)),
+        neg: |nat|::add(|nat|::mul(left.pos, right.neg), |nat|::mul(left.neg, right.pos)),
+        den_prev: mul_den_prev(left.den_prev, right.den_prev)
+    })
+}
+
+public machine posrat_cross_pos(
+    left: PosRat,
+    right: PosRat
+) -> |nat|::Nat {
+    |nat|::add(|nat|::mul(left.pos, posrat_den(right)), |nat|::mul(right.neg, posrat_den(left)))
+}
+
+public machine posrat_cross_neg(
+    left: PosRat,
+    right: PosRat
+) -> |nat|::Nat {
+    |nat|::add(|nat|::mul(left.neg, posrat_den(right)), |nat|::mul(right.pos, posrat_den(left)))
+}
+
+// ---------------------------------------------------------------------------
+// 2. Helper arithmetic identities over `core/math/nat.omg`
+// ---------------------------------------------------------------------------
+machine nat_four_swap(
+    w: |nat|::Nat,
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::add(w, x), |nat|::add(y, z)), |nat|::add(|nat|::add(w, y), |nat|::add(x, z)))
+{
+    |nat|::add_assoc(w, x, |nat|::add(y, z));
+    |nat|::add_assoc(x, y, z);
+    |nat|::add_comm(x, y);
+    |nat|::add_assoc(y, x, z);
+    |nat|::add_assoc(w, y, |nat|::add(x, z));
+}
+
+machine nat_mul_right_comm(
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::mul(x, y), z), |nat|::mul(|nat|::mul(x, z), y))
+{
+    |zmod|::nat_mul_assoc(x, y, z);
+    |nat|::mul_comm(y, z);
+    |zmod|::nat_mul_assoc(x, z, y);
+}
+
+// Zero-axiom right cancellation of a strictly positive `Nat` factor `Succ(k)`.
+public machine nat_mul_cancel_right(
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    factor_prev: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::mul(left, |nat|::Nat::Succ { prev: factor_prev }), |nat|::mul(right, |nat|::Nat::Succ { prev: factor_prev }))
+    ensures |proof|::Identity::<|nat|::Nat>(left, right)
+{
+    let scaled: |nat|::Nat = |nat|::mul(left, |nat|::Nat::Succ { prev: factor_prev });
+    |nat_int_order|::nat_le_refl(scaled);
+    |nat_int_order|::nat_mul_le_cancel_right(left, right, factor_prev);
+    |nat_int_order|::nat_mul_le_cancel_right(right, left, factor_prev);
+    |nat_int_order|::nat_le_antisymm(left, right);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Checked `MereEquivalence` and `QuotientRat = PosRat % SameRat`
+// ---------------------------------------------------------------------------
+public let SameRat(left: PosRat, right: PosRat): |proof|::Type<0> = |proof|::Identity::<|nat|::Nat>(
+    posrat_cross_pos(left, right),
+    posrat_cross_neg(left, right)
+);
+
+machine nat_mul_swap_mid(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat,
+    d: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::mul(a, b), |nat|::mul(c, d)), |nat|::mul(|nat|::mul(a, c), |nat|::mul(b, d)))
+{
+    |zmod|::nat_mul_assoc(|nat|::mul(a, b), c, d);
+    nat_mul_right_comm(a, b, c);
+    |zmod|::nat_mul_assoc(|nat|::mul(a, c), b, d);
+}
+
+machine posrat_eq_trans_expand(
+    x1: |nat|::Nat,
+    x2: |nat|::Nat,
+    y1: |nat|::Nat,
+    y2: |nat|::Nat,
+    ad: |nat|::Nat,
+    bd: |nat|::Nat,
+    cd: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::mul(|nat|::add(|nat|::mul(x1, bd), |nat|::mul(y1, ad)), cd), |nat|::mul(|nat|::add(|nat|::mul(y2, cd), |nat|::mul(x2, bd)), ad)), |nat|::add(|nat|::mul(|nat|::add(|nat|::mul(x1, cd), |nat|::mul(x2, ad)), bd), |nat|::add(|nat|::mul(|nat|::mul(y1, ad), cd), |nat|::mul(|nat|::mul(y2, ad), cd))))
+{
+    |congruences|::nat_add_mul_right(|nat|::mul(x1, bd), |nat|::mul(y1, ad), cd);
+    |congruences|::nat_add_mul_right(|nat|::mul(y2, cd), |nat|::mul(x2, bd), ad);
+    nat_mul_right_comm(x1, bd, cd);
+    nat_mul_right_comm(x2, bd, ad);
+    nat_mul_right_comm(y2, cd, ad);
+    |nat|::add_comm(|nat|::mul(|nat|::mul(y2, ad), cd), |nat|::mul(|nat|::mul(x2, ad), bd));
+    nat_four_swap(
+        |nat|::mul(|nat|::mul(x1, cd), bd),
+        |nat|::mul(|nat|::mul(y1, ad), cd),
+        |nat|::mul(|nat|::mul(x2, ad), bd),
+        |nat|::mul(|nat|::mul(y2, ad), cd)
+    );
+    |congruences|::nat_add_mul_right(|nat|::mul(x1, cd), |nat|::mul(x2, ad), bd);
+}
+
+public machine posrat_eq_trans(
+    left: PosRat,
+    middle: PosRat,
+    right: PosRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(left, middle), posrat_cross_neg(left, middle)), |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(middle, right), posrat_cross_neg(middle, right))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(left, right), posrat_cross_neg(left, right))
+{
+    let ad: |nat|::Nat = posrat_den(left);
+    let bd: |nat|::Nat = posrat_den(middle);
+    let cd: |nat|::Nat = posrat_den(right);
+
+    posrat_eq_trans_expand(left.pos, right.neg, middle.neg, middle.pos, ad, bd, cd);
+    posrat_eq_trans_expand(left.neg, right.pos, middle.pos, middle.neg, ad, bd, cd);
+    |nat|::add_comm(|nat|::mul(|nat|::mul(middle.neg, ad), cd), |nat|::mul(|nat|::mul(middle.pos, ad), cd));
+    |integers|::nat_add_cancel_right(
+        |nat|::mul(posrat_cross_pos(left, right), bd),
+        |nat|::mul(posrat_cross_neg(left, right), bd),
+        |nat|::add(|nat|::mul(|nat|::mul(middle.pos, ad), cd), |nat|::mul(|nat|::mul(middle.neg, ad), cd))
+    );
+    nat_mul_cancel_right(posrat_cross_pos(left, right), posrat_cross_neg(left, right), middle.den_prev);
+}
+
+public SameRatEquiv satisfies |relation|::MereEquivalence<PosRat, SameRat> {
+    machine proofs_agree(
+        a: PosRat,
+        b: PosRat
+    )
+        ensures |relation|::IsMere(SameRat(a, b))
+    {
+    }
+
+    machine reflexive(
+        value: PosRat
+    )
+        ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(value, value), posrat_cross_neg(value, value))
+    {
+        |nat|::add_comm(|nat|::mul(value.pos, posrat_den(value)), |nat|::mul(value.neg, posrat_den(value)));
+    }
+
+    machine symmetric(
+        left: PosRat,
+        right: PosRat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(left, right), posrat_cross_neg(left, right))
+        ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(right, left), posrat_cross_neg(right, left))
+    {
+        |nat|::add_comm(|nat|::mul(left.pos, posrat_den(right)), |nat|::mul(right.neg, posrat_den(left)));
+        |nat|::add_comm(|nat|::mul(left.neg, posrat_den(right)), |nat|::mul(right.pos, posrat_den(left)));
+    }
+
+    machine transitive(
+        left: PosRat,
+        middle: PosRat,
+        right: PosRat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(left, middle), posrat_cross_neg(left, middle)), |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(middle, right), posrat_cross_neg(middle, right))
+        ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(left, right), posrat_cross_neg(left, right))
+    {
+        let ad: |nat|::Nat = posrat_den(left);
+        let bd: |nat|::Nat = posrat_den(middle);
+        let cd: |nat|::Nat = posrat_den(right);
+
+        posrat_eq_trans_expand(left.pos, right.neg, middle.neg, middle.pos, ad, bd, cd);
+        posrat_eq_trans_expand(left.neg, right.pos, middle.pos, middle.neg, ad, bd, cd);
+        |nat|::add_comm(|nat|::mul(|nat|::mul(middle.neg, ad), cd), |nat|::mul(|nat|::mul(middle.pos, ad), cd));
+        |integers|::nat_add_cancel_right(
+            |nat|::mul(posrat_cross_pos(left, right), bd),
+            |nat|::mul(posrat_cross_neg(left, right), bd),
+            |nat|::add(|nat|::mul(|nat|::mul(middle.pos, ad), cd), |nat|::mul(|nat|::mul(middle.neg, ad), cd))
+        );
+        nat_mul_cancel_right(posrat_cross_pos(left, right), posrat_cross_neg(left, right), middle.den_prev);
+    }
+}
+
+public data QuotientRat = PosRat % SameRat requires SameRat satisfies |relation|::MereEquivalence<PosRat, SameRat> as SameRatEquiv;
+
+public machine qrat_zero(
+) -> QuotientRat {
+    posrat_zero() as QuotientRat
+}
+
+public machine qrat_one(
+) -> QuotientRat {
+    posrat_one() as QuotientRat
+}
+
+public machine qrat_half(
+) -> QuotientRat {
+    posrat_half() as QuotientRat
+}
+
+public machine qrat_of_nat(
+    n: |nat|::Nat
+) -> QuotientRat {
+    posrat_of_nat(n) as QuotientRat
+}
+
+// ---------------------------------------------------------------------------
+// 4. Lifted `Quotient::define` operations: `qrat_neg`, `qrat_add`, `qrat_mul`
+// ---------------------------------------------------------------------------
+machine qrat_neg_respects(
+    a: PosRat,
+    b: PosRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(a, b), posrat_cross_neg(a, b))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_neg(a), posrat_neg(b)), posrat_cross_neg(posrat_neg(a), posrat_neg(b)))
+{
+}
+
+public machine qrat_neg(
+    value: QuotientRat
+) -> QuotientRat {
+    Quotient::define::<posrat_neg, qrat_neg_respects>(value)
+}
+
+machine posrat_add_comm_eq(
+    a: PosRat,
+    b: PosRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_add(a, b), posrat_add(b, a)), posrat_cross_neg(posrat_add(a, b), posrat_add(b, a)))
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    |nat|::add_comm(|nat|::mul(a.pos, db), |nat|::mul(b.pos, da));
+    |nat|::add_comm(|nat|::mul(a.neg, db), |nat|::mul(b.neg, da));
+    |nat|::mul_comm(da, db);
+    let num_p: |nat|::Nat = |nat|::add(|nat|::mul(b.pos, da), |nat|::mul(a.pos, db));
+    let num_n: |nat|::Nat = |nat|::add(|nat|::mul(b.neg, da), |nat|::mul(a.neg, db));
+    let den_ab: |nat|::Nat = |nat|::mul(db, da);
+    |nat|::add_comm(|nat|::mul(num_p, den_ab), |nat|::mul(num_n, den_ab));
+}
+
+machine qrat_add_respects_expand(
+    p1: |nat|::Nat,
+    q1: |nat|::Nat,
+    d1: |nat|::Nat,
+    p2: |nat|::Nat,
+    q2: |nat|::Nat,
+    d2: |nat|::Nat,
+    db: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::mul(|nat|::add(|nat|::mul(p1, db), |nat|::mul(q1, d1)), |nat|::mul(d2, db)), |nat|::mul(|nat|::add(|nat|::mul(p2, db), |nat|::mul(q2, d2)), |nat|::mul(d1, db))), |nat|::add(|nat|::mul(|nat|::add(|nat|::mul(p1, d2), |nat|::mul(p2, d1)), |nat|::mul(db, db)), |nat|::add(|nat|::mul(q1, |nat|::mul(|nat|::mul(d1, d2), db)), |nat|::mul(q2, |nat|::mul(|nat|::mul(d1, d2), db)))))
+{
+    let d1db: |nat|::Nat = |nat|::mul(d1, db);
+    let d2db: |nat|::Nat = |nat|::mul(d2, db);
+    let db2: |nat|::Nat = |nat|::mul(db, db);
+    let b_scale: |nat|::Nat = |nat|::mul(|nat|::mul(d1, d2), db);
+
+    |congruences|::nat_add_mul_right(|nat|::mul(p1, db), |nat|::mul(q1, d1), d2db);
+    |congruences|::nat_add_mul_right(|nat|::mul(p2, db), |nat|::mul(q2, d2), d1db);
+    nat_mul_swap_mid(p1, db, d2, db);
+    nat_mul_swap_mid(p2, db, d1, db);
+
+    |zmod|::nat_mul_assoc(q1, d1, d2db);
+    |zmod|::nat_mul_assoc(d1, d2, db);
+    |zmod|::nat_mul_assoc(q2, d2, d1db);
+    |zmod|::nat_mul_assoc(d2, d1, db);
+    |nat|::mul_comm(d2, d1);
+
+    nat_four_swap(|nat|::mul(|nat|::mul(p1, d2), db2), |nat|::mul(q1, b_scale), |nat|::mul(|nat|::mul(p2, d1), db2), |nat|::mul(q2, b_scale));
+    |congruences|::nat_add_mul_right(|nat|::mul(p1, d2), |nat|::mul(p2, d1), db2);
+}
+
+// Left congruence for addition: `a ~ a2` implies `a + b ~ a2 + b`.
+machine qrat_add_respects_left(
+    a: PosRat,
+    a2: PosRat,
+    b: PosRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(a, a2), posrat_cross_neg(a, a2))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_add(a, b), posrat_add(a2, b)), posrat_cross_neg(posrat_add(a, b), posrat_add(a2, b)))
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let da2: |nat|::Nat = posrat_den(a2);
+    let db: |nat|::Nat = posrat_den(b);
+    let b_scale: |nat|::Nat = |nat|::mul(|nat|::mul(da, da2), db);
+
+    qrat_add_respects_expand(a.pos, b.pos, da, a2.neg, b.neg, da2, db);
+    qrat_add_respects_expand(a.neg, b.neg, da, a2.pos, b.pos, da2, db);
+    |nat|::add_comm(|nat|::mul(b.neg, b_scale), |nat|::mul(b.pos, b_scale));
+}
+
+machine qrat_add_respects(
+    a: PosRat,
+    a2: PosRat,
+    b: PosRat,
+    b2: PosRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(a, a2), posrat_cross_neg(a, a2)), |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(b, b2), posrat_cross_neg(b, b2))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_add(a, b), posrat_add(a2, b2)), posrat_cross_neg(posrat_add(a, b), posrat_add(a2, b2)))
+{
+    qrat_add_respects_left(a, a2, b);
+    posrat_add_comm_eq(a2, b);
+    qrat_add_respects_left(b, b2, a2);
+    posrat_add_comm_eq(b2, a2);
+    posrat_eq_trans(posrat_add(a, b), posrat_add(a2, b), posrat_add(b, a2));
+    posrat_eq_trans(posrat_add(a, b), posrat_add(b, a2), posrat_add(b2, a2));
+    posrat_eq_trans(posrat_add(a, b), posrat_add(b2, a2), posrat_add(a2, b2));
+}
+
+public machine qrat_add(
+    left: QuotientRat,
+    right: QuotientRat
+) -> QuotientRat {
+    Quotient::define::<posrat_add, qrat_add_respects>(left, right)
+}
+
+machine posrat_mul_comm_eq(
+    a: PosRat,
+    b: PosRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(a, b), posrat_mul(b, a)), posrat_cross_neg(posrat_mul(a, b), posrat_mul(b, a)))
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    |nat|::mul_comm(a.pos, b.pos);
+    |nat|::mul_comm(a.neg, b.neg);
+    |nat|::mul_comm(a.pos, b.neg);
+    |nat|::mul_comm(a.neg, b.pos);
+    |nat|::add_comm(|nat|::mul(b.neg, a.pos), |nat|::mul(b.pos, a.neg));
+    |nat|::mul_comm(da, db);
+    let num_p: |nat|::Nat = |nat|::add(|nat|::mul(b.pos, a.pos), |nat|::mul(b.neg, a.neg));
+    let num_n: |nat|::Nat = |nat|::add(|nat|::mul(b.pos, a.neg), |nat|::mul(b.neg, a.pos));
+    let den_ab: |nat|::Nat = |nat|::mul(db, da);
+    |nat|::add_comm(|nat|::mul(num_p, den_ab), |nat|::mul(num_n, den_ab));
+}
+
+machine qrat_mul_respects_expand(
+    x1: |nat|::Nat,
+    x2: |nat|::Nat,
+    y1: |nat|::Nat,
+    y2: |nat|::Nat,
+    u: |nat|::Nat,
+    v: |nat|::Nat,
+    d1: |nat|::Nat,
+    d2: |nat|::Nat,
+    db: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::mul(|nat|::add(|nat|::mul(x1, u), |nat|::mul(x2, v)), |nat|::mul(d2, db)), |nat|::mul(|nat|::add(|nat|::mul(y1, v), |nat|::mul(y2, u)), |nat|::mul(d1, db))), |nat|::add(|nat|::mul(|nat|::add(|nat|::mul(x1, d2), |nat|::mul(y2, d1)), |nat|::mul(u, db)), |nat|::mul(|nat|::add(|nat|::mul(x2, d2), |nat|::mul(y1, d1)), |nat|::mul(v, db))))
+{
+    let d1db: |nat|::Nat = |nat|::mul(d1, db);
+    let d2db: |nat|::Nat = |nat|::mul(d2, db);
+    let udb: |nat|::Nat = |nat|::mul(u, db);
+    let vdb: |nat|::Nat = |nat|::mul(v, db);
+
+    |congruences|::nat_add_mul_right(|nat|::mul(x1, u), |nat|::mul(x2, v), d2db);
+    |congruences|::nat_add_mul_right(|nat|::mul(y1, v), |nat|::mul(y2, u), d1db);
+    nat_mul_swap_mid(x1, u, d2, db);
+    nat_mul_swap_mid(x2, v, d2, db);
+    nat_mul_swap_mid(y1, v, d1, db);
+    nat_mul_swap_mid(y2, u, d1, db);
+
+    |nat|::add_comm(|nat|::mul(|nat|::mul(y1, d1), vdb), |nat|::mul(|nat|::mul(y2, d1), udb));
+    nat_four_swap(
+        |nat|::mul(|nat|::mul(x1, d2), udb),
+        |nat|::mul(|nat|::mul(x2, d2), vdb),
+        |nat|::mul(|nat|::mul(y2, d1), udb),
+        |nat|::mul(|nat|::mul(y1, d1), vdb)
+    );
+    |congruences|::nat_add_mul_right(|nat|::mul(x1, d2), |nat|::mul(y2, d1), udb);
+    |congruences|::nat_add_mul_right(|nat|::mul(x2, d2), |nat|::mul(y1, d1), vdb);
+}
+
+// Left congruence for multiplication: `a ~ a2` implies `a * b ~ a2 * b`.
+machine qrat_mul_respects_left(
+    a: PosRat,
+    a2: PosRat,
+    b: PosRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(a, a2), posrat_cross_neg(a, a2))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(a, b), posrat_mul(a2, b)), posrat_cross_neg(posrat_mul(a, b), posrat_mul(a2, b)))
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let da2: |nat|::Nat = posrat_den(a2);
+    let db: |nat|::Nat = posrat_den(b);
+
+    qrat_mul_respects_expand(a.pos, a.neg, a2.pos, a2.neg, b.pos, b.neg, da, da2, db);
+    qrat_mul_respects_expand(a.pos, a.neg, a2.pos, a2.neg, b.neg, b.pos, da, da2, db);
+    |nat|::add_comm(|nat|::mul(posrat_cross_pos(a, a2), |nat|::mul(b.neg, db)), |nat|::mul(posrat_cross_neg(a, a2), |nat|::mul(b.pos, db)));
+}
+
+machine qrat_mul_respects(
+    a: PosRat,
+    a2: PosRat,
+    b: PosRat,
+    b2: PosRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(a, a2), posrat_cross_neg(a, a2)), |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(b, b2), posrat_cross_neg(b, b2))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(a, b), posrat_mul(a2, b2)), posrat_cross_neg(posrat_mul(a, b), posrat_mul(a2, b2)))
+{
+    qrat_mul_respects_left(a, a2, b);
+    posrat_mul_comm_eq(a2, b);
+    qrat_mul_respects_left(b, b2, a2);
+    posrat_mul_comm_eq(b2, a2);
+    posrat_eq_trans(posrat_mul(a, b), posrat_mul(a2, b), posrat_mul(b, a2));
+    posrat_eq_trans(posrat_mul(a, b), posrat_mul(b, a2), posrat_mul(b2, a2));
+    posrat_eq_trans(posrat_mul(a, b), posrat_mul(b2, a2), posrat_mul(a2, b2));
+}
+
+public machine qrat_mul(
+    left: QuotientRat,
+    right: QuotientRat
+) -> QuotientRat {
+    Quotient::define::<posrat_mul, qrat_mul_respects>(left, right)
+}
+
+// ---------------------------------------------------------------------------
+// 5. Full commutative-ring laws on `Identity<QuotientRat>` via `Quotient::induct`
+// ---------------------------------------------------------------------------
+machine qrat_neg_involutive_rep(
+    a: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_neg(posrat_neg(a)) as QuotientRat, a as QuotientRat)
+{
+}
+
+public machine qrat_neg_involutive(
+    x: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_neg(qrat_neg(x)), x)
+{
+    Quotient::induct::<qrat_neg_involutive_rep>(x);
+}
+
+machine qrat_add_comm_rep(
+    a: PosRat,
+    b: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_add(a, b) as QuotientRat, posrat_add(b, a) as QuotientRat)
+{
+    posrat_add_comm_eq(a, b);
+}
+
+public machine qrat_add_comm(
+    x: QuotientRat,
+    y: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_add(x, y), qrat_add(y, x))
+{
+    Quotient::induct::<qrat_add_comm_rep>(x, y);
+}
+
+machine qrat_add_zero_right_rep(
+    a: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_add(a, posrat_zero()) as QuotientRat, a as QuotientRat)
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let one: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Zero };
+    |congruences|::nat_mul_one_right(a.pos);
+    |congruences|::nat_mul_one_right(a.neg);
+    |congruences|::nat_mul_one_right(da);
+    |nat|::add_zero_right(a.pos);
+    |nat|::add_zero_right(a.neg);
+    |nat|::add_comm(|nat|::mul(a.pos, da), |nat|::mul(a.neg, da));
+}
+
+public machine qrat_add_zero_right(
+    x: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_add(x, qrat_zero()), x)
+{
+    Quotient::induct::<qrat_add_zero_right_rep>(x);
+}
+
+machine qrat_add_neg_right_rep(
+    a: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_add(a, posrat_neg(a)) as QuotientRat, posrat_zero() as QuotientRat)
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let sum_pn: |nat|::Nat = |nat|::add(|nat|::mul(a.pos, da), |nat|::mul(a.neg, da));
+    let sum_np: |nat|::Nat = |nat|::add(|nat|::mul(a.neg, da), |nat|::mul(a.pos, da));
+    |congruences|::nat_mul_one_right(sum_pn);
+    |congruences|::nat_mul_one_right(sum_np);
+    |nat|::add_zero_right(sum_pn);
+    |nat|::add_zero_right(sum_np);
+    |nat|::add_comm(|nat|::mul(a.pos, da), |nat|::mul(a.neg, da));
+}
+
+public machine qrat_add_neg_right(
+    x: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_add(x, qrat_neg(x)), qrat_zero())
+{
+    Quotient::induct::<qrat_add_neg_right_rep>(x);
+}
+
+machine qrat_add_assoc_rep(
+    a: PosRat,
+    b: PosRat,
+    c: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_add(posrat_add(a, b), c) as QuotientRat, posrat_add(a, posrat_add(b, c)) as QuotientRat)
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    let dc: |nat|::Nat = posrat_den(c);
+    let dab: |nat|::Nat = |nat|::mul(da, db);
+    let dbc: |nat|::Nat = |nat|::mul(db, dc);
+
+    |zmod|::nat_mul_assoc(da, db, dc);
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, db), |nat|::mul(b.pos, da), dc);
+    |congruences|::nat_add_mul_right(|nat|::mul(a.neg, db), |nat|::mul(b.neg, da), dc);
+    |congruences|::nat_add_mul_right(|nat|::mul(b.pos, dc), |nat|::mul(c.pos, db), da);
+    |congruences|::nat_add_mul_right(|nat|::mul(b.neg, dc), |nat|::mul(c.neg, db), da);
+
+    |zmod|::nat_mul_assoc(a.pos, db, dc);
+    |zmod|::nat_mul_assoc(a.neg, db, dc);
+    nat_mul_right_comm(b.pos, da, dc);
+    nat_mul_right_comm(b.neg, da, dc);
+    |zmod|::nat_mul_assoc(c.pos, da, db);
+    |zmod|::nat_mul_assoc(c.neg, da, db);
+    |nat|::mul_comm(da, db);
+    |zmod|::nat_mul_assoc(c.pos, db, da);
+    |zmod|::nat_mul_assoc(c.neg, db, da);
+
+    |nat|::add_assoc(|nat|::mul(a.pos, dbc), |nat|::mul(|nat|::mul(b.pos, dc), da), |nat|::mul(|nat|::mul(c.pos, db), da));
+    |nat|::add_assoc(|nat|::mul(a.neg, dbc), |nat|::mul(|nat|::mul(b.neg, dc), da), |nat|::mul(|nat|::mul(c.neg, db), da));
+    let num_p: |nat|::Nat = |nat|::add(|nat|::mul(a.pos, dbc), |nat|::mul(|nat|::add(|nat|::mul(b.pos, dc), |nat|::mul(c.pos, db)), da));
+    let num_n: |nat|::Nat = |nat|::add(|nat|::mul(a.neg, dbc), |nat|::mul(|nat|::add(|nat|::mul(b.neg, dc), |nat|::mul(c.neg, db)), da));
+    let den_abc: |nat|::Nat = |nat|::mul(da, dbc);
+    |nat|::add_comm(|nat|::mul(num_p, den_abc), |nat|::mul(num_n, den_abc));
+}
+
+public machine qrat_add_assoc(
+    x: QuotientRat,
+    y: QuotientRat,
+    z: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_add(qrat_add(x, y), z), qrat_add(x, qrat_add(y, z)))
+{
+    Quotient::induct::<qrat_add_assoc_rep>(x, y, z);
+}
+
+machine qrat_mul_comm_rep(
+    a: PosRat,
+    b: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_mul(a, b) as QuotientRat, posrat_mul(b, a) as QuotientRat)
+{
+    posrat_mul_comm_eq(a, b);
+}
+
+public machine qrat_mul_comm(
+    x: QuotientRat,
+    y: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(x, y), qrat_mul(y, x))
+{
+    Quotient::induct::<qrat_mul_comm_rep>(x, y);
+}
+
+machine qrat_mul_one_right_rep(
+    a: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_mul(a, posrat_one()) as QuotientRat, a as QuotientRat)
+{
+    let da: |nat|::Nat = posrat_den(a);
+    |congruences|::nat_mul_one_right(a.pos);
+    |congruences|::nat_mul_one_right(a.neg);
+    |congruences|::nat_mul_one_right(da);
+    |nat|::mul_comm(a.pos, |nat|::Nat::Zero);
+    |nat|::mul_comm(a.neg, |nat|::Nat::Zero);
+    |nat|::add_zero_right(a.pos);
+    |nat|::add_zero_right(a.neg);
+    |nat|::add_comm(|nat|::mul(a.pos, da), |nat|::mul(a.neg, da));
+}
+
+public machine qrat_mul_one_right(
+    x: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(x, qrat_one()), x)
+{
+    Quotient::induct::<qrat_mul_one_right_rep>(x);
+}
+
+machine qrat_mul_zero_right_rep(
+    a: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_mul(a, posrat_zero()) as QuotientRat, posrat_zero() as QuotientRat)
+{
+    |nat|::mul_comm(a.pos, |nat|::Nat::Zero);
+    |nat|::mul_comm(a.neg, |nat|::Nat::Zero);
+}
+
+public machine qrat_mul_zero_right(
+    x: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(x, qrat_zero()), qrat_zero())
+{
+    Quotient::induct::<qrat_mul_zero_right_rep>(x);
+}
+
+machine qrat_mul_assoc_rep(
+    a: PosRat,
+    b: PosRat,
+    c: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_mul(posrat_mul(a, b), c) as QuotientRat, posrat_mul(a, posrat_mul(b, c)) as QuotientRat)
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    let dc: |nat|::Nat = posrat_den(c);
+    |zmod|::nat_mul_assoc(da, db, dc);
+
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.pos), |nat|::mul(a.neg, b.neg), c.pos);
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.neg), |nat|::mul(a.neg, b.pos), c.neg);
+    |zmod|::nat_mul_assoc(a.pos, b.pos, c.pos);
+    |zmod|::nat_mul_assoc(a.neg, b.neg, c.pos);
+    |zmod|::nat_mul_assoc(a.pos, b.neg, c.neg);
+    |zmod|::nat_mul_assoc(a.neg, b.pos, c.neg);
+    nat_four_swap(
+        |nat|::mul(a.pos, |nat|::mul(b.pos, c.pos)),
+        |nat|::mul(a.neg, |nat|::mul(b.neg, c.pos)),
+        |nat|::mul(a.pos, |nat|::mul(b.neg, c.neg)),
+        |nat|::mul(a.neg, |nat|::mul(b.pos, c.neg))
+    );
+    |congruences|::nat_mul_add_left(a.pos, |nat|::mul(b.pos, c.pos), |nat|::mul(b.neg, c.neg));
+    |congruences|::nat_mul_add_left(a.neg, |nat|::mul(b.neg, c.pos), |nat|::mul(b.pos, c.neg));
+    |nat|::add_comm(|nat|::mul(b.neg, c.pos), |nat|::mul(b.pos, c.neg));
+
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.pos), |nat|::mul(a.neg, b.neg), c.neg);
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.neg), |nat|::mul(a.neg, b.pos), c.pos);
+    |zmod|::nat_mul_assoc(a.pos, b.pos, c.neg);
+    |zmod|::nat_mul_assoc(a.neg, b.neg, c.neg);
+    |zmod|::nat_mul_assoc(a.pos, b.neg, c.pos);
+    |zmod|::nat_mul_assoc(a.neg, b.pos, c.pos);
+    nat_four_swap(
+        |nat|::mul(a.pos, |nat|::mul(b.pos, c.neg)),
+        |nat|::mul(a.neg, |nat|::mul(b.neg, c.neg)),
+        |nat|::mul(a.pos, |nat|::mul(b.neg, c.pos)),
+        |nat|::mul(a.neg, |nat|::mul(b.pos, c.pos))
+    );
+    |congruences|::nat_mul_add_left(a.pos, |nat|::mul(b.pos, c.neg), |nat|::mul(b.neg, c.pos));
+    |congruences|::nat_mul_add_left(a.neg, |nat|::mul(b.neg, c.neg), |nat|::mul(b.pos, c.pos));
+    |nat|::add_comm(|nat|::mul(b.neg, c.neg), |nat|::mul(b.pos, c.pos));
+
+    let rhs: PosRat = posrat_mul(a, posrat_mul(b, c));
+    let den_abc: |nat|::Nat = |nat|::mul(da, |nat|::mul(db, dc));
+    |nat|::add_comm(|nat|::mul(rhs.pos, den_abc), |nat|::mul(rhs.neg, den_abc));
+}
+
+public machine qrat_mul_assoc(
+    x: QuotientRat,
+    y: QuotientRat,
+    z: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(qrat_mul(x, y), z), qrat_mul(x, qrat_mul(y, z)))
+{
+    Quotient::induct::<qrat_mul_assoc_rep>(x, y, z);
+}
+
+// Shared numerator expansion for `a * (b + c)` (covers both `pos` and `neg` components).
+machine qrat_mul_add_left_lhs_num(
+    ap: |nat|::Nat,
+    an: |nat|::Nat,
+    bp: |nat|::Nat,
+    bn: |nat|::Nat,
+    cp: |nat|::Nat,
+    cn: |nat|::Nat,
+    db: |nat|::Nat,
+    dc: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::mul(ap, |nat|::add(|nat|::mul(bp, dc), |nat|::mul(cp, db))), |nat|::mul(an, |nat|::add(|nat|::mul(bn, dc), |nat|::mul(cn, db)))), |nat|::add(|nat|::mul(|nat|::add(|nat|::mul(ap, bp), |nat|::mul(an, bn)), dc), |nat|::mul(|nat|::add(|nat|::mul(ap, cp), |nat|::mul(an, cn)), db)))
+{
+    |congruences|::nat_mul_add_left(ap, |nat|::mul(bp, dc), |nat|::mul(cp, db));
+    |congruences|::nat_mul_add_left(an, |nat|::mul(bn, dc), |nat|::mul(cn, db));
+    nat_four_swap(
+        |nat|::mul(ap, |nat|::mul(bp, dc)),
+        |nat|::mul(ap, |nat|::mul(cp, db)),
+        |nat|::mul(an, |nat|::mul(bn, dc)),
+        |nat|::mul(an, |nat|::mul(cn, db))
+    );
+    |zmod|::nat_mul_assoc(ap, bp, dc);
+    |zmod|::nat_mul_assoc(an, bn, dc);
+    |zmod|::nat_mul_assoc(ap, cp, db);
+    |zmod|::nat_mul_assoc(an, cn, db);
+    |congruences|::nat_add_mul_right(|nat|::mul(ap, bp), |nat|::mul(an, bn), dc);
+    |congruences|::nat_add_mul_right(|nat|::mul(ap, cp), |nat|::mul(an, cn), db);
+}
+
+// Shared RHS numerator factorization: `ab_v * (da * dc) + ac_v * (da * db) == (ab_v * dc + ac_v * db) * da`.
+machine qrat_mul_add_left_rhs_num(
+    ab_v: |nat|::Nat,
+    ac_v: |nat|::Nat,
+    da: |nat|::Nat,
+    db: |nat|::Nat,
+    dc: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::mul(ab_v, |nat|::mul(da, dc)), |nat|::mul(ac_v, |nat|::mul(da, db))), |nat|::mul(|nat|::add(|nat|::mul(ab_v, dc), |nat|::mul(ac_v, db)), da))
+{
+    |congruences|::nat_add_mul_right(|nat|::mul(ab_v, dc), |nat|::mul(ac_v, db), da);
+    |zmod|::nat_mul_assoc(ab_v, dc, da);
+    |zmod|::nat_mul_assoc(ac_v, db, da);
+    |nat|::mul_comm(dc, da);
+    |nat|::mul_comm(db, da);
+}
+
+// Denominator relation: `(da * db) * (da * dc) == (da * (db * dc)) * da`.
+machine qrat_mul_add_left_den_eq(
+    da: |nat|::Nat,
+    db: |nat|::Nat,
+    dc: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::mul(da, db), |nat|::mul(da, dc)), |nat|::mul(|nat|::mul(da, |nat|::mul(db, dc)), da))
+{
+    let dab: |nat|::Nat = |nat|::mul(da, db);
+    |zmod|::nat_mul_assoc(dab, da, dc);
+    nat_mul_right_comm(dab, da, dc);
+    |zmod|::nat_mul_assoc(da, db, dc);
+}
+
+// Cross-multiplication symmetry for common factor `da`:
+// `cp * (ld * da) + (cn * da) * ld == cn * (ld * da) + (cp * da) * ld`.
+machine qrat_mul_add_left_cross_eq(
+    cp: |nat|::Nat,
+    cn: |nat|::Nat,
+    ld: |nat|::Nat,
+    da: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::mul(cp, |nat|::mul(ld, da)), |nat|::mul(|nat|::mul(cn, da), ld)), |nat|::add(|nat|::mul(cn, |nat|::mul(ld, da)), |nat|::mul(|nat|::mul(cp, da), ld)))
+{
+    |zmod|::nat_mul_assoc(cp, ld, da);
+    |zmod|::nat_mul_assoc(cn, ld, da);
+    nat_mul_right_comm(cn, da, ld);
+    nat_mul_right_comm(cp, da, ld);
+    |nat|::add_comm(|nat|::mul(|nat|::mul(cp, ld), da), |nat|::mul(|nat|::mul(cn, ld), da));
+}
+
+machine qrat_mul_add_left_lhs_side(
+    a: PosRat,
+    b: PosRat,
+    c: PosRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(a, posrat_add(b, c)), posrat_add(posrat_mul(a, b), posrat_mul(a, c))), |nat|::add(|nat|::mul(|nat|::add(|nat|::mul(posrat_mul(a, b).pos, posrat_den(c)), |nat|::mul(posrat_mul(a, c).pos, posrat_den(b))), |nat|::mul(|nat|::mul(posrat_den(a), |nat|::mul(posrat_den(b), posrat_den(c))), posrat_den(a))), |nat|::mul(|nat|::mul(|nat|::add(|nat|::mul(posrat_mul(a, b).neg, posrat_den(c)), |nat|::mul(posrat_mul(a, c).neg, posrat_den(b))), posrat_den(a)), |nat|::mul(posrat_den(a), |nat|::mul(posrat_den(b), posrat_den(c))))))
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    let dc: |nat|::Nat = posrat_den(c);
+    let ab: PosRat = posrat_mul(a, b);
+    let ac: PosRat = posrat_mul(a, c);
+    qrat_mul_add_left_lhs_num(a.pos, a.neg, b.pos, b.neg, c.pos, c.neg, db, dc);
+    qrat_mul_add_left_rhs_num(ab.neg, ac.neg, da, db, dc);
+    qrat_mul_add_left_den_eq(da, db, dc);
+}
+
+machine qrat_mul_add_left_rhs_side(
+    a: PosRat,
+    b: PosRat,
+    c: PosRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_neg(posrat_mul(a, posrat_add(b, c)), posrat_add(posrat_mul(a, b), posrat_mul(a, c))), |nat|::add(|nat|::mul(|nat|::add(|nat|::mul(posrat_mul(a, b).neg, posrat_den(c)), |nat|::mul(posrat_mul(a, c).neg, posrat_den(b))), |nat|::mul(|nat|::mul(posrat_den(a), |nat|::mul(posrat_den(b), posrat_den(c))), posrat_den(a))), |nat|::mul(|nat|::mul(|nat|::add(|nat|::mul(posrat_mul(a, b).pos, posrat_den(c)), |nat|::mul(posrat_mul(a, c).pos, posrat_den(b))), posrat_den(a)), |nat|::mul(posrat_den(a), |nat|::mul(posrat_den(b), posrat_den(c))))))
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    let dc: |nat|::Nat = posrat_den(c);
+    let ab: PosRat = posrat_mul(a, b);
+    let ac: PosRat = posrat_mul(a, c);
+    qrat_mul_add_left_lhs_num(a.pos, a.neg, b.neg, b.pos, c.neg, c.pos, db, dc);
+    qrat_mul_add_left_rhs_num(ab.pos, ac.pos, da, db, dc);
+    qrat_mul_add_left_den_eq(da, db, dc);
+}
+
+machine qrat_mul_add_left_rep(
+    a: PosRat,
+    b: PosRat,
+    c: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_mul(a, posrat_add(b, c)) as QuotientRat, posrat_add(posrat_mul(a, b), posrat_mul(a, c)) as QuotientRat)
+{
+    let da: |nat|::Nat = posrat_den(a);
+    let db: |nat|::Nat = posrat_den(b);
+    let dc: |nat|::Nat = posrat_den(c);
+    let lhs_den: |nat|::Nat = |nat|::mul(da, |nat|::mul(db, dc));
+    let ab: PosRat = posrat_mul(a, b);
+    let ac: PosRat = posrat_mul(a, c);
+    let core_pos: |nat|::Nat = |nat|::add(|nat|::mul(ab.pos, dc), |nat|::mul(ac.pos, db));
+    let core_neg: |nat|::Nat = |nat|::add(|nat|::mul(ab.neg, dc), |nat|::mul(ac.neg, db));
+
+    qrat_mul_add_left_lhs_side(a, b, c);
+    qrat_mul_add_left_rhs_side(a, b, c);
+    qrat_mul_add_left_cross_eq(core_pos, core_neg, lhs_den, da);
+}
+
+public machine qrat_mul_add_left(
+    x: QuotientRat,
+    y: QuotientRat,
+    z: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(x, qrat_add(y, z)), qrat_add(qrat_mul(x, y), qrat_mul(x, z)))
+{
+    Quotient::induct::<qrat_mul_add_left_rep>(x, y, z);
+}
+
+// ---------------------------------------------------------------------------
+// 6. Critical-strip midpoint identities & concrete multiplicative inverses
+// ---------------------------------------------------------------------------
+public machine posrat_half_add_half_eq_one(
+    ignored: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_add(posrat_half(), posrat_half()) as QuotientRat, posrat_one() as QuotientRat)
+{
+}
+
+public machine qrat_half_add_half_eq_one(
+    ignored: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_add(qrat_half(), qrat_half()), qrat_one())
+{
+    Quotient::induct::<posrat_half_add_half_eq_one>(ignored);
+}
+
+public machine posrat_one_sub_half_eq_half(
+    ignored: PosRat
+)
+    ensures |proof|::Identity::<QuotientRat>(posrat_add(posrat_one(), posrat_neg(posrat_half())) as QuotientRat, posrat_half() as QuotientRat)
+{
+}
+
+public machine qrat_one_sub_half_eq_half(
+    ignored: QuotientRat
+)
+    ensures |proof|::Identity::<QuotientRat>(qrat_add(qrat_one(), qrat_neg(qrat_half())), qrat_half())
+{
+    Quotient::induct::<posrat_one_sub_half_eq_half>(ignored);
+}
+
+// Multiplicative inverse for strictly positive rational (`p.pos == p.neg + Succ(gap)`):
+// `(p.pos - p.neg) / Succ(p.den_prev) * Succ(p.den_prev) / Succ(gap) == 1`.
+public machine posrat_inv_pos(
+    value: PosRat,
+    gap: |nat|::Nat
+) -> PosRat {
+    (PosRat { pos: posrat_den(value), neg: |nat|::Nat::Zero, den_prev: gap })
+}
+
+machine posrat_mul_inv_pos_lhs(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(value, posrat_inv_pos(value, gap)), posrat_one()), |nat|::mul(value.pos, posrat_den(value)))
+{
+    let dv: |nat|::Nat = posrat_den(value);
+    |nat|::mul_comm(value.neg, |nat|::Nat::Zero);
+    |nat|::add_zero_right(|nat|::mul(value.pos, dv));
+    |congruences|::nat_mul_one_right(|nat|::mul(value.pos, dv));
+}
+
+machine posrat_mul_inv_pos_rhs(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_neg(posrat_mul(value, posrat_inv_pos(value, gap)), posrat_one()), |nat|::add(|nat|::mul(value.neg, posrat_den(value)), |nat|::mul(posrat_den(value), |nat|::Nat::Succ { prev: gap })))
+{
+    let dv: |nat|::Nat = posrat_den(value);
+    let g: |nat|::Nat = |nat|::Nat::Succ { prev: gap };
+    |nat|::mul_comm(value.pos, |nat|::Nat::Zero);
+    |congruences|::nat_mul_one_right(|nat|::mul(value.neg, dv));
+    |nat|::add_zero_right(|nat|::mul(dv, g));
+}
+
+machine posrat_mul_inv_pos_eq(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(value.pos, |nat|::add(value.neg, |nat|::Nat::Succ { prev: gap }))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(value, posrat_inv_pos(value, gap)), posrat_one()), posrat_cross_neg(posrat_mul(value, posrat_inv_pos(value, gap)), posrat_one()))
+{
+    let dv: |nat|::Nat = posrat_den(value);
+    let g: |nat|::Nat = |nat|::Nat::Succ { prev: gap };
+    posrat_mul_inv_pos_lhs(value, gap);
+    posrat_mul_inv_pos_rhs(value, gap);
+    |congruences|::nat_add_mul_right(value.neg, g, dv);
+    |nat|::mul_comm(g, dv);
+}
+
+public machine qrat_mul_inv_pos(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(value.pos, |nat|::add(value.neg, |nat|::Nat::Succ { prev: gap }))
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(value as QuotientRat, posrat_inv_pos(value, gap) as QuotientRat), qrat_one())
+{
+    posrat_mul_inv_pos_eq(value, gap);
+}
+
+// Multiplicative inverse for strictly negative rational (`p.neg == p.pos + Succ(gap)`):
+// `(p.pos - p.neg) / Succ(p.den_prev) * (-Succ(p.den_prev)) / Succ(gap) == 1`.
+public machine posrat_inv_neg(
+    value: PosRat,
+    gap: |nat|::Nat
+) -> PosRat {
+    (PosRat { pos: |nat|::Nat::Zero, neg: posrat_den(value), den_prev: gap })
+}
+
+machine posrat_mul_inv_neg_lhs(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(value, posrat_inv_neg(value, gap)), posrat_one()), |nat|::mul(value.neg, posrat_den(value)))
+{
+    let dv: |nat|::Nat = posrat_den(value);
+    |nat|::mul_comm(value.pos, |nat|::Nat::Zero);
+    |congruences|::nat_mul_one_right(|nat|::mul(value.neg, dv));
+    |nat|::add_zero_right(|nat|::mul(value.neg, dv));
+}
+
+machine posrat_mul_inv_neg_rhs(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_neg(posrat_mul(value, posrat_inv_neg(value, gap)), posrat_one()), |nat|::add(|nat|::mul(value.pos, posrat_den(value)), |nat|::mul(posrat_den(value), |nat|::Nat::Succ { prev: gap })))
+{
+    let dv: |nat|::Nat = posrat_den(value);
+    let g: |nat|::Nat = |nat|::Nat::Succ { prev: gap };
+    |nat|::mul_comm(value.neg, |nat|::Nat::Zero);
+    |nat|::add_zero_right(|nat|::mul(value.pos, dv));
+    |congruences|::nat_mul_one_right(|nat|::mul(value.pos, dv));
+    |nat|::add_zero_right(|nat|::mul(dv, g));
+}
+
+machine posrat_mul_inv_neg_eq(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(value.neg, |nat|::add(value.pos, |nat|::Nat::Succ { prev: gap }))
+    ensures |proof|::Identity::<|nat|::Nat>(posrat_cross_pos(posrat_mul(value, posrat_inv_neg(value, gap)), posrat_one()), posrat_cross_neg(posrat_mul(value, posrat_inv_neg(value, gap)), posrat_one()))
+{
+    let dv: |nat|::Nat = posrat_den(value);
+    let g: |nat|::Nat = |nat|::Nat::Succ { prev: gap };
+    posrat_mul_inv_neg_lhs(value, gap);
+    posrat_mul_inv_neg_rhs(value, gap);
+    |congruences|::nat_add_mul_right(value.pos, g, dv);
+    |nat|::mul_comm(g, dv);
+}
+
+public machine qrat_mul_inv_neg(
+    value: PosRat,
+    gap: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(value.neg, |nat|::add(value.pos, |nat|::Nat::Succ { prev: gap }))
+    ensures |proof|::Identity::<QuotientRat>(qrat_mul(value as QuotientRat, posrat_inv_neg(value, gap) as QuotientRat), qrat_one())
+{
+    posrat_mul_inv_neg_eq(value, gap);
+}
