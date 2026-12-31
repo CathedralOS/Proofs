@@ -30,7 +30,8 @@
         "prime_remainder_of_short_and_enough_and_prime_sums",
         "star_inequality_of_covolume_and_union_index",
         "one_sided_bound_of_weighted_pnt_and_floor_interpolation",
-        "near_isometry_of_prime_factor_traces"
+        "near_isometry_of_prime_factor_traces",
+        "star_of_threshold_restriction_and_clearing"
       ],
       "open_assumptions": [
         "le_trans",
@@ -120,7 +121,8 @@
         "homotopy_poincare_of_surgery_compactness_and_connected_sums",
         "homotopy_poincare_of_pl_smoothing_compactness_and_surgery",
         "smooth_poincare_of_width_and_classification",
-        "smooth_poincare_of_barrier_width_and_controlled_trace"
+        "smooth_poincare_of_barrier_width_and_controlled_trace",
+        "smooth_poincare_of_canonical_atlas_and_secants"
       ],
       "open_assumptions": [
         "sphere3_simply_connected",

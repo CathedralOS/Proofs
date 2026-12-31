@@ -17,8 +17,11 @@ use riemann/statements.omg as statements;
 use riemann/heights.omg as heights;
 use riemann/twisted_lattice.omg as twisted_lattice;
 use riemann/covolume.omg as covolume;
+use riemann/covolume_clearing.omg as covolume_clearing;
 use riemann/isometry.omg as isometry;
 use riemann/short_and_enough.omg as short_and_enough;
+use riemann/short_restriction.omg as short_restriction;
+use riemann/threshold.omg as threshold;
 use riemann/prime_sums.omg as prime_sums;
 use riemann/weighted_pnt.omg as weighted_pnt;
 use riemann/main_inequality.omg as main_inequality;
@@ -3053,4 +3056,236 @@ public let near_isometry_of_prime_factor_traces<
         ),
         combined_miss_bound,
         proj_comp_mono
+    );
+
+// ---------------------------------------------------------------------------
+// 13. Sharp-45 Star inequality from threshold comparison, ordered-difference
+//     spanning (`short_restriction.omg`), and rational valuation product formula
+//     (`covolume_clearing.omg`).
+// ---------------------------------------------------------------------------
+public let star_of_threshold_restriction_and_clearing<
+    Real: |proof|::Type<0>,
+    Vec: |proof|::Type<0>,
+    SubVec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Prime: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InLattice: Vec -> |proof|::Strict<0>,
+    InIntegral: SubVec -> |proof|::Strict<0>,
+    InTarget: SubVec -> |proof|::Strict<0>,
+    InGenerators: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    InSupport: Prime -> |proof|::Strict<0>,
+    SpanTargetEqTop: |proof|::Strict<0>,
+    real_zero: Real,
+    real_four: Real,
+    real_45: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    cut: SubVec -> Vec,
+    pullback: Vec -> SubVec,
+    norm_sq: Emb -> Vec -> Real,
+    prime_term: Prime -> Real,
+    prime_cap: Prime -> Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add:
+        (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) ->
+        RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(c, a), real_add(c, b)),
+    add_le_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(a, c), real_add(b, c)),
+    le_of_add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_add(c, a), real_add(c, b)) -> RealLe(a, b),
+    mul_le_mul_of_nonneg_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, c) -> RealLe(a, b) -> RealLe(real_mul(c, a), real_mul(c, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    mul_assoc_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_mul(a, real_mul(b, c)), real_mul(real_mul(a, b), c)),
+    le_of_mul_le_mul_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, c) -> RealLe(real_mul(c, a), real_mul(c, b)) -> RealLe(a, b),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    lattice_sub_mem: (x: Vec) -> (y: Vec) -> InLattice(x) -> InLattice(y) -> InLattice(vec_sub(x, y)),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>,
+    exp_e: Real,
+    stable_integral:
+        (act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w)),
+    stable_isometry:
+        (act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    inside_of_cut: (x: SubVec) -> InLattice(cut(x)) -> InIntegral(x),
+    lattice_transport_pullback:
+        (v: Vec) ->
+        InLattice(|short_restriction|::differences::<Vec, Action>(vec_sub, apply_action, v, actions)) ->
+        InLattice(cut(pullback(v))),
+    norm_transport_pullback:
+        (v: Vec) -> (sigma: Emb) -> (b: Real) ->
+        RealLe(norm_sq(sigma, |short_restriction|::differences::<Vec, Action>(vec_sub, apply_action, v, actions)), b) ->
+        RealLe(norm_sq(sigma, cut(pullback(v))), b),
+    gen_in_lattice: (v: Vec) -> InGenerators(v) -> InLattice(v),
+    gen_small_norm:
+        (v: Vec) -> InGenerators(v) -> (sigma: Emb) ->
+        RealLe(|short_restriction|::pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions), exp_e),
+    include_small:
+        (x: SubVec) -> InIntegral(x) ->
+        ((sigma: Emb) -> RealLe(norm_sq(sigma, cut(x)), exp_e)) ->
+        InTarget(x),
+    span_top_of_pullback_in_target:
+        ((v: Vec) -> InGenerators(v) -> InTarget(pullback(v))) ->
+        SpanTargetEqTop,
+    // Valuation product-formula parameters (`Formula.lean`):
+    log_num: Real,
+    log_den: Real,
+    sum_caps: Real,
+    alpha: Real,
+    arch_log_le: RealLe(real_sub(log_num, log_den), alpha),
+    pointwise_prime_le: (p: Prime) -> InSupport(p) -> RealLe(prime_term(p), prime_cap(p)),
+    sum_prime_le_of_pointwise:
+        ((p: Prime) -> InSupport(p) -> RealLe(prime_term(p), prime_cap(p))) ->
+        RealLe(real_sub(log_den, log_num), sum_caps),
+    zero_le_cancel_pair: RealLe(real_zero, real_add(real_sub(log_num, log_den), real_sub(log_den, log_num))),
+    // Sharp-45 cancellation parameters (`Comparison.lean`):
+    n_selected: Real,
+    t_dim: Real,
+    base_main: Real,
+    m_rem: Real,
+    err_total: Real,
+    share_499_500: Real,
+    log_b: Real,
+    base_fa_log4: Real,
+    target_fa_log5: Real,
+    hn_share: RealLe(real_mul(t_dim, share_499_500), n_selected),
+    hn_le_t: RealLe(n_selected, t_dim),
+    hn_pos: RealLt(real_zero, n_selected),
+    ht_nonneg: RealLe(real_zero, t_dim),
+    hbase_nonneg: RealLe(real_zero, base_main),
+    h45_base_nonneg: RealLe(real_zero, real_mul(real_45, base_fa_log4)),
+    h_err_budget: RealLe(err_total, real_mul(share_499_500, real_mul(real_45, base_fa_log4))),
+    hl_45: RealLe(real_45, log_b),
+    h_base_nonneg: RealLe(real_zero, base_fa_log4),
+    h_reassoc_log5: RealLe(real_mul(log_b, base_fa_log4), target_fa_log5),
+    // Combine `SpanTargetEqTop` and `0 <= alpha + sum_caps` into the long-forms inequality:
+    long_from_span_and_product_formula:
+        SpanTargetEqTop ->
+        RealLe(real_zero, real_add(alpha, sum_caps)) ->
+        RealLe(
+            real_add(real_mul(t_dim, base_main), real_mul(n_selected, m_rem)),
+            real_add(real_mul(n_selected, base_main), real_mul(t_dim, err_total))
+        )
+): RealLe(m_rem, target_fa_log5) =
+    |threshold|::star_of_sharp_45::<Real>(
+        RealLe,
+        real_zero,
+        real_mul,
+        le_trans,
+        mul_le_mul_of_nonneg_right,
+        real_45,
+        log_b,
+        m_rem,
+        base_fa_log4,
+        target_fa_log5,
+        hl_45,
+        |threshold|::cancel_average::<Real>(
+            RealLe,
+            RealLt,
+            real_zero,
+            real_add,
+            real_mul,
+            le_trans,
+            add_le_add_left,
+            le_of_add_le_add_left,
+            mul_le_mul_of_nonneg_left,
+            mul_le_mul_of_nonneg_right,
+            mul_assoc_le,
+            le_of_mul_le_mul_left,
+            n_selected,
+            t_dim,
+            base_main,
+            m_rem,
+            err_total,
+            share_499_500,
+            real_mul(real_45, base_fa_log4),
+            hn_share,
+            hn_le_t,
+            hn_pos,
+            ht_nonneg,
+            hbase_nonneg,
+            h45_base_nonneg,
+            h_err_budget,
+            long_from_span_and_product_formula(
+                |short_restriction|::source_span::<Vec, SubVec, Action, Emb, Real>(
+                    RealLe,
+                    RealEq,
+                    InLattice,
+                    InIntegral,
+                    InTarget,
+                    InGenerators,
+                    InActions,
+                    SpanTargetEqTop,
+                    real_four,
+                    real_mul,
+                    vec_sub,
+                    apply_action,
+                    cut,
+                    pullback,
+                    norm_sq,
+                    exp_e,
+                    le_refl,
+                    le_trans,
+                    mul_four_mono,
+                    sub_isometry_norm_sq_le_four,
+                    lattice_sub_mem,
+                    in_head,
+                    in_tail,
+                    actions,
+                    stable_integral,
+                    stable_isometry,
+                    inside_of_cut,
+                    lattice_transport_pullback,
+                    norm_transport_pullback,
+                    gen_in_lattice,
+                    gen_small_norm,
+                    include_small,
+                    span_top_of_pullback_in_target
+                ),
+                |covolume_clearing|::valuations_rational::<Real, Prime>(
+                    RealLe,
+                    real_zero,
+                    real_add,
+                    real_sub,
+                    le_trans,
+                    add_le_add,
+                    InSupport,
+                    prime_term,
+                    prime_cap,
+                    log_num,
+                    log_den,
+                    sum_caps,
+                    alpha,
+                    arch_log_le,
+                    pointwise_prime_le,
+                    sum_prime_le_of_pointwise,
+                    zero_le_cancel_pair
+                )
+            ),
+            add_le_add_right
+        ),
+        h_base_nonneg,
+        h_reassoc_log5
     );

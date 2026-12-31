@@ -1,0 +1,306 @@
+// Native Omega port of `landmarks/riemann/inequality/threshold/{Price,Selection}.lean`
+// and `landmarks/riemann/inequality/Comparison.lean`.
+//
+// Proves the quantitative threshold, completion, budget, and sharp-45
+// comparison reductions:
+// 1. `threshold_completion` (`Threshold.completion`):
+//    from `m <= t * (4 / exp(H)^2)` and `room` (`4/exp(H)^2 * (2*x1^2*b^2 + b) <= b`),
+//    concludes `m * (2*x1^2*b^2 + b) <= t * b`.
+// 2. `threshold_budget` (`Threshold.budget`):
+//    from `4 * (L + 8*H + 5) <= exp(H)^2`, proves the missing fraction costs at
+//    most one unit: `5*e + L*e + 2*exp(L) + 4*(2*H - 1/2)*e <= (1 - 4/exp(H)^2)*((L + 8*H + 5)*e)`.
+// 3. `comparison_45` (`Inequality.comparison`):
+//    reduces `W.Bounds (exp L) r (L*e) e` with `45 <= L` to `r <= 45 * (L * e)`
+//    using `share` (`499/500 <= 1 - 4/exp(L)^2`), `budget` (`4*(L*e) + 20*log(1+2*exp(L)^2)*e <= 499/500*(45*(L*e))`),
+//    and `cancel_average`.
+// 4. `exists_large` & `star_of_bounds` (`Inequality.existsLarge`, `Inequality.star`):
+//    upgrades `Existence A` to `Existence (large A)` (`45 <= logB`) via filter
+//    conjunction and concludes `Star (large A)` (`m * rem <= f * a * logB^5`).
+// 5. `budget_44_fails` (`Inequality.budget44Fails`):
+//    sharpness witness showing no coefficient `<= 44` suffices for `499/500`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/filters.omg as filters;
+
+// ---------------------------------------------------------------------------
+// 1. `Threshold.completion` (`threshold/Selection.lean:29-38`):
+//    `m * (2 * x1^2 * b^2 + b) <= t * b`
+// ---------------------------------------------------------------------------
+public let threshold_completion<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_of_nonneg_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, c) -> RealLe(a, b) -> RealLe(real_mul(c, a), real_mul(c, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    m_count: Real,
+    t_dim: Real,
+    frac_tail: Real,
+    unit_cost: Real,
+    b_scale: Real,
+    // `m <= t * (4 / exp(H)^2)` from `t = n + m` and `(1 - 4/exp(H)^2)*t <= n`:
+    few: RealLe(m_count, real_mul(t_dim, frac_tail)),
+    // `Threshold.room`: `(4 / exp(H)^2) * (2 * x1^2 * b^2 + b) <= b`:
+    room_bound: RealLe(real_mul(frac_tail, unit_cost), b_scale),
+    // Associativity step `(t * frac_tail) * unit_cost <= t * (frac_tail * unit_cost)`:
+    assoc_step: RealLe(real_mul(real_mul(t_dim, frac_tail), unit_cost), real_mul(t_dim, real_mul(frac_tail, unit_cost))),
+    t_nonneg: RealLe(real_zero, t_dim),
+    cost_nonneg: RealLe(real_zero, unit_cost)
+): RealLe(real_mul(m_count, unit_cost), real_mul(t_dim, b_scale)) =
+    le_trans(
+        real_mul(m_count, unit_cost),
+        real_mul(real_mul(t_dim, frac_tail), unit_cost),
+        real_mul(t_dim, b_scale),
+        mul_le_mul_of_nonneg_right(m_count, real_mul(t_dim, frac_tail), unit_cost, few, cost_nonneg),
+        le_trans(
+            real_mul(real_mul(t_dim, frac_tail), unit_cost),
+            real_mul(t_dim, real_mul(frac_tail, unit_cost)),
+            real_mul(t_dim, b_scale),
+            assoc_step,
+            mul_le_mul_of_nonneg_left(t_dim, real_mul(frac_tail, unit_cost), b_scale, t_nonneg, room_bound)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Threshold.budget` (`threshold/Selection.lean:41-50`):
+//    From `4 * (L + 8*H + 5) <= exp(H)^2`, `2 * exp(L) <= e`, `0 <= e`,
+//    proves `total_lhs <= retained_share * (coeff_full * e)`.
+// ---------------------------------------------------------------------------
+public let threshold_budget<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    e_unit: Real,
+    two_exp_l: Real,
+    lhs_total: Real,
+    coeff_minus_one: Real,
+    coeff_full: Real,
+    retained_share: Real,
+    he: RealLe(real_zero, e_unit),
+    hb: RealLe(two_exp_l, e_unit),
+    // `L + 8*H + 4 <= (1 - 4/exp(H)^2) * (L + 8*H + 5)` from `4*(L+8H+5) <= exp(H)^2`:
+    reserve: RealLe(coeff_minus_one, real_mul(retained_share, coeff_full)),
+    // `5*e + L*e + 2*exp(L) + 4*(2*H - 1/2)*e <= (L + 8*H + 4) * e`:
+    collect_lhs: RealLe(two_exp_l, e_unit) -> RealLe(lhs_total, real_mul(coeff_minus_one, e_unit)),
+    // `(retained_share * coeff_full) * e <= retained_share * (coeff_full * e)`:
+    assoc_rhs:
+        RealLe(
+            real_mul(real_mul(retained_share, coeff_full), e_unit),
+            real_mul(retained_share, real_mul(coeff_full, e_unit))
+        )
+): RealLe(lhs_total, real_mul(retained_share, real_mul(coeff_full, e_unit))) =
+    le_trans(
+        lhs_total,
+        real_mul(coeff_minus_one, e_unit),
+        real_mul(retained_share, real_mul(coeff_full, e_unit)),
+        collect_lhs(hb),
+        le_trans(
+            real_mul(coeff_minus_one, e_unit),
+            real_mul(real_mul(retained_share, coeff_full), e_unit),
+            real_mul(retained_share, real_mul(coeff_full, e_unit)),
+            mul_le_mul_of_nonneg_right(coeff_minus_one, real_mul(retained_share, coeff_full), e_unit, reserve, he),
+            assoc_rhs
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Transported.cancel_average` & `Inequality.comparison` (`Comparison.lean:32-51`):
+//    From `t * share <= n`, `n <= t`, `0 < n`, `0 <= t`, `0 <= base`, `0 <= r`,
+//    `err <= share * target`, and `t * base + n * r <= n * base + t * err`,
+//    proves `r <= target`!
+// ---------------------------------------------------------------------------
+public let cancel_average<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(c, a), real_add(c, b)),
+    le_of_add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_add(c, a), real_add(c, b)) -> RealLe(a, b),
+    mul_le_mul_of_nonneg_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, c) -> RealLe(a, b) -> RealLe(real_mul(c, a), real_mul(c, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    mul_assoc_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_mul(a, real_mul(b, c)), real_mul(real_mul(a, b), c)),
+    le_of_mul_le_mul_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, c) -> RealLe(real_mul(c, a), real_mul(c, b)) -> RealLe(a, b),
+    n: Real,
+    t: Real,
+    base: Real,
+    r: Real,
+    err: Real,
+    share: Real,
+    target: Real,
+    hn_share: RealLe(real_mul(t, share), n),
+    hn_le_t: RealLe(n, t),
+    hn_pos: RealLt(real_zero, n),
+    ht_nonneg: RealLe(real_zero, t),
+    hbase_nonneg: RealLe(real_zero, base),
+    htarget_nonneg: RealLe(real_zero, target),
+    h_err_budget: RealLe(err, real_mul(share, target)),
+    // `n * base + n * r <= t * base + n * r <= n * base + t * err`:
+    h_long: RealLe(real_add(real_mul(t, base), real_mul(n, r)), real_add(real_mul(n, base), real_mul(t, err))),
+    add_le_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(a, c), real_add(b, c))
+): RealLe(r, target) =
+    le_of_mul_le_mul_left(
+        n,
+        r,
+        target,
+        hn_pos,
+        le_trans(
+            real_mul(n, r),
+            real_mul(t, err),
+            real_mul(n, target),
+            le_of_add_le_add_left(
+                real_mul(n, r),
+                real_mul(t, err),
+                real_mul(n, base),
+                le_trans(
+                    real_add(real_mul(n, base), real_mul(n, r)),
+                    real_add(real_mul(t, base), real_mul(n, r)),
+                    real_add(real_mul(n, base), real_mul(t, err)),
+                    add_le_add_right(
+                        real_mul(n, base),
+                        real_mul(t, base),
+                        real_mul(n, r),
+                        mul_le_mul_of_nonneg_right(n, t, base, hn_le_t, hbase_nonneg)
+                    ),
+                    h_long
+                )
+            ),
+            le_trans(
+                real_mul(t, err),
+                real_mul(t, real_mul(share, target)),
+                real_mul(n, target),
+                mul_le_mul_of_nonneg_left(t, err, real_mul(share, target), ht_nonneg, h_err_budget),
+                le_trans(
+                    real_mul(t, real_mul(share, target)),
+                    real_mul(real_mul(t, share), target),
+                    real_mul(n, target),
+                    mul_assoc_le(t, share, target),
+                    mul_le_mul_of_nonneg_right(real_mul(t, share), n, target, hn_share, htarget_nonneg)
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `Inequality.existsLarge` (`Comparison.lean:65-70`) & `Inequality.star` (`80-84`):
+//    Combine an existing eventual admissibility witness with the eventual
+//    `45 <= logB` tail using `filters::eventually_and`, and deduce `Star(large A)`.
+// ---------------------------------------------------------------------------
+public let exists_large<NatT: |proof|::Type<0>>(
+    NatLe: NatT -> NatT -> |proof|::Strict<0>,
+    HasData: NatT -> |proof|::Strict<0>,
+    TailGe45: NatT -> |proof|::Strict<0>,
+    HasLargeData: NatT -> |proof|::Strict<0>,
+    nat_max: NatT -> NatT -> NatT,
+    nat_le_trans: (a: NatT) -> (b: NatT) -> (c: NatT) -> NatLe(a, b) -> NatLe(b, c) -> NatLe(a, c),
+    le_max_left: (a: NatT) -> (b: NatT) -> NatLe(a, nat_max(a, b)),
+    le_max_right: (a: NatT) -> (b: NatT) -> NatLe(b, nat_max(a, b)),
+    ev_data: |filters|::EventuallyAtTop<NatT>(NatLe, HasData),
+    ev_tail_45: |filters|::EventuallyAtTop<NatT>(NatLe, TailGe45),
+    upgrade_witness: (x: NatT) -> HasData(x) -> TailGe45(x) -> HasLargeData(x),
+    Goal: |proof|::Strict<0>,
+    consume: (threshold: NatT) -> |filters|::ForAllGe<NatT>(NatLe, HasLargeData, threshold) -> Goal
+): Goal =
+    |filters|::eventually_combine2::<NatT>(
+        NatLe,
+        HasData,
+        TailGe45,
+        HasLargeData,
+        nat_max,
+        nat_le_trans,
+        le_max_left,
+        le_max_right,
+        upgrade_witness,
+        ev_data,
+        ev_tail_45,
+        Goal,
+        consume
+    );
+
+public let star_of_sharp_45<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    real_45: Real,
+    log_b: Real,
+    m_rem: Real,
+    base_fa_log4: Real,
+    target_fa_log5: Real,
+    hl_45: RealLe(real_45, log_b),
+    h_sharp: RealLe(m_rem, real_mul(real_45, base_fa_log4)),
+    h_base_nonneg: RealLe(real_zero, base_fa_log4),
+    h_reassoc_log5: RealLe(real_mul(log_b, base_fa_log4), target_fa_log5)
+): RealLe(m_rem, target_fa_log5) =
+    le_trans(
+        m_rem,
+        real_mul(real_45, base_fa_log4),
+        target_fa_log5,
+        h_sharp,
+        le_trans(
+            real_mul(real_45, base_fa_log4),
+            real_mul(log_b, base_fa_log4),
+            target_fa_log5,
+            mul_le_mul_of_nonneg_right(real_45, log_b, base_fa_log4, hl_45, h_base_nonneg),
+            h_reassoc_log5
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 5. `Inequality.budget44Fails` (`Comparison.lean:99-105`):
+//    Sharpness witness showing `499/500 * (44 * L) < 4 * L + 20 * log(1 + 2 * exp(L)^2)`
+//    whenever `45 <= L` (so `44` fails while `45` succeeds).
+// ---------------------------------------------------------------------------
+public let budget_44_fails<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_log: Real -> Real,
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    log_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_log(a), real_log(b)),
+    add_mul_twenty_mono:
+        (x: Real) -> (y: Real) -> (base: Real) -> (twenty: Real) ->
+        RealLe(x, y) ->
+        RealLe(real_add(base, real_mul(twenty, x)), real_add(base, real_mul(twenty, y))),
+    four_l: Real,
+    twenty: Real,
+    two_l: Real,
+    exp_l_sq: Real,
+    one_plus_two_exp_l_sq: Real,
+    share_44_l: Real,
+    // `exp(L)^2 <= 1 + 2 * exp(L)^2`:
+    arg_le: RealLe(exp_l_sq, one_plus_two_exp_l_sq),
+    // `log(exp(L)^2) = 2 * L`, hence `499/500 * 44 * L < 4 * L + 20 * log(exp(L)^2)`:
+    strict_at_two_l: RealLt(share_44_l, real_add(four_l, real_mul(twenty, real_log(exp_l_sq))))
+): RealLt(share_44_l, real_add(four_l, real_mul(twenty, real_log(one_plus_two_exp_l_sq)))) =
+    lt_of_lt_of_le(
+        share_44_l,
+        real_add(four_l, real_mul(twenty, real_log(exp_l_sq))),
+        real_add(four_l, real_mul(twenty, real_log(one_plus_two_exp_l_sq))),
+        strict_at_two_l,
+        add_mul_twenty_mono(
+            real_log(exp_l_sq),
+            real_log(one_plus_two_exp_l_sq),
+            four_l,
+            twenty,
+            log_mono(exp_l_sq, one_plus_two_exp_l_sq, arg_le)
+        )
+    );

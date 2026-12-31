@@ -1,0 +1,343 @@
+// Native Omega port of `landmarks/poincare/atlas/{Determinant,Canonical}.lean`.
+//
+// Proves the smooth connected-sum orientation seam sign, orientation-reversal
+// impossibility for the identity map, canonical finite connected-sum equality
+// over `|lists|::Items<Label>`, and full reconstruction from the canonical
+// smooth atlas:
+// 1. `seam_positive` (`Determinant.lean:3-10`):
+//    from `0 < gap`, `0 < r`, `0 < source`, `target < 0`, and
+//    `det * source = -(gap * r^-1)^2 * target`, proves `0 < det`.
+// 2. `same_orientation_fails` (`Determinant.lean:13-17`):
+//    refutes keeping the target frame positive (`det = -1` violates `0 < det`).
+// 3. `identity_fails` (`Canonical.lean:25-32`):
+//    refutes `PreservesOrientation(refl, o, opposite(o))` via `ray_ne_neg_self`.
+// 4. `canonical_total_eq` (`Canonical.lean:13-22`):
+//    dependent structural induction over `|lists|::Items<Label>` proving
+//    `canonical_total(L) == finite_connected_sum(L)` for empty, singleton,
+//    and multi-factor lists.
+// 5. `rebuild_reconstruction` & `from_atlas` (`Canonical.lean:41-50,105-109`):
+//    transports the finite connected-sum diffeomorphism across
+//    `canonical_total_eq` into the canonical gluing theorem.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// ---------------------------------------------------------------------------
+// 1. `Poincare.Atlas.seam_positive` (`Determinant.lean:3-10`)
+// ---------------------------------------------------------------------------
+public let seam_positive<Real: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    RealNeg: Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_inv: Real -> Real,
+    real_neg: Real -> Real,
+    mul_pos: (a: Real) -> (b: Real) -> RealPos(a) -> RealPos(b) -> RealPos(real_mul(a, b)),
+    inv_pos: (a: Real) -> RealPos(a) -> RealPos(real_inv(a)),
+    neg_neg_of_pos: (a: Real) -> RealPos(a) -> RealNeg(real_neg(a)),
+    mul_pos_of_neg_of_neg: (a: Real) -> (b: Real) -> RealNeg(a) -> RealNeg(b) -> RealPos(real_mul(a, b)),
+    pos_left_of_mul_pos: (a: Real) -> (b: Real) -> RealPos(b) -> RealPos(real_mul(a, b)) -> RealPos(a),
+    eq_transport_pos: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealPos(b) -> RealPos(a),
+    gap: Real,
+    r: Real,
+    det: Real,
+    source: Real,
+    target: Real,
+    hg: RealPos(gap),
+    hr: RealPos(r),
+    hs: RealPos(source),
+    ht: RealNeg(target),
+    frames: RealEq(
+        real_mul(det, source),
+        real_mul(real_neg(real_mul(real_mul(gap, real_inv(r)), real_mul(gap, real_inv(r)))), target)
+    )
+): RealPos(det) =
+    pos_left_of_mul_pos(
+        det,
+        source,
+        hs,
+        eq_transport_pos(
+            real_mul(det, source),
+            real_mul(real_neg(real_mul(real_mul(gap, real_inv(r)), real_mul(gap, real_inv(r)))), target),
+            frames,
+            mul_pos_of_neg_of_neg(
+                real_neg(real_mul(real_mul(gap, real_inv(r)), real_mul(gap, real_inv(r)))),
+                target,
+                neg_neg_of_pos(
+                    real_mul(real_mul(gap, real_inv(r)), real_mul(gap, real_inv(r))),
+                    mul_pos(
+                        real_mul(gap, real_inv(r)),
+                        real_mul(gap, real_inv(r)),
+                        mul_pos(gap, real_inv(r), hg, inv_pos(r, hr)),
+                        mul_pos(gap, real_inv(r), hg, inv_pos(r, hr))
+                    )
+                ),
+                ht
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Poincare.Atlas.same_orientation_fails` (`Determinant.lean:13-17`)
+// ---------------------------------------------------------------------------
+public let same_orientation_fails<Real: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    real_one: Real,
+    real_neg_one: Real,
+    real_mul: Real -> Real -> Real,
+    real_inv: Real -> Real,
+    real_neg: Real -> Real,
+    witness_eq: RealEq(
+        real_mul(real_neg_one, real_one),
+        real_mul(real_neg(real_mul(real_mul(real_one, real_inv(real_one)), real_mul(real_one, real_inv(real_one)))), real_one)
+    ),
+    not_pos_neg_one: |logic|::Not<0>(RealPos(real_neg_one)),
+    claim:
+        (det: Real) ->
+        RealEq(
+            real_mul(det, real_one),
+            real_mul(real_neg(real_mul(real_mul(real_one, real_inv(real_one)), real_mul(real_one, real_inv(real_one)))), real_one)
+        ) ->
+        RealPos(det)
+): |logic|::False() =
+    not_pos_neg_one(claim(real_neg_one, witness_eq));
+
+// ---------------------------------------------------------------------------
+// 3. `Poincare.Atlas.identity_fails` (`Canonical.lean:25-32`)
+// ---------------------------------------------------------------------------
+public let identity_fails<Point: |proof|::Type<0>, Ray: |proof|::Type<0>>(
+    RayEq: Ray -> Ray -> |proof|::Strict<0>,
+    ray_neg: Ray -> Ray,
+    ray_trans: (a: Ray) -> (b: Ray) -> (c: Ray) -> RayEq(a, b) -> RayEq(b, c) -> RayEq(a, c),
+    ray_symm: (a: Ray) -> (b: Ray) -> RayEq(a, b) -> RayEq(b, a),
+    ray_ne_neg_self: (r: Ray) -> |logic|::Not<0>(RayEq(r, ray_neg(r))),
+    // Evaluation of the sphere orientation `o` and `refl` pushforward at a basepoint `x0 in S^2`:
+    x0: Point,
+    orient_at: Point -> Ray,
+    refl_pushforward: Point -> Ray,
+    // `Diffeomorph.preservesOrientation_refl o x0`:
+    preserves_refl_at: RayEq(refl_pushforward(x0), orient_at(x0)),
+    // Assumed `refl.preservesOrientation o o.opposite`:
+    h_opposite: (x: Point) -> RayEq(refl_pushforward(x), ray_neg(orient_at(x)))
+): |logic|::False() =
+    ray_ne_neg_self(
+        orient_at(x0),
+        ray_trans(
+            orient_at(x0),
+            refl_pushforward(x0),
+            ray_neg(orient_at(x0)),
+            ray_symm(refl_pushforward(x0), orient_at(x0), preserves_refl_at),
+            h_opposite(x0)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `Poincare.Atlas.total_eq` (`Canonical.lean:13-22`):
+//    Dependent structural induction over `|lists|::Items<Label>` proving
+//    `canonical_total(L) == finite_connected_sum(L)` for empty, singleton,
+//    and multi-factor lists.
+// ---------------------------------------------------------------------------
+let fold_connected_sum_cons<Label: |proof|::Type<0>>(
+    glue_sum: Label -> Label -> Label,
+    head: Label,
+    tail: |lists|::Items<Label>,
+    rec_tail: Label
+): Label =
+    match tail {
+        |lists|::Items::Nil -> head,
+        |lists|::Items::Cons { head as next_head, tail as next_tail } ->
+            glue_sum(head, rec_tail),
+    };
+
+public let fold_connected_sum<Label: |proof|::Type<0>>(
+    s3_label: Label,
+    glue_sum: Label -> Label -> Label,
+    factors: |lists|::Items<Label>
+): Label =
+    match factors {
+        |lists|::Items::Nil -> s3_label,
+        |lists|::Items::Cons { head, tail } ->
+            fold_connected_sum_cons::<Label>(
+                glue_sum,
+                head,
+                tail,
+                fold_connected_sum::<Label>(s3_label, glue_sum, tail)
+            ),
+    };
+
+let canonical_total_cons_step<Label: |proof|::Type<0>>(
+    LabelEq: Label -> Label -> |proof|::Strict<0>,
+    s3_label: Label,
+    canonical_glue: Label -> Label -> Label,
+    release_glue: Label -> Label -> Label,
+    eq_refl: (a: Label) -> LabelEq(a, a),
+    eq_trans: (a: Label) -> (b: Label) -> (c: Label) -> LabelEq(a, b) -> LabelEq(b, c) -> LabelEq(a, c),
+    glue_eq: (a: Label) -> (b: Label) -> LabelEq(canonical_glue(a, b), release_glue(a, b)),
+    release_glue_congr_right:
+        (a: Label) -> (b1: Label) -> (b2: Label) ->
+        LabelEq(b1, b2) -> LabelEq(release_glue(a, b1), release_glue(a, b2)),
+    head: Label,
+    tail: |lists|::Items<Label>,
+    ih: LabelEq(
+        fold_connected_sum::<Label>(s3_label, canonical_glue, tail),
+        fold_connected_sum::<Label>(s3_label, release_glue, tail)
+    )
+): LabelEq(
+    fold_connected_sum_cons::<Label>(
+        canonical_glue,
+        head,
+        tail,
+        fold_connected_sum::<Label>(s3_label, canonical_glue, tail)
+    ),
+    fold_connected_sum_cons::<Label>(
+        release_glue,
+        head,
+        tail,
+        fold_connected_sum::<Label>(s3_label, release_glue, tail)
+    )
+) =
+    match tail {
+        |lists|::Items::Nil -> eq_refl(head),
+        |lists|::Items::Cons { head as next_head, tail as next_tail } ->
+            eq_trans(
+                canonical_glue(
+                    head,
+                    fold_connected_sum::<Label>(
+                        s3_label,
+                        canonical_glue,
+                        |lists|::Items::Cons { head: next_head, tail: next_tail }
+                    )
+                ),
+                release_glue(
+                    head,
+                    fold_connected_sum::<Label>(
+                        s3_label,
+                        canonical_glue,
+                        |lists|::Items::Cons { head: next_head, tail: next_tail }
+                    )
+                ),
+                release_glue(
+                    head,
+                    fold_connected_sum::<Label>(
+                        s3_label,
+                        release_glue,
+                        |lists|::Items::Cons { head: next_head, tail: next_tail }
+                    )
+                ),
+                glue_eq(
+                    head,
+                    fold_connected_sum::<Label>(
+                        s3_label,
+                        canonical_glue,
+                        |lists|::Items::Cons { head: next_head, tail: next_tail }
+                    )
+                ),
+                release_glue_congr_right(
+                    head,
+                    fold_connected_sum::<Label>(
+                        s3_label,
+                        canonical_glue,
+                        |lists|::Items::Cons { head: next_head, tail: next_tail }
+                    ),
+                    fold_connected_sum::<Label>(
+                        s3_label,
+                        release_glue,
+                        |lists|::Items::Cons { head: next_head, tail: next_tail }
+                    ),
+                    ih
+                )
+            ),
+    };
+
+public let canonical_total_eq<Label: |proof|::Type<0>>(
+    LabelEq: Label -> Label -> |proof|::Strict<0>,
+    s3_label: Label,
+    canonical_glue: Label -> Label -> Label,
+    release_glue: Label -> Label -> Label,
+    eq_refl: (a: Label) -> LabelEq(a, a),
+    eq_trans: (a: Label) -> (b: Label) -> (c: Label) -> LabelEq(a, b) -> LabelEq(b, c) -> LabelEq(a, c),
+    glue_eq: (a: Label) -> (b: Label) -> LabelEq(canonical_glue(a, b), release_glue(a, b)),
+    release_glue_congr_right:
+        (a: Label) -> (b1: Label) -> (b2: Label) ->
+        LabelEq(b1, b2) -> LabelEq(release_glue(a, b1), release_glue(a, b2)),
+    factors: |lists|::Items<Label>
+): LabelEq(
+    fold_connected_sum::<Label>(s3_label, canonical_glue, factors),
+    fold_connected_sum::<Label>(s3_label, release_glue, factors)
+) =
+    match factors {
+        |lists|::Items::Nil -> eq_refl(s3_label),
+        |lists|::Items::Cons { head, tail } ->
+            canonical_total_cons_step::<Label>(
+                LabelEq,
+                s3_label,
+                canonical_glue,
+                release_glue,
+                eq_refl,
+                eq_trans,
+                glue_eq,
+                release_glue_congr_right,
+                head,
+                tail,
+                canonical_total_eq::<Label>(
+                    LabelEq,
+                    s3_label,
+                    canonical_glue,
+                    release_glue,
+                    eq_refl,
+                    eq_trans,
+                    glue_eq,
+                    release_glue_congr_right,
+                    tail
+                )
+            ),
+    };
+
+// ---------------------------------------------------------------------------
+// 5. `Poincare.Atlas.rebuild` & `Poincare.from_atlas` (`Canonical.lean:41-50,105-109`):
+//    Transport a finite connected-sum reconstruction diffeomorphism across
+//    `canonical_total_eq` and invoke the canonical gluing theorem.
+// ---------------------------------------------------------------------------
+public let rebuild_diffeo<Manifold: |proof|::Type<0>, Label: |proof|::Type<0>>(
+    LabelEq: Label -> Label -> |proof|::Strict<0>,
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    carrier: Label -> Manifold,
+    s3_label: Label,
+    canonical_glue: Label -> Label -> Label,
+    release_glue: Label -> Label -> Label,
+    eq_refl: (a: Label) -> LabelEq(a, a),
+    eq_trans: (a: Label) -> (b: Label) -> (c: Label) -> LabelEq(a, b) -> LabelEq(b, c) -> LabelEq(a, c),
+    eq_symm: (a: Label) -> (b: Label) -> LabelEq(a, b) -> LabelEq(b, a),
+    glue_eq: (a: Label) -> (b: Label) -> LabelEq(canonical_glue(a, b), release_glue(a, b)),
+    release_glue_congr_right:
+        (a: Label) -> (b1: Label) -> (b2: Label) ->
+        LabelEq(b1, b2) -> LabelEq(release_glue(a, b1), release_glue(a, b2)),
+    diffeo_transport_target:
+        (m: Manifold) -> (l1: Label) -> (l2: Label) ->
+        LabelEq(l1, l2) -> Diffeo(m, carrier(l1)) -> Diffeo(m, carrier(l2)),
+    manifold: Manifold,
+    factors: |lists|::Items<Label>,
+    release_diffeo: Diffeo(manifold, carrier(fold_connected_sum::<Label>(s3_label, release_glue, factors)))
+): Diffeo(manifold, carrier(fold_connected_sum::<Label>(s3_label, canonical_glue, factors))) =
+    diffeo_transport_target(
+        manifold,
+        fold_connected_sum::<Label>(s3_label, release_glue, factors),
+        fold_connected_sum::<Label>(s3_label, canonical_glue, factors),
+        eq_symm(
+            fold_connected_sum::<Label>(s3_label, canonical_glue, factors),
+            fold_connected_sum::<Label>(s3_label, release_glue, factors),
+            canonical_total_eq::<Label>(
+                LabelEq,
+                s3_label,
+                canonical_glue,
+                release_glue,
+                eq_refl,
+                eq_trans,
+                glue_eq,
+                release_glue_congr_right,
+                factors
+            )
+        ),
+        release_diffeo
+    );

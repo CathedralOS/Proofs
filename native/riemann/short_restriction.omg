@@ -1,0 +1,854 @@
+// Native Omega port of `landmarks/riemann/inequality/short/Restriction.lean`.
+//
+// Proves the ordered-difference restriction bounds over a finite list of
+// linear actions `actions: |lists|::Items<Action>` without requiring
+// commutation or idempotence:
+// 1. `differences` & `pow4_scale`: recursively define
+//    `differences(a :: rest, v) = differences(rest, v) - a(differences(rest, v))`
+//    and `4^(len(actions)) * base`.
+// 2. `stable_apply_integral` & `stable_apply_norm_sq` (`Stable.apply`):
+//    dependent structural induction over `|lists|::Items<Action>` showing that
+//    if every action preserves the lattice and is an isometry under every
+//    embedding `sigma`, then:
+//      - `differences(actions, v)` stays in the lattice, and
+//      - `||measure(sigma, differences(actions, v))||^2 <= 4^len * ||measure(sigma, v)||^2`.
+// 3. `source_span` (`Source.span`): pushes the spanning generators through
+//    `differences(actions)` and pulls back along an injective cut to prove
+//    `span(target) = top`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// ---------------------------------------------------------------------------
+// 1. Recursive ordered-difference operator and `4^len * base` scaling
+// ---------------------------------------------------------------------------
+public let differences<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    v: Vec,
+    actions: |lists|::Items<Action>
+): Vec =
+    match actions {
+        |lists|::Items::Nil -> v,
+        |lists|::Items::Cons { head, tail } ->
+            vec_sub(
+                differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+                apply_action(head, differences::<Vec, Action>(vec_sub, apply_action, v, tail))
+            ),
+    };
+
+public let pow4_scale<Real: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    base: Real,
+    actions: |lists|::Items<Action>
+): Real =
+    match actions {
+        |lists|::Items::Nil -> base,
+        |lists|::Items::Cons { head, tail } ->
+            real_mul(real_four, pow4_scale::<Real, Action>(real_four, real_mul, base, tail)),
+    };
+
+// ---------------------------------------------------------------------------
+// 2. `Stable.apply` part A: lattice membership by induction on `Items<Action>`
+// ---------------------------------------------------------------------------
+let stable_integral_tail<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    InLattice: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    apply_action: Action -> Vec -> Vec,
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    head: Action,
+    tail: |lists|::Items<Action>,
+    stable_cons:
+        (act: Action) ->
+        InActions(act, |lists|::Items::Cons { head: head, tail: tail }) ->
+        (w: Vec) ->
+        InLattice(w) ->
+        InLattice(apply_action(act, w)),
+    act: Action,
+    h_in: InActions(act, tail),
+    w: Vec,
+    hw: InLattice(w)
+): InLattice(apply_action(act, w)) =
+    stable_cons(act, in_tail(head, tail, act, h_in), w, hw);
+
+let stable_integral_nil<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    InLattice: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    apply_action: Action -> Vec -> Vec,
+    stable_nil:
+        (act: Action) ->
+        InActions(act, |lists|::Items::Nil) ->
+        (w: Vec) ->
+        InLattice(w) ->
+        InLattice(apply_action(act, w)),
+    v: Vec,
+    hv: InLattice(v)
+): InLattice(v) =
+    hv;
+
+let stable_integral_step<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    InLattice: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    lattice_sub_mem: (x: Vec) -> (y: Vec) -> InLattice(x) -> InLattice(y) -> InLattice(vec_sub(x, y)),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    head: Action,
+    tail: |lists|::Items<Action>,
+    rec_tail:
+        ((act: Action) -> InActions(act, tail) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w))) ->
+        (w: Vec) ->
+        InLattice(w) ->
+        InLattice(differences::<Vec, Action>(vec_sub, apply_action, w, tail)),
+    stable_cons:
+        (act: Action) ->
+        InActions(act, |lists|::Items::Cons { head: head, tail: tail }) ->
+        (w: Vec) ->
+        InLattice(w) ->
+        InLattice(apply_action(act, w)),
+    v: Vec,
+    hv: InLattice(v)
+): InLattice(
+    vec_sub(
+        differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+        apply_action(head, differences::<Vec, Action>(vec_sub, apply_action, v, tail))
+    )
+) =
+    lattice_sub_mem(
+        differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+        apply_action(head, differences::<Vec, Action>(vec_sub, apply_action, v, tail)),
+        rec_tail(
+            stable_integral_tail::<Vec, Action>(InLattice, InActions, apply_action, in_tail, head, tail, stable_cons),
+            v,
+            hv
+        ),
+        stable_cons(
+            head,
+            in_head(head, tail),
+            differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+            rec_tail(
+                stable_integral_tail::<Vec, Action>(InLattice, InActions, apply_action, in_tail, head, tail, stable_cons),
+                v,
+                hv
+            )
+        )
+    );
+
+let stable_apply_integral_rec<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    InLattice: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    lattice_sub_mem: (x: Vec) -> (y: Vec) -> InLattice(x) -> InLattice(y) -> InLattice(vec_sub(x, y)),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>
+): ((act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w))) ->
+    (v: Vec) ->
+    InLattice(v) ->
+    InLattice(differences::<Vec, Action>(vec_sub, apply_action, v, actions)) =
+    match actions {
+        |lists|::Items::Nil ->
+            stable_integral_nil::<Vec, Action>(InLattice, InActions, apply_action),
+        |lists|::Items::Cons { head, tail } ->
+            stable_integral_step::<Vec, Action>(
+                InLattice,
+                InActions,
+                vec_sub,
+                apply_action,
+                lattice_sub_mem,
+                in_head,
+                in_tail,
+                head,
+                tail,
+                stable_apply_integral_rec::<Vec, Action>(
+                    InLattice,
+                    InActions,
+                    vec_sub,
+                    apply_action,
+                    lattice_sub_mem,
+                    in_head,
+                    in_tail,
+                    tail
+                )
+            ),
+    };
+
+let apply_integral_rec<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    InLattice: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    actions: |lists|::Items<Action>,
+    f:
+        ((act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w))) ->
+        (v: Vec) ->
+        InLattice(v) ->
+        InLattice(differences::<Vec, Action>(vec_sub, apply_action, v, actions)),
+    stable_integral:
+        (act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w)),
+    v: Vec,
+    hv: InLattice(v)
+): InLattice(differences::<Vec, Action>(vec_sub, apply_action, v, actions)) =
+    f(stable_integral, v, hv);
+
+public let stable_apply_integral<Vec: |proof|::Type<0>, Action: |proof|::Type<0>>(
+    InLattice: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    lattice_sub_mem: (x: Vec) -> (y: Vec) -> InLattice(x) -> InLattice(y) -> InLattice(vec_sub(x, y)),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>,
+    stable_integral:
+        (act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w)),
+    v: Vec,
+    hv: InLattice(v)
+): InLattice(differences::<Vec, Action>(vec_sub, apply_action, v, actions)) =
+    apply_integral_rec::<Vec, Action>(
+        InLattice,
+        InActions,
+        vec_sub,
+        apply_action,
+        actions,
+        stable_apply_integral_rec::<Vec, Action>(
+            InLattice,
+            InActions,
+            vec_sub,
+            apply_action,
+            lattice_sub_mem,
+            in_head,
+            in_tail,
+            actions
+        ),
+        stable_integral,
+        v,
+        hv
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Stable.apply` part B: `||measure(sigma, differences(actions, v))||^2
+//    <= 4^len * ||measure(sigma, v)||^2` by induction on `Items<Action>`
+// ---------------------------------------------------------------------------
+let stable_isometry_tail<
+    Vec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    apply_action: Action -> Vec -> Vec,
+    norm_sq: Emb -> Vec -> Real,
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    head: Action,
+    tail: |lists|::Items<Action>,
+    isom_cons:
+        (act: Action) ->
+        InActions(act, |lists|::Items::Cons { head: head, tail: tail }) ->
+        (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    act: Action,
+    h_in: InActions(act, tail),
+    sigma: Emb,
+    w: Vec
+): RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)) =
+    isom_cons(act, in_tail(head, tail, act, h_in), sigma, w);
+
+let stable_norm_nil<
+    Vec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    apply_action: Action -> Vec -> Vec,
+    norm_sq: Emb -> Vec -> Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    isom_nil:
+        (act: Action) ->
+        InActions(act, |lists|::Items::Nil) ->
+        (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    v: Vec,
+    sigma: Emb
+): RealLe(norm_sq(sigma, v), norm_sq(sigma, v)) =
+    le_refl(norm_sq(sigma, v));
+
+let stable_norm_step<
+    Vec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    norm_sq: Emb -> Vec -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    // `||x - y|| <= ||x|| + ||y||` with `||y|| = ||x||` gives `||x - y||^2 <= 4 * ||x||^2`.
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    head: Action,
+    tail: |lists|::Items<Action>,
+    rec_tail:
+        ((act: Action) -> InActions(act, tail) -> (sigma: Emb) -> (w: Vec) ->
+            RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w))) ->
+        (w: Vec) -> (sigma: Emb) ->
+        RealLe(
+            norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, w, tail)),
+            pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, w), tail)
+        ),
+    isom_cons:
+        (act: Action) ->
+        InActions(act, |lists|::Items::Cons { head: head, tail: tail }) ->
+        (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    v: Vec,
+    sigma: Emb
+): RealLe(
+    norm_sq(
+        sigma,
+        vec_sub(
+            differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+            apply_action(head, differences::<Vec, Action>(vec_sub, apply_action, v, tail))
+        )
+    ),
+    real_mul(real_four, pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), tail))
+) =
+    le_trans(
+        norm_sq(
+            sigma,
+            vec_sub(
+                differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+                apply_action(head, differences::<Vec, Action>(vec_sub, apply_action, v, tail))
+            )
+        ),
+        real_mul(real_four, norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, tail))),
+        real_mul(real_four, pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), tail)),
+        sub_isometry_norm_sq_le_four(
+            sigma,
+            differences::<Vec, Action>(vec_sub, apply_action, v, tail),
+            apply_action(head, differences::<Vec, Action>(vec_sub, apply_action, v, tail)),
+            isom_cons(
+                head,
+                in_head(head, tail),
+                sigma,
+                differences::<Vec, Action>(vec_sub, apply_action, v, tail)
+            )
+        ),
+        mul_four_mono(
+            norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, tail)),
+            pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), tail),
+            rec_tail(
+                stable_isometry_tail::<Vec, Action, Emb, Real>(
+                    RealEq,
+                    InActions,
+                    apply_action,
+                    norm_sq,
+                    in_tail,
+                    head,
+                    tail,
+                    isom_cons
+                ),
+                v,
+                sigma
+            )
+        )
+    );
+
+let stable_apply_norm_sq_rec<
+    Vec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    norm_sq: Emb -> Vec -> Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>
+): ((act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w))) ->
+    (v: Vec) -> (sigma: Emb) ->
+    RealLe(
+        norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)),
+        pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions)
+    ) =
+    match actions {
+        |lists|::Items::Nil ->
+            stable_norm_nil::<Vec, Action, Emb, Real>(
+                RealLe,
+                RealEq,
+                InActions,
+                apply_action,
+                norm_sq,
+                le_refl
+            ),
+        |lists|::Items::Cons { head, tail } ->
+            stable_norm_step::<Vec, Action, Emb, Real>(
+                RealLe,
+                RealEq,
+                InActions,
+                real_four,
+                real_mul,
+                vec_sub,
+                apply_action,
+                norm_sq,
+                le_trans,
+                mul_four_mono,
+                sub_isometry_norm_sq_le_four,
+                in_head,
+                in_tail,
+                head,
+                tail,
+                stable_apply_norm_sq_rec::<Vec, Action, Emb, Real>(
+                    RealLe,
+                    RealEq,
+                    InActions,
+                    real_four,
+                    real_mul,
+                    vec_sub,
+                    apply_action,
+                    norm_sq,
+                    le_refl,
+                    le_trans,
+                    mul_four_mono,
+                    sub_isometry_norm_sq_le_four,
+                    in_head,
+                    in_tail,
+                    tail
+                )
+            ),
+    };
+
+let apply_norm_sq_rec<
+    Vec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    norm_sq: Emb -> Vec -> Real,
+    actions: |lists|::Items<Action>,
+    f:
+        ((act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+            RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w))) ->
+        (v: Vec) -> (sigma: Emb) ->
+        RealLe(
+            norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)),
+            pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions)
+        ),
+    stable_isometry:
+        (act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    v: Vec,
+    sigma: Emb
+): RealLe(
+    norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)),
+    pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions)
+) =
+    f(stable_isometry, v, sigma);
+
+public let stable_apply_norm_sq<
+    Vec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    norm_sq: Emb -> Vec -> Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>,
+    stable_isometry:
+        (act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    v: Vec,
+    sigma: Emb
+): RealLe(
+    norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)),
+    pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions)
+) =
+    apply_norm_sq_rec::<Vec, Action, Emb, Real>(
+        RealLe,
+        RealEq,
+        InActions,
+        real_four,
+        real_mul,
+        vec_sub,
+        apply_action,
+        norm_sq,
+        actions,
+        stable_apply_norm_sq_rec::<Vec, Action, Emb, Real>(
+            RealLe,
+            RealEq,
+            InActions,
+            real_four,
+            real_mul,
+            vec_sub,
+            apply_action,
+            norm_sq,
+            le_refl,
+            le_trans,
+            mul_four_mono,
+            sub_isometry_norm_sq_le_four,
+            in_head,
+            in_tail,
+            actions
+        ),
+        stable_isometry,
+        v,
+        sigma
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `Source.span` (`Restriction.lean:54-73`):
+//    Push generators through `differences(actions)`, pull back along injective
+//    `cut`, and conclude `SpanEqTop(target)`.
+// ---------------------------------------------------------------------------
+let generator_norm_bound<
+    Vec: |proof|::Type<0>,
+    SubVec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    InGenerators: Vec -> |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    cut: SubVec -> Vec,
+    pullback: Vec -> SubVec,
+    norm_sq: Emb -> Vec -> Real,
+    exp_e: Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>,
+    stable_isometry:
+        (act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    gen_small_norm:
+        (v: Vec) -> InGenerators(v) -> (sigma: Emb) ->
+        RealLe(pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions), exp_e),
+    norm_transport_pullback:
+        (v: Vec) -> (sigma: Emb) -> (b: Real) ->
+        RealLe(norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)), b) ->
+        RealLe(norm_sq(sigma, cut(pullback(v))), b),
+    v: Vec,
+    hv: InGenerators(v),
+    sigma: Emb
+): RealLe(norm_sq(sigma, cut(pullback(v))), exp_e) =
+    norm_transport_pullback(
+        v,
+        sigma,
+        exp_e,
+        le_trans(
+            norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)),
+            pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions),
+            exp_e,
+            stable_apply_norm_sq::<Vec, Action, Emb, Real>(
+                RealLe,
+                RealEq,
+                InActions,
+                real_four,
+                real_mul,
+                vec_sub,
+                apply_action,
+                norm_sq,
+                le_refl,
+                le_trans,
+                mul_four_mono,
+                sub_isometry_norm_sq_le_four,
+                in_head,
+                in_tail,
+                actions,
+                stable_isometry,
+                v,
+                sigma
+            ),
+            gen_small_norm(v, hv, sigma)
+        )
+    );
+
+let generator_hits_target<
+    Vec: |proof|::Type<0>,
+    SubVec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InLattice: Vec -> |proof|::Strict<0>,
+    InIntegral: SubVec -> |proof|::Strict<0>,
+    InTarget: SubVec -> |proof|::Strict<0>,
+    InGenerators: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    cut: SubVec -> Vec,
+    pullback: Vec -> SubVec,
+    norm_sq: Emb -> Vec -> Real,
+    exp_e: Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    lattice_sub_mem: (x: Vec) -> (y: Vec) -> InLattice(x) -> InLattice(y) -> InLattice(vec_sub(x, y)),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>,
+    stable_integral:
+        (act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w)),
+    stable_isometry:
+        (act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    inside_of_cut: (x: SubVec) -> InLattice(cut(x)) -> InIntegral(x),
+    lattice_transport_pullback:
+        (v: Vec) ->
+        InLattice(differences::<Vec, Action>(vec_sub, apply_action, v, actions)) ->
+        InLattice(cut(pullback(v))),
+    norm_transport_pullback:
+        (v: Vec) -> (sigma: Emb) -> (b: Real) ->
+        RealLe(norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)), b) ->
+        RealLe(norm_sq(sigma, cut(pullback(v))), b),
+    gen_in_lattice: (v: Vec) -> InGenerators(v) -> InLattice(v),
+    gen_small_norm:
+        (v: Vec) -> InGenerators(v) -> (sigma: Emb) ->
+        RealLe(pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions), exp_e),
+    include_small:
+        (x: SubVec) -> InIntegral(x) ->
+        ((sigma: Emb) -> RealLe(norm_sq(sigma, cut(x)), exp_e)) ->
+        InTarget(x),
+    v: Vec,
+    hv: InGenerators(v)
+): InTarget(pullback(v)) =
+    include_small(
+        pullback(v),
+        inside_of_cut(
+            pullback(v),
+            lattice_transport_pullback(
+                v,
+                stable_apply_integral::<Vec, Action>(
+                    InLattice,
+                    InActions,
+                    vec_sub,
+                    apply_action,
+                    lattice_sub_mem,
+                    in_head,
+                    in_tail,
+                    actions,
+                    stable_integral,
+                    v,
+                    gen_in_lattice(v, hv)
+                )
+            )
+        ),
+        generator_norm_bound::<Vec, SubVec, Action, Emb, Real>(
+            RealLe,
+            RealEq,
+            InActions,
+            InGenerators,
+            real_four,
+            real_mul,
+            vec_sub,
+            apply_action,
+            cut,
+            pullback,
+            norm_sq,
+            exp_e,
+            le_refl,
+            le_trans,
+            mul_four_mono,
+            sub_isometry_norm_sq_le_four,
+            in_head,
+            in_tail,
+            actions,
+            stable_isometry,
+            gen_small_norm,
+            norm_transport_pullback,
+            v,
+            hv
+        )
+    );
+
+public let source_span<
+    Vec: |proof|::Type<0>,
+    SubVec: |proof|::Type<0>,
+    Action: |proof|::Type<0>,
+    Emb: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    InLattice: Vec -> |proof|::Strict<0>,
+    InIntegral: SubVec -> |proof|::Strict<0>,
+    InTarget: SubVec -> |proof|::Strict<0>,
+    InGenerators: Vec -> |proof|::Strict<0>,
+    InActions: Action -> |lists|::Items<Action> -> |proof|::Strict<0>,
+    SpanTargetEqTop: |proof|::Strict<0>,
+    real_four: Real,
+    real_mul: Real -> Real -> Real,
+    vec_sub: Vec -> Vec -> Vec,
+    apply_action: Action -> Vec -> Vec,
+    cut: SubVec -> Vec,
+    pullback: Vec -> SubVec,
+    norm_sq: Emb -> Vec -> Real,
+    exp_e: Real,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_four_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_mul(real_four, a), real_mul(real_four, b)),
+    sub_isometry_norm_sq_le_four:
+        (sigma: Emb) -> (x: Vec) -> (y: Vec) ->
+        RealEq(norm_sq(sigma, y), norm_sq(sigma, x)) ->
+        RealLe(norm_sq(sigma, vec_sub(x, y)), real_mul(real_four, norm_sq(sigma, x))),
+    lattice_sub_mem: (x: Vec) -> (y: Vec) -> InLattice(x) -> InLattice(y) -> InLattice(vec_sub(x, y)),
+    in_head: (hd: Action) -> (tl: |lists|::Items<Action>) -> InActions(hd, |lists|::Items::Cons { head: hd, tail: tl }),
+    in_tail:
+        (hd: Action) -> (tl: |lists|::Items<Action>) -> (act: Action) ->
+        InActions(act, tl) -> InActions(act, |lists|::Items::Cons { head: hd, tail: tl }),
+    actions: |lists|::Items<Action>,
+    stable_integral:
+        (act: Action) -> InActions(act, actions) -> (w: Vec) -> InLattice(w) -> InLattice(apply_action(act, w)),
+    stable_isometry:
+        (act: Action) -> InActions(act, actions) -> (sigma: Emb) -> (w: Vec) ->
+        RealEq(norm_sq(sigma, apply_action(act, w)), norm_sq(sigma, w)),
+    inside_of_cut: (x: SubVec) -> InLattice(cut(x)) -> InIntegral(x),
+    lattice_transport_pullback:
+        (v: Vec) ->
+        InLattice(differences::<Vec, Action>(vec_sub, apply_action, v, actions)) ->
+        InLattice(cut(pullback(v))),
+    norm_transport_pullback:
+        (v: Vec) -> (sigma: Emb) -> (b: Real) ->
+        RealLe(norm_sq(sigma, differences::<Vec, Action>(vec_sub, apply_action, v, actions)), b) ->
+        RealLe(norm_sq(sigma, cut(pullback(v))), b),
+    gen_in_lattice: (v: Vec) -> InGenerators(v) -> InLattice(v),
+    gen_small_norm:
+        (v: Vec) -> InGenerators(v) -> (sigma: Emb) ->
+        RealLe(pow4_scale::<Real, Action>(real_four, real_mul, norm_sq(sigma, v), actions), exp_e),
+    include_small:
+        (x: SubVec) -> InIntegral(x) ->
+        ((sigma: Emb) -> RealLe(norm_sq(sigma, cut(x)), exp_e)) ->
+        InTarget(x),
+    // `Submodule.map_injective_of_injective inj` + `span_mono` from `differences '' generators <= cut '' target`:
+    span_top_of_pullback_in_target:
+        ((v: Vec) -> InGenerators(v) -> InTarget(pullback(v))) ->
+        SpanTargetEqTop
+): SpanTargetEqTop =
+    span_top_of_pullback_in_target(
+        generator_hits_target::<Vec, SubVec, Action, Emb, Real>(
+            RealLe,
+            RealEq,
+            InLattice,
+            InIntegral,
+            InTarget,
+            InGenerators,
+            InActions,
+            real_four,
+            real_mul,
+            vec_sub,
+            apply_action,
+            cut,
+            pullback,
+            norm_sq,
+            exp_e,
+            le_refl,
+            le_trans,
+            mul_four_mono,
+            sub_isometry_norm_sq_le_four,
+            lattice_sub_mem,
+            in_head,
+            in_tail,
+            actions,
+            stable_integral,
+            stable_isometry,
+            inside_of_cut,
+            lattice_transport_pullback,
+            norm_transport_pullback,
+            gen_in_lattice,
+            gen_small_norm,
+            include_small
+        )
+    );
