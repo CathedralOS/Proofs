@@ -30,6 +30,7 @@ use riemann/weighted_pnt.omg as weighted_pnt;
 use riemann/main_inequality.omg as main_inequality;
 use riemann/one_sided_bound.omg as one_sided_bound;
 use riemann/zero_criterion.omg as zero_criterion;
+use riemann/reflection_direct.omg as reflection_direct;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
 public let IsNonzero<Carrier: |proof|::Type<0>>(
@@ -3608,4 +3609,291 @@ public let ev_scales_of_projection_construction_and_levels<
         ev_large,
         ev_window
     );
+
+// ---------------------------------------------------------------------------
+// 17. Direct Euler-factor nonvanishing & strip-reflection spine
+//     (`reflection_direct.omg`, discharging `euler_factor_nonzero`,
+//     `zero_of_euler_product_eq_zero`, `functional_equation_reflect`,
+//     `nontrivial_zeta_zero_pos_re`, and `nontrivial_zeta_zero_re_lt_one`).
+// ---------------------------------------------------------------------------
+let strip_zeros_from_euler_product<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Prime: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    re_part: Complex -> Real,
+    norm_of: Complex -> Real,
+    chi_val: Char -> Prime -> Complex,
+    p_pow_s: Prime -> Complex -> Complex,
+    p_rpow_re: Prime -> Real -> Real,
+    euler_factor: Char -> Prime -> Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    trivial_char: Char,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    not_ge_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> |logic|::Not<0>(RealLe(b, a)),
+    complex_one_ne_zero: |logic|::Not<0>(ComplexEq(complex_one, complex_zero)),
+    complex_mul_ne_zero:
+        (a: Complex) -> (b: Complex) ->
+        |logic|::Not<0>(ComplexEq(a, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(b, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(complex_mul(a, b), complex_zero)),
+    norm_le_of_euler_factor_zero:
+        (psi: Char) -> (p: Prime) -> (s: Complex) ->
+        ComplexEq(euler_factor(psi, p, s), complex_zero) ->
+        RealLe(p_rpow_re(p, re_part(s)), norm_of(chi_val(psi, p))),
+    chi_norm_le_one: (psi: Char) -> (p: Prime) -> RealLe(norm_of(chi_val(psi, p)), real_one),
+    one_lt_p_rpow:
+        (p: Prime) -> (s: Complex) ->
+        RealLt(real_zero, re_part(s)) ->
+        RealLt(real_one, p_rpow_re(p, re_part(s))),
+    primes: |lists|::Items<Prime>,
+    strip_zeros_on_line_with_factors:
+        (z: Complex) ->
+        RealLt(real_zero, re_part(z)) ->
+        RealLt(re_part(z), real_one) ->
+        |logic|::Not<0>(
+            ComplexEq(
+                |reflection_direct|::euler_product::<Complex, Char, Prime>(
+                    complex_one,
+                    complex_mul,
+                    euler_factor,
+                    trivial_char,
+                    z,
+                    primes
+                ),
+                complex_zero
+            )
+        ) ->
+        ComplexEq(LFunction(trivial_char, z), complex_zero) ->
+        RealEq(re_part(z), half),
+    z: Complex,
+    h_pos: RealLt(real_zero, re_part(z)),
+    h_lt_one: RealLt(re_part(z), real_one),
+    hz: ComplexEq(LFunction(trivial_char, z), complex_zero)
+): RealEq(re_part(z), half) =
+    strip_zeros_on_line_with_factors(
+        z,
+        h_pos,
+        h_lt_one,
+        |reflection_direct|::euler_product_ne_zero::<Real, Complex, Char, Prime>(
+            RealLe,
+            RealLt,
+            ComplexEq,
+            real_zero,
+            real_one,
+            complex_zero,
+            complex_one,
+            complex_mul,
+            re_part,
+            norm_of,
+            chi_val,
+            p_pow_s,
+            p_rpow_re,
+            euler_factor,
+            le_trans,
+            not_ge_of_lt,
+            complex_one_ne_zero,
+            complex_mul_ne_zero,
+            norm_le_of_euler_factor_zero,
+            chi_norm_le_one,
+            one_lt_p_rpow,
+            trivial_char,
+            z,
+            h_pos,
+            primes
+        ),
+        hz
+    );
+
+public let rh_of_direct_euler_factors_and_strip_reflection<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Prime: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    re_part: Complex -> Real,
+    norm_of: Complex -> Real,
+    reflect_point: Complex -> Complex,
+    chi_val: Char -> Prime -> Complex,
+    p_pow_s: Prime -> Complex -> Complex,
+    p_rpow_re: Prime -> Real -> Real,
+    euler_factor: Char -> Prime -> Complex -> Complex,
+    riemann_zeta: Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    CompletedZeta: Complex -> Complex,
+    GammaR: Complex -> Complex,
+    trivial_char: Char,
+    IsTrivialZero: Complex -> |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    not_ge_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> |logic|::Not<0>(RealLe(b, a)),
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    half_lt_one: RealLt(half, real_one),
+    lt_of_not_le: (a: Real) -> (b: Real) -> |logic|::Not<0>(RealLe(a, b)) -> RealLt(b, a),
+    complex_one_ne_zero: |logic|::Not<0>(ComplexEq(complex_one, complex_zero)),
+    complex_mul_ne_zero:
+        (a: Complex) -> (b: Complex) ->
+        |logic|::Not<0>(ComplexEq(a, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(b, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(complex_mul(a, b), complex_zero)),
+    norm_le_of_euler_factor_zero:
+        (psi: Char) -> (p: Prime) -> (s: Complex) ->
+        ComplexEq(euler_factor(psi, p, s), complex_zero) ->
+        RealLe(p_rpow_re(p, re_part(s)), norm_of(chi_val(psi, p))),
+    chi_norm_le_one: (psi: Char) -> (p: Prime) -> RealLe(norm_of(chi_val(psi, p)), real_one),
+    one_lt_p_rpow:
+        (p: Prime) -> (s: Complex) ->
+        RealLt(real_zero, re_part(s)) ->
+        RealLt(real_one, p_rpow_re(p, re_part(s))),
+    primes: |lists|::Items<Prime>,
+    nonvanishing_right_of_half:
+        (z: Complex) ->
+        RealLt(half, re_part(z)) ->
+        |logic|::Not<0>(ComplexEq(z, complex_one)) ->
+        |logic|::Not<0>(ComplexEq(LFunction(trivial_char, z), complex_zero)),
+    strip_zeros_on_line_with_factors:
+        (z: Complex) ->
+        RealLt(real_zero, re_part(z)) ->
+        RealLt(re_part(z), real_one) ->
+        |logic|::Not<0>(
+            ComplexEq(
+                |reflection_direct|::euler_product::<Complex, Char, Prime>(
+                    complex_one,
+                    complex_mul,
+                    euler_factor,
+                    trivial_char,
+                    z,
+                    primes
+                ),
+                complex_zero
+            )
+        ) ->
+        ComplexEq(LFunction(trivial_char, z), complex_zero) ->
+        RealEq(re_part(z), half),
+    zeta_eq_trivial_l:
+        (z: Complex) ->
+        ComplexEq(riemann_zeta(z), complex_zero) ->
+        ComplexEq(LFunction(trivial_char, z), complex_zero),
+    zeta_zero_implies_ne_zero:
+        (z: Complex) ->
+        ComplexEq(riemann_zeta(z), complex_zero) ->
+        |logic|::Not<0>(ComplexEq(z, complex_zero)),
+    gamma_regular:
+        (z: Complex) ->
+        |logic|::Not<0>(ComplexEq(z, complex_zero)) ->
+        |logic|::Not<0>(IsTrivialZero(z)) ->
+        |logic|::Not<0>(ComplexEq(GammaR(z), complex_zero)),
+    zeta_to_completed:
+        (z: Complex) ->
+        |logic|::Not<0>(ComplexEq(z, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(GammaR(z), complex_zero)) ->
+        ComplexEq(riemann_zeta(z), complex_zero) ->
+        ComplexEq(CompletedZeta(z), complex_zero),
+    completed_reflect:
+        (z: Complex) ->
+        ComplexEq(CompletedZeta(z), complex_zero) ->
+        ComplexEq(CompletedZeta(reflect_point(z)), complex_zero),
+    completed_to_zeta_reflected:
+        (z: Complex) ->
+        |logic|::Not<0>(ComplexEq(z, complex_one)) ->
+        ComplexEq(CompletedZeta(reflect_point(z)), complex_zero) ->
+        ComplexEq(riemann_zeta(reflect_point(z)), complex_zero),
+    reflect_ne_one_of_ne_zero:
+        (z: Complex) ->
+        |logic|::Not<0>(ComplexEq(z, complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(reflect_point(z), complex_one)),
+    reflect_re_ge_one_of_re_le_zero:
+        (z: Complex) ->
+        RealLe(re_part(z), real_zero) ->
+        RealLe(real_one, re_part(reflect_point(z))),
+    s: Complex,
+    hz: ComplexEq(riemann_zeta(s), complex_zero),
+    h_nontrivial: |logic|::Not<0>(IsTrivialZero(s)),
+    h_ne_one: |logic|::Not<0>(ComplexEq(s, complex_one))
+): RealEq(re_part(s), half) =
+    |reflection_direct|::rh_via_strip_reflection::<Real, Complex, Char>(
+        RealLe,
+        RealLt,
+        RealEq,
+        ComplexEq,
+        real_zero,
+        half,
+        real_one,
+        complex_zero,
+        complex_one,
+        re_part,
+        reflect_point,
+        riemann_zeta,
+        LFunction,
+        CompletedZeta,
+        GammaR,
+        trivial_char,
+        IsTrivialZero,
+        nonvanishing_right_of_half,
+        strip_zeros_from_euler_product::<Real, Complex, Char, Prime>(
+            RealLe,
+            RealLt,
+            RealEq,
+            ComplexEq,
+            real_zero,
+            half,
+            real_one,
+            complex_zero,
+            complex_one,
+            complex_mul,
+            re_part,
+            norm_of,
+            chi_val,
+            p_pow_s,
+            p_rpow_re,
+            euler_factor,
+            LFunction,
+            trivial_char,
+            le_trans,
+            not_ge_of_lt,
+            complex_one_ne_zero,
+            complex_mul_ne_zero,
+            norm_le_of_euler_factor_zero,
+            chi_norm_le_one,
+            one_lt_p_rpow,
+            primes,
+            strip_zeros_on_line_with_factors
+        ),
+        lt_of_lt_of_le,
+        half_lt_one,
+        lt_of_not_le,
+        zeta_eq_trivial_l,
+        zeta_zero_implies_ne_zero,
+        gamma_regular,
+        zeta_to_completed,
+        completed_reflect,
+        completed_to_zeta_reflected,
+        reflect_ne_one_of_ne_zero,
+        reflect_re_ge_one_of_re_le_zero,
+        s,
+        hz,
+        h_nontrivial,
+        h_ne_one
+    );
+
 

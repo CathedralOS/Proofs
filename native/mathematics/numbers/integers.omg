@@ -314,8 +314,8 @@ public let nat_is_zero<T: |proof|::Type<0>>(
 
 let true_witness_for<T: |proof|::Type<0>>(
     ignored: T,
-    e: |logic|::Empty
-): |logic|::Empty = e;
+    e: |proof|::Empty
+): |proof|::Empty = e;
 
 public let nat_zero_ne_succ(
     n: |nat|::Nat,

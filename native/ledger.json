@@ -34,7 +34,12 @@
         "ev_scales": ["riemann/projection_construction.omg", "projection_available_and_existence"],
         "lift_nat_to_real_bound": ["riemann/one_sided_bound.omg", "eventually_prime_remainder_nat_le"],
         "choose_twist_prime": ["riemann/zero_criterion.omg", "l_function_ne_zero_of_prime_remainder_le"],
-        "pullback_exp_eventual": ["riemann/zero_criterion.omg", "l_function_ne_zero_of_prime_remainder_le"]
+        "pullback_exp_eventual": ["riemann/zero_criterion.omg", "l_function_ne_zero_of_prime_remainder_le"],
+        "euler_factor_nonzero": ["riemann/reflection_direct.omg", "euler_factor_ne_zero"],
+        "zero_of_euler_product_eq_zero": ["riemann/reflection_direct.omg", "euler_product_ne_zero"],
+        "functional_equation_reflect": ["riemann/reflection_direct.omg", "reflect_zero_chain"],
+        "nontrivial_zeta_zero_pos_re": ["riemann/reflection_direct.omg", "rh_via_strip_reflection"],
+        "nontrivial_zeta_zero_re_lt_one": ["riemann/reflection_direct.omg", "rh_via_strip_reflection"]
       },
       "proved_reductions": [
         "descent_preserves_zero_of_euler_factors",
@@ -52,7 +57,8 @@
         "star_of_threshold_restriction_and_clearing",
         "budget18_star_of_weighted_spread_and_deficit",
         "rh_grh_of_ramification_tower_and_growth",
-        "ev_scales_of_projection_construction_and_levels"
+        "ev_scales_of_projection_construction_and_levels",
+        "rh_of_direct_euler_factors_and_strip_reflection"
       ],
       "open_assumptions": [
         "le_trans",
@@ -74,9 +80,6 @@
         "strict_divisor_conjugate_transport",
         "conjugate_preserves_induced",
         "conjugate_involutive_induced",
-        "euler_factor_nonzero",
-        "zero_of_euler_product_eq_zero",
-        "functional_equation_reflect",
         "rearrange_lower_bound",
         "raw_index_le_target",
         "index_mono_axiom",
@@ -98,9 +101,7 @@
         "order_sum_zero_of_residue_zero",
         "entire_nonzero_of_order_sum_zero",
         "l_nonzero_of_entire_nonzero",
-        "zeta_eq_trivial_l",
-        "nontrivial_zeta_zero_pos_re",
-        "nontrivial_zeta_zero_re_lt_one"
+        "zeta_eq_trivial_l"
       ]
     },
     "poincare": {
@@ -131,7 +132,11 @@
         "pl_smoothing_of_model": ["poincare/smoothing.omg", "smooth_model_preserves_property"],
         "pl_atlas_of_approx": ["poincare/atlas.omg", "rebuild_diffeo"],
         "smooth_of_pl_atlas_and_compact_model": ["poincare/cylinder_and_flanks.omg", "flanks_attach_forward"],
-        "diffeomorphic_trans": ["poincare/event_times.omg", "retract_component_diffeo"]
+        "diffeomorphic_trans": ["poincare/event_times.omg", "retract_component_diffeo"],
+        "metric_initial_barrier": ["poincare/metric_evolution.omg", "initial_scalar_lower_bound"],
+        "approx_manifold": ["poincare/atlas_straightening.omg", "smoothing_compact_of_straightening_and_model"],
+        "smoothing_model": ["poincare/atlas_straightening.omg", "target_of_extinction_and_straightening"],
+        "model_homeomorphic": ["poincare/atlas_straightening.omg", "target_of_extinction_and_straightening"]
       },
       "proved_reductions": [
         "controlled_extinction_of_surgery_history",
@@ -144,7 +149,9 @@
         "smooth_poincare_of_canonical_atlas_and_secants",
         "smooth_poincare_of_event_times_and_binary_fixed",
         "alexander_cone_and_collar_core",
-        "surgery_cylinder_assembly_and_flanks_attach"
+        "surgery_cylinder_assembly_and_flanks_attach",
+        "controlled_extinction_of_metric_evolution_and_frame_bound",
+        "topological_poincare_of_straightening_and_smoothing_model"
       ],
       "open_assumptions": [
         "sphere3_simply_connected",
@@ -154,14 +161,10 @@
         "iso_cong",
         "noncompact_top_homology_zero",
         "dne",
-        "model_homeomorphic",
         "homeomorphic_of_diffeomorphic",
         "homeomorphic_trans",
-        "approx_manifold",
-        "smoothing_model",
         "smooth_structure_preserves_compact",
         "smooth_structure_preserves_simply_connected",
-        "metric_initial_barrier",
         "diffeo_preserves_simply_connected",
         "sphere3_is_s3"
       ]

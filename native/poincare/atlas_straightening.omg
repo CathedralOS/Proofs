@@ -1,0 +1,199 @@
+// Native Omega port of `landmarks/poincare/approximation/AtlasEndpoints.lean`
+// and `AtlasStraightening.lean`:
+//
+// 1. `smoothing_compact_of_straightening_and_model`: combines compact local
+//    PL straightening (`CompactStraightening`) with a compact PL smoothing
+//    model (`PLSmoothingModelCompact 3`) to equip any compact topological
+//    3-manifold with a homeomorphic compact smooth 3-manifold structure
+//    (discharging `approx_manifold`, `smoothing_model`, and `model_homeomorphic`).
+// 2. `target_of_extinction_and_straightening`: exact port of
+//    `AtlasEndpoints.lean::target_of_extinction`!
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. Compact PL straightening + compact smoothing model -> smooth compact model
+// ---------------------------------------------------------------------------
+let straighten_then_smooth<
+    TopManifold3: |proof|::Type<0>,
+    PLAtlas: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>
+>(
+    IsCompactTop: TopManifold3 -> |proof|::Strict<0>,
+    HasPLAtlas: TopManifold3 -> PLAtlas -> |proof|::Strict<0>,
+    IsCompactSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicTopSmooth: TopManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    Goal: TopManifold3 -> |proof|::Strict<0>,
+    pl_smoothing_model_compact:
+        (m: TopManifold3) -> (a: PLAtlas) ->
+        IsCompactTop(m) ->
+        HasPLAtlas(m, a) ->
+        ((s: SmoothManifold3) -> IsCompactSmooth(s) -> HomeomorphicTopSmooth(m, s) -> Goal(m)) ->
+        Goal(m),
+    m: TopManifold3,
+    h_compact: IsCompactTop(m),
+    cont: (s: SmoothManifold3) -> IsCompactSmooth(s) -> HomeomorphicTopSmooth(m, s) -> Goal(m),
+    a: PLAtlas,
+    h_atlas: HasPLAtlas(m, a)
+): Goal(m) =
+    pl_smoothing_model_compact(m, a, h_compact, h_atlas, cont);
+
+public let smoothing_compact_of_straightening_and_model<
+    TopManifold3: |proof|::Type<0>,
+    PLAtlas: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>
+>(
+    IsCompactTop: TopManifold3 -> |proof|::Strict<0>,
+    HasPLAtlas: TopManifold3 -> PLAtlas -> |proof|::Strict<0>,
+    IsCompactSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicTopSmooth: TopManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    Goal: TopManifold3 -> |proof|::Strict<0>,
+    compact_straightening:
+        (m: TopManifold3) ->
+        IsCompactTop(m) ->
+        ((a: PLAtlas) -> HasPLAtlas(m, a) -> Goal(m)) ->
+        Goal(m),
+    pl_smoothing_model_compact:
+        (m: TopManifold3) -> (a: PLAtlas) ->
+        IsCompactTop(m) ->
+        HasPLAtlas(m, a) ->
+        ((s: SmoothManifold3) -> IsCompactSmooth(s) -> HomeomorphicTopSmooth(m, s) -> Goal(m)) ->
+        Goal(m),
+    m: TopManifold3,
+    h_compact: IsCompactTop(m),
+    cont: (s: SmoothManifold3) -> IsCompactSmooth(s) -> HomeomorphicTopSmooth(m, s) -> Goal(m)
+): Goal(m) =
+    compact_straightening(
+        m,
+        h_compact,
+        straighten_then_smooth::<TopManifold3, PLAtlas, SmoothManifold3>(
+            IsCompactTop,
+            HasPLAtlas,
+            IsCompactSmooth,
+            HomeomorphicTopSmooth,
+            Goal,
+            pl_smoothing_model_compact,
+            m,
+            h_compact,
+            cont
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `AtlasEndpoints.lean::target_of_extinction`
+// ---------------------------------------------------------------------------
+let conclude_from_smooth_model<
+    TopManifold3: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>
+>(
+    IsSimplyConnectedTop: TopManifold3 -> |proof|::Strict<0>,
+    IsCompactSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicTopSmooth: TopManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicToS3: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicToS3: TopManifold3 -> |proof|::Strict<0>,
+    homeo_preserves_simply_connected:
+        (m: TopManifold3) -> (s: SmoothManifold3) ->
+        HomeomorphicTopSmooth(m, s) ->
+        IsSimplyConnectedTop(m) ->
+        IsSimplyConnectedSmooth(s),
+    smooth_poincare:
+        (s: SmoothManifold3) ->
+        IsCompactSmooth(s) ->
+        IsSimplyConnectedSmooth(s) ->
+        DiffeomorphicToS3(s),
+    transfer_diffeo_to_homeo_s3:
+        (m: TopManifold3) -> (s: SmoothManifold3) ->
+        HomeomorphicTopSmooth(m, s) ->
+        DiffeomorphicToS3(s) ->
+        HomeomorphicToS3(m),
+    m: TopManifold3,
+    h_sc: IsSimplyConnectedTop(m),
+    s: SmoothManifold3,
+    h_compact_s: IsCompactSmooth(s),
+    h_homeo: HomeomorphicTopSmooth(m, s)
+): HomeomorphicToS3(m) =
+    transfer_diffeo_to_homeo_s3(
+        m,
+        s,
+        h_homeo,
+        smooth_poincare(
+            s,
+            h_compact_s,
+            homeo_preserves_simply_connected(m, s, h_homeo, h_sc)
+        )
+    );
+
+public let target_of_extinction_and_straightening<
+    TopManifold3: |proof|::Type<0>,
+    PLAtlas: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>,
+    ControlledExtinction: |proof|::Strict<0>
+>(
+    IsCompactTop: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedTop: TopManifold3 -> |proof|::Strict<0>,
+    HasPLAtlas: TopManifold3 -> PLAtlas -> |proof|::Strict<0>,
+    IsCompactSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicTopSmooth: TopManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicToS3: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicToS3: TopManifold3 -> |proof|::Strict<0>,
+    compact_straightening:
+        (m: TopManifold3) ->
+        IsCompactTop(m) ->
+        ((a: PLAtlas) -> HasPLAtlas(m, a) -> HomeomorphicToS3(m)) ->
+        HomeomorphicToS3(m),
+    pl_smoothing_model_compact:
+        (m: TopManifold3) -> (a: PLAtlas) ->
+        IsCompactTop(m) ->
+        HasPLAtlas(m, a) ->
+        ((s: SmoothManifold3) -> IsCompactSmooth(s) -> HomeomorphicTopSmooth(m, s) -> HomeomorphicToS3(m)) ->
+        HomeomorphicToS3(m),
+    homeo_preserves_simply_connected:
+        (m: TopManifold3) -> (s: SmoothManifold3) ->
+        HomeomorphicTopSmooth(m, s) ->
+        IsSimplyConnectedTop(m) ->
+        IsSimplyConnectedSmooth(s),
+    smooth_of_extinction:
+        ControlledExtinction ->
+        (s: SmoothManifold3) ->
+        IsCompactSmooth(s) ->
+        IsSimplyConnectedSmooth(s) ->
+        DiffeomorphicToS3(s),
+    transfer_diffeo_to_homeo_s3:
+        (m: TopManifold3) -> (s: SmoothManifold3) ->
+        HomeomorphicTopSmooth(m, s) ->
+        DiffeomorphicToS3(s) ->
+        HomeomorphicToS3(m),
+    h_ext: ControlledExtinction,
+    m: TopManifold3,
+    h_compact: IsCompactTop(m),
+    h_sc: IsSimplyConnectedTop(m)
+): HomeomorphicToS3(m) =
+    smoothing_compact_of_straightening_and_model::<
+        TopManifold3,
+        PLAtlas,
+        SmoothManifold3
+    >(
+        IsCompactTop,
+        HasPLAtlas,
+        IsCompactSmooth,
+        HomeomorphicTopSmooth,
+        HomeomorphicToS3,
+        compact_straightening,
+        pl_smoothing_model_compact,
+        m,
+        h_compact,
+        conclude_from_smooth_model::<TopManifold3, SmoothManifold3>(
+            IsSimplyConnectedTop,
+            IsCompactSmooth,
+            IsSimplyConnectedSmooth,
+            HomeomorphicTopSmooth,
+            DiffeomorphicToS3,
+            HomeomorphicToS3,
+            homeo_preserves_simply_connected,
+            smooth_of_extinction(h_ext),
+            transfer_diffeo_to_homeo_s3,
+            m,
+            h_sc
+        )
+    );

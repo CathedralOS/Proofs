@@ -26,6 +26,8 @@ use poincare/binary_normalize.omg as binary_normalize;
 use poincare/event_times.omg as event_times;
 use poincare/isotopy_trace.omg as isotopy_trace;
 use poincare/secants.omg as secants;
+use poincare/metric_evolution.omg as metric_evolution;
+use poincare/atlas_straightening.omg as atlas_straightening;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -1963,4 +1965,271 @@ public let surgery_cylinder_assembly_and_flanks_attach<
             )
         )
     );
+
+// ---------------------------------------------------------------------------
+// 12. Metric evolution & pointwise 3-frame scalar bound (`metric_evolution.omg`,
+//     discharging `metric_initial_barrier`).
+// ---------------------------------------------------------------------------
+let pack_frame_scalar_bound<
+    Manifold: |proof|::Type<0>,
+    Metric: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Point: |proof|::Type<0>,
+    Tangent: |proof|::Type<0>,
+    Frame: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    c_of: Manifold -> Metric -> Real,
+    neg_one_over_two_c_of: Manifold -> Metric -> Real,
+    neg_three_over_two_c_of: Manifold -> Metric -> Real,
+    fiber_bound_L_of: Manifold -> Metric -> Real,
+    scalar_at: Manifold -> Metric -> Point -> Real,
+    directional_at: Manifold -> Metric -> Point -> Tangent -> Real,
+    frame_vec0: Frame -> Tangent,
+    frame_vec1: Frame -> Tangent,
+    frame_vec2: Frame -> Tangent,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    fiber_lower:
+        (m: Manifold) -> (g: Metric) ->
+        RealLe(neg_one_over_two_c_of(m, g), fiber_bound_L_of(m, g)),
+    sum_three_bounds:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(neg_one_over_two_c_of(m, g), directional_at(m, g, x, frame_vec0(v))) ->
+        RealLe(neg_one_over_two_c_of(m, g), directional_at(m, g, x, frame_vec1(v))) ->
+        RealLe(neg_one_over_two_c_of(m, g), directional_at(m, g, x, frame_vec2(v))) ->
+        RealLe(neg_three_over_two_c_of(m, g), scalar_at(m, g, x)),
+    low_at_frame0:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(fiber_bound_L_of(m, g), directional_at(m, g, x, frame_vec0(v))),
+    low_at_frame1:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(fiber_bound_L_of(m, g), directional_at(m, g, x, frame_vec1(v))),
+    low_at_frame2:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(fiber_bound_L_of(m, g), directional_at(m, g, x, frame_vec2(v))),
+    pointwise_frame: (m: Manifold) -> (g: Metric) -> (x: Point) -> |logic|::Nonempty<0>(Frame),
+    HasScalarLowerBound: Manifold -> Metric -> Real -> |proof|::Strict<0>,
+    pack_scalar_bound:
+        (m: Manifold) -> (g: Metric) ->
+        ((x: Point) -> RealLe(neg_three_over_two_c_of(m, g), scalar_at(m, g, x))) ->
+        HasScalarLowerBound(m, g, c_of(m, g)),
+    m: Manifold,
+    g: Metric
+): HasScalarLowerBound(m, g, c_of(m, g)) =
+    pack_scalar_bound(
+        m,
+        g,
+        |metric_evolution|::initial_scalar_lower_bound::<Real, Point, Tangent, Frame>(
+            RealLe,
+            real_add,
+            neg_one_over_two_c_of(m, g),
+            neg_three_over_two_c_of(m, g),
+            fiber_bound_L_of(m, g),
+            scalar_at(m, g),
+            directional_at(m, g),
+            frame_vec0,
+            frame_vec1,
+            frame_vec2,
+            le_trans,
+            fiber_lower(m, g),
+            sum_three_bounds(m, g),
+            low_at_frame0(m, g),
+            low_at_frame1(m, g),
+            low_at_frame2(m, g),
+            pointwise_frame(m, g)
+        )
+    );
+
+public let controlled_extinction_of_metric_evolution_and_frame_bound<
+    Manifold: |proof|::Type<0>,
+    Metric: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Point: |proof|::Type<0>,
+    Tangent: |proof|::Type<0>,
+    Frame: |proof|::Type<0>,
+    Horizon: |proof|::Type<0>,
+    Observation: |proof|::Type<0>,
+    Run: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    HasHistory: Manifold -> |proof|::Strict<0>,
+    IsControlled: Manifold -> |proof|::Strict<0>,
+    IsValidRun: Manifold -> Metric -> Real -> Horizon -> Observation -> Run -> |proof|::Strict<0>,
+    HasSlabsFromRun: Manifold -> Metric -> Real -> Horizon -> Observation -> |proof|::Strict<0>,
+    c_of: Manifold -> Metric -> Real,
+    neg_one_over_two_c_of: Manifold -> Metric -> Real,
+    neg_three_over_two_c_of: Manifold -> Metric -> Real,
+    fiber_bound_L_of: Manifold -> Metric -> Real,
+    scalar_at: Manifold -> Metric -> Point -> Real,
+    directional_at: Manifold -> Metric -> Point -> Tangent -> Real,
+    frame_vec0: Frame -> Tangent,
+    frame_vec1: Frame -> Tangent,
+    frame_vec2: Frame -> Tangent,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    initial_metric: (m: Manifold) -> |logic|::Nonempty<0>(Metric),
+    c_pos: (m: Manifold) -> (g: Metric) -> RealLt(real_zero, c_of(m, g)),
+    fiber_lower:
+        (m: Manifold) -> (g: Metric) ->
+        RealLe(neg_one_over_two_c_of(m, g), fiber_bound_L_of(m, g)),
+    sum_three_bounds:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(neg_one_over_two_c_of(m, g), directional_at(m, g, x, frame_vec0(v))) ->
+        RealLe(neg_one_over_two_c_of(m, g), directional_at(m, g, x, frame_vec1(v))) ->
+        RealLe(neg_one_over_two_c_of(m, g), directional_at(m, g, x, frame_vec2(v))) ->
+        RealLe(neg_three_over_two_c_of(m, g), scalar_at(m, g, x)),
+    low_at_frame0:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(fiber_bound_L_of(m, g), directional_at(m, g, x, frame_vec0(v))),
+    low_at_frame1:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(fiber_bound_L_of(m, g), directional_at(m, g, x, frame_vec1(v))),
+    low_at_frame2:
+        (m: Manifold) -> (g: Metric) -> (x: Point) -> (v: Frame) ->
+        RealLe(fiber_bound_L_of(m, g), directional_at(m, g, x, frame_vec2(v))),
+    pointwise_frame: (m: Manifold) -> (g: Metric) -> (x: Point) -> |logic|::Nonempty<0>(Frame),
+    HasScalarLowerBound: Manifold -> Metric -> Real -> |proof|::Strict<0>,
+    pack_scalar_bound:
+        (m: Manifold) -> (g: Metric) ->
+        ((x: Point) -> RealLe(neg_three_over_two_c_of(m, g), scalar_at(m, g, x))) ->
+        HasScalarLowerBound(m, g, c_of(m, g)),
+    run_for_horizon:
+        (m: Manifold) -> (g: Metric) -> (c: Real) ->
+        RealLt(real_zero, c) ->
+        HasScalarLowerBound(m, g, c) ->
+        (n: Horizon) ->
+        |logic|::Nonempty<0>(Observation),
+    slabs_of_observation:
+        (m: Manifold) -> (g: Metric) -> (c: Real) ->
+        RealLt(real_zero, c) ->
+        HasScalarLowerBound(m, g, c) ->
+        ((n: Horizon) -> |logic|::Nonempty<0>(Observation)) ->
+        HasHistory(m),
+    controlled_of_histories: (m: Manifold) -> HasHistory(m) -> IsControlled(m),
+    m: Manifold
+): IsControlled(m) =
+    |metric_evolution|::controlled_of_metric_evolution::<
+        Manifold,
+        Metric,
+        Real,
+        Horizon,
+        Observation,
+        Run
+    >(
+        RealLt,
+        real_zero,
+        HasScalarLowerBound,
+        HasHistory,
+        IsControlled,
+        IsValidRun,
+        HasSlabsFromRun,
+        c_of,
+        initial_metric,
+        c_pos,
+        pack_frame_scalar_bound::<Manifold, Metric, Real, Point, Tangent, Frame>(
+            RealLe,
+            real_add,
+            c_of,
+            neg_one_over_two_c_of,
+            neg_three_over_two_c_of,
+            fiber_bound_L_of,
+            scalar_at,
+            directional_at,
+            frame_vec0,
+            frame_vec1,
+            frame_vec2,
+            le_trans,
+            fiber_lower,
+            sum_three_bounds,
+            low_at_frame0,
+            low_at_frame1,
+            low_at_frame2,
+            pointwise_frame,
+            HasScalarLowerBound,
+            pack_scalar_bound
+        ),
+        run_for_horizon,
+        slabs_of_observation,
+        controlled_of_histories,
+        m
+    );
+
+// ---------------------------------------------------------------------------
+// 13. Compact PL straightening + compact smoothing model (`atlas_straightening.omg`,
+//     discharging `approx_manifold`, `smoothing_model`, and `model_homeomorphic`).
+// ---------------------------------------------------------------------------
+public let topological_poincare_of_straightening_and_smoothing_model<
+    TopManifold3: |proof|::Type<0>,
+    PLAtlas: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>,
+    ControlledExtinction: |proof|::Strict<0>
+>(
+    IsCompactTop: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedTop: TopManifold3 -> |proof|::Strict<0>,
+    HasPLAtlas: TopManifold3 -> PLAtlas -> |proof|::Strict<0>,
+    IsCompactSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicTopSmooth: TopManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicToS3: SmoothManifold3 -> |proof|::Strict<0>,
+    HomeomorphicToS3: TopManifold3 -> |proof|::Strict<0>,
+    compact_straightening:
+        (m: TopManifold3) ->
+        IsCompactTop(m) ->
+        ((a: PLAtlas) -> HasPLAtlas(m, a) -> HomeomorphicToS3(m)) ->
+        HomeomorphicToS3(m),
+    pl_smoothing_model_compact:
+        (m: TopManifold3) -> (a: PLAtlas) ->
+        IsCompactTop(m) ->
+        HasPLAtlas(m, a) ->
+        ((s: SmoothManifold3) -> IsCompactSmooth(s) -> HomeomorphicTopSmooth(m, s) -> HomeomorphicToS3(m)) ->
+        HomeomorphicToS3(m),
+    homeo_preserves_simply_connected:
+        (m: TopManifold3) -> (s: SmoothManifold3) ->
+        HomeomorphicTopSmooth(m, s) ->
+        IsSimplyConnectedTop(m) ->
+        IsSimplyConnectedSmooth(s),
+    smooth_of_extinction:
+        ControlledExtinction ->
+        (s: SmoothManifold3) ->
+        IsCompactSmooth(s) ->
+        IsSimplyConnectedSmooth(s) ->
+        DiffeomorphicToS3(s),
+    transfer_diffeo_to_homeo_s3:
+        (m: TopManifold3) -> (s: SmoothManifold3) ->
+        HomeomorphicTopSmooth(m, s) ->
+        DiffeomorphicToS3(s) ->
+        HomeomorphicToS3(m),
+    h_ext: ControlledExtinction,
+    m: TopManifold3,
+    h_compact: IsCompactTop(m),
+    h_sc: IsSimplyConnectedTop(m)
+): HomeomorphicToS3(m) =
+    |atlas_straightening|::target_of_extinction_and_straightening::<
+        TopManifold3,
+        PLAtlas,
+        SmoothManifold3,
+        ControlledExtinction
+    >(
+        IsCompactTop,
+        IsSimplyConnectedTop,
+        HasPLAtlas,
+        IsCompactSmooth,
+        IsSimplyConnectedSmooth,
+        HomeomorphicTopSmooth,
+        DiffeomorphicToS3,
+        HomeomorphicToS3,
+        compact_straightening,
+        pl_smoothing_model_compact,
+        homeo_preserves_simply_connected,
+        smooth_of_extinction,
+        transfer_diffeo_to_homeo_s3,
+        h_ext,
+        m,
+        h_compact,
+        h_sc
+    );
+
 
