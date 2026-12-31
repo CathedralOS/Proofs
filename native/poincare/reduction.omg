@@ -1,0 +1,183 @@
+// Native Omega top-down reduction spine for 3D Poincaré below `statements.omg`
+// (blueprint: `landmarks/poincare/{width,events,metric,barrier,Smoothing}.lean`).
+//
+// Proves:
+// 1. `controlled_extinction_of_surgery_history`: finite-event induction via
+//    `|lists|::fold_invariant` propagating the scalar/width barrier from the
+//    initial metric across every surgery event to finite-time extinction.
+// 2. `homotopy_poincare_of_surgery_and_pl`: full end-to-end chain from
+//    finite-event surgery induction + connected-sum recognition + PL smoothing
+//    to `HomotopySpherePoincare3`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/combinatorics/finite_lists.omg as lists;
+use poincare/statements.omg as statements;
+
+// ---------------------------------------------------------------------------
+// 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
+// ---------------------------------------------------------------------------
+//
+// Given a finite sequence of surgery events on a smooth 3-manifold:
+// - `initial_state(manifold)` satisfies `WidthBarrier`,
+// - each surgery event `apply_event` preserves `WidthBarrier` (`barrier_propagation`),
+// - `WidthBarrier` at the final state implies `HasControlledExtinction`,
+// `fold_invariant` proves `HasControlledExtinction(manifold)`.
+public let controlled_extinction_of_surgery_history<
+    SmoothManifold3: |proof|::Type<0>,
+    FlowState: |proof|::Type<0>,
+    SurgeryEvent: |proof|::Type<0>
+>(
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HasControlledExtinction: SmoothManifold3 -> |proof|::Strict<0>,
+    WidthBarrier: FlowState -> |proof|::Strict<0>,
+    initial_state: SmoothManifold3 -> FlowState,
+    surgery_events: SmoothManifold3 -> |lists|::Items<SurgeryEvent>,
+    apply_event: SurgeryEvent -> FlowState -> FlowState,
+    // `metric/`: smooth initial metric establishes the uniform width/scalar barrier.
+    metric_initial_barrier:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        WidthBarrier(initial_state(manifold)),
+    // `barrier/`: scalar equation + local cut data propagate the barrier across each surgery.
+    barrier_preserves_across_surgery:
+        (event: SurgeryEvent) ->
+        (flow_state: FlowState) ->
+        WidthBarrier(flow_state) ->
+        WidthBarrier(apply_event(event, flow_state)),
+    // `width/` + `events/`: surviving barrier after the final surgery forces finite extinction.
+    final_barrier_forces_extinction:
+        (manifold: SmoothManifold3) ->
+        WidthBarrier(
+            |lists|::fold::<0, 0, FlowState, SurgeryEvent>(
+                initial_state(manifold),
+                apply_event,
+                surgery_events(manifold)
+            )
+        ) ->
+        HasControlledExtinction(manifold),
+    manifold: SmoothManifold3,
+    closed: IsClosedSmooth(manifold),
+    simply_connected: IsSimplyConnectedSmooth(manifold)
+): HasControlledExtinction(manifold) =
+    final_barrier_forces_extinction(
+        manifold,
+        |lists|::fold_invariant::<0, 0, 0, FlowState, SurgeryEvent>(
+            initial_state(manifold),
+            apply_event,
+            WidthBarrier,
+            metric_initial_barrier(manifold, closed, simply_connected),
+            barrier_preserves_across_surgery,
+            surgery_events(manifold)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. End-to-end 3D Poincaré chain from surgery induction + connected sums
+//    + smoothing to `HomotopySpherePoincare3`.
+// ---------------------------------------------------------------------------
+public let homotopy_poincare_of_surgery_and_smoothing<
+    TopManifold3: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>,
+    FlowState: |proof|::Type<0>,
+    SurgeryEvent: |proof|::Type<0>
+>(
+    HomotopyEquivSphere3: TopManifold3 -> |proof|::Strict<0>,
+    IsClosed: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnected: TopManifold3 -> |proof|::Strict<0>,
+    HomeomorphicSphere3: TopManifold3 -> |proof|::Strict<0>,
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HasControlledExtinction: SmoothManifold3 -> |proof|::Strict<0>,
+    IsFiniteConnectedSumOfSpheres: SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicSphere3: SmoothManifold3 -> |proof|::Strict<0>,
+    WidthBarrier: FlowState -> |proof|::Strict<0>,
+    smooth_model: TopManifold3 -> SmoothManifold3,
+    initial_state: SmoothManifold3 -> FlowState,
+    surgery_events: SmoothManifold3 -> |lists|::Items<SurgeryEvent>,
+    apply_event: SurgeryEvent -> FlowState -> FlowState,
+    homotopy_sphere_is_closed:
+        (manifold: TopManifold3) -> HomotopyEquivSphere3(manifold) -> IsClosed(manifold),
+    homotopy_sphere_is_simply_connected:
+        (manifold: TopManifold3) -> HomotopyEquivSphere3(manifold) -> IsSimplyConnected(manifold),
+    smoothing_preserves_closed:
+        (manifold: TopManifold3) -> IsClosed(manifold) -> IsClosedSmooth(smooth_model(manifold)),
+    smoothing_preserves_simply_connected:
+        (manifold: TopManifold3) -> IsSimplyConnected(manifold) -> IsSimplyConnectedSmooth(smooth_model(manifold)),
+    diffeomorphic_model_gives_homeomorphism:
+        (manifold: TopManifold3) -> DiffeomorphicSphere3(smooth_model(manifold)) -> HomeomorphicSphere3(manifold),
+    metric_initial_barrier:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        WidthBarrier(initial_state(manifold)),
+    barrier_preserves_across_surgery:
+        (event: SurgeryEvent) -> (flow_state: FlowState) ->
+        WidthBarrier(flow_state) -> WidthBarrier(apply_event(event, flow_state)),
+    final_barrier_forces_extinction:
+        (manifold: SmoothManifold3) ->
+        WidthBarrier(
+            |lists|::fold::<0, 0, FlowState, SurgeryEvent>(
+                initial_state(manifold),
+                apply_event,
+                surgery_events(manifold)
+            )
+        ) ->
+        HasControlledExtinction(manifold),
+    extinction_gives_sphere_sum:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        HasControlledExtinction(manifold) ->
+        IsFiniteConnectedSumOfSpheres(manifold),
+    simply_connected_sphere_sum_is_s3:
+        (manifold: SmoothManifold3) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        IsFiniteConnectedSumOfSpheres(manifold) ->
+        DiffeomorphicSphere3(manifold),
+    manifold: TopManifold3,
+    homotopy_eq: HomotopyEquivSphere3(manifold)
+): HomeomorphicSphere3(manifold) =
+    |statements|::homotopy_sphere_of_topological_poincare::<TopManifold3>(
+        HomotopyEquivSphere3,
+        IsClosed,
+        IsSimplyConnected,
+        HomeomorphicSphere3,
+        |statements|::topological_poincare_of_smooth_and_smoothing::<TopManifold3, SmoothManifold3>(
+            IsClosed,
+            IsSimplyConnected,
+            HomeomorphicSphere3,
+            IsClosedSmooth,
+            IsSimplyConnectedSmooth,
+            DiffeomorphicSphere3,
+            smooth_model,
+            |statements|::smooth_poincare_of_controlled_extinction::<SmoothManifold3>(
+                IsClosedSmooth,
+                IsSimplyConnectedSmooth,
+                HasControlledExtinction,
+                IsFiniteConnectedSumOfSpheres,
+                DiffeomorphicSphere3,
+                controlled_extinction_of_surgery_history::<SmoothManifold3, FlowState, SurgeryEvent>(
+                    IsClosedSmooth,
+                    IsSimplyConnectedSmooth,
+                    HasControlledExtinction,
+                    WidthBarrier,
+                    initial_state,
+                    surgery_events,
+                    apply_event,
+                    metric_initial_barrier,
+                    barrier_preserves_across_surgery,
+                    final_barrier_forces_extinction
+                ),
+                extinction_gives_sphere_sum,
+                simply_connected_sphere_sum_is_s3
+            ),
+            smoothing_preserves_closed,
+            smoothing_preserves_simply_connected,
+            diffeomorphic_model_gives_homeomorphism
+        ),
+        homotopy_sphere_is_closed,
+        homotopy_sphere_is_simply_connected,
+        manifold,
+        homotopy_eq
+    );

@@ -29,10 +29,14 @@ DEFAULT_OMEGA_CANDIDATES = [
 MODULES = [
     ("mathematics/foundation/logic.omg", False),
     ("mathematics/algebra/structures.omg", False),
+    ("mathematics/algebra/ordered.omg", True),
+    ("mathematics/combinatorics/finite_lists.omg", False),
     ("mathematics/numbers/real_embed.omg", False),
     ("mathematics/numbers/complex.omg", True),
     ("riemann/statements.omg", True),
+    ("riemann/reduction.omg", True),
     ("poincare/statements.omg", True),
+    ("poincare/reduction.omg", True),
     ("main.omg", False),
 ]
 
@@ -62,6 +66,36 @@ NEGATIVE_CONTROLS = [
         "expect": "a cited law's premise is not established at its citation",
     },
     {
+        "name": "ordered_swapped_squeeze_proofs",
+        "source": "mathematics/algebra/ordered.omg",
+        "old": (
+            "        le_of_not_gt(value, target, not_gt),\n"
+            "        le_of_not_gt(target, value, not_lt)"
+        ),
+        "new": (
+            "        le_of_not_gt(target, value, not_lt),\n"
+            "        le_of_not_gt(value, target, not_gt)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "finite_lists_swapped_product_factors",
+        "source": "mathematics/combinatorics/finite_lists.omg",
+        "old": (
+            "                each_factor_nonzero(head),\n"
+            "                finite_product_nonzero::<u, w, v, Carrier, Element>(\n"
+            "                    one, mul, factor, Nonzero, one_nonzero, mul_nonzero, each_factor_nonzero, tail\n"
+            "                )"
+        ),
+        "new": (
+            "                finite_product_nonzero::<u, w, v, Carrier, Element>(\n"
+            "                    one, mul, factor, Nonzero, one_nonzero, mul_nonzero, each_factor_nonzero, tail\n"
+            "                ),\n"
+            "                each_factor_nonzero(head)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
         "name": "riemann_swapped_strip_bounds",
         "source": "riemann/statements.omg",
         "old": (
@@ -71,6 +105,19 @@ NEGATIVE_CONTROLS = [
         "new": (
             "        nontrivial_zeta_zero_re_lt_one(point, is_zero, not_trivial, not_one),\n"
             "        nontrivial_zeta_zero_pos_re(point, is_zero, not_trivial, not_one),"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "riemann_reduction_swapped_theorem_bounds",
+        "source": "riemann/reduction.omg",
+        "old": (
+            "            theorem_c_lower_bound(datum),\n"
+            "            theorems_ab_upper_bound(datum)"
+        ),
+        "new": (
+            "            theorems_ab_upper_bound(datum),\n"
+            "            theorem_c_lower_bound(datum)"
         ),
         "expect": "ArgumentTypeMismatch",
     },
@@ -85,6 +132,13 @@ NEGATIVE_CONTROLS = [
             "        homotopy_sphere_is_simply_connected(manifold, homotopy_eq),\n"
             "        homotopy_sphere_is_closed(manifold, homotopy_eq)"
         ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "poincare_reduction_swapped_closed_and_simply_connected",
+        "source": "poincare/reduction.omg",
+        "old": "            metric_initial_barrier(manifold, closed, simply_connected),",
+        "new": "            metric_initial_barrier(manifold, simply_connected, closed),",
         "expect": "ArgumentTypeMismatch",
     },
 ]

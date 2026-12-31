@@ -3,10 +3,14 @@
 use {omega}/language/core/math/real.omg as real;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/algebra/structures.omg as structures;
+use mathematics/algebra/ordered.omg as ordered;
+use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/numbers/real_embed.omg as real_embed;
 use mathematics/numbers/complex.omg as complex;
-use riemann/statements.omg as riemann;
-use poincare/statements.omg as poincare;
+use riemann/statements.omg as riemann_statements;
+use riemann/reduction.omg as riemann_reduction;
+use poincare/statements.omg as poincare_statements;
+use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {
     |complex|::add(|complex|::one(), |complex|::imaginary_unit())
