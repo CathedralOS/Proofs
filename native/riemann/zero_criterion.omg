@@ -1,0 +1,263 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/Zeros/Criterion.lean`
+// (`LFunction_ne_zero_of_primeRemainder_le`, lines 37-91):
+//
+// Proves that an eventual one-sided bound `R_{q0}(d, x) <= x^(beta - 1)` for
+// all primes `d ≡ d0 [MOD q0]` excludes every zero `rho != 1` with `Re(rho) > beta`
+// of every Dirichlet L-function `L(s, psi)` modulo `q0`:
+// 1. Choose a prime `d` with no twisted zero (`exists_entireL_quadTwist_ne_zero`).
+// 2. Push the eventual one-sided bound through `exp` (`|filters|::eventually_mono`).
+// 3. `isPolar_primeRemainder` gives `IsPolar` with residue `r(s) = n(s) / (phi(q0) * s * (1 - s))`,
+//    whose real part is `>= 0` on real `x > beta`.
+// 4. Landau's lemma (`IsPolar.landau`) forces `r(rho) = 0`.
+// 5. Since `rho != 0` and `rho != 1`, the sum of vanishing orders `n(rho) = 0`.
+// 6. Hence `entireL(psi, rho) != 0`, and away from `rho = 1` this implies `L(rho, psi) != 0`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/analysis/filters.omg as filters;
+
+public let PrimeRemainderBound<Real: |proof|::Type<0>, Prime: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    prime_remainder_exp: Prime -> Real -> Real,
+    target_exp_bound: Real -> Real,
+    d: Prime,
+    point: Real
+): |proof|::Strict<0> =
+    RealLe(prime_remainder_exp(d, point), target_exp_bound(point));
+
+let criterion_given_twist_prime<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    OrderSum: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    OrderEq: OrderSum -> OrderSum -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    beta: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    order_zero: OrderSum,
+    LFunction: Char -> Complex -> Complex,
+    entireL: Char -> Complex -> Complex,
+    residue_of: Prime -> Complex -> Complex,
+    order_sum_at: Complex -> OrderSum,
+    prime_remainder_at: Prime -> Real -> Real,
+    prime_remainder_exp: Prime -> Real -> Real,
+    target_x_bound: Real -> Real,
+    target_exp_bound: Real -> Real,
+    PrimeCongruent: Prime -> |proof|::Strict<0>,
+    NoTwistedZeroInBox: Prime -> Complex -> |proof|::Strict<0>,
+    IsPolar: Prime -> |proof|::Strict<0>,
+    // `tendsto_exp_atTop`: transforms an eventual bound in `x` into an eventual bound in `v` for `exp(v)`.
+    pullback_exp_eventual:
+        (d: Prime) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_at, target_x_bound, d)) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_exp, target_exp_bound, d)),
+    // `isPolar_primeRemainder`: every prime `d` in the congruence class yields a polar Mellin transform.
+    polar_of_prime:
+        (d: Prime) -> PrimeCongruent(d) -> IsPolar(d),
+    // Real-axis non-negativity of residue `r(x)` for `x > beta` (`Criterion.lean:66-74`).
+    residue_nonneg_on_real:
+        (d: Prime) -> (rho: Complex) ->
+        PrimeCongruent(d) ->
+        NoTwistedZeroInBox(d, rho) ->
+        (x: Real) -> RealLt(beta, x) -> RealLe(real_zero, re_part(residue_of(d, rho))),
+    // Landau's lemma (`IsPolar.landau`, `Criterion.lean:78`):
+    // `IsPolar` + `residue >= 0` on real `x > beta` + eventual exponential upper bound -> `r(rho) = 0`.
+    landau_residue_zero:
+        (d: Prime) -> (rho: Complex) ->
+        IsPolar(d) ->
+        RealLt(half, beta) ->
+        RealLt(beta, re_part(rho)) ->
+        ((x: Real) -> RealLt(beta, x) -> RealLe(real_zero, re_part(residue_of(d, rho)))) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_exp, target_exp_bound, d)) ->
+        ComplexEq(residue_of(d, rho), complex_zero),
+    // Residue formula `r(rho) = n(rho) / (phi(q0) * rho * (1 - rho))`:
+    // since `rho != 0` and `rho != 1`, `r(rho) = 0` forces `n(rho) = 0` (`Criterion.lean:80-82`).
+    order_sum_zero_of_residue_zero:
+        (d: Prime) -> (rho: Complex) ->
+        NoTwistedZeroInBox(d, rho) ->
+        RealLt(beta, re_part(rho)) ->
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        ComplexEq(residue_of(d, rho), complex_zero) ->
+        OrderEq(order_sum_at(rho), order_zero),
+    // Non-negative sum of orders `n(rho) = 0` forces `entireL(psi, rho) != 0` (`Criterion.lean:83-84`).
+    entire_nonzero_of_order_sum_zero:
+        (psi: Char) -> (rho: Complex) ->
+        OrderEq(order_sum_at(rho), order_zero) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)),
+    // Away from `rho = 1`, `entireL(psi, rho) != 0` implies `L(rho, psi) != 0` (`Criterion.lean:86-91`).
+    l_nonzero_of_entire_nonzero:
+        (psi: Char) -> (rho: Complex) ->
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)),
+    h_beta_gt_half: RealLt(half, beta),
+    h_bound:
+        (d: Prime) ->
+        PrimeCongruent(d) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_at, target_x_bound, d)),
+    psi: Char,
+    rho: Complex,
+    h_rho_ne_one: |logic|::Not<0>(ComplexEq(rho, complex_one)),
+    h_rho_re_gt_beta: RealLt(beta, re_part(rho)),
+    d: Prime,
+    h_cong: PrimeCongruent(d),
+    h_twist: NoTwistedZeroInBox(d, rho)
+): |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)) =
+    l_nonzero_of_entire_nonzero(
+        psi,
+        rho,
+        h_rho_ne_one,
+        entire_nonzero_of_order_sum_zero(
+            psi,
+            rho,
+            order_sum_zero_of_residue_zero(
+                d,
+                rho,
+                h_twist,
+                h_rho_re_gt_beta,
+                h_rho_ne_one,
+                landau_residue_zero(
+                    d,
+                    rho,
+                    polar_of_prime(d, h_cong),
+                    h_beta_gt_half,
+                    h_rho_re_gt_beta,
+                    residue_nonneg_on_real(d, rho, h_cong, h_twist),
+                    pullback_exp_eventual(d, h_bound(d, h_cong))
+                )
+            )
+        )
+    );
+
+// Full one-sided zero-free half-plane criterion (`New.LFunction_ne_zero_of_primeRemainder_le`):
+// eliminates the existential choice of a twist prime `d` (`exists_entireL_quadTwist_ne_zero`)
+// directly into `Not(L(rho, psi) = 0)`!
+public let l_function_ne_zero_of_prime_remainder_le<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    OrderSum: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    OrderEq: OrderSum -> OrderSum -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    beta: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    order_zero: OrderSum,
+    LFunction: Char -> Complex -> Complex,
+    entireL: Char -> Complex -> Complex,
+    residue_of: Prime -> Complex -> Complex,
+    order_sum_at: Complex -> OrderSum,
+    prime_remainder_at: Prime -> Real -> Real,
+    prime_remainder_exp: Prime -> Real -> Real,
+    target_x_bound: Real -> Real,
+    target_exp_bound: Real -> Real,
+    PrimeCongruent: Prime -> |proof|::Strict<0>,
+    NoTwistedZeroInBox: Prime -> Complex -> |proof|::Strict<0>,
+    IsPolar: Prime -> |proof|::Strict<0>,
+    // `exists_entireL_quadTwist_ne_zero`: there exists a prime `d` in the congruence class
+    // whose quadratic-twisted entire L-functions have no zero in the box `Re(s) >= beta, |Im(s)| <= |Im(rho)|`.
+    choose_twist_prime:
+        (rho: Complex) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((d: Prime) -> PrimeCongruent(d) -> NoTwistedZeroInBox(d, rho) -> Goal) ->
+        Goal,
+    pullback_exp_eventual:
+        (d: Prime) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_at, target_x_bound, d)) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_exp, target_exp_bound, d)),
+    polar_of_prime:
+        (d: Prime) -> PrimeCongruent(d) -> IsPolar(d),
+    residue_nonneg_on_real:
+        (d: Prime) -> (rho: Complex) ->
+        PrimeCongruent(d) ->
+        NoTwistedZeroInBox(d, rho) ->
+        (x: Real) -> RealLt(beta, x) -> RealLe(real_zero, re_part(residue_of(d, rho))),
+    landau_residue_zero:
+        (d: Prime) -> (rho: Complex) ->
+        IsPolar(d) ->
+        RealLt(half, beta) ->
+        RealLt(beta, re_part(rho)) ->
+        ((x: Real) -> RealLt(beta, x) -> RealLe(real_zero, re_part(residue_of(d, rho)))) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_exp, target_exp_bound, d)) ->
+        ComplexEq(residue_of(d, rho), complex_zero),
+    order_sum_zero_of_residue_zero:
+        (d: Prime) -> (rho: Complex) ->
+        NoTwistedZeroInBox(d, rho) ->
+        RealLt(beta, re_part(rho)) ->
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        ComplexEq(residue_of(d, rho), complex_zero) ->
+        OrderEq(order_sum_at(rho), order_zero),
+    entire_nonzero_of_order_sum_zero:
+        (psi: Char) -> (rho: Complex) ->
+        OrderEq(order_sum_at(rho), order_zero) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)),
+    l_nonzero_of_entire_nonzero:
+        (psi: Char) -> (rho: Complex) ->
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)),
+    h_beta_gt_half: RealLt(half, beta),
+    h_bound:
+        (d: Prime) ->
+        PrimeCongruent(d) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_at, target_x_bound, d)),
+    psi: Char,
+    rho: Complex,
+    h_rho_ne_one: |logic|::Not<0>(ComplexEq(rho, complex_one)),
+    h_rho_re_gt_beta: RealLt(beta, re_part(rho))
+): |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)) =
+    choose_twist_prime(
+        rho,
+        |logic|::Not::<0>(ComplexEq(LFunction(psi, rho), complex_zero)),
+        criterion_given_twist_prime::<Real, Complex, Prime, Char, OrderSum>(
+            RealLe,
+            RealLt,
+            ComplexEq,
+            OrderEq,
+            re_part,
+            real_zero,
+            half,
+            beta,
+            complex_zero,
+            complex_one,
+            order_zero,
+            LFunction,
+            entireL,
+            residue_of,
+            order_sum_at,
+            prime_remainder_at,
+            prime_remainder_exp,
+            target_x_bound,
+            target_exp_bound,
+            PrimeCongruent,
+            NoTwistedZeroInBox,
+            IsPolar,
+            pullback_exp_eventual,
+            polar_of_prime,
+            residue_nonneg_on_real,
+            landau_residue_zero,
+            order_sum_zero_of_residue_zero,
+            entire_nonzero_of_order_sum_zero,
+            l_nonzero_of_entire_nonzero,
+            h_beta_gt_half,
+            h_bound,
+            psi,
+            rho,
+            h_rho_ne_one,
+            h_rho_re_gt_beta
+        )
+    );

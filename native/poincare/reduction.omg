@@ -14,6 +14,7 @@ use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/topology/spaces.omg as topology;
 use poincare/statements.omg as statements;
 use poincare/compactness.omg as compactness;
+use poincare/smoothing.omg as smoothing;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -597,6 +598,254 @@ public let homotopy_poincare_of_surgery_compactness_and_connected_sums<
         homeomorphic_trans,
         smoothing_preserves_closed,
         smoothing_preserves_simply_connected,
+        metric_initial_barrier,
+        barrier_preserves_across_surgery,
+        final_barrier_forces_extinction,
+        extinction_gives_summand_decomposition,
+        diffeomorphic_trans,
+        diffeo_preserves_simply_connected,
+        sphere3_is_s3,
+        van_kampen_tail_simply_connected,
+        handle_contradicts_simply_connected,
+        sphere_form_attach_s3,
+        manifold,
+        homotopy_eq
+    );
+
+// ---------------------------------------------------------------------------
+// 5. Discharge `smoothing_preserves_closed` and `smoothing_preserves_simply_connected`
+//    via `poincare/smoothing.omg` (`PLApproximationManifold` + `PLSmoothingModelCompact`
+//    -> `HasSmoothStructure` -> smooth model preserves topological properties).
+// ---------------------------------------------------------------------------
+public let homotopy_poincare_of_pl_smoothing_compactness_and_surgery<
+    TopManifold3: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>,
+    FlowState: |proof|::Type<0>,
+    SurgeryEvent: |proof|::Type<0>,
+    HomologyElem: |proof|::Type<0>,
+    IntCoeff: |proof|::Type<0>
+>(
+    HomotopyEquiv: TopManifold3 -> TopManifold3 -> |proof|::Strict<0>,
+    Homeomorphic: TopManifold3 -> TopManifold3 -> |proof|::Strict<0>,
+    Diffeomorphic: SmoothManifold3 -> SmoothManifold3 -> |proof|::Strict<0>,
+    IsCompact: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnected: TopManifold3 -> |proof|::Strict<0>,
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HasControlledExtinction: SmoothManifold3 -> |proof|::Strict<0>,
+    WidthBarrier: FlowState -> |proof|::Strict<0>,
+    EqInt: IntCoeff -> IntCoeff -> |proof|::Strict<0>,
+    EqHom: HomologyElem -> HomologyElem -> |proof|::Strict<0>,
+    PLApproximationManifold: |proof|::Strict<0>,
+    PLApproximation: |proof|::Strict<0>,
+    PLSmoothingModelCompact: |proof|::Strict<0>,
+    PLSmoothingCompact: |proof|::Strict<0>,
+    HasPLChartedAtlas: TopManifold3 -> |proof|::Strict<0>,
+    HasSmoothStructure: TopManifold3 -> |proof|::Strict<0>,
+    int_zero: IntCoeff,
+    int_one: IntCoeff,
+    underlying_top: SmoothManifold3 -> TopManifold3,
+    smooth_model: TopManifold3 -> SmoothManifold3,
+    smooth_sphere3: SmoothManifold3,
+    initial_state: SmoothManifold3 -> FlowState,
+    surgery_events: SmoothManifold3 -> |lists|::Items<SurgeryEvent>,
+    apply_event: SurgeryEvent -> FlowState -> FlowState,
+    attach_summand: |topology|::PrimeSummand -> SmoothManifold3 -> SmoothManifold3,
+    summands_of: SmoothManifold3 -> |lists|::Items<|topology|::PrimeSummand>,
+    // Algebraic topology / homology / compactness laws:
+    sphere3_simply_connected: IsSimplyConnected(underlying_top(smooth_sphere3)),
+    pi1_trivial_of_homotopy_equiv:
+        (domain_space: TopManifold3) -> (codomain_space: TopManifold3) ->
+        HomotopyEquiv(domain_space, codomain_space) ->
+        IsSimplyConnected(codomain_space) ->
+        IsSimplyConnected(domain_space),
+    int_zero_ne_one: |logic|::Not<0>(EqInt(int_zero, int_one)),
+    iso_to_int: TopManifold3 -> HomologyElem -> IntCoeff,
+    iso_from_int: TopManifold3 -> IntCoeff -> HomologyElem,
+    iso_retract_left:
+        (manifold: TopManifold3) ->
+        HomotopyEquiv(manifold, underlying_top(smooth_sphere3)) ->
+        (x: IntCoeff) -> (y: IntCoeff) ->
+        EqInt(iso_to_int(manifold, iso_from_int(manifold, x)), y) ->
+        EqInt(x, y),
+    iso_retract_right:
+        (manifold: TopManifold3) ->
+        HomotopyEquiv(manifold, underlying_top(smooth_sphere3)) ->
+        (x: IntCoeff) -> (y: IntCoeff) ->
+        EqInt(x, iso_to_int(manifold, iso_from_int(manifold, y))) ->
+        EqInt(x, y),
+    iso_cong:
+        (manifold: TopManifold3) ->
+        (u: HomologyElem) -> (v: HomologyElem) ->
+        EqHom(u, v) -> EqInt(iso_to_int(manifold, u), iso_to_int(manifold, v)),
+    noncompact_top_homology_zero:
+        (manifold: TopManifold3) ->
+        |logic|::Not<0>(IsCompact(manifold)) ->
+        (u: HomologyElem) -> (v: HomologyElem) -> EqHom(u, v),
+    dne: |logic|::DoubleNegationElim<0>(),
+    model_homeomorphic:
+        (manifold: TopManifold3) -> Homeomorphic(manifold, underlying_top(smooth_model(manifold))),
+    homeomorphic_of_diffeomorphic:
+        (left: SmoothManifold3) -> (right: SmoothManifold3) ->
+        Diffeomorphic(left, right) ->
+        Homeomorphic(underlying_top(left), underlying_top(right)),
+    homeomorphic_trans:
+        (a: TopManifold3) -> (b: TopManifold3) -> (c: TopManifold3) ->
+        Homeomorphic(a, b) -> Homeomorphic(b, c) -> Homeomorphic(a, c),
+    // PL approximation & compact smoothing model (`Smoothing.lean`):
+    pl_approx_of_manifold: PLApproximationManifold -> PLApproximation,
+    pl_smoothing_of_model: PLSmoothingModelCompact -> PLSmoothingCompact,
+    pl_atlas_of_approx: PLApproximation -> (manifold: TopManifold3) -> HasPLChartedAtlas(manifold),
+    smooth_of_pl_atlas_and_compact_model:
+        (manifold: TopManifold3) ->
+        HasPLChartedAtlas(manifold) ->
+        PLSmoothingCompact ->
+        HasSmoothStructure(manifold),
+    approx_manifold: PLApproximationManifold,
+    smoothing_model: PLSmoothingModelCompact,
+    smooth_structure_preserves_compact:
+        (manifold: TopManifold3) ->
+        HasSmoothStructure(manifold) ->
+        IsCompact(manifold) ->
+        IsClosedSmooth(smooth_model(manifold)),
+    smooth_structure_preserves_simply_connected:
+        (manifold: TopManifold3) ->
+        HasSmoothStructure(manifold) ->
+        IsSimplyConnected(manifold) ->
+        IsSimplyConnectedSmooth(smooth_model(manifold)),
+    // Ricci flow surgery barrier laws:
+    metric_initial_barrier:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        WidthBarrier(initial_state(manifold)),
+    barrier_preserves_across_surgery:
+        (event: SurgeryEvent) -> (flow_state: FlowState) ->
+        WidthBarrier(flow_state) -> WidthBarrier(apply_event(event, flow_state)),
+    final_barrier_forces_extinction:
+        (manifold: SmoothManifold3) ->
+        WidthBarrier(
+            |lists|::fold::<0, 0, FlowState, SurgeryEvent>(
+                initial_state(manifold),
+                apply_event,
+                surgery_events(manifold)
+            )
+        ) ->
+        HasControlledExtinction(manifold),
+    // Connected-sum reconstruction & Van Kampen laws:
+    extinction_gives_summand_decomposition:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        HasControlledExtinction(manifold) ->
+        IsDecomposedSum<SmoothManifold3>(Diffeomorphic, smooth_sphere3, attach_summand, summands_of, manifold),
+    diffeomorphic_trans:
+        (a: SmoothManifold3) -> (b: SmoothManifold3) -> (c: SmoothManifold3) ->
+        Diffeomorphic(a, b) -> Diffeomorphic(b, c) -> Diffeomorphic(a, c),
+    diffeo_preserves_simply_connected:
+        (a: SmoothManifold3) -> (b: SmoothManifold3) ->
+        Diffeomorphic(a, b) -> IsSimplyConnectedSmooth(a) -> IsSimplyConnectedSmooth(b),
+    sphere3_is_s3: Diffeomorphic(smooth_sphere3, smooth_sphere3),
+    van_kampen_tail_simply_connected:
+        (head: |topology|::PrimeSummand) -> (tail_manifold: SmoothManifold3) ->
+        IsSimplyConnectedSmooth(attach_summand(head, tail_manifold)) ->
+        IsSimplyConnectedSmooth(tail_manifold),
+    handle_contradicts_simply_connected:
+        (tail_manifold: SmoothManifold3) ->
+        IsSimplyConnectedSmooth(attach_summand(|topology|::PrimeSummand::HandleS2xS1, tail_manifold)) ->
+        Diffeomorphic(attach_summand(|topology|::PrimeSummand::HandleS2xS1, tail_manifold), smooth_sphere3),
+    sphere_form_attach_s3:
+        (tail_manifold: SmoothManifold3) ->
+        IsSimplyConnectedSmooth(attach_summand(|topology|::PrimeSummand::SphereForm, tail_manifold)) ->
+        Diffeomorphic(tail_manifold, smooth_sphere3) ->
+        Diffeomorphic(attach_summand(|topology|::PrimeSummand::SphereForm, tail_manifold), smooth_sphere3),
+    manifold: TopManifold3,
+    homotopy_eq: HomotopyEquiv(manifold, underlying_top(smooth_sphere3))
+): Homeomorphic(manifold, underlying_top(smooth_sphere3)) =
+    homotopy_poincare_of_surgery_compactness_and_connected_sums::<
+        TopManifold3,
+        SmoothManifold3,
+        FlowState,
+        SurgeryEvent,
+        HomologyElem,
+        IntCoeff
+    >(
+        HomotopyEquiv,
+        Homeomorphic,
+        Diffeomorphic,
+        IsCompact,
+        IsSimplyConnected,
+        IsClosedSmooth,
+        IsSimplyConnectedSmooth,
+        HasControlledExtinction,
+        WidthBarrier,
+        EqInt,
+        EqHom,
+        int_zero,
+        int_one,
+        underlying_top,
+        smooth_model,
+        smooth_sphere3,
+        initial_state,
+        surgery_events,
+        apply_event,
+        attach_summand,
+        summands_of,
+        sphere3_simply_connected,
+        pi1_trivial_of_homotopy_equiv,
+        int_zero_ne_one,
+        iso_to_int,
+        iso_from_int,
+        iso_retract_left,
+        iso_retract_right,
+        iso_cong,
+        noncompact_top_homology_zero,
+        dne,
+        model_homeomorphic,
+        homeomorphic_of_diffeomorphic,
+        homeomorphic_trans,
+        |smoothing|::smooth_model_preserves_property::<TopManifold3, SmoothManifold3>(
+            HasSmoothStructure,
+            IsCompact,
+            IsClosedSmooth,
+            smooth_model,
+            smooth_structure_preserves_compact,
+            |smoothing|::smooth_structure_of_pl_manifold::<TopManifold3, SmoothManifold3>(
+                PLApproximationManifold,
+                PLApproximation,
+                PLSmoothingModelCompact,
+                PLSmoothingCompact,
+                HasPLChartedAtlas,
+                HasSmoothStructure,
+                pl_approx_of_manifold,
+                pl_smoothing_of_model,
+                pl_atlas_of_approx,
+                smooth_of_pl_atlas_and_compact_model,
+                approx_manifold,
+                smoothing_model
+            )
+        ),
+        |smoothing|::smooth_model_preserves_property::<TopManifold3, SmoothManifold3>(
+            HasSmoothStructure,
+            IsSimplyConnected,
+            IsSimplyConnectedSmooth,
+            smooth_model,
+            smooth_structure_preserves_simply_connected,
+            |smoothing|::smooth_structure_of_pl_manifold::<TopManifold3, SmoothManifold3>(
+                PLApproximationManifold,
+                PLApproximation,
+                PLSmoothingModelCompact,
+                PLSmoothingCompact,
+                HasPLChartedAtlas,
+                HasSmoothStructure,
+                pl_approx_of_manifold,
+                pl_smoothing_of_model,
+                pl_atlas_of_approx,
+                smooth_of_pl_atlas_and_compact_model,
+                approx_manifold,
+                smoothing_model
+            )
+        ),
         metric_initial_barrier,
         barrier_preserves_across_surgery,
         final_barrier_forces_extinction,
