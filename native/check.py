@@ -33,6 +33,9 @@ MODULES = [
     ("mathematics/combinatorics/finite_lists.omg", False),
     ("mathematics/numbers/real_embed.omg", False),
     ("mathematics/numbers/complex.omg", True),
+    ("mathematics/numbers/complex_ring.omg", True),
+    ("mathematics/number_theory/divisibility.omg", True),
+    ("mathematics/topology/spaces.omg", True),
     ("riemann/statements.omg", True),
     ("riemann/reduction.omg", True),
     ("poincare/statements.omg", True),
@@ -92,6 +95,46 @@ NEGATIVE_CONTROLS = [
             "                    one, mul, factor, Nonzero, one_nonzero, mul_nonzero, each_factor_nonzero, tail\n"
             "                ),\n"
             "                each_factor_nonzero(head)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "complex_ring_missing_neg_mul_neg",
+        "source": "mathematics/numbers/complex_ring.omg",
+        "old": "    |structures|::ring_neg_mul_neg::<R, Ring>(left_im, right_im);\n",
+        "new": "",
+        "expect": "no available equality proves the stated Identity",
+    },
+    {
+        "name": "complex_ring_missing_half_premise",
+        "source": "mathematics/numbers/complex_ring.omg",
+        "old": "    requires |proof|::Identity::<R>(Ring::add(half, half), Ring::one())\n",
+        "new": "",
+        "expect": "no available equality proves the stated Identity",
+    },
+    {
+        "name": "divisibility_dropped_conjugate_involution",
+        "source": "mathematics/number_theory/divisibility.omg",
+        "old": (
+            "        conjugate_involutive_induced(\n"
+            "            character,\n"
+            "            divisor,\n"
+            "            conjugate_preserves_induced(conjugate_char(character), divisor, induced_conj)\n"
+            "        )"
+        ),
+        "new": "        induced_conj",
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "topology_wrong_summand_case_in_van_kampen",
+        "source": "mathematics/topology/spaces.omg",
+        "old": (
+            "                            van_kampen_tail_simply_connected(\n"
+            "                                PrimeSummand::SphereForm,"
+        ),
+        "new": (
+            "                            van_kampen_tail_simply_connected(\n"
+            "                                PrimeSummand::HandleS2xS1,"
         ),
         "expect": "ArgumentTypeMismatch",
     },

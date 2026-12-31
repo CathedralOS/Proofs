@@ -1,0 +1,194 @@
+// Native Omega kernel-checked algebraic theorems for rings and complex
+// arithmetic (`(a + bi)`) over any `CommutativeRing<R>`:
+// - `ring_neg_zero`: `-0 = 0`
+// - `ring_neg_add`: `-(a + b) = -a + -b`
+// - `ring_sub_zero_right`: `a - 0 = a`
+// - `ring_one_sub_half`: `half + half = 1 => 1 - half = half`
+// - `complex_reflect_re_involutive`: `1 - (1 - x) = x`
+// - `complex_mul_comm_re` / `complex_mul_comm_im`: `(a + bi)(c + di) = (c + di)(a + bi)`
+// - `complex_mul_one_re` / `complex_mul_one_im`: `(a + bi)(1 + 0i) = a + bi`
+// - `complex_conjugate_mul_re` / `complex_conjugate_mul_im`: `conj(z * w) = conj(z) * conj(w)`
+// - `complex_norm_sq_conjugate`: `norm_sq(conj(z)) = norm_sq(z)`
+//
+// Every theorem takes bare carrier parameters `R` so Omega's Stage 05/06
+// abstract trait-law verifier checks every single law directly in the proof
+// kernel (verified by negative refusal controls in `native/check.py`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/algebra/structures.omg as structures;
+
+public machine ring_neg_zero<R, const Ring: |structures|::CommutativeRing<R>>()
+    ensures |proof|::Identity::<R>(Ring::neg(Ring::zero()), Ring::zero())
+{
+    let zero_val: R = Ring::zero();
+    Ring::add_neg(zero_val);
+    Ring::add_comm(zero_val, Ring::neg(zero_val));
+    Ring::add_identity(Ring::neg(zero_val));
+}
+
+public machine ring_neg_add<R, const Ring: |structures|::CommutativeRing<R>>(
+    left: R,
+    right: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::neg(Ring::add(left, right)),
+        Ring::add(Ring::neg(left), Ring::neg(right))
+    )
+{
+    let sum: R = Ring::add(left, right);
+    let sum_neg: R = Ring::add(Ring::neg(left), Ring::neg(right));
+    Ring::add_neg(sum);
+    Ring::add_assoc(left, right, sum_neg);
+    Ring::add_assoc(right, Ring::neg(left), Ring::neg(right));
+    Ring::add_comm(right, Ring::neg(left));
+    Ring::add_assoc(Ring::neg(left), right, Ring::neg(right));
+    Ring::add_neg(right);
+    Ring::add_identity(Ring::neg(left));
+    Ring::add_neg(left);
+    |structures|::ring_add_left_cancel::<R, Ring>(sum, Ring::neg(sum), sum_neg);
+}
+
+public machine ring_sub_zero_right<R, const Ring: |structures|::CommutativeRing<R>>(
+    value: R
+)
+    ensures |proof|::Identity::<R>(Ring::add(value, Ring::neg(Ring::zero())), value)
+{
+    ring_neg_zero::<R, Ring>();
+    Ring::add_identity(value);
+}
+
+// `half + half = 1 => 1 - half = half` (the algebraic identity underlying
+// reflection of the critical strip across `Re(s) = 1/2`).
+public machine ring_one_sub_half<R, const Ring: |structures|::CommutativeRing<R>>(
+    half: R
+)
+    requires |proof|::Identity::<R>(Ring::add(half, half), Ring::one())
+    ensures |proof|::Identity::<R>(Ring::add(Ring::one(), Ring::neg(half)), half)
+{
+    Ring::add_assoc(half, half, Ring::neg(half));
+    Ring::add_neg(half);
+    Ring::add_identity(half);
+}
+
+// Reflection involution on real parts: `1 - (1 - x) = x`.
+public machine complex_reflect_re_involutive<R, const Ring: |structures|::CommutativeRing<R>>(
+    value: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::one(), Ring::neg(Ring::add(Ring::one(), Ring::neg(value)))),
+        value
+    )
+{
+    let one_val: R = Ring::one();
+    let neg_val: R = Ring::neg(value);
+    ring_neg_add::<R, Ring>(one_val, neg_val);
+    |structures|::ring_neg_neg::<R, Ring>(value);
+    Ring::add_assoc(one_val, Ring::neg(one_val), value);
+    Ring::add_neg(one_val);
+    |structures|::ring_add_left_identity::<R, Ring>(value);
+}
+
+public machine complex_mul_comm_re<R, const Ring: |structures|::CommutativeRing<R>>(
+    left_re: R,
+    left_im: R,
+    right_re: R,
+    right_im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::mul(left_re, right_re), Ring::neg(Ring::mul(left_im, right_im))),
+        Ring::add(Ring::mul(right_re, left_re), Ring::neg(Ring::mul(right_im, left_im)))
+    )
+{
+    Ring::mul_comm(left_re, right_re);
+    Ring::mul_comm(left_im, right_im);
+}
+
+public machine complex_mul_comm_im<R, const Ring: |structures|::CommutativeRing<R>>(
+    left_re: R,
+    left_im: R,
+    right_re: R,
+    right_im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::mul(left_re, right_im), Ring::mul(left_im, right_re)),
+        Ring::add(Ring::mul(right_re, left_im), Ring::mul(right_im, left_re))
+    )
+{
+    Ring::mul_comm(left_re, right_im);
+    Ring::mul_comm(left_im, right_re);
+    Ring::add_comm(Ring::mul(left_re, right_im), Ring::mul(left_im, right_re));
+}
+
+public machine complex_mul_one_re<R, const Ring: |structures|::CommutativeRing<R>>(
+    re: R,
+    im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::mul(re, Ring::one()), Ring::neg(Ring::mul(im, Ring::zero()))),
+        re
+    )
+{
+    Ring::mul_identity(re);
+    |structures|::ring_mul_zero::<R, Ring>(im);
+    ring_sub_zero_right::<R, Ring>(re);
+}
+
+public machine complex_mul_one_im<R, const Ring: |structures|::CommutativeRing<R>>(
+    re: R,
+    im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::mul(re, Ring::zero()), Ring::mul(im, Ring::one())),
+        im
+    )
+{
+    |structures|::ring_mul_zero::<R, Ring>(re);
+    Ring::mul_identity(im);
+    |structures|::ring_add_left_identity::<R, Ring>(im);
+}
+
+public machine complex_conjugate_mul_re<R, const Ring: |structures|::CommutativeRing<R>>(
+    left_re: R,
+    left_im: R,
+    right_re: R,
+    right_im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::mul(left_re, right_re), Ring::neg(Ring::mul(left_im, right_im))),
+        Ring::add(
+            Ring::mul(left_re, right_re),
+            Ring::neg(Ring::mul(Ring::neg(left_im), Ring::neg(right_im)))
+        )
+    )
+{
+    |structures|::ring_neg_mul_neg::<R, Ring>(left_im, right_im);
+}
+
+public machine complex_conjugate_mul_im<R, const Ring: |structures|::CommutativeRing<R>>(
+    left_re: R,
+    left_im: R,
+    right_re: R,
+    right_im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::neg(Ring::add(Ring::mul(left_re, right_im), Ring::mul(left_im, right_re))),
+        Ring::add(Ring::mul(left_re, Ring::neg(right_im)), Ring::mul(Ring::neg(left_im), right_re))
+    )
+{
+    ring_neg_add::<R, Ring>(Ring::mul(left_re, right_im), Ring::mul(left_im, right_re));
+    |structures|::ring_mul_neg::<R, Ring>(left_re, right_im);
+    Ring::mul_comm(Ring::neg(left_im), right_re);
+    |structures|::ring_mul_neg::<R, Ring>(right_re, left_im);
+    Ring::mul_comm(right_re, left_im);
+}
+
+public machine complex_norm_sq_conjugate<R, const Ring: |structures|::CommutativeRing<R>>(
+    re: R,
+    im: R
+)
+    ensures |proof|::Identity::<R>(
+        Ring::add(Ring::mul(re, re), Ring::mul(Ring::neg(im), Ring::neg(im))),
+        Ring::add(Ring::mul(re, re), Ring::mul(im, im))
+    )
+{
+    |structures|::ring_neg_mul_neg::<R, Ring>(im, im);
+}

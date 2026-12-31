@@ -1,0 +1,163 @@
+// Native Omega elementary number theory and Dirichlet character primitivity:
+// - Concrete `Nat` divisibility (`Divides` witness) over `{omega}/language/core/math/nat.omg`
+//   with kernel-checked reflexivity, zero/one divisibility, transitivity, and
+//   closure under addition and multiplication
+// - Abstract multiplicative Dirichlet characters, conjugation, induced
+//   characters, and primitivity (`IsPrimitive`)
+// - Kernel-verified proofs of `trivial_mod_one_is_primitive` and
+//   `conjugate_preserves_primitivity` (discharging `conjugate_is_primitive`
+//   in `riemann/reduction.omg`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete `Nat` divisibility laws over `{omega}/language/core/math/nat.omg`.
+// ---------------------------------------------------------------------------
+
+public let DividesWith(divisor: |nat|::Nat, quotient: |nat|::Nat, value: |nat|::Nat): |proof|::Type<0> =
+    |proof|::Identity::<|nat|::Nat>(|nat|::mul(divisor, quotient), value);
+
+public machine divides_self(
+    value: |nat|::Nat
+)
+    ensures DividesWith(value, |nat|::Nat::Succ { prev: |nat|::Nat::Zero }, value)
+{
+    |nat|::mul_comm(value, |nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |nat|::add_zero_right(value);
+}
+
+public machine one_divides(
+    value: |nat|::Nat
+)
+    ensures DividesWith(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }, value, value)
+{
+    |nat|::add_zero_right(value);
+}
+
+public machine divides_zero(
+    divisor: |nat|::Nat
+)
+    ensures DividesWith(divisor, |nat|::Nat::Zero, |nat|::Nat::Zero)
+{
+    |nat|::mul_comm(divisor, |nat|::Nat::Zero);
+}
+
+public machine divides_trans(
+    first: |nat|::Nat,
+    second: |nat|::Nat,
+    third: |nat|::Nat,
+    first_quotient: |nat|::Nat,
+    second_quotient: |nat|::Nat
+)
+    requires DividesWith(first, first_quotient, second), DividesWith(second, second_quotient, third)
+    ensures DividesWith(first, |nat|::mul(first_quotient, second_quotient), third)
+{
+}
+
+public machine divides_add(
+    divisor: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    left_quotient: |nat|::Nat,
+    right_quotient: |nat|::Nat
+)
+    requires DividesWith(divisor, left_quotient, left), DividesWith(divisor, right_quotient, right)
+    ensures DividesWith(divisor, |nat|::add(left_quotient, right_quotient), |nat|::add(left, right))
+{
+}
+
+public machine divides_mul_right(
+    divisor: |nat|::Nat,
+    value: |nat|::Nat,
+    factor: |nat|::Nat,
+    quotient: |nat|::Nat
+)
+    requires DividesWith(divisor, quotient, value)
+    ensures DividesWith(divisor, |nat|::mul(quotient, factor), |nat|::mul(value, factor))
+{
+}
+
+// ---------------------------------------------------------------------------
+// 2. Abstract multiplicative characters, conjugation, and primitivity.
+// ---------------------------------------------------------------------------
+
+// A character `chi` is primitive if no strict divisor `d` of its modulus induces it.
+public let IsPrimitive<
+    Modulus: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    StrictDivisor: Modulus -> Modulus -> |proof|::Strict<0>,
+    modulus_of: Char -> Modulus,
+    InducedBy: Char -> Modulus -> |proof|::Strict<0>,
+    character: Char
+): |proof|::Strict<0> =
+    (divisor: Modulus) ->
+    (is_strict: StrictDivisor(divisor, modulus_of(character))) ->
+    |logic|::Not::<0>(InducedBy(character, divisor));
+
+// Trivial character modulo 1 is primitive whenever 1 has no strict divisors.
+public let trivial_mod_one_is_primitive<
+    Modulus: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    StrictDivisor: Modulus -> Modulus -> |proof|::Strict<0>,
+    modulus_of: Char -> Modulus,
+    InducedBy: Char -> Modulus -> |proof|::Strict<0>,
+    mod_one: Modulus,
+    trivial_mod_one: Char,
+    no_strict_divisor_of_one:
+        (divisor: Modulus) ->
+        StrictDivisor(divisor, modulus_of(trivial_mod_one)) ->
+        |logic|::False(),
+    divisor: Modulus,
+    is_strict: StrictDivisor(divisor, modulus_of(trivial_mod_one)),
+    induced: InducedBy(trivial_mod_one, divisor)
+): |logic|::False() =
+    no_strict_divisor_of_one(divisor, is_strict);
+
+// Conjugation preserves primitivity: if `bar(chi)` were induced modulo a strict
+// divisor `d` of `modulus(bar(chi)) = modulus(chi)`, then conjugating again
+// (`bar(bar(chi)) = chi`) would induce `chi` modulo `d`, contradicting primitivity
+// of `chi`. Discharges `conjugate_is_primitive` in `riemann/reduction.omg`.
+public let conjugate_preserves_primitivity<
+    Modulus: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    StrictDivisor: Modulus -> Modulus -> |proof|::Strict<0>,
+    modulus_of: Char -> Modulus,
+    InducedBy: Char -> Modulus -> |proof|::Strict<0>,
+    conjugate_char: Char -> Char,
+    // Conjugation keeps the same modulus (`modulus(bar(chi)) = modulus(chi)`).
+    strict_divisor_conjugate_transport:
+        (character: Char) ->
+        (divisor: Modulus) ->
+        StrictDivisor(divisor, modulus_of(conjugate_char(character))) ->
+        StrictDivisor(divisor, modulus_of(character)),
+    // Conjugation preserves induction by a divisor (`InducedBy(chi, d) -> InducedBy(bar(chi), d)`).
+    conjugate_preserves_induced:
+        (character: Char) ->
+        (divisor: Modulus) ->
+        InducedBy(character, divisor) ->
+        InducedBy(conjugate_char(character), divisor),
+    // Conjugation is involutive (`bar(bar(chi)) = chi`, transported across `InducedBy`).
+    conjugate_involutive_induced:
+        (character: Char) ->
+        (divisor: Modulus) ->
+        InducedBy(conjugate_char(conjugate_char(character)), divisor) ->
+        InducedBy(character, divisor),
+    character: Char,
+    primitive: IsPrimitive<Modulus, Char>(StrictDivisor, modulus_of, InducedBy, character),
+    divisor: Modulus,
+    is_strict: StrictDivisor(divisor, modulus_of(conjugate_char(character))),
+    induced_conj: InducedBy(conjugate_char(character), divisor)
+): |logic|::False() =
+    primitive(
+        divisor,
+        strict_divisor_conjugate_transport(character, divisor, is_strict),
+        conjugate_involutive_induced(
+            character,
+            divisor,
+            conjugate_preserves_induced(conjugate_char(character), divisor, induced_conj)
+        )
+    );

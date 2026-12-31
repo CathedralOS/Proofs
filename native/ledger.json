@@ -12,6 +12,7 @@
       ],
       "discharged_from_statements": [
         "primitive_nonvanishing",
+        "conjugate_is_primitive",
         "descent_preserves_zero",
         "reflect_gt_half",
         "reflect_lt_one",
@@ -22,7 +23,8 @@
         "star_inequality_of_theorems_abc",
         "primitive_nonvanishing_of_theorems_abc",
         "dirichlet_zeros_of_theorems_abc",
-        "riemann_hypothesis_of_theorems_abc"
+        "riemann_hypothesis_of_theorems_abc",
+        "dirichlet_zeros_of_theorems_abc_and_primitivity"
       ],
       "open_assumptions": [
         "le_trans",
@@ -37,7 +39,9 @@
         "complex_one_nonzero",
         "complex_mul_nonzero",
         "conductor_is_primitive",
-        "conjugate_is_primitive",
+        "strict_divisor_conjugate_transport",
+        "conjugate_preserves_induced",
+        "conjugate_involutive_induced",
         "euler_factor_nonzero",
         "zero_of_euler_product_eq_zero",
         "functional_equation_reflect",
@@ -59,23 +63,35 @@
         "SmoothPoincare3"
       ],
       "discharged_from_statements": [
-        "ricci_flow_extinction"
+        "homotopy_sphere_is_simply_connected",
+        "diffeomorphic_model_gives_homeomorphism",
+        "ricci_flow_extinction",
+        "simply_connected_sphere_sum_is_s3"
       ],
       "proved_reductions": [
         "controlled_extinction_of_surgery_history",
-        "homotopy_poincare_of_surgery_and_smoothing"
+        "homotopy_poincare_of_surgery_and_smoothing",
+        "homotopy_poincare_of_surgery_and_connected_sums"
       ],
       "open_assumptions": [
+        "sphere3_simply_connected",
+        "pi1_trivial_of_homotopy_equiv",
         "homotopy_sphere_is_closed",
-        "homotopy_sphere_is_simply_connected",
+        "model_homeomorphic",
+        "homeomorphic_of_diffeomorphic",
+        "homeomorphic_trans",
         "smoothing_preserves_closed",
         "smoothing_preserves_simply_connected",
-        "diffeomorphic_model_gives_homeomorphism",
         "metric_initial_barrier",
         "barrier_preserves_across_surgery",
         "final_barrier_forces_extinction",
-        "extinction_gives_sphere_sum",
-        "simply_connected_sphere_sum_is_s3"
+        "extinction_gives_summand_decomposition",
+        "diffeomorphic_trans",
+        "diffeo_preserves_simply_connected",
+        "sphere3_is_s3",
+        "van_kampen_tail_simply_connected",
+        "handle_contradicts_simply_connected",
+        "sphere_form_attach_s3"
       ]
     }
   }

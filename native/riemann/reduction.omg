@@ -10,6 +10,7 @@ use {omega}/language/core/proof/foundation.omg as proof;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/algebra/ordered.omg as ordered;
 use mathematics/combinatorics/finite_lists.omg as lists;
+use mathematics/number_theory/divisibility.omg as nt;
 use riemann/statements.omg as statements;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
@@ -783,4 +784,221 @@ public let riemann_hypothesis_of_theorems_abc<
         is_zero,
         not_trivial,
         not_one
+    );
+
+// ---------------------------------------------------------------------------
+// 5. Discharge `conjugate_is_primitive` via `number_theory/divisibility.omg`
+//    (`IsPrimitive` and `conjugate_preserves_primitivity`).
+// ---------------------------------------------------------------------------
+public let dirichlet_zeros_of_theorems_abc_and_primitivity<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Modulus: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    StrictDivisor: Modulus -> Modulus -> |proof|::Strict<0>,
+    modulus_of: Char -> Modulus,
+    InducedBy: Char -> Modulus -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    conductor_char: Char -> Char,
+    conjugate_char: Char -> Char,
+    reflect_point: Complex -> Complex,
+    ramified_primes: Char -> |lists|::Items<Prime>,
+    euler_factor: Char -> Complex -> Prime -> Complex,
+    OneSidedPrimeRemainderBound: |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_of_not_gt: (left: Real) -> (right: Real) -> |logic|::Not<0>(RealLt(right, left)) -> RealLe(left, right),
+    le_antisymm: (left: Real) -> (right: Real) -> RealLe(left, right) -> RealLe(right, left) -> RealEq(left, right),
+    sub_antitone:
+        (base: Real) -> (left: Real) -> (right: Real) ->
+        RealLt(left, right) -> RealLt(real_sub(base, right), real_sub(base, left)),
+    one_sub_half_transport:
+        (upper: Real) -> RealLt(real_sub(real_one, half), upper) -> RealLt(half, upper),
+    one_sub_zero_transport:
+        (lower: Real) -> RealLt(lower, real_sub(real_one, real_zero)) -> RealLt(lower, real_one),
+    cancel_main_sub:
+        (main: Real) -> (lower_err: Real) -> (excess: Real) -> (upper_err: Real) ->
+        RealLe(real_sub(main, lower_err), real_add(real_sub(main, excess), upper_err)) ->
+        RealLe(excess, real_add(lower_err, upper_err)),
+    re_reflect_transport_gt:
+        (point: Complex) ->
+        RealLt(half, real_sub(real_one, re_part(point))) ->
+        RealLt(half, re_part(reflect_point(point))),
+    re_reflect_transport_lt:
+        (point: Complex) ->
+        RealLt(real_sub(real_one, re_part(point)), real_one) ->
+        RealLt(re_part(reflect_point(point)), real_one),
+    complex_one_nonzero: IsNonzero<Complex>(ComplexEq, complex_zero, complex_one),
+    complex_mul_nonzero:
+        (left: Complex) -> (right: Complex) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, left) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, right) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, complex_mul(left, right)),
+    conductor_is_primitive:
+        (character: Char) ->
+        |nt|::IsPrimitive<Modulus, Char>(StrictDivisor, modulus_of, InducedBy, conductor_char(character)),
+    strict_divisor_conjugate_transport:
+        (character: Char) ->
+        (divisor: Modulus) ->
+        StrictDivisor(divisor, modulus_of(conjugate_char(character))) ->
+        StrictDivisor(divisor, modulus_of(character)),
+    conjugate_preserves_induced:
+        (character: Char) ->
+        (divisor: Modulus) ->
+        InducedBy(character, divisor) ->
+        InducedBy(conjugate_char(character), divisor),
+    conjugate_involutive_induced:
+        (character: Char) ->
+        (divisor: Modulus) ->
+        InducedBy(conjugate_char(conjugate_char(character)), divisor) ->
+        InducedBy(character, divisor),
+    euler_factor_nonzero:
+        (character: Char) -> (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        (prime: Prime) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, euler_factor(character, point, prime)),
+    zero_of_euler_product_eq_zero:
+        (character: Char) -> (point: Complex) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        IsNonzero<Complex>(
+            ComplexEq,
+            complex_zero,
+            |lists|::finite_product::<0, 0, Complex, Prime>(
+                complex_one, complex_mul, euler_factor(character, point), ramified_primes(character)
+            )
+        ) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    functional_equation_reflect:
+        (character: Char) ->
+        (point: Complex) ->
+        |nt|::IsPrimitive<Modulus, Char>(StrictDivisor, modulus_of, InducedBy, character) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conjugate_char(character), reflect_point(point)), complex_zero),
+    main_amount: AdmissibleData -> Real,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    theorem_c_error: AdmissibleData -> Real,
+    theorem_ab_error: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    theorem_c_lower_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_sub(main_amount(datum), theorem_c_error(datum)),
+            normalized_covolume_plus_index(datum)
+        ),
+    theorems_ab_upper_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            normalized_covolume_plus_index(datum),
+            real_add(
+                real_sub(main_amount(datum), scaled_remainder(datum)),
+                theorem_ab_error(datum)
+            )
+        ),
+    combined_errors_within_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_add(theorem_c_error(datum), theorem_ab_error(datum)),
+            target_budget(datum)
+        ),
+    one_sided_bound_of_star_inequality:
+        StarInequality<Real, AdmissibleData>(RealLe, scaled_remainder, target_budget) ->
+        OneSidedPrimeRemainderBound,
+    zero_criterion:
+        OneSidedPrimeRemainderBound ->
+        |statements|::PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+            ComplexEq,
+            RealLt,
+            re_part,
+            half,
+            real_one,
+            complex_zero,
+            |nt|::IsPrimitive::<Modulus, Char>(StrictDivisor, modulus_of, InducedBy),
+            LFunction
+        ),
+    character: Char,
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero)
+): RealEq(re_part(point), half) =
+    dirichlet_zeros_of_theorems_abc::<Real, Complex, Char, Prime, AdmissibleData>(
+        RealEq,
+        ComplexEq,
+        RealLt,
+        RealLe,
+        real_add,
+        real_sub,
+        re_part,
+        real_zero,
+        half,
+        real_one,
+        complex_zero,
+        complex_one,
+        complex_mul,
+        |nt|::IsPrimitive::<Modulus, Char>(StrictDivisor, modulus_of, InducedBy),
+        LFunction,
+        conductor_char,
+        conjugate_char,
+        reflect_point,
+        ramified_primes,
+        euler_factor,
+        OneSidedPrimeRemainderBound,
+        le_trans,
+        le_of_not_gt,
+        le_antisymm,
+        sub_antitone,
+        one_sub_half_transport,
+        one_sub_zero_transport,
+        cancel_main_sub,
+        re_reflect_transport_gt,
+        re_reflect_transport_lt,
+        complex_one_nonzero,
+        complex_mul_nonzero,
+        conductor_is_primitive,
+        |nt|::conjugate_preserves_primitivity::<Modulus, Char>(
+            StrictDivisor,
+            modulus_of,
+            InducedBy,
+            conjugate_char,
+            strict_divisor_conjugate_transport,
+            conjugate_preserves_induced,
+            conjugate_involutive_induced
+        ),
+        euler_factor_nonzero,
+        zero_of_euler_product_eq_zero,
+        functional_equation_reflect,
+        main_amount,
+        normalized_covolume_plus_index,
+        scaled_remainder,
+        theorem_c_error,
+        theorem_ab_error,
+        target_budget,
+        theorem_c_lower_bound,
+        theorems_ab_upper_bound,
+        combined_errors_within_budget,
+        one_sided_bound_of_star_inequality,
+        zero_criterion,
+        character,
+        point,
+        pos_re,
+        re_lt_one,
+        is_zero
     );

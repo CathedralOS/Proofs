@@ -34,6 +34,22 @@ without legacy baggage.
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
   arithmetic (`add`, `negate`, `subtract`, `multiply`, `conjugate`, `norm_sq`)
   and projection lemmas.
+- `mathematics/numbers/complex_ring.omg`: Kernel-checked algebraic proofs over
+  any `CommutativeRing<R>` (`ring_neg_zero`, `ring_neg_add`,
+  `ring_sub_zero_right`, `ring_one_sub_half`, `complex_reflect_re_involutive`,
+  `complex_mul_comm_re`, `complex_mul_comm_im`, `complex_mul_one_re`,
+  `complex_mul_one_im`, `complex_conjugate_mul_re`, `complex_conjugate_mul_im`,
+  `complex_norm_sq_conjugate`).
+- `mathematics/number_theory/divisibility.omg`: Concrete `Nat` divisibility
+  laws (`divides_self`, `one_divides`, `divides_zero`, `divides_trans`,
+  `divides_add`, `divides_mul_right`) and Dirichlet character primitivity
+  theorems (`IsPrimitive`, `trivial_mod_one_is_primitive`,
+  `conjugate_preserves_primitivity`).
+- `mathematics/topology/spaces.omg`: General topology and 3D Poincaré building
+  blocks (`retract_unique`, `gluing_short_leg_bound`, `gluing_inverse_bound`,
+  `homotopy_equiv_preserves_simply_connected`, `homeomorphic_via_smooth_model`,
+  and finite connected-sum dependent induction `simply_connected_sum_is_s3` over
+  `Items<PrimeSummand>`).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified
@@ -41,19 +57,23 @@ without legacy baggage.
   `dirichlet_zeros_of_primitive_half_strip`,
   `riemann_zeta_zeros_of_dirichlet`).
 - `riemann/reduction.omg`: Deeper GRH/RH reduction spine discharging
-  `primitive_nonvanishing`, `descent_preserves_zero`, `reflect_gt_half`,
-  `reflect_lt_one`, and `real_squeeze_half` into finite Euler-factor products,
-  ordered reflection/squeeze, `StarInequality` (Theorems A/B/C),
-  `OneSidedPrimeRemainderBound`, and `zero_criterion`.
+  `primitive_nonvanishing`, `conjugate_is_primitive`, `descent_preserves_zero`,
+  `reflect_gt_half`, `reflect_lt_one`, and `real_squeeze_half` into finite
+  Euler-factor products, ordered reflection/squeeze, character primitivity,
+  `StarInequality` (Theorems A/B/C), `OneSidedPrimeRemainderBound`, and
+  `zero_criterion`.
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
   `topological_poincare_of_smooth_and_smoothing`,
   `smooth_poincare_of_controlled_extinction`).
 - `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging
-  `ricci_flow_extinction` via finite surgery-event induction
-  (`controlled_extinction_of_surgery_history`,
-  `homotopy_poincare_of_surgery_and_smoothing`).
+  `homotopy_sphere_is_simply_connected`, `diffeomorphic_model_gives_homeomorphism`,
+  `ricci_flow_extinction`, and `simply_connected_sphere_sum_is_s3` via finite
+  surgery-event induction, finite connected-sum classification, and homotopy
+  invariance (`controlled_extinction_of_surgery_history`,
+  `homotopy_poincare_of_surgery_and_smoothing`,
+  `homotopy_poincare_of_surgery_and_connected_sums`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal
