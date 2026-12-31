@@ -52,6 +52,17 @@ without legacy baggage.
 - `mathematics/numbers/real_embed.omg`: Exact real constants (`zero`, `one`,
   `two`) and natural-number embedding (`of_nat`) over
   `{omega}/language/core/math/real.omg`'s Cauchy set-quotient `Real`.
+- `mathematics/numbers/quotient_reals.omg`: Concrete zero-axiom set-quotient
+  algebra over `{omega}/language/core/math/real.omg` and
+  `{omega}/language/core/proof/quotient.omg`: `Real` commutativity
+  (`real_add_comm`, `real_mul_comm` via `Quotient::induct`); the Grothendieck
+  integer set-quotient `QuotientInt = SignedInt % SameDiff` with checked
+  `MereEquivalence`, lifted `Quotient::define` operations (`qint_neg`,
+  `qint_add`), and Abelian-group laws via `Quotient::induct`
+  (`qint_neg_involutive`, `qint_add_comm`, `qint_add_assoc`,
+  `qint_add_zero_right`, `qint_add_neg_right`); and `ZMod2 = ParityPair %
+  SameParity` exercising checked `Quotient::{set_proof, sound, effective}`,
+  derived `coverage`, and `zmod2_zero_ne_one` (`0 != 1` in `ZMod2`).
 - `mathematics/numbers/integers.omg`: Concrete zero-axiom signed integer ring
   (`SignedInt`) over `{omega}/language/core/math/nat.omg::Nat` with Peano
   cancellation (`nat_succ_inj`, `nat_add_cancel_left`, `nat_add_cancel_right`),

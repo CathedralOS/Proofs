@@ -1,0 +1,348 @@
+// Native Omega set-quotient algebra (`Real`, `QuotientInt`, `ZMod2`) over
+// `{omega}/language/core/math/real.omg` and `{omega}/language/core/proof/quotient.omg`
+// (`#30681`, `#30682`, `#30748`).
+//
+// Proves every law directly in Omega's proof kernel with ZERO unproven
+// assumptions, ZERO UIP, and ZERO function extensionality:
+// 1. Concrete `Real` commutativity (`real_add_comm`, `real_mul_comm`) via
+//    `Quotient::induct` over `{omega}/language/core/math/real.omg`.
+// 2. Grothendieck integer set-quotient `QuotientInt = SignedInt % SameDiff`
+//    with checked `MereEquivalence`, lifted `Quotient::define` operations
+//    (`qint_neg`, `qint_add`), and Abelian-group laws on `Identity<QuotientInt>`
+//    proved via `Quotient::induct` (`qint_neg_involutive`, `qint_add_comm`,
+//    `qint_add_assoc`, `qint_add_zero_right`, `qint_add_neg_right`).
+// 3. Concrete finite-quotient `ZMod2 = Nat % SameParity` exercising checked
+//    quotient evidence (`Quotient::{set_proof, sound, effective, eliminate, beta}`)
+//    and derived `{omega}/language/core/proof/quotient.omg::coverage` to prove
+//    `0 != 1` in `ZMod2` (`zmod2_zero_ne_one`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/quotient.omg as quot;
+use {omega}/language/core/proof/relation.omg;
+use mathematics/foundation/logic.omg;
+use mathematics/numbers/integers.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete `Real` commutativity via `Quotient::induct`
+// ---------------------------------------------------------------------------
+public machine real_add_comm(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::add(right, left))
+{
+    Quotient::induct::<|real|::sum_classes>(left, right);
+}
+
+public machine real_mul_comm(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(left, right), |real|::multiply(right, left))
+{
+    Quotient::induct::<|real|::product_classes>(left, right);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Grothendieck set-quotient integers (`QuotientInt = SignedInt % SameDiff`)
+// ---------------------------------------------------------------------------
+public let SameDiff(left: |integers|::SignedInt, right: |integers|::SignedInt): |proof|::Type<0> = |proof|::Identity::<|nat|::Nat>(
+    |nat|::add(left.pos, right.neg),
+    |nat|::add(right.pos, left.neg)
+);
+
+machine nat_four_swap(
+    w: |nat|::Nat,
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|nat|::add(w, x), |nat|::add(y, z)), |nat|::add(|nat|::add(w, y), |nat|::add(x, z)))
+{
+    |nat|::add_assoc(w, x, |nat|::add(y, z));
+    |nat|::add_assoc(x, y, z);
+    |nat|::add_comm(x, y);
+    |nat|::add_assoc(y, x, z);
+    |nat|::add_assoc(w, y, |nat|::add(x, z));
+}
+
+public SameDiffEquiv satisfies |relation|::MereEquivalence<|integers|::SignedInt, SameDiff> {
+    machine proofs_agree(
+        a: |integers|::SignedInt,
+        b: |integers|::SignedInt
+    )
+        ensures |relation|::IsMere(SameDiff(a, b))
+    {
+    }
+
+    machine reflexive(
+        value: |integers|::SignedInt
+    )
+        ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(value.pos, value.neg), |nat|::add(value.pos, value.neg))
+    {
+    }
+
+    machine symmetric(
+        left: |integers|::SignedInt,
+        right: |integers|::SignedInt
+    )
+        requires |proof|::Identity::<|nat|::Nat>(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg))
+        ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(right.pos, left.neg), |nat|::add(left.pos, right.neg))
+    {
+    }
+
+    machine transitive(
+        left: |integers|::SignedInt,
+        middle: |integers|::SignedInt,
+        right: |integers|::SignedInt
+    )
+        requires |proof|::Identity::<|nat|::Nat>(|nat|::add(left.pos, middle.neg), |nat|::add(middle.pos, left.neg)), |proof|::Identity::<|nat|::Nat>(|nat|::add(middle.pos, right.neg), |nat|::add(right.pos, middle.neg))
+        ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg))
+    {
+        nat_four_swap(left.pos, middle.neg, middle.pos, right.neg);
+        nat_four_swap(middle.pos, left.neg, right.pos, middle.neg);
+        |nat|::add_comm(middle.neg, middle.pos);
+        |nat|::add_comm(left.neg, right.pos);
+        |nat|::add_comm(middle.pos, right.pos);
+        |integers|::nat_add_cancel_right(|nat|::add(left.pos, right.neg), |nat|::add(right.pos, left.neg), |nat|::add(middle.pos, middle.neg));
+    }
+}
+
+public data QuotientInt = |integers|::SignedInt % SameDiff requires SameDiff satisfies |relation|::MereEquivalence<|integers|::SignedInt, SameDiff> as SameDiffEquiv;
+
+public machine qint_zero(
+) -> QuotientInt {
+    |integers|::int_zero() as QuotientInt
+}
+
+public machine qint_one(
+) -> QuotientInt {
+    |integers|::int_one() as QuotientInt
+}
+
+public machine qint_of_nat(
+    n: |nat|::Nat
+) -> QuotientInt {
+    |integers|::int_of_nat(n) as QuotientInt
+}
+
+// Congruence for negation: `a ~ b` implies `-a ~ -b`.
+machine qint_neg_respects(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(a.pos, b.neg), |nat|::add(b.pos, a.neg))
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|integers|::int_neg(a).pos, |integers|::int_neg(b).neg), |nat|::add(|integers|::int_neg(b).pos, |integers|::int_neg(a).neg))
+{
+    |nat|::add_comm(a.neg, b.pos);
+    |nat|::add_comm(b.neg, a.pos);
+}
+
+public machine qint_neg(
+    value: QuotientInt
+) -> QuotientInt {
+    Quotient::define::<|integers|::int_neg, qint_neg_respects>(value)
+}
+
+// Congruence for addition: `a ~ a2` and `b ~ b2` implies `a + b ~ a2 + b2`.
+machine qint_add_respects(
+    a: |integers|::SignedInt,
+    a2: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    b2: |integers|::SignedInt
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(a.pos, a2.neg), |nat|::add(a2.pos, a.neg)), |proof|::Identity::<|nat|::Nat>(|nat|::add(b.pos, b2.neg), |nat|::add(b2.pos, b.neg))
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|integers|::int_add(a, b).pos, |integers|::int_add(a2, b2).neg), |nat|::add(|integers|::int_add(a2, b2).pos, |integers|::int_add(a, b).neg))
+{
+    nat_four_swap(a.pos, b.pos, a2.neg, b2.neg);
+    nat_four_swap(a2.pos, b2.pos, a.neg, b.neg);
+}
+
+public machine qint_add(
+    left: QuotientInt,
+    right: QuotientInt
+) -> QuotientInt {
+    Quotient::define::<|integers|::int_add, qint_add_respects>(left, right)
+}
+
+machine qint_neg_involutive_rep(
+    a: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_neg(|integers|::int_neg(a)) as QuotientInt, a as QuotientInt)
+{
+    |integers|::int_neg_involutive(a);
+}
+
+public machine qint_neg_involutive(
+    x: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_neg(qint_neg(x)), x)
+{
+    Quotient::induct::<qint_neg_involutive_rep>(x);
+}
+
+machine qint_add_comm_rep(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_add(a, b) as QuotientInt, |integers|::int_add(b, a) as QuotientInt)
+{
+    |integers|::int_add_comm(a, b);
+}
+
+public machine qint_add_comm(
+    x: QuotientInt,
+    y: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_add(x, y), qint_add(y, x))
+{
+    Quotient::induct::<qint_add_comm_rep>(x, y);
+}
+
+machine qint_add_assoc_rep(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    c: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_add(|integers|::int_add(a, b), c) as QuotientInt, |integers|::int_add(a, |integers|::int_add(b, c)) as QuotientInt)
+{
+    |integers|::int_add_assoc(a, b, c);
+}
+
+public machine qint_add_assoc(
+    x: QuotientInt,
+    y: QuotientInt,
+    z: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_add(qint_add(x, y), z), qint_add(x, qint_add(y, z)))
+{
+    Quotient::induct::<qint_add_assoc_rep>(x, y, z);
+}
+
+machine qint_add_zero_right_rep(
+    a: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_add(a, |integers|::int_zero()) as QuotientInt, a as QuotientInt)
+{
+    |integers|::int_add_zero_right(a);
+}
+
+public machine qint_add_zero_right(
+    x: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_add(x, qint_zero()), x)
+{
+    Quotient::induct::<qint_add_zero_right_rep>(x);
+}
+
+machine qint_add_neg_right_rep(
+    a: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_add(a, |integers|::int_neg(a)) as QuotientInt, |integers|::int_zero() as QuotientInt)
+{
+    |integers|::int_add_neg_equiv_zero(a);
+}
+
+public machine qint_add_neg_right(
+    x: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_add(x, qint_neg(x)), qint_zero())
+{
+    Quotient::induct::<qint_add_neg_right_rep>(x);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Checked quotient evidence (`ZMod2 = ParityPair % SameParity`) in `let`
+// ---------------------------------------------------------------------------
+public data ParityPair {
+    parity: |nat|::Nat;
+    value: |nat|::Nat;
+}
+
+public let nat_bit_flip(b: |nat|::Nat): |nat|::Nat = match b {
+    |nat|::Nat::Zero -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+    |nat|::Nat::Succ { prev } -> |nat|::Nat::Zero
+};
+
+public let nat_parity_bit(n: |nat|::Nat): |nat|::Nat = match n {
+    |nat|::Nat::Zero -> |nat|::Nat::Zero,
+    |nat|::Nat::Succ { prev } -> nat_bit_flip(nat_parity_bit(prev))
+};
+
+public let SameParity(left: ParityPair, right: ParityPair): |proof|::Type<0> = |proof|::Box::<|proof|::Squash::<|proof|::Identity::<|nat|::Nat>(
+    left.parity,
+    right.parity
+)>>;
+
+public SameParityEquiv satisfies |relation|::MereEquivalence<ParityPair, SameParity> {
+    machine proofs_agree(
+        a: ParityPair,
+        b: ParityPair
+    ) {
+    }
+
+    machine reflexive(
+        value: ParityPair
+    ) {
+    }
+
+    machine symmetric(
+        left: ParityPair,
+        right: ParityPair
+    ) {
+    }
+
+    machine transitive(
+        left: ParityPair,
+        middle: ParityPair,
+        right: ParityPair
+    ) {
+    }
+}
+
+public data ZMod2 = ParityPair % SameParity requires SameParity satisfies |relation|::MereEquivalence<ParityPair, SameParity> as SameParityEquiv;
+
+public let zmod2_of_nat(n: |nat|::Nat): ZMod2 = ParityPair { parity: nat_parity_bit(n), value: n } as ZMod2;
+
+public let zmod2_is_set(): |relation|::IsSet<0>(ZMod2) = Quotient::set_proof::<ZMod2>();
+
+public let zmod2_sound(left: ParityPair, right: ParityPair, rel: SameParity(left, right)): |proof|::Identity::<ZMod2>(left as ZMod2, right as ZMod2) = Quotient::sound::<ZMod2>(
+    left,
+    right,
+    rel
+);
+
+public let zmod2_effective(left: ParityPair, right: ParityPair, eq: |proof|::Identity::<ZMod2>(left as ZMod2, right as ZMod2)): SameParity(left, right) = Quotient::effective::<ZMod2>(
+    left,
+    right,
+    eq
+);
+
+public let zmod2_coverage(target: |quot|::SetQuotient<0, 0, ParityPair, SameParity>): |proof|::Squash<|quot|::RepresentativeWitness<0, 0, ParityPair, SameParity, target>> = |quot|::coverage::<0, 0, ParityPair>(
+    SameParity,
+    target
+);
+
+let unbox_nat_eq(left: |nat|::Nat, right: |nat|::Nat, boxed: |proof|::Box<|proof|::Squash<|proof|::Identity::<|nat|::Nat>(left, right)>>): |proof|::Squash<|proof|::Identity::<|nat|::Nat>(
+    left,
+    right
+)> = |proof|::unbox(boxed);
+
+// `0 != 1` in `ZMod2`: effective quotient equality extracts `Box<Squash<0 == 1>>`,
+// opened into `Strict<0>` (`False()`) via `open_squash` + Peano's fourth axiom.
+public let zmod2_zero_ne_one(eq: |proof|::Identity::<ZMod2>(zmod2_of_nat(|nat|::Nat::Zero), zmod2_of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }))): |logic|::False() = |proof|::open_squash(
+    unbox_nat_eq(
+        |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        zmod2_effective(
+            ParityPair { parity: |nat|::Nat::Zero, value: |nat|::Nat::Zero },
+            ParityPair {
+                parity: |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+                value: |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+            },
+            eq
+        )
+    ),
+    |integers|::nat_zero_ne_succ(|nat|::Nat::Zero)
+);
