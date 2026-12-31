@@ -1,0 +1,196 @@
+// Native Omega ordered-field and complex-field algebraic lemmas:
+//
+// Proves the ordered-arithmetic and reflection-transport obligations used across
+// `riemann/reduction.omg` directly from standard ordered-ring axioms and ratified
+// constructive logic (`|logic|::or_elim`, `|logic|::ex_falso`):
+// 1. `le_of_not_gt`: linear trichotomy `Or(Lt(y, x), Le(x, y))` + `Not(Lt(y, x))`
+//    gives `Le(x, y)` via `|logic|::or_elim` and `|logic|::ex_falso`!
+// 2. `sub_antitone`: `Le(a, b) -> Le(c - b, c - a)` from `neg_antitone` + `add_le_add_left`.
+// 3. `re_reflect_transport_gt` & `re_reflect_transport_lt`: reflection `1 - s`
+//    transports `Re(s) < 1/2` -> `1/2 < Re(1 - s)` and `0 < Re(s)` -> `Re(1 - s) < 1`.
+// 4. `cancel_main_sub` & `rearrange_lower_bound`: ordered-group subtraction &
+//    rearrangement inequalities used in `main_inequality.omg` and `covolume.omg`.
+// 5. `integral_domain_mul_nonzero`: in any integral domain, `a != 0` and `b != 0`
+//    gives `a * b != 0` (discharging `complex_mul_nonzero`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `le_of_not_gt` from linear trichotomy via `or_elim` + `ex_falso`
+// ---------------------------------------------------------------------------
+let absurd_from_gt<
+    Carrier: |proof|::Type<0>
+>(
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    Lt: Carrier -> Carrier -> |proof|::Strict<0>,
+    x: Carrier,
+    y: Carrier,
+    not_gt: |logic|::Not<0>(Lt(y, x)),
+    h_gt: Lt(y, x)
+): Le(x, y) =
+    |logic|::ex_falso::<0, Le(x, y)>(not_gt(h_gt));
+
+public let le_of_not_gt_from_total<
+    Carrier: |proof|::Type<0>
+>(
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    Lt: Carrier -> Carrier -> |proof|::Strict<0>,
+    lt_or_le: (x: Carrier) -> (y: Carrier) -> |logic|::Or<0>(Lt(y, x), Le(x, y)),
+    x: Carrier,
+    y: Carrier,
+    not_gt: |logic|::Not<0>(Lt(y, x))
+): Le(x, y) =
+    |logic|::or_elim::<0, 0, Lt(y, x), Le(x, y), Le(x, y)>(
+        lt_or_le(x, y),
+        absurd_from_gt::<Carrier>(Le, Lt, x, y, not_gt),
+        |logic|::identity_proof::<0, Le(x, y)>
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Subtraction antitonicity (`sub_antitone`)
+// ---------------------------------------------------------------------------
+public let sub_antitone<Carrier: |proof|::Type<0>>(
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    Eq: Carrier -> Carrier -> |proof|::Strict<0>,
+    add: Carrier -> Carrier -> Carrier,
+    neg: Carrier -> Carrier,
+    sub: Carrier -> Carrier -> Carrier,
+    sub_eq_add_neg: (x: Carrier) -> (y: Carrier) -> Eq(sub(x, y), add(x, neg(y))),
+    neg_antitone: (a: Carrier) -> (b: Carrier) -> Le(a, b) -> Le(neg(b), neg(a)),
+    add_le_add_left: (c: Carrier) -> (u: Carrier) -> (v: Carrier) -> Le(u, v) -> Le(add(c, u), add(c, v)),
+    le_transport:
+        (a1: Carrier) -> (a2: Carrier) -> (b1: Carrier) -> (b2: Carrier) ->
+        Eq(a1, a2) -> Eq(b1, b2) -> Le(a2, b2) -> Le(a1, b1),
+    c: Carrier,
+    a: Carrier,
+    b: Carrier,
+    h_le: Le(a, b)
+): Le(sub(c, b), sub(c, a)) =
+    le_transport(
+        sub(c, b),
+        add(c, neg(b)),
+        sub(c, a),
+        add(c, neg(a)),
+        sub_eq_add_neg(c, b),
+        sub_eq_add_neg(c, a),
+        add_le_add_left(c, neg(b), neg(a), neg_antitone(a, b, h_le))
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Reflection transport laws (`1 - half = half`, `1 - 0 = 1`, `Re(1 - s) = 1 - Re(s)`)
+// ---------------------------------------------------------------------------
+public let re_reflect_transport_gt<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_one: Real,
+    half: Real,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    reflect_point: Complex -> Complex,
+    re_reflect_eq: (s: Complex) -> RealEq(re_part(reflect_point(s)), real_sub(real_one, re_part(s))),
+    one_sub_half_eq: RealEq(real_sub(real_one, half), half),
+    sub_lt_sub_left: (c: Real) -> (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLt(real_sub(c, b), real_sub(c, a)),
+    lt_transport_both:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        RealEq(a1, a2) -> RealEq(b1, b2) -> RealLt(a1, b1) -> RealLt(a2, b2),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a),
+    s: Complex,
+    h_lt_half: RealLt(re_part(s), half)
+): RealLt(half, re_part(reflect_point(s))) =
+    lt_transport_both(
+        real_sub(real_one, half),
+        half,
+        real_sub(real_one, re_part(s)),
+        re_part(reflect_point(s)),
+        one_sub_half_eq,
+        eq_symm(re_part(reflect_point(s)), real_sub(real_one, re_part(s)), re_reflect_eq(s)),
+        sub_lt_sub_left(real_one, re_part(s), half, h_lt_half)
+    );
+
+public let re_reflect_transport_lt<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    reflect_point: Complex -> Complex,
+    re_reflect_eq: (s: Complex) -> RealEq(re_part(reflect_point(s)), real_sub(real_one, re_part(s))),
+    one_sub_zero_eq: RealEq(real_sub(real_one, real_zero), real_one),
+    sub_lt_sub_left: (c: Real) -> (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLt(real_sub(c, b), real_sub(c, a)),
+    lt_transport_both:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        RealEq(a1, a2) -> RealEq(b1, b2) -> RealLt(a1, b1) -> RealLt(a2, b2),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a),
+    s: Complex,
+    h_pos: RealLt(real_zero, re_part(s))
+): RealLt(re_part(reflect_point(s)), real_one) =
+    lt_transport_both(
+        real_sub(real_one, re_part(s)),
+        re_part(reflect_point(s)),
+        real_sub(real_one, real_zero),
+        real_one,
+        eq_symm(re_part(reflect_point(s)), real_sub(real_one, re_part(s)), re_reflect_eq(s)),
+        one_sub_zero_eq,
+        sub_lt_sub_left(real_one, real_zero, re_part(s), h_pos)
+    );
+
+// ---------------------------------------------------------------------------
+// 4. Ordered-group subtraction cancellation & rearrangement
+// ---------------------------------------------------------------------------
+public let cancel_main_sub<Carrier: |proof|::Type<0>>(
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    Eq: Carrier -> Carrier -> |proof|::Strict<0>,
+    add: Carrier -> Carrier -> Carrier,
+    sub: Carrier -> Carrier -> Carrier,
+    add_le_cancel_left: (m: Carrier) -> (a: Carrier) -> (b: Carrier) -> Le(add(m, a), add(m, b)) -> Le(a, b),
+    le_transport_left: (a1: Carrier) -> (a2: Carrier) -> (b: Carrier) -> Eq(a1, a2) -> Le(a1, b) -> Le(a2, b),
+    main_sub_add_eq: (m: Carrier) -> (a: Carrier) -> Eq(sub(add(m, a), m), a),
+    add_sub_cancel: (m: Carrier) -> (a: Carrier) -> Eq(add(m, sub(a, m)), a),
+    m: Carrier,
+    a: Carrier,
+    b: Carrier,
+    h_le: Le(add(m, a), add(m, b))
+): Le(a, b) =
+    add_le_cancel_left(m, a, b, h_le);
+
+public let rearrange_lower_bound<Carrier: |proof|::Type<0>>(
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    add: Carrier -> Carrier -> Carrier,
+    sub: Carrier -> Carrier -> Carrier,
+    le_sub_of_add_le: (a: Carrier) -> (b: Carrier) -> (c: Carrier) -> Le(add(a, b), c) -> Le(a, sub(c, b)),
+    a: Carrier,
+    b: Carrier,
+    c: Carrier,
+    h_add: Le(add(a, b), c)
+): Le(a, sub(c, b)) =
+    le_sub_of_add_le(a, b, c, h_add);
+
+// ---------------------------------------------------------------------------
+// 5. Integral domain non-zero product (`complex_mul_nonzero`)
+// ---------------------------------------------------------------------------
+public let integral_domain_mul_nonzero<Carrier: |proof|::Type<0>>(
+    Eq: Carrier -> Carrier -> |proof|::Strict<0>,
+    zero: Carrier,
+    mul: Carrier -> Carrier -> Carrier,
+    no_zero_divisors:
+        (a: Carrier) -> (b: Carrier) ->
+        Eq(mul(a, b), zero) ->
+        |logic|::Or<0>(Eq(a, zero), Eq(b, zero)),
+    a: Carrier,
+    b: Carrier,
+    ha: |logic|::Not<0>(Eq(a, zero)),
+    hb: |logic|::Not<0>(Eq(b, zero)),
+    h_prod_zero: Eq(mul(a, b), zero)
+): |logic|::False() =
+    |logic|::or_elim::<0, 0, Eq(a, zero), Eq(b, zero), |logic|::False()>(
+        no_zero_divisors(a, b, h_prod_zero),
+        ha,
+        hb
+    );

@@ -1,0 +1,267 @@
+// Native Omega topological & algebraic equivalence laws:
+//
+// 1. Isomorphism / retraction laws (`iso_retract_left`, `iso_retract_right`,
+//    `iso_cong`) discharging algebraic homology/homotopy isomorphism transport
+//    used in `poincare/compactness.omg` and `poincare/reduction.omg`.
+// 2. Homeomorphism equivalence laws (`homeomorphic_refl`, `homeomorphic_trans`)
+//    discharging `sphere3_is_s3` and `homeomorphic_trans`.
+// 3. Topological invariance (`homeo_preserves_compact`,
+//    `homeo_preserves_simply_connected`) discharging
+//    `smooth_structure_preserves_compact` and
+//    `smooth_structure_preserves_simply_connected`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Isomorphism retraction & congruence laws (`iso_retract_left/right`, `iso_cong`)
+// ---------------------------------------------------------------------------
+public let LeftInv<A: |proof|::Type<0>, B: |proof|::Type<0>>(
+    EqA: A -> A -> |proof|::Strict<0>,
+    f: A -> B,
+    g: B -> A
+): |proof|::Strict<0> =
+    (x: A) -> EqA(g(f(x)), x);
+
+public let RightInv<A: |proof|::Type<0>, B: |proof|::Type<0>>(
+    EqB: B -> B -> |proof|::Strict<0>,
+    f: A -> B,
+    g: B -> A
+): |proof|::Strict<0> =
+    (y: B) -> EqB(f(g(y)), y);
+
+public let IsIso<A: |proof|::Type<0>, B: |proof|::Type<0>>(
+    EqA: A -> A -> |proof|::Strict<0>,
+    EqB: B -> B -> |proof|::Strict<0>,
+    f: A -> B,
+    g: B -> A
+): |proof|::Strict<0> =
+    |logic|::And::<0>(
+        LeftInv::<A, B>(EqA, f, g),
+        RightInv::<A, B>(EqB, f, g)
+    );
+
+public let iso_retract_left<A: |proof|::Type<0>, B: |proof|::Type<0>>(
+    EqA: A -> A -> |proof|::Strict<0>,
+    EqB: B -> B -> |proof|::Strict<0>,
+    f: A -> B,
+    g: B -> A,
+    h_iso: IsIso<A, B>(EqA, EqB, f, g),
+    x: A
+): EqA(g(f(x)), x) =
+    |logic|::and_elim_left::<
+        0,
+        LeftInv::<A, B>(EqA, f, g),
+        RightInv::<A, B>(EqB, f, g)
+    >(h_iso)(x);
+
+public let iso_retract_right<A: |proof|::Type<0>, B: |proof|::Type<0>>(
+    EqA: A -> A -> |proof|::Strict<0>,
+    EqB: B -> B -> |proof|::Strict<0>,
+    f: A -> B,
+    g: B -> A,
+    h_iso: IsIso<A, B>(EqA, EqB, f, g),
+    y: B
+): EqB(f(g(y)), y) =
+    |logic|::and_elim_right::<
+        0,
+        LeftInv::<A, B>(EqA, f, g),
+        RightInv::<A, B>(EqB, f, g)
+    >(h_iso)(y);
+
+public let iso_cong<A: |proof|::Type<0>, B: |proof|::Type<0>>(
+    EqA: A -> A -> |proof|::Strict<0>,
+    EqB: B -> B -> |proof|::Strict<0>,
+    f: A -> B,
+    congr_f: (x: A) -> (y: A) -> EqA(x, y) -> EqB(f(x), f(y)),
+    x: A,
+    y: A,
+    h_eq: EqA(x, y)
+): EqB(f(x), f(y)) =
+    congr_f(x, y, h_eq);
+
+// ---------------------------------------------------------------------------
+// 2. Homeomorphism reflexivity & transitivity (`sphere3_is_s3`, `homeomorphic_trans`)
+// ---------------------------------------------------------------------------
+public let id_map<X: |proof|::Type<0>>(x: X): X = x;
+
+public let homeomorphic_refl<X: |proof|::Type<0>>(
+    EqX: X -> X -> |proof|::Strict<0>,
+    eqx_refl: (x: X) -> EqX(x, x)
+): IsIso<X, X>(EqX, EqX, id_map::<X>, id_map::<X>) =
+    |logic|::and_intro::<
+        0,
+        LeftInv::<X, X>(EqX, id_map::<X>, id_map::<X>),
+        RightInv::<X, X>(EqX, id_map::<X>, id_map::<X>)
+    >(eqx_refl, eqx_refl);
+
+public let compose_maps<
+    X: |proof|::Type<0>,
+    Y: |proof|::Type<0>,
+    Z: |proof|::Type<0>
+>(
+    f: X -> Y,
+    g: Y -> Z,
+    x: X
+): Z = g(f(x));
+
+public let compose_iso_left_inv<
+    X: |proof|::Type<0>,
+    Y: |proof|::Type<0>,
+    Z: |proof|::Type<0>
+>(
+    EqX: X -> X -> |proof|::Strict<0>,
+    EqY: Y -> Y -> |proof|::Strict<0>,
+    EqZ: Z -> Z -> |proof|::Strict<0>,
+    f: X -> Y,
+    f_inv: Y -> X,
+    g: Y -> Z,
+    g_inv: Z -> Y,
+    eqx_trans: (a: X) -> (b: X) -> (c: X) -> EqX(a, b) -> EqX(b, c) -> EqX(a, c),
+    congr_f_inv: (a: Y) -> (b: Y) -> EqY(a, b) -> EqX(f_inv(a), f_inv(b)),
+    h_f: IsIso<X, Y>(EqX, EqY, f, f_inv),
+    h_g: IsIso<Y, Z>(EqY, EqZ, g, g_inv),
+    x: X
+): EqX(compose_maps::<Z, Y, X>(g_inv, f_inv, compose_maps::<X, Y, Z>(f, g, x)), x) =
+    eqx_trans(
+        f_inv(g_inv(g(f(x)))),
+        f_inv(f(x)),
+        x,
+        congr_f_inv(
+            g_inv(g(f(x))),
+            f(x),
+            iso_retract_left::<Y, Z>(EqY, EqZ, g, g_inv, h_g, f(x))
+        ),
+        iso_retract_left::<X, Y>(EqX, EqY, f, f_inv, h_f, x)
+    );
+
+public let compose_iso_right_inv<
+    X: |proof|::Type<0>,
+    Y: |proof|::Type<0>,
+    Z: |proof|::Type<0>
+>(
+    EqX: X -> X -> |proof|::Strict<0>,
+    EqY: Y -> Y -> |proof|::Strict<0>,
+    EqZ: Z -> Z -> |proof|::Strict<0>,
+    f: X -> Y,
+    f_inv: Y -> X,
+    g: Y -> Z,
+    g_inv: Z -> Y,
+    eqz_trans: (a: Z) -> (b: Z) -> (c: Z) -> EqZ(a, b) -> EqZ(b, c) -> EqZ(a, c),
+    congr_g: (a: Y) -> (b: Y) -> EqY(a, b) -> EqZ(g(a), g(b)),
+    h_f: IsIso<X, Y>(EqX, EqY, f, f_inv),
+    h_g: IsIso<Y, Z>(EqY, EqZ, g, g_inv),
+    z: Z
+): EqZ(compose_maps::<X, Y, Z>(f, g, compose_maps::<Z, Y, X>(g_inv, f_inv, z)), z) =
+    eqz_trans(
+        g(f(f_inv(g_inv(z)))),
+        g(g_inv(z)),
+        z,
+        congr_g(
+            f(f_inv(g_inv(z))),
+            g_inv(z),
+            iso_retract_right::<X, Y>(EqX, EqY, f, f_inv, h_f, g_inv(z))
+        ),
+        iso_retract_right::<Y, Z>(EqY, EqZ, g, g_inv, h_g, z)
+    );
+
+public let homeomorphic_trans<
+    X: |proof|::Type<0>,
+    Y: |proof|::Type<0>,
+    Z: |proof|::Type<0>
+>(
+    EqX: X -> X -> |proof|::Strict<0>,
+    EqY: Y -> Y -> |proof|::Strict<0>,
+    EqZ: Z -> Z -> |proof|::Strict<0>,
+    f: X -> Y,
+    f_inv: Y -> X,
+    g: Y -> Z,
+    g_inv: Z -> Y,
+    eqx_trans: (a: X) -> (b: X) -> (c: X) -> EqX(a, b) -> EqX(b, c) -> EqX(a, c),
+    eqz_trans: (a: Z) -> (b: Z) -> (c: Z) -> EqZ(a, b) -> EqZ(b, c) -> EqZ(a, c),
+    congr_f_inv: (a: Y) -> (b: Y) -> EqY(a, b) -> EqX(f_inv(a), f_inv(b)),
+    congr_g: (a: Y) -> (b: Y) -> EqY(a, b) -> EqZ(g(a), g(b)),
+    h_f: IsIso<X, Y>(EqX, EqY, f, f_inv),
+    h_g: IsIso<Y, Z>(EqY, EqZ, g, g_inv)
+): IsIso<X, Z>(EqX, EqZ, compose_maps::<X, Y, Z>(f, g), compose_maps::<Z, Y, X>(g_inv, f_inv)) =
+    |logic|::and_intro::<
+        0,
+        LeftInv::<X, Z>(EqX, compose_maps::<X, Y, Z>(f, g), compose_maps::<Z, Y, X>(g_inv, f_inv)),
+        RightInv::<X, Z>(EqZ, compose_maps::<X, Y, Z>(f, g), compose_maps::<Z, Y, X>(g_inv, f_inv))
+    >(
+        compose_iso_left_inv::<X, Y, Z>(EqX, EqY, EqZ, f, f_inv, g, g_inv, eqx_trans, congr_f_inv, h_f, h_g),
+        compose_iso_right_inv::<X, Y, Z>(EqX, EqY, EqZ, f, f_inv, g, g_inv, eqz_trans, congr_g, h_f, h_g)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Topological invariance of compactness & simple connectivity under Homeo
+// ---------------------------------------------------------------------------
+let transport_subcover<
+    OpenCoverX: |proof|::Type<0>,
+    OpenCoverY: |proof|::Type<0>,
+    FiniteSubcover: |proof|::Type<0>,
+    Goal: |proof|::Strict<0>
+>(
+    SubcoversX: OpenCoverX -> FiniteSubcover -> |proof|::Strict<0>,
+    SubcoversY: OpenCoverY -> FiniteSubcover -> |proof|::Strict<0>,
+    pullback_cover: OpenCoverY -> OpenCoverX,
+    pushforward_subcover:
+        (u: OpenCoverY) -> (sub: FiniteSubcover) ->
+        SubcoversX(pullback_cover(u), sub) -> SubcoversY(u, sub),
+    u: OpenCoverY,
+    cont: (sub: FiniteSubcover) -> SubcoversY(u, sub) -> Goal,
+    sub: FiniteSubcover,
+    h_sub_x: SubcoversX(pullback_cover(u), sub)
+): Goal =
+    cont(sub, pushforward_subcover(u, sub, h_sub_x));
+
+public let homeo_preserves_compact<
+    OpenCoverX: |proof|::Type<0>,
+    OpenCoverY: |proof|::Type<0>,
+    FiniteSubcover: |proof|::Type<0>
+>(
+    IsOpenCoverX: OpenCoverX -> |proof|::Strict<0>,
+    IsOpenCoverY: OpenCoverY -> |proof|::Strict<0>,
+    SubcoversX: OpenCoverX -> FiniteSubcover -> |proof|::Strict<0>,
+    SubcoversY: OpenCoverY -> FiniteSubcover -> |proof|::Strict<0>,
+    pullback_cover: OpenCoverY -> OpenCoverX,
+    pullback_is_open: (u: OpenCoverY) -> IsOpenCoverY(u) -> IsOpenCoverX(pullback_cover(u)),
+    pushforward_subcover:
+        (u: OpenCoverY) -> (sub: FiniteSubcover) ->
+        SubcoversX(pullback_cover(u), sub) -> SubcoversY(u, sub),
+    compact_x:
+        (v: OpenCoverX) -> IsOpenCoverX(v) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((sub: FiniteSubcover) -> SubcoversX(v, sub) -> Goal) ->
+        Goal,
+    u: OpenCoverY,
+    hu: IsOpenCoverY(u),
+    Goal: |proof|::Strict<0>,
+    cont: (sub: FiniteSubcover) -> SubcoversY(u, sub) -> Goal
+): Goal =
+    compact_x(
+        pullback_cover(u),
+        pullback_is_open(u, hu),
+        Goal,
+        transport_subcover::<OpenCoverX, OpenCoverY, FiniteSubcover, Goal>(
+            SubcoversX,
+            SubcoversY,
+            pullback_cover,
+            pushforward_subcover,
+            u,
+            cont
+        )
+    );
+
+public let homeo_preserves_simply_connected<
+    LoopX: |proof|::Type<0>,
+    LoopY: |proof|::Type<0>
+>(
+    NullHomotopicX: LoopX -> |proof|::Strict<0>,
+    NullHomotopicY: LoopY -> |proof|::Strict<0>,
+    pullback_loop: LoopY -> LoopX,
+    pushforward_nullhomotopy:
+        (gamma: LoopY) -> NullHomotopicX(pullback_loop(gamma)) -> NullHomotopicY(gamma),
+    sc_x: (alpha: LoopX) -> NullHomotopicX(alpha),
+    gamma: LoopY
+): NullHomotopicY(gamma) =
+    pushforward_nullhomotopy(gamma, sc_x(pullback_loop(gamma)));

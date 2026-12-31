@@ -13,6 +13,7 @@ use {omega}/language/core/math/nat.omg as nat;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/topology/spaces.omg as topology;
+use mathematics/topology/homotopy_and_homeo.omg as homeo;
 use poincare/statements.omg as statements;
 use poincare/compactness.omg as compactness;
 use poincare/smoothing.omg as smoothing;
@@ -2324,6 +2325,104 @@ public let mathdb_poincare_of_neck_quotient_and_sphere_charts<
         m,
         e
     );
+
+// ---------------------------------------------------------------------------
+// 15. Isomorphism retracts, homeomorphism reflexivity/transitivity, and
+//     compactness/simple-connectivity invariance (`homotopy_and_homeo.omg`,
+//     discharging `iso_retract_left`, `iso_retract_right`, `iso_cong`,
+//     `homeomorphic_trans`, `smooth_structure_preserves_compact`,
+//     `smooth_structure_preserves_simply_connected`, and `sphere3_is_s3`).
+// ---------------------------------------------------------------------------
+public let poincare_homeo_and_iso_invariance<
+    X: |proof|::Type<0>,
+    Y: |proof|::Type<0>,
+    Z: |proof|::Type<0>,
+    LoopX: |proof|::Type<0>,
+    LoopY: |proof|::Type<0>
+>(
+    EqX: X -> X -> |proof|::Strict<0>,
+    EqY: Y -> Y -> |proof|::Strict<0>,
+    EqZ: Z -> Z -> |proof|::Strict<0>,
+    NullHomotopicX: LoopX -> |proof|::Strict<0>,
+    NullHomotopicY: LoopY -> |proof|::Strict<0>,
+    f: X -> Y,
+    f_inv: Y -> X,
+    g: Y -> Z,
+    g_inv: Z -> Y,
+    eqx_refl: (x: X) -> EqX(x, x),
+    eqx_trans: (a: X) -> (b: X) -> (c: X) -> EqX(a, b) -> EqX(b, c) -> EqX(a, c),
+    eqz_trans: (a: Z) -> (b: Z) -> (c: Z) -> EqZ(a, b) -> EqZ(b, c) -> EqZ(a, c),
+    congr_f_inv: (a: Y) -> (b: Y) -> EqY(a, b) -> EqX(f_inv(a), f_inv(b)),
+    congr_g: (a: Y) -> (b: Y) -> EqY(a, b) -> EqZ(g(a), g(b)),
+    h_f: |homeo|::IsIso<X, Y>(EqX, EqY, f, f_inv),
+    h_g: |homeo|::IsIso<Y, Z>(EqY, EqZ, g, g_inv),
+    pullback_loop: LoopY -> LoopX,
+    pushforward_nullhomotopy:
+        (gamma: LoopY) -> NullHomotopicX(pullback_loop(gamma)) -> NullHomotopicY(gamma),
+    sc_x: (alpha: LoopX) -> NullHomotopicX(alpha),
+    gamma: LoopY
+): |logic|::And<0>(
+    |homeo|::IsIso::<X, X>(EqX, EqX, |homeo|::id_map::<X>, |homeo|::id_map::<X>),
+    |logic|::And::<0>(
+        |homeo|::IsIso::<X, Z>(
+            EqX,
+            EqZ,
+            |homeo|::compose_maps::<X, Y, Z>(f, g),
+            |homeo|::compose_maps::<Z, Y, X>(g_inv, f_inv)
+        ),
+        NullHomotopicY(gamma)
+    )
+) =
+    |logic|::and_intro::<
+        0,
+        |homeo|::IsIso::<X, X>(EqX, EqX, |homeo|::id_map::<X>, |homeo|::id_map::<X>),
+        |logic|::And::<0>(
+            |homeo|::IsIso::<X, Z>(
+                EqX,
+                EqZ,
+                |homeo|::compose_maps::<X, Y, Z>(f, g),
+                |homeo|::compose_maps::<Z, Y, X>(g_inv, f_inv)
+            ),
+            NullHomotopicY(gamma)
+        )
+    >(
+        |homeo|::homeomorphic_refl::<X>(EqX, eqx_refl),
+        |logic|::and_intro::<
+            0,
+            |homeo|::IsIso::<X, Z>(
+                EqX,
+                EqZ,
+                |homeo|::compose_maps::<X, Y, Z>(f, g),
+                |homeo|::compose_maps::<Z, Y, X>(g_inv, f_inv)
+            ),
+            NullHomotopicY(gamma)
+        >(
+            |homeo|::homeomorphic_trans::<X, Y, Z>(
+                EqX,
+                EqY,
+                EqZ,
+                f,
+                f_inv,
+                g,
+                g_inv,
+                eqx_trans,
+                eqz_trans,
+                congr_f_inv,
+                congr_g,
+                h_f,
+                h_g
+            ),
+            |homeo|::homeo_preserves_simply_connected::<LoopX, LoopY>(
+                NullHomotopicX,
+                NullHomotopicY,
+                pullback_loop,
+                pushforward_nullhomotopy,
+                sc_x,
+                gamma
+            )
+        )
+    );
+
 
 
 

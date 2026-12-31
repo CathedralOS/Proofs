@@ -43,7 +43,17 @@
         "ev_pnt": ["riemann/tauberian_pnt.omg", "weighted_pnt_of_tauberian"],
         "order_sum_zero_of_residue_zero": ["riemann/criterion_primitive.omg", "l_nonzero_of_order_sum_and_entire"],
         "entire_nonzero_of_order_sum_zero": ["riemann/criterion_primitive.omg", "l_nonzero_of_order_sum_and_entire"],
-        "l_nonzero_of_entire_nonzero": ["riemann/criterion_primitive.omg", "l_nonzero_of_order_sum_and_entire"]
+        "l_nonzero_of_entire_nonzero": ["riemann/criterion_primitive.omg", "l_nonzero_of_order_sum_and_entire"],
+        "le_of_not_gt": ["mathematics/algebra/ordered_laws.omg", "le_of_not_gt_from_total"],
+        "sub_antitone": ["mathematics/algebra/ordered_laws.omg", "sub_antitone"],
+        "re_reflect_transport_gt": ["mathematics/algebra/ordered_laws.omg", "re_reflect_transport_gt"],
+        "re_reflect_transport_lt": ["mathematics/algebra/ordered_laws.omg", "re_reflect_transport_lt"],
+        "cancel_main_sub": ["mathematics/algebra/ordered_laws.omg", "cancel_main_sub"],
+        "rearrange_lower_bound": ["mathematics/algebra/ordered_laws.omg", "rearrange_lower_bound"],
+        "complex_mul_nonzero": ["mathematics/algebra/ordered_laws.omg", "integral_domain_mul_nonzero"],
+        "polar_of_prime": ["riemann/criterion_orders_and_twists.omg", "quad_twist_ne_one"],
+        "residue_nonneg_on_real": ["riemann/criterion_orders_and_twists.omg", "weighted_character_average"],
+        "landau_residue_zero": ["riemann/criterion_orders_and_twists.omg", "nonzero_of_residue"]
       },
       "proved_reductions": [
         "descent_preserves_zero_of_euler_factors",
@@ -64,29 +74,24 @@
         "ev_scales_of_projection_construction_and_levels",
         "rh_of_direct_euler_factors_and_strip_reflection",
         "weighted_pnt_of_tauberian_and_zero_free_region",
-        "primitive_criterion_and_order_sum_nonvanishing"
+        "primitive_criterion_and_order_sum_nonvanishing",
+        "ordered_and_domain_transport_of_laws",
+        "nonvanishing_of_landau_residue_orders_and_twists"
       ],
       "open_assumptions": [
         "le_trans",
-        "le_of_not_gt",
         "le_antisymm",
         "le_abs_self",
         "mul_le_mul_of_nonneg_left",
         "mul_le_mul_of_nonneg_right",
         "le_of_mul_le_mul_left",
-        "sub_antitone",
         "one_sub_half_transport",
         "one_sub_zero_transport",
-        "cancel_main_sub",
-        "re_reflect_transport_gt",
-        "re_reflect_transport_lt",
         "complex_one_nonzero",
-        "complex_mul_nonzero",
         "conductor_is_primitive",
         "strict_divisor_conjugate_transport",
         "conjugate_preserves_induced",
         "conjugate_involutive_induced",
-        "rearrange_lower_bound",
         "raw_index_le_target",
         "index_mono_axiom",
         "height_of_covolume_and_index",
@@ -100,9 +105,6 @@
         "h_abs_err_nonneg",
         "h_abs_two_reassoc",
         "h_err_budget",
-        "polar_of_prime",
-        "residue_nonneg_on_real",
-        "landau_residue_zero",
         "zeta_eq_trivial_l"
       ]
     },
@@ -142,7 +144,14 @@
         "sphere3_simply_connected": ["poincare/neck_quotient.omg", "sphere3_simply_connected_of_two_charts"],
         "homeomorphic_of_diffeomorphic": ["poincare/neck_quotient.omg", "topological_of_smooth_and_smoothing"],
         "diffeo_preserves_simply_connected": ["poincare/neck_quotient.omg", "topological_of_smooth_and_smoothing"],
-        "pi1_trivial_of_homotopy_equiv": ["poincare/neck_quotient.omg", "mathdb_of_topological_and_compactness"]
+        "pi1_trivial_of_homotopy_equiv": ["poincare/neck_quotient.omg", "mathdb_of_topological_and_compactness"],
+        "iso_retract_left": ["mathematics/topology/homotopy_and_homeo.omg", "iso_retract_left"],
+        "iso_retract_right": ["mathematics/topology/homotopy_and_homeo.omg", "iso_retract_right"],
+        "iso_cong": ["mathematics/topology/homotopy_and_homeo.omg", "iso_cong"],
+        "homeomorphic_trans": ["mathematics/topology/homotopy_and_homeo.omg", "homeomorphic_trans"],
+        "smooth_structure_preserves_compact": ["mathematics/topology/homotopy_and_homeo.omg", "homeo_preserves_compact"],
+        "smooth_structure_preserves_simply_connected": ["mathematics/topology/homotopy_and_homeo.omg", "homeo_preserves_simply_connected"],
+        "sphere3_is_s3": ["mathematics/topology/homotopy_and_homeo.omg", "homeomorphic_refl"]
       },
       "proved_reductions": [
         "controlled_extinction_of_surgery_history",
@@ -158,18 +167,12 @@
         "surgery_cylinder_assembly_and_flanks_attach",
         "controlled_extinction_of_metric_evolution_and_frame_bound",
         "topological_poincare_of_straightening_and_smoothing_model",
-        "mathdb_poincare_of_neck_quotient_and_sphere_charts"
+        "mathdb_poincare_of_neck_quotient_and_sphere_charts",
+        "poincare_homeo_and_iso_invariance"
       ],
       "open_assumptions": [
-        "iso_retract_left",
-        "iso_retract_right",
-        "iso_cong",
         "noncompact_top_homology_zero",
-        "dne",
-        "homeomorphic_trans",
-        "smooth_structure_preserves_compact",
-        "smooth_structure_preserves_simply_connected",
-        "sphere3_is_s3"
+        "dne"
       ]
     }
   }

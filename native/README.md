@@ -10,9 +10,12 @@ without legacy baggage.
 
 ## Layout
 
-- `mathematics/foundation/logic.omg`: Constructive predicative logic (`Empty`,
-  `Both`, `Either`, `True`, `False`, `Not`, `And`, `Or`, `identity_proof`,
-  `compose_implication`, `contrapositive`, `double_negation_intro`), explicit
+- `mathematics/foundation/logic.omg`: Constructive predicative logic over
+  ratified kernel `|proof|::Empty`, `absurd`, `Box`/`box`/`unbox`/`open_box`,
+  and `Squash`/`squash`/`open_squash` (`True`, `False`, `Not`, `And`, `Or`,
+  `Nonempty`, `ex_falso`, `ex_falso_type`, `and_intro`, `and_elim_left`,
+  `and_elim_right`, `or_intro_left`, `or_intro_right`, `or_elim`,
+  `nonempty_intro`, `nonempty_elim`, `excluded_middle_to_dne`), explicit
   classical hypothesis interfaces (`ExcludedMiddle`, `DoubleNegationElim`), and
   machine-level `Identity` reflexivity/symmetry/transitivity.
 - `mathematics/algebra/structures.omg`: Algebraic trait hierarchy (`Monoid`,
@@ -24,6 +27,10 @@ without legacy baggage.
 - `mathematics/algebra/ordered.omg`: Ordered algebraic lemmas (`order_trans`,
   `reflect_lt_half_to_gt_half`, `reflect_pos_to_lt_one`, `strict_order_squeeze`,
   `cancel_two_sided_main_amount`).
+- `mathematics/algebra/ordered_laws.omg`: Constructive ordered-field, reflection-
+  transport, and integral-domain laws (`le_of_not_gt_from_total`, `sub_antitone`,
+  `re_reflect_transport_gt`, `re_reflect_transport_lt`, `cancel_main_sub`,
+  `rearrange_lower_bound`, `integral_domain_mul_nonzero`).
 - `mathematics/analysis/filters.omg`: Predicative `Exists` (`Strict<1>`),
   `ForAllGe`, and `atTop` filter calculus (`EventuallyAtTop`,
   `eventually_of_all`, `eventually_mono`, `eventually_combine2`,
@@ -79,6 +86,12 @@ without legacy baggage.
   `homotopy_equiv_preserves_simply_connected`, `homeomorphic_via_smooth_model`,
   and finite connected-sum dependent induction `simply_connected_sum_is_s3` over
   `Items<PrimeSummand>`).
+- `mathematics/topology/homotopy_and_homeo.omg`: Isomorphism retractions and
+  congruence (`LeftInv`, `RightInv`, `IsIso`, `iso_retract_left`,
+  `iso_retract_right`, `iso_cong`), homeomorphism reflexivity/transitivity
+  (`homeomorphic_refl`, `homeomorphic_trans`), and topological invariance of
+  compactness and simple connectivity (`homeo_preserves_compact`,
+  `homeo_preserves_simply_connected`).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified
@@ -151,18 +164,21 @@ without legacy baggage.
   `Zeros/Criterion.lean` (`PrimeRemainderBound`,
   `l_function_ne_zero_of_prime_remainder_le` via twist-prime selection,
   exponential pullback, Landau's lemma, and vanishing-order sum = 0).
-- `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing
-  `covolume.omg`, `covolume_clearing.omg`, `short_restriction.omg`,
-  `threshold.omg`, `weighted_spread.omg`, `ramification_tower.omg`,
-  `projection_construction.omg`, `weighted_pnt.omg`, `main_inequality.omg`,
-  `twisted_lattice.omg`, `one_sided_bound.omg`, and `zero_criterion.omg`
-  (`nonvanishing_of_main_inequality_and_zero_criterion`,
-  `star_inequality_of_covolume_and_union_index`,
-  `one_sided_bound_of_weighted_pnt_and_floor_interpolation`,
-  `star_of_threshold_restriction_and_clearing`,
-  `budget18_star_of_weighted_spread_and_deficit`,
-  `rh_grh_of_ramification_tower_and_growth`,
-  `ev_scales_of_projection_construction_and_levels`).
+- `riemann/reflection_direct.omg`: Native port of `reflection/{Direct,Shared}.lean`
+  (`euler_factor_ne_zero`, `euler_product_ne_zero`, `reflect_zero_chain`,
+  `completed_zero_of_l_zero`, `zeta_zero_ne_zero`, `rh_via_strip_reflection`).
+- `riemann/tauberian_pnt.omg`: Native port of `tauberian/Weighted.lean`
+  (`norm_mean_bound`, `mean_region_of_character_region`,
+  `weighted_pnt_of_tauberian`).
+- `riemann/criterion_primitive.omg`: Native port of `criterion/{Primitive,Analytic}.lean`
+  (`common_divides_remainder`, `coprime_class_of_odd_square`,
+  `exclude_zero_of_one_sided_and_criterion`, `l_nonzero_of_order_sum_and_entire`).
+- `riemann/criterion_orders_and_twists.omg`: Native port of
+  `criterion/{zeros/Orders,characters/Twist}.lean` (`nonzero_of_residue`,
+  `quad_twist_negative_value`, `quad_twist_ne_one`, `weighted_character_average`).
+- `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing all 21
+  verified reduction theorems and discharging 6 statement-level plus 35
+  reduction-level assumptions (27 open assumptions remaining).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -210,15 +226,21 @@ without legacy baggage.
   `flow_no_recurrence`).
 - `poincare/secants.omg`: Native port of `secants/Chord.lean`
   (`chord_between`, `chord_sep`, and `chord_hit_refute_avoid`).
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging 7/8
-  statement-level assumptions plus 12 reduction-level assumptions via
-  `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`,
-  `smooth_poincare_of_width_and_classification`,
-  `smooth_poincare_of_barrier_width_and_controlled_trace`,
-  `smooth_poincare_of_canonical_atlas_and_secants`,
-  `smooth_poincare_of_event_times_and_binary_fixed`,
-  `alexander_cone_and_collar_core`, and
-  `surgery_cylinder_assembly_and_flanks_attach`.
+- `poincare/metric_evolution.omg`: Native port of `metric/MetricInput.lean`
+  (`initial_scalar_lower_bound`, `frame_bound_and_initial_barrier` via
+  `nonempty_elim`/`open_squash`).
+- `poincare/atlas_straightening.omg`: Native port of
+  `approximation/{AtlasEndpoints,AtlasStraightening}.lean`
+  (`smoothing_compact_of_straightening_and_model`,
+  `target_of_extinction_and_straightening`).
+- `poincare/neck_quotient.omg`: Native port of
+  `{sums/Quotient,sphere/Goal,Reductions}.lean` (`missed_seam_not_in_union`,
+  `quotient_free_product`, `sphere3_simply_connected_of_two_charts`,
+  `topological_of_smooth_and_smoothing`, `mathdb_of_topological_and_compactness`).
+- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 15
+  verified reduction theorems and discharging 7 statement-level plus 27
+  reduction-level assumptions (2 open assumptions remaining:
+  `noncompact_top_homology_zero`, `dne`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal
