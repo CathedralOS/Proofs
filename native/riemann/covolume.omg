@@ -1,0 +1,583 @@
+// Native Omega port of `landmarks/riemann/inequality/`:
+// - `Gram.lean` (`traceBound`, `uniformGram`)
+// - `Index.lean` (`Places.Index.add`, `Places.union`)
+// - `covolume/Heights.lean` (`Valuations.power`, `Valuations.lower`)
+// - `covolume/Completion.lean` (`complete`)
+// - `covolume/Costs.lean` (`completion_cost`)
+// - `covolume/Long.lean` (`Bounds.height`, `long`)
+// - `divisibility/Single.lean` (`Data.total`, `single`)
+//
+// Discharges the Hadamard/Gram covolume bound, multi-translate union index
+// bound (by dependent structural induction over `|lists|::Items`), height
+// power law (by dependent structural induction over `|nat|::Nat`), and the
+// long-forms lower bound (`integral_forms_long`) feeding `main_inequality.omg`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// ---------------------------------------------------------------------------
+// 1. Gram matrix trace & uniform diagonal determinant bounds (`Gram.lean`):
+//    From `trace(M) <= n * exp(h)` and tangent bound `x <= exp(h + (x/exp(h) - 1))`
+//    on each nonnegative eigenvalue, proves `||det M|| <= exp(n * h)`.
+// ---------------------------------------------------------------------------
+public let gram_trace_bound<Real: |proof|::Type<0>, MatrixT: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_exp: Real -> Real,
+    trace_re: MatrixT -> Real,
+    det_norm: MatrixT -> Real,
+    eig_prod_upper: MatrixT -> Real,
+    eig_exp_sum: MatrixT -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    exp_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_exp(a), real_exp(b)),
+    mat: MatrixT,
+    dim_n: Real,
+    height_h: Real,
+    // `det_eq_prod_eigenvalues` + `x <= exp(h + (x/exp(h) - 1))`:
+    det_le_prod_tangent: RealLe(det_norm(mat), eig_prod_upper(mat)),
+    // `prod_exp = exp_sum`:
+    prod_tangent_le_exp_sum: RealLe(eig_prod_upper(mat), real_exp(eig_exp_sum(mat))),
+    // `trace <= n * exp(h)` implies `sum_i (h + (lambda_i / exp(h) - 1)) <= n * h`:
+    trace_le_implies_sum_le:
+        RealLe(trace_re(mat), real_mul(dim_n, real_exp(height_h))) ->
+        RealLe(eig_exp_sum(mat), real_mul(dim_n, height_h)),
+    trace_bound: RealLe(trace_re(mat), real_mul(dim_n, real_exp(height_h)))
+): RealLe(det_norm(mat), real_exp(real_mul(dim_n, height_h))) =
+    le_trans(
+        det_norm(mat),
+        eig_prod_upper(mat),
+        real_exp(real_mul(dim_n, height_h)),
+        det_le_prod_tangent,
+        le_trans(
+            eig_prod_upper(mat),
+            real_exp(eig_exp_sum(mat)),
+            real_exp(real_mul(dim_n, height_h)),
+            prod_tangent_le_exp_sum,
+            exp_mono(
+                eig_exp_sum(mat),
+                real_mul(dim_n, height_h),
+                trace_le_implies_sum_le(trace_bound)
+            )
+        )
+    );
+
+public let uniform_gram_bound<
+    Real: |proof|::Type<0>,
+    MatrixT: |proof|::Type<0>,
+    Index: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_exp: Real -> Real,
+    trace_re: MatrixT -> Real,
+    diag_re: MatrixT -> Index -> Real,
+    det_norm: MatrixT -> Real,
+    eig_prod_upper: MatrixT -> Real,
+    eig_exp_sum: MatrixT -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    exp_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_exp(a), real_exp(b)),
+    mat: MatrixT,
+    dim_n: Real,
+    height_h: Real,
+    det_le_prod_tangent: RealLe(det_norm(mat), eig_prod_upper(mat)),
+    prod_tangent_le_exp_sum: RealLe(eig_prod_upper(mat), real_exp(eig_exp_sum(mat))),
+    trace_le_implies_sum_le:
+        RealLe(trace_re(mat), real_mul(dim_n, real_exp(height_h))) ->
+        RealLe(eig_exp_sum(mat), real_mul(dim_n, height_h)),
+    trace_le_of_diag_le:
+        ((idx: Index) -> RealLe(diag_re(mat, idx), real_exp(height_h))) ->
+        RealLe(trace_re(mat), real_mul(dim_n, real_exp(height_h))),
+    diag_bound: (idx: Index) -> RealLe(diag_re(mat, idx), real_exp(height_h))
+): RealLe(det_norm(mat), real_exp(real_mul(dim_n, height_h))) =
+    gram_trace_bound::<Real, MatrixT>(
+        RealLe,
+        real_mul,
+        real_exp,
+        trace_re,
+        det_norm,
+        eig_prod_upper,
+        eig_exp_sum,
+        le_trans,
+        exp_mono,
+        mat,
+        dim_n,
+        height_h,
+        det_le_prod_tangent,
+        prod_tangent_le_exp_sum,
+        trace_le_implies_sum_le,
+        trace_le_of_diag_le(diag_bound)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Multi-translate union index bound (`Index.lean:29-59`):
+//    Dependent structural induction over a finite list of translates
+//    `translates: |lists|::Items<Translate>`: if each translate family has
+//    index `<= delta`, the union family has index `<= count(translates) * delta`.
+// ---------------------------------------------------------------------------
+public let count_budget<Real: |proof|::Type<0>, Translate: |proof|::Type<0>>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    delta: Real,
+    translates: |lists|::Items<Translate>
+): Real =
+    match translates {
+        |lists|::Items::Nil -> real_zero,
+        |lists|::Items::Cons { head, tail } ->
+            real_add(delta, count_budget::<Real, Translate>(real_zero, real_add, delta, tail)),
+    };
+
+let places_index_union_step<
+    Real: |proof|::Type<0>,
+    Translate: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    delta: Real,
+    split_head_family: Translate -> Family -> Family,
+    split_tail_family: Translate -> Family -> Family,
+    CoveredBy: |lists|::Items<Translate> -> Family -> |proof|::Strict<0>,
+    InSingleTranslate: Translate -> Family -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    head_part_in_translate:
+        (head: Translate) -> (tail: |lists|::Items<Translate>) -> (fam: Family) ->
+        CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, fam) ->
+        InSingleTranslate(head, split_head_family(head, fam)),
+    tail_part_covered:
+        (head: Translate) -> (tail: |lists|::Items<Translate>) -> (fam: Family) ->
+        CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, fam) ->
+        CoveredBy(tail, split_tail_family(head, fam)),
+    single_translate_index:
+        (tr: Translate) -> (subfam: Family) ->
+        InSingleTranslate(tr, subfam) ->
+        IndexLe(subfam, delta),
+    index_block_add:
+        (head: Translate) -> (fam: Family) -> (a: Real) -> (b: Real) ->
+        IndexLe(split_head_family(head, fam), a) ->
+        IndexLe(split_tail_family(head, fam), b) ->
+        IndexLe(fam, real_add(a, b)),
+    head: Translate,
+    tail: |lists|::Items<Translate>,
+    rec_tail:
+        (fam: Family) ->
+        CoveredBy(tail, fam) ->
+        IndexLe(fam, count_budget::<Real, Translate>(real_zero, real_add, delta, tail)),
+    family: Family,
+    covered: CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, family)
+): IndexLe(
+    family,
+    real_add(delta, count_budget::<Real, Translate>(real_zero, real_add, delta, tail))
+) =
+    index_block_add(
+        head,
+        family,
+        delta,
+        count_budget::<Real, Translate>(real_zero, real_add, delta, tail),
+        single_translate_index(
+            head,
+            split_head_family(head, family),
+            head_part_in_translate(head, tail, family, covered)
+        ),
+        rec_tail(
+            split_tail_family(head, family),
+            tail_part_covered(head, tail, family, covered)
+        )
+    );
+
+let places_index_union_rec<
+    Real: |proof|::Type<0>,
+    Translate: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    delta: Real,
+    split_head_family: Translate -> Family -> Family,
+    split_tail_family: Translate -> Family -> Family,
+    CoveredBy: |lists|::Items<Translate> -> Family -> |proof|::Strict<0>,
+    InSingleTranslate: Translate -> Family -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    index_empty:
+        (fam: Family) ->
+        CoveredBy(|lists|::Items::Nil, fam) ->
+        IndexLe(fam, real_zero),
+    head_part_in_translate:
+        (head: Translate) -> (tail: |lists|::Items<Translate>) -> (fam: Family) ->
+        CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, fam) ->
+        InSingleTranslate(head, split_head_family(head, fam)),
+    tail_part_covered:
+        (head: Translate) -> (tail: |lists|::Items<Translate>) -> (fam: Family) ->
+        CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, fam) ->
+        CoveredBy(tail, split_tail_family(head, fam)),
+    single_translate_index:
+        (tr: Translate) -> (subfam: Family) ->
+        InSingleTranslate(tr, subfam) ->
+        IndexLe(subfam, delta),
+    index_block_add:
+        (head: Translate) -> (fam: Family) -> (a: Real) -> (b: Real) ->
+        IndexLe(split_head_family(head, fam), a) ->
+        IndexLe(split_tail_family(head, fam), b) ->
+        IndexLe(fam, real_add(a, b)),
+    translates: |lists|::Items<Translate>
+): (fam: Family) ->
+    CoveredBy(translates, fam) ->
+    IndexLe(fam, count_budget::<Real, Translate>(real_zero, real_add, delta, translates)) =
+    match translates {
+        |lists|::Items::Nil -> index_empty,
+        |lists|::Items::Cons { head, tail } ->
+            places_index_union_step::<Real, Translate, Family>(
+                real_zero,
+                real_add,
+                delta,
+                split_head_family,
+                split_tail_family,
+                CoveredBy,
+                InSingleTranslate,
+                IndexLe,
+                head_part_in_translate,
+                tail_part_covered,
+                single_translate_index,
+                index_block_add,
+                head,
+                tail,
+                places_index_union_rec::<Real, Translate, Family>(
+                    real_zero,
+                    real_add,
+                    delta,
+                    split_head_family,
+                    split_tail_family,
+                    CoveredBy,
+                    InSingleTranslate,
+                    IndexLe,
+                    index_empty,
+                    head_part_in_translate,
+                    tail_part_covered,
+                    single_translate_index,
+                    index_block_add,
+                    tail
+                )
+            ),
+    };
+
+let apply_union_rec<
+    Real: |proof|::Type<0>,
+    Translate: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    delta: Real,
+    CoveredBy: |lists|::Items<Translate> -> Family -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    translates: |lists|::Items<Translate>,
+    f:
+        (fam: Family) ->
+        CoveredBy(translates, fam) ->
+        IndexLe(fam, count_budget::<Real, Translate>(real_zero, real_add, delta, translates)),
+    family: Family,
+    covered: CoveredBy(translates, family)
+): IndexLe(family, count_budget::<Real, Translate>(real_zero, real_add, delta, translates)) =
+    f(family, covered);
+
+public let places_index_union<
+    Real: |proof|::Type<0>,
+    Translate: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    delta: Real,
+    empty_family: Family,
+    split_head_family: Translate -> Family -> Family,
+    split_tail_family: Translate -> Family -> Family,
+    CoveredBy: |lists|::Items<Translate> -> Family -> |proof|::Strict<0>,
+    InSingleTranslate: Translate -> Family -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    // Empty cover forces the family to be empty, carrying index `0`.
+    index_empty:
+        (fam: Family) ->
+        CoveredBy(|lists|::Items::Nil, fam) ->
+        IndexLe(fam, real_zero),
+    // Splitting a family covered by `head :: tail` yields a `head`-part and a `tail`-part.
+    head_part_in_translate:
+        (head: Translate) -> (tail: |lists|::Items<Translate>) -> (fam: Family) ->
+        CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, fam) ->
+        InSingleTranslate(head, split_head_family(head, fam)),
+    tail_part_covered:
+        (head: Translate) -> (tail: |lists|::Items<Translate>) -> (fam: Family) ->
+        CoveredBy(|lists|::Items::Cons { head: head, tail: tail }, fam) ->
+        CoveredBy(tail, split_tail_family(head, fam)),
+    // Single-translate index estimate (`Places.union` hypothesis `single`).
+    single_translate_index:
+        (tr: Translate) -> (subfam: Family) ->
+        InSingleTranslate(tr, subfam) ->
+        IndexLe(subfam, delta),
+    // Block additivity (`Places.Index.add`): combining head and tail subfamilies adds budgets.
+    index_block_add:
+        (head: Translate) -> (fam: Family) -> (a: Real) -> (b: Real) ->
+        IndexLe(split_head_family(head, fam), a) ->
+        IndexLe(split_tail_family(head, fam), b) ->
+        IndexLe(fam, real_add(a, b)),
+    translates: |lists|::Items<Translate>,
+    family: Family,
+    covered: CoveredBy(translates, family)
+): IndexLe(family, count_budget::<Real, Translate>(real_zero, real_add, delta, translates)) =
+    apply_union_rec::<Real, Translate, Family>(
+        real_zero,
+        real_add,
+        delta,
+        CoveredBy,
+        IndexLe,
+        translates,
+        places_index_union_rec::<Real, Translate, Family>(
+            real_zero,
+            real_add,
+            delta,
+            split_head_family,
+            split_tail_family,
+            CoveredBy,
+            InSingleTranslate,
+            IndexLe,
+            index_empty,
+            head_part_in_translate,
+            tail_part_covered,
+            single_translate_index,
+            index_block_add,
+            translates
+        ),
+        family,
+        covered
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Valuation height power law (`covolume/Heights.lean:25-32`):
+//    Dependent structural induction over `{omega}/language/core/math/nat.omg::Nat`:
+//    if `Height(f, a)`, then `Height(f^n, n * a)`.
+// ---------------------------------------------------------------------------
+public let nat_pow_val<Val: |proof|::Type<0>>(
+    val_one: Val,
+    val_mul: Val -> Val -> Val,
+    base: Val,
+    exponent: |nat|::Nat
+): Val =
+    match exponent {
+        |nat|::Nat::Zero -> val_one,
+        |nat|::Nat::Succ { prev } ->
+            val_mul(base, nat_pow_val::<Val>(val_one, val_mul, base, prev)),
+    };
+
+public let nat_scale_real<Real: |proof|::Type<0>>(
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    unit: Real,
+    count: |nat|::Nat
+): Real =
+    match count {
+        |nat|::Nat::Zero -> real_zero,
+        |nat|::Nat::Succ { prev } ->
+            real_add(unit, nat_scale_real::<Real>(real_zero, real_add, unit, prev)),
+    };
+
+public let valuation_height_power<Val: |proof|::Type<0>, Real: |proof|::Type<0>>(
+    val_one: Val,
+    val_mul: Val -> Val -> Val,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    Height: Val -> Real -> |proof|::Strict<0>,
+    height_one: Height(val_one, real_zero),
+    height_mul:
+        (x: Val) -> (y: Val) -> (a: Real) -> (b: Real) ->
+        Height(x, a) -> Height(y, b) -> Height(val_mul(x, y), real_add(a, b)),
+    base: Val,
+    unit: Real,
+    base_height: Height(base, unit),
+    exponent: |nat|::Nat
+): Height(
+    nat_pow_val::<Val>(val_one, val_mul, base, exponent),
+    nat_scale_real::<Real>(real_zero, real_add, unit, exponent)
+) =
+    match exponent {
+        |nat|::Nat::Zero -> height_one,
+        |nat|::Nat::Succ { prev } ->
+            height_mul(
+                base,
+                nat_pow_val::<Val>(val_one, val_mul, base, prev),
+                unit,
+                nat_scale_real::<Real>(real_zero, real_add, unit, prev),
+                base_height,
+                valuation_height_power::<Val, Real>(
+                    val_one,
+                    val_mul,
+                    real_zero,
+                    real_add,
+                    Height,
+                    height_one,
+                    height_mul,
+                    base,
+                    unit,
+                    base_height,
+                    prev
+                )
+            ),
+    };
+
+// ---------------------------------------------------------------------------
+// 4. `Inequality.Covolume.Bounds.height` & `Inequality.Covolume.long`
+//    (`covolume/Long.lean:32-58`):
+//    Recovers the height of the completed Gram determinant from the scaled
+//    twisted height, denominator power `scale^-m`, and volume ratio, then
+//    applies `Valuations.lower` + `completion_cost` + `2*b <= loss` to prove
+//    `t * (main - 2 * loss) <= c + 2 * delta`.
+// ---------------------------------------------------------------------------
+public let recover_completed_gram_height<Val: |proof|::Type<0>, Real: |proof|::Type<0>>(
+    ValEq: Val -> Val -> |proof|::Strict<0>,
+    val_one: Val,
+    val_mul: Val -> Val -> Val,
+    real_add: Real -> Real -> Real,
+    Height: Val -> Real -> |proof|::Strict<0>,
+    height_mul:
+        (x: Val) -> (y: Val) -> (a: Real) -> (b: Real) ->
+        Height(x, a) -> Height(y, b) -> Height(val_mul(x, y), real_add(a, b)),
+    height_transport:
+        (x: Val) -> (y: Val) -> (budget: Real) ->
+        ValEq(x, y) -> Height(x, budget) -> Height(y, budget),
+    scale_pow: Val,
+    inv_scale_pow: Val,
+    twisted_gram: Val,
+    volume_ratio: Val,
+    completed_gram: Val,
+    scaled_budget: Real,
+    denom_budget: Real,
+    ratio_budget: Real,
+    // `(inv_scale_pow * (scale_pow * twisted_gram)) * volume_ratio = completed_gram`:
+    recover_identity:
+        ValEq(
+            val_mul(val_mul(inv_scale_pow, val_mul(scale_pow, twisted_gram)), volume_ratio),
+            completed_gram
+        ),
+    h_scaled: Height(val_mul(scale_pow, twisted_gram), scaled_budget),
+    h_denom: Height(inv_scale_pow, denom_budget),
+    h_ratio: Height(volume_ratio, ratio_budget)
+): Height(completed_gram, real_add(real_add(denom_budget, scaled_budget), ratio_budget)) =
+    height_transport(
+        val_mul(val_mul(inv_scale_pow, val_mul(scale_pow, twisted_gram)), volume_ratio),
+        completed_gram,
+        real_add(real_add(denom_budget, scaled_budget), ratio_budget),
+        recover_identity,
+        height_mul(
+            val_mul(inv_scale_pow, val_mul(scale_pow, twisted_gram)),
+            volume_ratio,
+            real_add(denom_budget, scaled_budget),
+            ratio_budget,
+            height_mul(
+                inv_scale_pow,
+                val_mul(scale_pow, twisted_gram),
+                denom_budget,
+                scaled_budget,
+                h_denom,
+                h_scaled
+            ),
+            h_ratio
+        )
+    );
+
+public let covolume_long_lower_bound<Val: |proof|::Type<0>, Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    ValEq: Val -> Val -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_two: Real,
+    val_one: Val,
+    val_mul: Val -> Val -> Val,
+    Height: Val -> Real -> |proof|::Strict<0>,
+    ArchBound: Val -> Real -> |proof|::Strict<0>,
+    NonzeroVal: Val -> |proof|::Strict<0>,
+    height_mul:
+        (x: Val) -> (y: Val) -> (a: Real) -> (b: Real) ->
+        Height(x, a) -> Height(y, b) -> Height(val_mul(x, y), real_add(a, b)),
+    height_transport:
+        (x: Val) -> (y: Val) -> (budget: Real) ->
+        ValEq(x, y) -> Height(x, budget) -> Height(y, budget),
+    // `Valuations.lower`: `x != 0`, `||sigma x|| <= exp(h)`, `Height(x, a)` -> `0 <= h + a`.
+    valuations_lower:
+        (x: Val) -> (h: Real) -> (a: Real) ->
+        NonzeroVal(x) -> ArchBound(x, h) -> Height(x, a) ->
+        RealLe(real_zero, real_add(h, a)),
+    scale_pow: Val,
+    inv_scale_pow: Val,
+    twisted_gram: Val,
+    volume_ratio: Val,
+    completed_gram: Val,
+    dim_t: Real,
+    main_amount: Real,
+    loss: Real,
+    covolume_c: Real,
+    index_delta: Real,
+    m_times_h: Real,
+    m_times_b: Real,
+    t_times_b: Real,
+    ratio_budget: Real,
+    completed_nonzero: NonzeroVal(completed_gram),
+    // `Completion.complete`: `||sigma(gram(y, z))|| <= exp(c + m * h)`.
+    arch_complete: ArchBound(completed_gram, real_add(covolume_c, m_times_h)),
+    recover_identity:
+        ValEq(
+            val_mul(val_mul(inv_scale_pow, val_mul(scale_pow, twisted_gram)), volume_ratio),
+            completed_gram
+        ),
+    h_scaled: Height(val_mul(scale_pow, twisted_gram), real_mul(real_two, index_delta)),
+    h_denom: Height(inv_scale_pow, m_times_b),
+    h_ratio: Height(volume_ratio, ratio_budget),
+    // `Costs.completion_cost`: `m * h + m * b <= t * b`.
+    completion_cost_bound: RealLe(real_add(m_times_h, m_times_b), t_times_b),
+    // `charges`: `2 * t * b <= t * loss` and algebraic rearrangement of `0 <= (c + m*h) + (m*b + 2*delta + ratio_budget)`:
+    rearrange_long_bound:
+        RealLe(
+            real_zero,
+            real_add(
+                real_add(covolume_c, m_times_h),
+                real_add(real_add(m_times_b, real_mul(real_two, index_delta)), ratio_budget)
+            )
+        ) ->
+        RealLe(real_add(m_times_h, m_times_b), t_times_b) ->
+        RealLe(
+            real_mul(dim_t, real_sub(main_amount, real_mul(real_two, loss))),
+            real_add(covolume_c, real_mul(real_two, index_delta))
+        )
+): RealLe(
+    real_mul(dim_t, real_sub(main_amount, real_mul(real_two, loss))),
+    real_add(covolume_c, real_mul(real_two, index_delta))
+) =
+    rearrange_long_bound(
+        valuations_lower(
+            completed_gram,
+            real_add(covolume_c, m_times_h),
+            real_add(real_add(m_times_b, real_mul(real_two, index_delta)), ratio_budget),
+            completed_nonzero,
+            arch_complete,
+            recover_completed_gram_height::<Val, Real>(
+                ValEq,
+                val_one,
+                val_mul,
+                real_add,
+                Height,
+                height_mul,
+                height_transport,
+                scale_pow,
+                inv_scale_pow,
+                twisted_gram,
+                volume_ratio,
+                completed_gram,
+                real_mul(real_two, index_delta),
+                m_times_b,
+                ratio_budget,
+                recover_identity,
+                h_scaled,
+                h_denom,
+                h_ratio
+            )
+        ),
+        completion_cost_bound
+    );

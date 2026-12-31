@@ -11,13 +11,17 @@ use mathematics/numbers/complex.omg as complex;
 use mathematics/numbers/complex_ring.omg as complex_ring;
 use mathematics/number_theory/divisibility.omg as divisibility;
 use mathematics/number_theory/euclidean.omg as euclidean;
+use mathematics/number_theory/congruences.omg as congruences;
 use mathematics/topology/spaces.omg as topology;
 use riemann/statements.omg as riemann_statements;
 use riemann/heights.omg as riemann_heights;
 use riemann/twisted_lattice.omg as riemann_twisted_lattice;
+use riemann/covolume.omg as riemann_covolume;
+use riemann/isometry.omg as riemann_isometry;
 use riemann/second_moment.omg as riemann_second_moment;
 use riemann/short_and_enough.omg as riemann_short_and_enough;
 use riemann/prime_sums.omg as riemann_prime_sums;
+use riemann/weighted_pnt.omg as riemann_weighted_pnt;
 use riemann/main_inequality.omg as riemann_main_inequality;
 use riemann/one_sided_bound.omg as riemann_one_sided_bound;
 use riemann/zero_criterion.omg as riemann_zero_criterion;
@@ -26,7 +30,9 @@ use poincare/statements.omg as poincare_statements;
 use poincare/compactness.omg as poincare_compactness;
 use poincare/smoothing.omg as poincare_smoothing;
 use poincare/width_control.omg as poincare_width_control;
+use poincare/barrier.omg as poincare_barrier;
 use poincare/classification.omg as poincare_classification;
+use poincare/isotopy_trace.omg as poincare_isotopy_trace;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {

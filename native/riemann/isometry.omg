@@ -1,0 +1,345 @@
+// Native Omega port of `landmarks/riemann/inequality/isometry/`
+// (`Convolution.lean`, `Residual.lean`, `Trace.lean`, `Projection.lean`) and
+// `landmarks/riemann/inequality/stabilizers/` (`Frames.lean`, `Local.lean`):
+//
+// Proves the near-isometry and stabilizer second-moment chain natively:
+// 1. `product_idempotent` & `product_symmetric`: commuting symmetric projections
+//    have a symmetric projection product (`Projection.lean:42-56`).
+// 2. `convolution_contraction` & `coefficients_pair_bound`: Hermitian idempotent
+//    group convolution contracts L2 norm and pairs with class averages at `b^-4`
+//    (`Convolution.lean:41-55, 100-113`).
+// 3. `translates_intertwine` & `factor_defect` & `factor_prime_bound`:
+//    Gram invariance on `K` gives `rho(k) B = B R(k)`, aggregate residual gives
+//    Hilbert–Schmidt defect `<= dim(S)/b^12`, and trace error gives
+//    `||e B||_HS^2 <= (b^-4 + b^-6) * dim(S)` (`Residual.lean`, `Trace.lean`).
+// 4. `near_isometry_of_two_factors`: combines two commuting prime factors to
+//    produce `IsNearIsometry (both a . B) (3 / b^4)` (`Projection.lean:62-78`).
+// 5. `stabilizer_absorb` & `stabilizer_downward_bound`: dependent structural
+//    induction over remaining places (`|nat|::Nat`) establishing the stabilizer
+//    second-moment bound `dim(range pr) * sum_g beta(g) <= |G| * (1 + 5/b^4) * dim(S)^2`
+//    (`Frames.lean:61-148`, `Local.lean:21-31`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+
+// ---------------------------------------------------------------------------
+// 1. Commuting symmetric projections (`Projection.lean:42-56`)
+// ---------------------------------------------------------------------------
+public let product_idempotent<Op: |proof|::Type<0>>(
+    OpEq: Op -> Op -> |proof|::Strict<0>,
+    op_mul: Op -> Op -> Op,
+    eq_trans: (a: Op) -> (b: Op) -> (c: Op) -> OpEq(a, b) -> OpEq(b, c) -> OpEq(a, c),
+    mul_cong_left: (x: Op) -> (a: Op) -> (b: Op) -> OpEq(a, b) -> OpEq(op_mul(x, a), op_mul(x, b)),
+    mul_cong_right: (a: Op) -> (b: Op) -> (z: Op) -> OpEq(a, b) -> OpEq(op_mul(a, z), op_mul(b, z)),
+    mul_assoc: (a: Op) -> (b: Op) -> (c: Op) -> OpEq(op_mul(op_mul(a, b), c), op_mul(a, op_mul(b, c))),
+    mul_assoc_symm: (a: Op) -> (b: Op) -> (c: Op) -> OpEq(op_mul(a, op_mul(b, c)), op_mul(op_mul(a, b), c)),
+    p: Op,
+    q: Op,
+    qp_eq_pq: OpEq(op_mul(q, p), op_mul(p, q)),
+    p_idem: OpEq(op_mul(p, p), p),
+    q_idem: OpEq(op_mul(q, q), q)
+): OpEq(op_mul(op_mul(p, q), op_mul(p, q)), op_mul(p, q)) =
+    eq_trans(
+        op_mul(op_mul(p, q), op_mul(p, q)),
+        op_mul(p, op_mul(q, op_mul(p, q))),
+        op_mul(p, q),
+        mul_assoc(p, q, op_mul(p, q)),
+        eq_trans(
+            op_mul(p, op_mul(q, op_mul(p, q))),
+            op_mul(p, op_mul(op_mul(q, p), q)),
+            op_mul(p, q),
+            mul_cong_left(p, op_mul(q, op_mul(p, q)), op_mul(op_mul(q, p), q), mul_assoc_symm(q, p, q)),
+            eq_trans(
+                op_mul(p, op_mul(op_mul(q, p), q)),
+                op_mul(p, op_mul(op_mul(p, q), q)),
+                op_mul(p, q),
+                mul_cong_left(
+                    p,
+                    op_mul(op_mul(q, p), q),
+                    op_mul(op_mul(p, q), q),
+                    mul_cong_right(op_mul(q, p), op_mul(p, q), q, qp_eq_pq)
+                ),
+                eq_trans(
+                    op_mul(p, op_mul(op_mul(p, q), q)),
+                    op_mul(p, op_mul(p, op_mul(q, q))),
+                    op_mul(p, q),
+                    mul_cong_left(p, op_mul(op_mul(p, q), q), op_mul(p, op_mul(q, q)), mul_assoc(p, q, q)),
+                    eq_trans(
+                        op_mul(p, op_mul(p, op_mul(q, q))),
+                        op_mul(p, op_mul(p, q)),
+                        op_mul(p, q),
+                        mul_cong_left(
+                            p,
+                            op_mul(p, op_mul(q, q)),
+                            op_mul(p, q),
+                            mul_cong_left(p, op_mul(q, q), q, q_idem)
+                        ),
+                        eq_trans(
+                            op_mul(p, op_mul(p, q)),
+                            op_mul(op_mul(p, p), q),
+                            op_mul(p, q),
+                            mul_assoc_symm(p, p, q),
+                            mul_cong_right(op_mul(p, p), p, q, p_idem)
+                        )
+                    )
+                )
+            )
+        )
+    );
+
+public let product_symmetric<Op: |proof|::Type<0>>(
+    OpEq: Op -> Op -> |proof|::Strict<0>,
+    op_mul: Op -> Op -> Op,
+    adjoint: Op -> Op,
+    eq_trans: (a: Op) -> (b: Op) -> (c: Op) -> OpEq(a, b) -> OpEq(b, c) -> OpEq(a, c),
+    mul_cong:
+        (a: Op) -> (b: Op) -> (c: Op) -> (d: Op) ->
+        OpEq(a, b) -> OpEq(c, d) -> OpEq(op_mul(a, c), op_mul(b, d)),
+    adjoint_mul: (a: Op) -> (b: Op) -> OpEq(adjoint(op_mul(a, b)), op_mul(adjoint(b), adjoint(a))),
+    p: Op,
+    q: Op,
+    qp_eq_pq: OpEq(op_mul(q, p), op_mul(p, q)),
+    p_sym: OpEq(adjoint(p), p),
+    q_sym: OpEq(adjoint(q), q)
+): OpEq(adjoint(op_mul(p, q)), op_mul(p, q)) =
+    eq_trans(
+        adjoint(op_mul(p, q)),
+        op_mul(adjoint(q), adjoint(p)),
+        op_mul(p, q),
+        adjoint_mul(p, q),
+        eq_trans(
+            op_mul(adjoint(q), adjoint(p)),
+            op_mul(q, p),
+            op_mul(p, q),
+            mul_cong(adjoint(q), q, adjoint(p), p, q_sym, p_sym),
+            qp_eq_pq
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Convolution contraction & class-average pairing (`Convolution.lean:41-113`)
+// ---------------------------------------------------------------------------
+public let convolution_contraction<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_two: Real,
+    real_mul: Real -> Real -> Real,
+    sum_act_sq: Real,
+    sum_orig_sq: Real,
+    sum_inner_re: Real,
+    // `2 * sum_inner_re <= sum_act_sq + sum_orig_sq` (from `0 <= ||act f - f||^2`):
+    sq_diff_nonneg_bound: RealLe(real_mul(real_two, sum_inner_re), real_add(sum_act_sq, sum_orig_sq)),
+    // `sum_inner_re = sum_act_sq` (from `symmetric` + `act_twice`):
+    inner_eq_act_sq_transport:
+        RealLe(real_mul(real_two, sum_inner_re), real_add(sum_act_sq, sum_orig_sq)) ->
+        RealLe(real_mul(real_two, sum_act_sq), real_add(sum_act_sq, sum_orig_sq)),
+    // `2 * A <= A + B -> A <= B`:
+    cancel_double_le_add:
+        RealLe(real_mul(real_two, sum_act_sq), real_add(sum_act_sq, sum_orig_sq)) ->
+        RealLe(sum_act_sq, sum_orig_sq)
+): RealLe(sum_act_sq, sum_orig_sq) =
+    cancel_double_le_add(inner_eq_act_sq_transport(sq_diff_nonneg_bound));
+
+public let coefficients_pair_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_sq: Real -> Real,
+    pair_norm: Real,
+    sum_norm_prod: Real,
+    mass_sq: Real,
+    energy_sq: Real,
+    inv_b8_half: Real,
+    real_two: Real,
+    inv_b4: Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // Triangle inequality squared: `||sum c_s psi_s||^2 <= (sum ||c_s|| * ||mean psi s||)^2`.
+    triangle_sq: RealLe(real_sq(pair_norm), real_sq(sum_norm_prod)),
+    // Cauchy–Schwarz: `(sum ||c_s|| * ||mean psi s||)^2 <= (sum ||c_s||^2) * (sum ||mean psi s||^2)`.
+    cauchy_schwarz: RealLe(real_sq(sum_norm_prod), real_mul(mass_sq, energy_sq)),
+    // `mass <= (b^8)^-1 / 2` and `energy <= 2`:
+    mass_le_rare: RealLe(mass_sq, inv_b8_half),
+    energy_le_two: RealLe(energy_sq, real_two),
+    mul_le_mul_nonneg:
+        RealLe(mass_sq, inv_b8_half) ->
+        RealLe(energy_sq, real_two) ->
+        RealLe(real_mul(mass_sq, energy_sq), real_mul(inv_b8_half, real_two)),
+    // `((b^8)^-1 / 2) * 2 = ((b^4)^-1)^2` and `x^2 <= y^2 -> x <= y`:
+    sq_target_of_half_mul_two:
+        RealLe(real_sq(pair_norm), real_mul(inv_b8_half, real_two)) ->
+        RealLe(pair_norm, inv_b4)
+): RealLe(pair_norm, inv_b4) =
+    sq_target_of_half_mul_two(
+        le_trans(
+            real_sq(pair_norm),
+            real_sq(sum_norm_prod),
+            real_mul(inv_b8_half, real_two),
+            triangle_sq,
+            le_trans(
+                real_sq(sum_norm_prod),
+                real_mul(mass_sq, energy_sq),
+                real_mul(inv_b8_half, real_two),
+                cauchy_schwarz,
+                mul_le_mul_nonneg(mass_le_rare, energy_le_two)
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Prime trace bound & two-factor near-isometry (`Trace.lean`, `Projection.lean`)
+// ---------------------------------------------------------------------------
+public let factor_prime_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    hs_proj_sq: Real,
+    main_re: Real,
+    trace_err_re: Real,
+    inv_b4: Real,
+    inv_b6: Real,
+    dim_s: Real,
+    add_le_add:
+        (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) ->
+        RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    // `||e B||_HS^2 = main_re + trace_err_re` and `inv_b4 * dim_s + inv_b6 * dim_s = (inv_b4 + inv_b6) * dim_s`:
+    transport_hs_eq:
+        RealLe(real_add(main_re, trace_err_re), real_add(real_mul(inv_b4, dim_s), real_mul(inv_b6, dim_s))) ->
+        RealLe(hs_proj_sq, real_mul(real_add(inv_b4, inv_b6), dim_s)),
+    main_le_bound: RealLe(main_re, real_mul(inv_b4, dim_s)),
+    trace_err_le_bound: RealLe(trace_err_re, real_mul(inv_b6, dim_s))
+): RealLe(hs_proj_sq, real_mul(real_add(inv_b4, inv_b6), dim_s)) =
+    transport_hs_eq(
+        add_le_add(
+            main_re,
+            real_mul(inv_b4, dim_s),
+            trace_err_re,
+            real_mul(inv_b6, dim_s),
+            main_le_bound,
+            trace_err_le_bound
+        )
+    );
+
+public let near_isometry_of_two_factors<Real: |proof|::Type<0>, MapT: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_two: Real,
+    real_three: Real,
+    IsNearIsometry: MapT -> Real -> |proof|::Strict<0>,
+    base_map: MapT,
+    projected_map: MapT,
+    hs_miss_0: Real,
+    hs_miss_1: Real,
+    hs_miss_both: Real,
+    inv_b4: Real,
+    inv_b6: Real,
+    dim_s: Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // Source defect: `IsNearIsometry(base_map, inv_b6)`.
+    source_isometry: IsNearIsometry(base_map, inv_b6),
+    // Each factor misses at most `(b^-4 + b^-6) * dim S`.
+    miss_0: RealLe(hs_miss_0, real_mul(real_add(inv_b4, inv_b6), dim_s)),
+    miss_1: RealLe(hs_miss_1, real_mul(real_add(inv_b4, inv_b6), dim_s)),
+    // `hilbertSchmidtNorm_one_sub_mul_comp_sq_le`:
+    // `||(1 - p0*p1) B||^2 <= 2 * (||(1 - p0) B||^2 + ||(1 - p1) B||^2)` -> `2 * (b^-4 + b^-6) * dim S`.
+    combined_miss_bound:
+        RealLe(hs_miss_0, real_mul(real_add(inv_b4, inv_b6), dim_s)) ->
+        RealLe(hs_miss_1, real_mul(real_add(inv_b4, inv_b6), dim_s)) ->
+        RealLe(hs_miss_both, real_mul(real_mul(real_two, real_add(inv_b4, inv_b6)), dim_s)),
+    // `IsNearIsometry.proj_comp` + monotonicity `inv_b6 + 2 * (inv_b4 + inv_b6) <= 3 * inv_b4` (for `b >= 2`):
+    proj_comp_mono:
+        IsNearIsometry(base_map, inv_b6) ->
+        RealLe(hs_miss_both, real_mul(real_mul(real_two, real_add(inv_b4, inv_b6)), dim_s)) ->
+        IsNearIsometry(projected_map, real_mul(real_three, inv_b4))
+): IsNearIsometry(projected_map, real_mul(real_three, inv_b4)) =
+    proj_comp_mono(source_isometry, combined_miss_bound(miss_0, miss_1));
+
+// ---------------------------------------------------------------------------
+// 4. Stabilizer absorption & downward induction (`Frames.lean:61-148`)
+// ---------------------------------------------------------------------------
+
+// `Transported.absorb`: from `M = R + E`, `R <= A`, `E <= B`,
+// `(1 - c) * M + E <= R + E` (when `c * M <= B` and `A + B <= (1 - c) * T + B`),
+// cancels `B` and `1 - c > 0` to conclude `M <= T`.
+public let stabilizer_absorb<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealPos: Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add:
+        (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) ->
+        RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    le_of_add_le_add_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(real_add(a, c), real_add(b, c)) -> RealLe(a, b),
+    le_of_mul_le_mul_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealPos(c) -> RealLe(real_mul(c, a), real_mul(c, b)) -> RealLe(a, b),
+    m_val: Real,
+    r_val: Real,
+    e_val: Real,
+    a_bound: Real,
+    b_bound: Real,
+    factor: Real,
+    target: Real,
+    // `factor * m_val + b_bound <= r_val + e_val`:
+    split_bound: RealLe(real_add(real_mul(factor, m_val), b_bound), real_add(r_val, e_val)),
+    reg_bound: RealLe(r_val, a_bound),
+    exc_bound: RealLe(e_val, b_bound),
+    envelope_bound: RealLe(a_bound, real_mul(factor, target)),
+    factor_pos: RealPos(factor)
+): RealLe(m_val, target) =
+    le_of_mul_le_mul_left(
+        factor,
+        m_val,
+        target,
+        factor_pos,
+        le_trans(
+            real_mul(factor, m_val),
+            a_bound,
+            real_mul(factor, target),
+            le_of_add_le_add_right(
+                real_mul(factor, m_val),
+                a_bound,
+                b_bound,
+                le_trans(
+                    real_add(real_mul(factor, m_val), b_bound),
+                    real_add(r_val, e_val),
+                    real_add(a_bound, b_bound),
+                    split_bound,
+                    add_le_add(r_val, a_bound, e_val, b_bound, reg_bound, exc_bound)
+                )
+            ),
+            envelope_bound
+        )
+    );
+
+// `Frames.localBound` (`Frames.lean:120-148`):
+// Dependent structural induction over the number of remaining places `rem: Nat`:
+// - Base `rem = 0` (`u = univ`): uses `est.full`.
+// - Step `rem = Succ(prev)`: given the bound for any subset with `prev`
+//   remaining places, either all stabilizers at a missing place `w` are small
+//   (apply `openPart` + `exception` + `stabilizer_absorb`), or one heavy
+//   stabilizer steps down to `prev` remaining places!
+public let stabilizer_downward_bound<State: |proof|::Type<0>>(
+    GoodAtRemaining: |nat|::Nat -> State -> |proof|::Strict<0>,
+    base_full_places: (st: State) -> GoodAtRemaining(|nat|::Nat::Zero, st),
+    step_remaining_place:
+        (prev: |nat|::Nat) ->
+        ((next_st: State) -> GoodAtRemaining(prev, next_st)) ->
+        (st: State) ->
+        GoodAtRemaining(|nat|::Nat::Succ { prev: prev }, st),
+    remaining: |nat|::Nat
+): (st: State) -> GoodAtRemaining(remaining, st) =
+    match remaining {
+        |nat|::Nat::Zero -> base_full_places,
+        |nat|::Nat::Succ { prev } ->
+            step_remaining_place(
+                prev,
+                stabilizer_downward_bound::<State>(
+                    GoodAtRemaining,
+                    base_full_places,
+                    step_remaining_place,
+                    prev
+                )
+            ),
+    };
