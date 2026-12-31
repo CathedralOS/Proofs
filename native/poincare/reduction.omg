@@ -9,6 +9,7 @@
 //    finite-event surgery induction + connected-sum recognition + PL smoothing
 //    to `HomotopySpherePoincare3`.
 use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/topology/spaces.omg as topology;
@@ -19,6 +20,8 @@ use poincare/width_control.omg as width_control;
 use poincare/barrier.omg as barrier;
 use poincare/classification.omg as classification;
 use poincare/atlas.omg as atlas;
+use poincare/binary_normalize.omg as binary_normalize;
+use poincare/event_times.omg as event_times;
 use poincare/isotopy_trace.omg as isotopy_trace;
 use poincare/secants.omg as secants;
 
@@ -1587,4 +1590,126 @@ public let smooth_poincare_of_canonical_atlas_and_secants<
             factors_of(manifold),
             release_diffeo_of(manifold, closed, simply_connected)
         )
+    );
+
+// ---------------------------------------------------------------------------
+// 9. Event-time width propagation & binary fixed-model sphericality reduction
+//    (`poincare/event_times.omg` + `poincare/binary_normalize.omg` +
+//     `poincare/isotopy_trace.omg`).
+// ---------------------------------------------------------------------------
+public let smooth_poincare_of_event_times_and_binary_fixed<
+    Manifold: |proof|::Type<0>,
+    Chart: |proof|::Type<0>,
+    Attach: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Stage: |proof|::Type<0>,
+    Transition: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    Closed: Manifold -> |proof|::Strict<0>,
+    SimplyConnected: Manifold -> |proof|::Strict<0>,
+    WidthBelowBarrier: Manifold -> Real -> |proof|::Strict<0>,
+    ClearOpen: Manifold -> Real -> Real -> |proof|::Strict<0>,
+    StageGood: Stage -> |proof|::Strict<0>,
+    sphere3: Manifold,
+    cs_quot: Manifold -> Manifold -> Chart -> Chart -> Attach -> Manifold,
+    pullback_chart: Manifold -> Chart -> Chart,
+    stage_carrier: Stage -> Manifold,
+    next_stage: Transition -> Stage -> Stage,
+    time_of: Manifold -> |nat|::Nat -> Real,
+    real_zero: Real,
+    horizon_of: Manifold -> Real,
+    n_events_of: Manifold -> |nat|::Nat,
+    le_refl: (x: Real) -> RealLe(x, x),
+    le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLe(a, b),
+    diffeo_symm: (a: Manifold) -> (b: Manifold) -> Diffeo(a, b) -> Diffeo(b, a),
+    diffeo_trans: (a: Manifold) -> (b: Manifold) -> (c: Manifold) -> Diffeo(a, b) -> Diffeo(b, c) -> Diffeo(a, c),
+    // Event-time barrier hypotheses (`events/EventTimes.lean`):
+    start_p0: (m: Manifold) -> Closed(m) -> SimplyConnected(m) -> WidthBelowBarrier(m, real_zero),
+    transport_time_zero: (m: Manifold) -> WidthBelowBarrier(m, real_zero) -> WidthBelowBarrier(m, time_of(m, |nat|::Nat::Zero)),
+    time_nonneg: (m: Manifold) -> (k: |nat|::Nat) -> RealLe(real_zero, time_of(m, k)),
+    time_le_horizon: (m: Manifold) -> (k: |nat|::Nat) -> RealLe(time_of(m, k), horizon_of(m)),
+    time_strict_step: (m: Manifold) -> (k: |nat|::Nat) -> RealLt(time_of(m, k), time_of(m, |nat|::Nat::Succ { prev: k })),
+    slab_clear: (m: Manifold) -> (k: |nat|::Nat) -> ClearOpen(m, time_of(m, k), time_of(m, |nat|::Nat::Succ { prev: k })),
+    tail_clear: (m: Manifold) -> ClearOpen(m, time_of(m, n_events_of(m)), horizon_of(m)),
+    clear_interval_step:
+        (m: Manifold) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, a) -> RealLe(a, b) -> RealLe(b, horizon_of(m)) ->
+        ClearOpen(m, a, b) ->
+        WidthBelowBarrier(m, a) -> WidthBelowBarrier(m, b),
+    // Fixed `S^3 # S^3 ~= S^3` model (`binary/Normalize.lean`):
+    move_pulled_back:
+        (m: Manifold) -> (n: Manifold) -> (c: Chart) -> (d: Chart) -> (a: Attach) ->
+        Diffeo(m, sphere3) -> Diffeo(n, sphere3) ->
+        Diffeo(
+            cs_quot(sphere3, sphere3, pullback_chart(m, c), pullback_chart(n, d), a),
+            cs_quot(m, n, c, d, a)
+        ),
+    fixed_s3_sum:
+        (c0: Chart) -> (d0: Chart) -> (a: Attach) ->
+        Diffeo(cs_quot(sphere3, sphere3, c0, d0, a), sphere3),
+    // Terminal extinction + backward isotopy trace from `WidthBelowBarrier(m, horizon)` + `Isotopy.Binary`:
+    terminal_extinct_of_horizon:
+        (m: Manifold) -> WidthBelowBarrier(m, horizon_of(m)) -> (st: Stage) -> StageGood(st),
+    backward_step_of_binary:
+        ((m: Manifold) -> (n: Manifold) -> (c: Chart) -> (d: Chart) -> (a: Attach) ->
+            Diffeo(m, sphere3) -> Diffeo(n, sphere3) -> Diffeo(cs_quot(m, n, c, d, a), sphere3)) ->
+        (tr: Transition) -> (st: Stage) -> StageGood(next_stage(tr, st)) -> StageGood(st),
+    diffeo_from_good_initial: (st0: Stage) -> StageGood(st0) -> Diffeo(stage_carrier(st0), sphere3),
+    initial_stage_of: Manifold -> Stage,
+    transitions_of: Manifold -> |lists|::Items<Transition>,
+    initial_diffeo: (m: Manifold) -> Diffeo(m, stage_carrier(initial_stage_of(m))),
+    manifold: Manifold,
+    closed: Closed(manifold),
+    simply_connected: SimplyConnected(manifold)
+): Diffeo(manifold, sphere3) =
+    |isotopy_trace|::smooth_poincare_of_controlled_trace::<Manifold, Stage, Transition>(
+        Diffeo,
+        StageGood,
+        sphere3,
+        stage_carrier,
+        next_stage,
+        diffeo_trans,
+        terminal_extinct_of_horizon(
+            manifold,
+            |event_times|::event_times_propagate::<Real>(
+                RealLe,
+                RealLt,
+                WidthBelowBarrier(manifold),
+                ClearOpen(manifold),
+                time_of(manifold),
+                real_zero,
+                horizon_of(manifold),
+                n_events_of(manifold),
+                le_refl,
+                start_p0(manifold, closed, simply_connected),
+                transport_time_zero(manifold),
+                time_nonneg(manifold),
+                time_le_horizon(manifold),
+                time_strict_step(manifold),
+                slab_clear(manifold),
+                tail_clear(manifold),
+                clear_interval_step(manifold),
+                le_of_lt
+            )
+        ),
+        backward_step_of_binary(
+            |binary_normalize|::binary_of_fixed::<Manifold, Chart, Attach>(
+                Diffeo,
+                sphere3,
+                cs_quot,
+                pullback_chart,
+                diffeo_symm,
+                diffeo_trans,
+                move_pulled_back,
+                fixed_s3_sum
+            )
+        ),
+        diffeo_from_good_initial,
+        manifold,
+        initial_stage_of(manifold),
+        transitions_of(manifold),
+        initial_diffeo(manifold)
     );

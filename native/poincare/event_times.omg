@@ -1,0 +1,268 @@
+// Native Omega port of `landmarks/poincare/events/EventTimes.lean` and
+// `landmarks/poincare/extinction/Components.lean`.
+//
+// Proves:
+// 1. `event_times_propagate` (`events/EventTimes.lean:9-33`):
+//    dependent `|nat|::Nat` induction carrying a time-dependent property `P`
+//    from `t = 0` across `n` ordered observation/surgery event times
+//    `0 = time(0) < time(1) < ... < time(n) <= H` to the final horizon `H`.
+// 2. `retract_component_diffeo` & `cap_component_dichotomy`
+//    (`extinction/Components.lean:9-66`):
+//    a smooth clopen retract restricts to a diffeomorphism of connected
+//    components, and every connected component of `E.capped` (case-splitting
+//    over `|logic|::Either`) is diffeomorphic to a component of either `Q`
+//    or `E.discarded`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Poincare.Width.propagate` (`events/EventTimes.lean:9-33`):
+//    Induction over the event count `k: |nat|::Nat` reaching `time(n)`,
+//    followed by one final clear-interval step from `time(n)` to `H`.
+// ---------------------------------------------------------------------------
+let propagate_events_rec<Real: |proof|::Type<0>>(
+    P: Real -> |proof|::Strict<0>,
+    time: |nat|::Nat -> Real,
+    start_at_zero: P(time(|nat|::Nat::Zero)),
+    slab_step:
+        (prev: |nat|::Nat) ->
+        P(time(prev)) ->
+        P(time(|nat|::Nat::Succ { prev: prev })),
+    steps: |nat|::Nat
+): P(time(steps)) =
+    match steps {
+        |nat|::Nat::Zero -> start_at_zero,
+        |nat|::Nat::Succ { prev } ->
+            slab_step(
+                prev,
+                propagate_events_rec::<Real>(
+                    P,
+                    time,
+                    start_at_zero,
+                    slab_step,
+                    prev
+                )
+            ),
+    };
+
+let clear_interval_step_at<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    P: Real -> |proof|::Strict<0>,
+    ClearOpen: Real -> Real -> |proof|::Strict<0>,
+    time: |nat|::Nat -> Real,
+    real_zero: Real,
+    horizon: Real,
+    time_nonneg: (k: |nat|::Nat) -> RealLe(real_zero, time(k)),
+    time_le_horizon: (k: |nat|::Nat) -> RealLe(time(k), horizon),
+    time_strict_step: (k: |nat|::Nat) -> RealLt(time(k), time(|nat|::Nat::Succ { prev: k })),
+    slab_clear: (k: |nat|::Nat) -> ClearOpen(time(k), time(|nat|::Nat::Succ { prev: k })),
+    clear_interval_step:
+        (a: Real) -> (b: Real) ->
+        RealLe(real_zero, a) -> RealLe(a, b) -> RealLe(b, horizon) ->
+        ClearOpen(a, b) ->
+        P(a) -> P(b),
+    le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLe(a, b),
+    prev: |nat|::Nat,
+    h_prev: P(time(prev))
+): P(time(|nat|::Nat::Succ { prev: prev })) =
+    clear_interval_step(
+        time(prev),
+        time(|nat|::Nat::Succ { prev: prev }),
+        time_nonneg(prev),
+        le_of_lt(time(prev), time(|nat|::Nat::Succ { prev: prev }), time_strict_step(prev)),
+        time_le_horizon(|nat|::Nat::Succ { prev: prev }),
+        slab_clear(prev),
+        h_prev
+    );
+
+public let event_times_propagate<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    P: Real -> |proof|::Strict<0>,
+    ClearOpen: Real -> Real -> |proof|::Strict<0>,
+    time: |nat|::Nat -> Real,
+    real_zero: Real,
+    horizon: Real,
+    n_events: |nat|::Nat,
+    le_refl: (x: Real) -> RealLe(x, x),
+    start_p0: P(real_zero),
+    transport_time_zero: P(real_zero) -> P(time(|nat|::Nat::Zero)),
+    time_nonneg: (k: |nat|::Nat) -> RealLe(real_zero, time(k)),
+    time_le_horizon: (k: |nat|::Nat) -> RealLe(time(k), horizon),
+    time_strict_step: (k: |nat|::Nat) -> RealLt(time(k), time(|nat|::Nat::Succ { prev: k })),
+    slab_clear: (k: |nat|::Nat) -> ClearOpen(time(k), time(|nat|::Nat::Succ { prev: k })),
+    tail_clear: ClearOpen(time(n_events), horizon),
+    clear_interval_step:
+        (a: Real) -> (b: Real) ->
+        RealLe(real_zero, a) -> RealLe(a, b) -> RealLe(b, horizon) ->
+        ClearOpen(a, b) ->
+        P(a) -> P(b),
+    le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLe(a, b)
+): P(horizon) =
+    clear_interval_step(
+        time(n_events),
+        horizon,
+        time_nonneg(n_events),
+        time_le_horizon(n_events),
+        le_refl(horizon),
+        tail_clear,
+        propagate_events_rec::<Real>(
+            P,
+            time,
+            transport_time_zero(start_p0),
+            clear_interval_step_at::<Real>(
+                RealLe,
+                RealLt,
+                P,
+                ClearOpen,
+                time,
+                real_zero,
+                horizon,
+                time_nonneg,
+                time_le_horizon,
+                time_strict_step,
+                slab_clear,
+                clear_interval_step,
+                le_of_lt
+            ),
+            n_events
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Poincare.Extinction.retract_component` & `cap_component`
+//    (`extinction/Components.lean:9-66`):
+//    A smooth retract `(i, r)` with `r o i = id` and `i o r = id` on component
+//    `C` restricts to a diffeomorphism `M.component(C) ~= N.component(r_*(C))`.
+//    Splitting `e(x)` over `|logic|::Either<QPt, DiscPt>` classifies every
+//    component of `E.capped` into a `Q`-component or `E.discarded`-component!
+// ---------------------------------------------------------------------------
+public let retract_component_diffeo<
+    PtM: |proof|::Type<0>,
+    PtN: |proof|::Type<0>,
+    CompM: |proof|::Type<0>,
+    CompN: |proof|::Type<0>
+>(
+    EqM: PtM -> PtM -> |proof|::Strict<0>,
+    EqN: PtN -> PtN -> |proof|::Strict<0>,
+    InCompM: PtM -> CompM -> |proof|::Strict<0>,
+    InCompN: PtN -> CompN -> |proof|::Strict<0>,
+    CompDiffeo: CompM -> CompN -> |proof|::Strict<0>,
+    incl: PtN -> PtM,
+    retract: PtM -> PtN,
+    map_comp: CompM -> CompN,
+    c: CompM,
+    // `r` maps `C` into `map_comp(C)` and `i` maps `map_comp(C)` back into `C`:
+    rk_mem: (x: PtM) -> InCompM(x, c) -> InCompN(retract(x), map_comp(c)),
+    ic_mem: (y: PtN) -> InCompN(y, map_comp(c)) -> InCompM(incl(y), c),
+    // `r(i(y)) = y` globally and `i(r(x)) = x` on `C`:
+    left_inv: (y: PtN) -> EqN(retract(incl(y)), y),
+    right_inv_on_c: (x: PtM) -> InCompM(x, c) -> EqM(incl(retract(x)), x),
+    // Smooth subtype restriction packages the inverse pair into a diffeomorphism:
+    diffeo_of_retract_pair:
+        (comp_m: CompM) -> (comp_n: CompN) ->
+        ((x: PtM) -> InCompM(x, comp_m) -> InCompN(retract(x), comp_n)) ->
+        ((y: PtN) -> InCompN(y, comp_n) -> InCompM(incl(y), comp_m)) ->
+        ((y: PtN) -> EqN(retract(incl(y)), y)) ->
+        ((x: PtM) -> InCompM(x, comp_m) -> EqM(incl(retract(x)), x)) ->
+        CompDiffeo(comp_m, comp_n)
+): CompDiffeo(c, map_comp(c)) =
+    diffeo_of_retract_pair(c, map_comp(c), rk_mem, ic_mem, left_inv, right_inv_on_c);
+
+public let cap_component_dichotomy<
+    CapPt: |proof|::Type<0>,
+    QPt: |proof|::Type<0>,
+    DiscPt: |proof|::Type<0>,
+    CapComp: |proof|::Type<0>,
+    QComp: |proof|::Type<0>,
+    DiscComp: |proof|::Type<0>
+>(
+    EqCap: CapPt -> CapPt -> |proof|::Strict<0>,
+    EqQ: QPt -> QPt -> |proof|::Strict<0>,
+    EqDisc: DiscPt -> DiscPt -> |proof|::Strict<0>,
+    InCapComp: CapPt -> CapComp -> |proof|::Strict<0>,
+    InQComp: QPt -> QComp -> |proof|::Strict<0>,
+    InDiscComp: DiscPt -> DiscComp -> |proof|::Strict<0>,
+    DiffeoToQ: CapComp -> QComp -> |proof|::Strict<0>,
+    DiffeoToDisc: CapComp -> DiscComp -> |proof|::Strict<0>,
+    Goal: |proof|::Strict<0>,
+    // Presentation `e: E.capped -> Either<Q, E.discarded>` at basepoint `x`:
+    e_x: |logic|::Either<QPt, DiscPt>,
+    k_comp: CapComp,
+    // Left branch (`e(x) = Left { value: q }`) retracts onto `Q`:
+    incl_q: QPt -> CapPt,
+    retract_q: QPt -> CapPt -> QPt,
+    map_comp_q: QPt -> CapComp -> QComp,
+    rk_q: (q: QPt) -> (z: CapPt) -> InCapComp(z, k_comp) -> InQComp(retract_q(q, z), map_comp_q(q, k_comp)),
+    ic_q: (q: QPt) -> (y: QPt) -> InQComp(y, map_comp_q(q, k_comp)) -> InCapComp(incl_q(y), k_comp),
+    left_inv_q: (q: QPt) -> (y: QPt) -> EqQ(retract_q(q, incl_q(y)), y),
+    right_inv_q: (q: QPt) -> (z: CapPt) -> InCapComp(z, k_comp) -> EqCap(incl_q(retract_q(q, z)), z),
+    diffeo_q_intro:
+        (q: QPt) -> (cm: CapComp) -> (cn: QComp) ->
+        ((z: CapPt) -> InCapComp(z, cm) -> InQComp(retract_q(q, z), cn)) ->
+        ((y: QPt) -> InQComp(y, cn) -> InCapComp(incl_q(y), cm)) ->
+        ((y: QPt) -> EqQ(retract_q(q, incl_q(y)), y)) ->
+        ((z: CapPt) -> InCapComp(z, cm) -> EqCap(incl_q(retract_q(q, z)), z)) ->
+        DiffeoToQ(cm, cn),
+    // Right branch (`e(x) = Right { value: d }`) retracts onto `E.discarded`:
+    incl_d: DiscPt -> CapPt,
+    retract_d: DiscPt -> CapPt -> DiscPt,
+    map_comp_d: DiscPt -> CapComp -> DiscComp,
+    rk_d: (d: DiscPt) -> (z: CapPt) -> InCapComp(z, k_comp) -> InDiscComp(retract_d(d, z), map_comp_d(d, k_comp)),
+    ic_d: (d: DiscPt) -> (y: DiscPt) -> InDiscComp(y, map_comp_d(d, k_comp)) -> InCapComp(incl_d(y), k_comp),
+    left_inv_d: (d: DiscPt) -> (y: DiscPt) -> EqDisc(retract_d(d, incl_d(y)), y),
+    right_inv_d: (d: DiscPt) -> (z: CapPt) -> InCapComp(z, k_comp) -> EqCap(incl_d(retract_d(d, z)), z),
+    diffeo_d_intro:
+        (d: DiscPt) -> (cm: CapComp) -> (cn: DiscComp) ->
+        ((z: CapPt) -> InCapComp(z, cm) -> InDiscComp(retract_d(d, z), cn)) ->
+        ((y: DiscPt) -> InDiscComp(y, cn) -> InCapComp(incl_d(y), cm)) ->
+        ((y: DiscPt) -> EqDisc(retract_d(d, incl_d(y)), y)) ->
+        ((z: CapPt) -> InCapComp(z, cm) -> EqCap(incl_d(retract_d(d, z)), z)) ->
+        DiffeoToDisc(cm, cn),
+    from_q: (c: QComp) -> DiffeoToQ(k_comp, c) -> Goal,
+    from_disc: (c: DiscComp) -> DiffeoToDisc(k_comp, c) -> Goal
+): Goal =
+    match e_x {
+        |logic|::Either::Left { value } ->
+            from_q(
+                map_comp_q(value, k_comp),
+                retract_component_diffeo::<CapPt, QPt, CapComp, QComp>(
+                    EqCap,
+                    EqQ,
+                    InCapComp,
+                    InQComp,
+                    DiffeoToQ,
+                    incl_q,
+                    retract_q(value),
+                    map_comp_q(value),
+                    k_comp,
+                    rk_q(value),
+                    ic_q(value),
+                    left_inv_q(value),
+                    right_inv_q(value),
+                    diffeo_q_intro(value)
+                )
+            ),
+        |logic|::Either::Right { value } ->
+            from_disc(
+                map_comp_d(value, k_comp),
+                retract_component_diffeo::<CapPt, DiscPt, CapComp, DiscComp>(
+                    EqCap,
+                    EqDisc,
+                    InCapComp,
+                    InDiscComp,
+                    DiffeoToDisc,
+                    incl_d,
+                    retract_d(value),
+                    map_comp_d(value),
+                    k_comp,
+                    rk_d(value),
+                    ic_d(value),
+                    left_inv_d(value),
+                    right_inv_d(value),
+                    diffeo_d_intro(value)
+                )
+            ),
+    };

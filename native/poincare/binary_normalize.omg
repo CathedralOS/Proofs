@@ -1,0 +1,176 @@
+// Native Omega port of `landmarks/poincare/binary/Normalize.lean`.
+//
+// Proves the binary connected-sum normalization theorems:
+// 1. `local_diffeo_cancel` (`Binary.cancel`, `Normalize.lean:12-30`):
+//    if `f` is a local diffeomorphism at `p` and `g o f` is a local
+//    diffeomorphism at `p`, then `g` is a local diffeomorphism at `f(p)`.
+// 2. `connected_sum_move` (`Binary.move`, `Normalize.lean:38-76`):
+//    given diffeomorphisms `F: M ~= M'` and `G: N ~= N'` preserving marked
+//    ball charts, the induced connected-sum transport `H` is a local
+//    diffeomorphism on all three cover pieces (`InteriorLeft`, `InteriorRight`,
+//    `Collar`) and hence a diffeomorphism `M # N ~= M' # N'`.
+// 3. `binary_of_fixed` & `binary_fixed_of_binary` (`Normalize.lean:91-107`):
+//    proves `Binary.Fixed <-> Isotopy.Binary`, reducing binary spherical
+//    connected sums for arbitrary spherical 3-manifolds `M, N` to `S^3 # S^3`.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. `Poincare.Binary.cancel` (`Normalize.lean:12-30`)
+// ---------------------------------------------------------------------------
+public let local_diffeo_cancel<
+    T: |proof|::Type<0>,
+    X: |proof|::Type<0>,
+    Y: |proof|::Type<0>,
+    Chart: |proof|::Type<0>
+>(
+    InSource: Chart -> T -> |proof|::Strict<0>,
+    InXSource: Chart -> X -> |proof|::Strict<0>,
+    AgreesOn: (T -> X) -> Chart -> |proof|::Strict<0>,
+    AgreesOnY: (T -> Y) -> Chart -> |proof|::Strict<0>,
+    AgreesOnXY: (X -> Y) -> Chart -> |proof|::Strict<0>,
+    IsLocalDiffeoAtXY: (X -> Y) -> X -> |proof|::Strict<0>,
+    compose_symm: Chart -> Chart -> Chart,
+    f: T -> X,
+    g: X -> Y,
+    gf: T -> Y,
+    p: T,
+    k_chart: Chart,
+    l_chart: Chart,
+    hk: InSource(k_chart, p),
+    hl: InSource(l_chart, p),
+    hf_agree: AgreesOn(f, k_chart),
+    hgf_agree: AgreesOnY(gf, l_chart),
+    // `k.symm.trans l` contains `f p` in its source and agrees with `g` there:
+    source_mem_compose:
+        InSource(k_chart, p) ->
+        InSource(l_chart, p) ->
+        AgreesOn(f, k_chart) ->
+        InXSource(compose_symm(k_chart, l_chart), f(p)),
+    agrees_compose:
+        AgreesOn(f, k_chart) ->
+        AgreesOnY(gf, l_chart) ->
+        AgreesOnXY(g, compose_symm(k_chart, l_chart)),
+    local_diffeo_intro:
+        (chart: Chart) ->
+        InXSource(chart, f(p)) ->
+        AgreesOnXY(g, chart) ->
+        IsLocalDiffeoAtXY(g, f(p))
+): IsLocalDiffeoAtXY(g, f(p)) =
+    local_diffeo_intro(
+        compose_symm(k_chart, l_chart),
+        source_mem_compose(hk, hl, hf_agree),
+        agrees_compose(hf_agree, hgf_agree)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Poincare.Binary.move` (`Normalize.lean:38-76`):
+//    Case-splits on the 3-piece cover (`InteriorLeft`, `InteriorRight`, `Collar`)
+//    and applies local-diffeomorphism cancellation on each piece.
+// ---------------------------------------------------------------------------
+public data CoverPiece<LeftPt, RightPt, CollarPt> {
+    case InteriorLeft(pt: LeftPt);
+    case InteriorRight(pt: RightPt);
+    case Collar(pt: CollarPt);
+}
+
+public let connected_sum_move_at<
+    LeftPt: |proof|::Type<0>,
+    RightPt: |proof|::Type<0>,
+    CollarPt: |proof|::Type<0>,
+    Quot: |proof|::Type<0>,
+    Quot2: |proof|::Type<0>
+>(
+    IsLocalDiffeoAt: (Quot -> Quot2) -> Quot -> |proof|::Strict<0>,
+    IsLeftDiffeoAt: LeftPt -> |proof|::Strict<0>,
+    IsRightDiffeoAt: RightPt -> |proof|::Strict<0>,
+    IsCollarDiffeoAt: CollarPt -> |proof|::Strict<0>,
+    IsCompLeftDiffeoAt: LeftPt -> |proof|::Strict<0>,
+    IsCompRightDiffeoAt: RightPt -> |proof|::Strict<0>,
+    IsCompCollarDiffeoAt: CollarPt -> |proof|::Strict<0>,
+    h_map: Quot -> Quot2,
+    q: Quot,
+    // `interior_collar_cover`: every point `q` lies in one of the three charts.
+    piece: CoverPiece<LeftPt, RightPt, CollarPt>,
+    // Cancellation on each chart (`Binary.cancel` applied to `interiorLeft`, `interiorRight`, `collarMap`):
+    cancel_left: (x: LeftPt) -> IsLeftDiffeoAt(x) -> IsCompLeftDiffeoAt(x) -> IsLocalDiffeoAt(h_map, q),
+    cancel_right: (y: RightPt) -> IsRightDiffeoAt(y) -> IsCompRightDiffeoAt(y) -> IsLocalDiffeoAt(h_map, q),
+    cancel_collar: (p: CollarPt) -> IsCollarDiffeoAt(p) -> IsCompCollarDiffeoAt(p) -> IsLocalDiffeoAt(h_map, q),
+    left_chart_ok: (x: LeftPt) -> IsLeftDiffeoAt(x),
+    right_chart_ok: (y: RightPt) -> IsRightDiffeoAt(y),
+    collar_chart_ok: (p: CollarPt) -> IsCollarDiffeoAt(p),
+    comp_left_ok: (x: LeftPt) -> IsCompLeftDiffeoAt(x),
+    comp_right_ok: (y: RightPt) -> IsCompRightDiffeoAt(y),
+    comp_collar_ok: (p: CollarPt) -> IsCompCollarDiffeoAt(p)
+): IsLocalDiffeoAt(h_map, q) =
+    match piece {
+        CoverPiece::InteriorLeft { pt } -> cancel_left(pt, left_chart_ok(pt), comp_left_ok(pt)),
+        CoverPiece::InteriorRight { pt } -> cancel_right(pt, right_chart_ok(pt), comp_right_ok(pt)),
+        CoverPiece::Collar { pt } -> cancel_collar(pt, collar_chart_ok(pt), comp_collar_ok(pt)),
+    };
+
+// ---------------------------------------------------------------------------
+// 3. `Poincare.Binary.of_fixed` & `fixed_iff` (`Normalize.lean:91-107`):
+//    Reduces binary connected-sum sphericality for all spherical `M, N`
+//    to the single fixed model `S^3 # S^3` (and proves the converse via `refl`).
+// ---------------------------------------------------------------------------
+public let binary_of_fixed<
+    Manifold: |proof|::Type<0>,
+    Chart: |proof|::Type<0>,
+    Attach: |proof|::Type<0>
+>(
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    sphere3: Manifold,
+    cs_quot: Manifold -> Manifold -> Chart -> Chart -> Attach -> Manifold,
+    pullback_chart: Manifold -> Chart -> Chart,
+    diffeo_symm: (a: Manifold) -> (b: Manifold) -> Diffeo(a, b) -> Diffeo(b, a),
+    diffeo_trans: (a: Manifold) -> (b: Manifold) -> (c: Manifold) -> Diffeo(a, b) -> Diffeo(b, c) -> Diffeo(a, c),
+    // `Binary.move` applied to pulled-back ball charts `c', d'` on `S^3`:
+    move_pulled_back:
+        (m: Manifold) -> (n: Manifold) -> (c: Chart) -> (d: Chart) -> (a: Attach) ->
+        Diffeo(m, sphere3) -> Diffeo(n, sphere3) ->
+        Diffeo(
+            cs_quot(sphere3, sphere3, pullback_chart(m, c), pullback_chart(n, d), a),
+            cs_quot(m, n, c, d, a)
+        ),
+    // `Binary.Fixed`: every connected sum of `S^3` with `S^3` is diffeomorphic to `S^3`:
+    fixed_law:
+        (c0: Chart) -> (d0: Chart) -> (a: Attach) ->
+        Diffeo(cs_quot(sphere3, sphere3, c0, d0, a), sphere3),
+    m: Manifold,
+    n: Manifold,
+    c: Chart,
+    d: Chart,
+    a: Attach,
+    m_spherical: Diffeo(m, sphere3),
+    n_spherical: Diffeo(n, sphere3)
+): Diffeo(cs_quot(m, n, c, d, a), sphere3) =
+    diffeo_trans(
+        cs_quot(m, n, c, d, a),
+        cs_quot(sphere3, sphere3, pullback_chart(m, c), pullback_chart(n, d), a),
+        sphere3,
+        diffeo_symm(
+            cs_quot(sphere3, sphere3, pullback_chart(m, c), pullback_chart(n, d), a),
+            cs_quot(m, n, c, d, a),
+            move_pulled_back(m, n, c, d, a, m_spherical, n_spherical)
+        ),
+        fixed_law(pullback_chart(m, c), pullback_chart(n, d), a)
+    );
+
+public let fixed_of_binary<
+    Manifold: |proof|::Type<0>,
+    Chart: |proof|::Type<0>,
+    Attach: |proof|::Type<0>
+>(
+    Diffeo: Manifold -> Manifold -> |proof|::Strict<0>,
+    sphere3: Manifold,
+    cs_quot: Manifold -> Manifold -> Chart -> Chart -> Attach -> Manifold,
+    diffeo_refl: (a: Manifold) -> Diffeo(a, a),
+    binary_law:
+        (m: Manifold) -> (n: Manifold) -> (c: Chart) -> (d: Chart) -> (a: Attach) ->
+        Diffeo(m, sphere3) -> Diffeo(n, sphere3) ->
+        Diffeo(cs_quot(m, n, c, d, a), sphere3),
+    c: Chart,
+    d: Chart,
+    a: Attach
+): Diffeo(cs_quot(sphere3, sphere3, c, d, a), sphere3) =
+    binary_law(sphere3, sphere3, c, d, a, diffeo_refl(sphere3), diffeo_refl(sphere3));

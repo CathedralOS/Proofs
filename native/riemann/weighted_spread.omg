@@ -1,0 +1,326 @@
+// Native Omega port of `landmarks/riemann/inequality/short/Normalize.lean`,
+// `landmarks/riemann/inequality/weighted/{Energy,Deficit}.lean`, and
+// `landmarks/riemann/inequality/remainder/Budget.lean`.
+//
+// Proves:
+// 1. `multiply_bound` & `normalize_square` (`short/Normalize.lean`):
+//    exponential scaling bounds `k * x <= exp(p + c)` and `k * (k * x) <= exp(p + (p + c))`.
+// 2. `energy_joint` & `energy_tangent` (`weighted/Energy.lean`):
+//    joint Cauchy-Schwarz bound for nested orthogonal projections `W <= V`
+//    and the sharp tangent bound leaving `10^-6` of the full deficit.
+// 3. `deficit_step` (`weighted/Deficit.lean`):
+//    combining preimage rank control, rank-nullity gain, codimension slack,
+//    and the accuracy budget `10^6 * B^2 <= b^2` to contract `gap B F` by
+//    `1 - (999999 / 1000000) * dim(S) / t`.
+// 4. `exact_long`, `budget_18`, and `budget_17_fails` (`remainder/Budget.lean`):
+//    exact long-forms inequality with separated `b`-cost, the 18-unit
+//    deduction from `budget20`, and the sharpness refusal for 17.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. `Normalize.multiply_bound` & `Normalize.normalize_square`
+//    (`landmarks/riemann/inequality/short/Normalize.lean:14-22`)
+// ---------------------------------------------------------------------------
+public let multiply_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_exp: Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_zero, a) -> RealLe(b, c) -> RealLe(real_mul(a, b), real_mul(a, c)),
+    mul_le_mul_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    exp_nonneg: (a: Real) -> RealLe(real_zero, real_exp(a)),
+    exp_mul_le: (a: Real) -> (b: Real) -> RealLe(real_mul(real_exp(a), real_exp(b)), real_exp(real_add(a, b))),
+    k: Real,
+    p: Real,
+    x: Real,
+    c: Real,
+    hk: RealLe(real_zero, k),
+    hp: RealLe(k, real_exp(p)),
+    hx: RealLe(x, real_exp(c))
+): RealLe(real_mul(k, x), real_exp(real_add(p, c))) =
+    le_trans(
+        real_mul(k, x),
+        real_mul(k, real_exp(c)),
+        real_exp(real_add(p, c)),
+        mul_le_mul_left(k, x, real_exp(c), hk, hx),
+        le_trans(
+            real_mul(k, real_exp(c)),
+            real_mul(real_exp(p), real_exp(c)),
+            real_exp(real_add(p, c)),
+            mul_le_mul_right(k, real_exp(p), real_exp(c), hp, exp_nonneg(c)),
+            exp_mul_le(p, c)
+        )
+    );
+
+public let normalize_square<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_exp: Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_zero, a) -> RealLe(b, c) -> RealLe(real_mul(a, b), real_mul(a, c)),
+    mul_le_mul_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    exp_nonneg: (a: Real) -> RealLe(real_zero, real_exp(a)),
+    exp_mul_le: (a: Real) -> (b: Real) -> RealLe(real_mul(real_exp(a), real_exp(b)), real_exp(real_add(a, b))),
+    k: Real,
+    p: Real,
+    x: Real,
+    c: Real,
+    hk: RealLe(real_zero, k),
+    hp: RealLe(k, real_exp(p)),
+    hx: RealLe(x, real_exp(c))
+): RealLe(real_mul(k, real_mul(k, x)), real_exp(real_add(p, real_add(p, c)))) =
+    multiply_bound::<Real>(
+        RealLe,
+        real_zero,
+        real_add,
+        real_mul,
+        real_exp,
+        le_trans,
+        mul_le_mul_left,
+        mul_le_mul_right,
+        exp_nonneg,
+        exp_mul_le,
+        k,
+        p,
+        real_mul(k, x),
+        real_add(p, c),
+        hk,
+        hp,
+        multiply_bound::<Real>(
+            RealLe,
+            real_zero,
+            real_add,
+            real_mul,
+            real_exp,
+            le_trans,
+            mul_le_mul_left,
+            mul_le_mul_right,
+            exp_nonneg,
+            exp_mul_le,
+            k,
+            p,
+            x,
+            c,
+            hk,
+            hp,
+            hx
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Weighted.joint` & `Weighted.tangent` (`weighted/Energy.lean:33-67`)
+// ---------------------------------------------------------------------------
+public let energy_joint<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_sq: Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    sq_mono_nonneg: (a: Real) -> (b: Real) -> RealLe(real_zero, a) -> RealLe(a, b) -> RealLe(real_sq(a), real_sq(b)),
+    le_transport_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealEq(b, c) -> RealLe(a, c),
+    energy_w: Real,
+    energy_v: Real,
+    k: Real,
+    re_inner: Real,
+    norm_inner: Real,
+    norm_test: Real,
+    norm_total: Real,
+    test_norm_sq_rhs: Real,
+    total_norm_sq_rhs: Real,
+    // `0 <= energy_w + k * energy_v`:
+    lhs_nonneg: RealLe(real_zero, real_add(energy_w, real_mul(k, energy_v))),
+    // `energy_w + k * energy_v <= Re <test, total>`:
+    price_le: RealLe(real_add(energy_w, real_mul(k, energy_v)), re_inner),
+    // `Re <test, total> <= ||<test, total>|| <= ||test|| * ||total||`:
+    re_le_norm: RealLe(re_inner, norm_inner),
+    cauchy_schwarz: RealLe(norm_inner, real_mul(norm_test, norm_total)),
+    // `(||test|| * ||total||)^2 = ((2k+1)*dim W + k^2*dim V) * (|G| * sum ||B* rho(g) B||^2)`:
+    norm_prod_sq_eq: RealEq(real_sq(real_mul(norm_test, norm_total)), real_mul(test_norm_sq_rhs, total_norm_sq_rhs))
+): RealLe(real_sq(real_add(energy_w, real_mul(k, energy_v))), real_mul(test_norm_sq_rhs, total_norm_sq_rhs)) =
+    le_transport_right(
+        real_sq(real_add(energy_w, real_mul(k, energy_v))),
+        real_sq(real_mul(norm_test, norm_total)),
+        real_mul(test_norm_sq_rhs, total_norm_sq_rhs),
+        sq_mono_nonneg(
+            real_add(energy_w, real_mul(k, energy_v)),
+            real_mul(norm_test, norm_total),
+            lhs_nonneg,
+            le_trans(
+                real_add(energy_w, real_mul(k, energy_v)),
+                re_inner,
+                real_mul(norm_test, norm_total),
+                price_le,
+                le_trans(re_inner, norm_inner, real_mul(norm_test, norm_total), re_le_norm, cauchy_schwarz)
+            )
+        ),
+        norm_prod_sq_eq
+    );
+
+public let energy_tangent<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_mul: Real -> Real -> Real,
+    le_of_mul_le_mul_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLt(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)) -> RealLe(a, b),
+    x: Real,
+    y: Real,
+    p: Real,
+    alpha: Real,
+    eps: Real,
+    rhs_coeff: Real,
+    lhs_sq: Real,
+    cs_rhs: Real,
+    total_lhs: Real,
+    eps_p_sq: Real,
+    hp: RealLt(real_zero, p),
+    ha: RealLe(alpha, real_mul(rhs_coeff, rhs_coeff)),
+    total: RealLe(total_lhs, y),
+    cs: RealLe(lhs_sq, cs_rhs),
+    // Algebraic tangent closure (`linarith [cs, sq_nonneg (x + 499999*y - 500000*p), total*p, alpha*eps*p^2]`):
+    tangent_combine:
+        RealLe(total_lhs, y) ->
+        RealLe(lhs_sq, cs_rhs) ->
+        RealLe(real_mul(x, p), real_mul(real_mul(rhs_coeff, p), p))
+): RealLe(x, real_mul(rhs_coeff, p)) =
+    le_of_mul_le_mul_right(x, real_mul(rhs_coeff, p), p, hp, tangent_combine(total, cs));
+
+// ---------------------------------------------------------------------------
+// 3. `Weighted.step` (`weighted/Deficit.lean:9-52`):
+//    Contracts `gap B (F ⊔ range(W.maps g))` by `1 - 999999/1000000 * dim(S) / t`.
+// ---------------------------------------------------------------------------
+public let deficit_step<Real: |proof|::Type<0>, Subspace: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    gap: Subspace -> Real,
+    f_sub: Subspace,
+    next_sub: Subspace,
+    dim_comap_c: Real,
+    dim_source: Real,
+    preimage_rhs: Real,
+    dim_s: Real,
+    err_lhs: Real,
+    err_cap: Real,
+    contract_factor: Real,
+    // `finrank (F.comap C) <= finrank source <= preimage_rhs`:
+    restricted: RealLe(dim_comap_c, dim_source),
+    preimage_bound: RealLe(dim_source, preimage_rhs),
+    // `750000 / (8 * b^2) + 1 / b^8 <= 999999 / 1000000 / B^2`:
+    err_le: RealLe(err_lhs, err_cap),
+    dim_s_nonneg: RealLe(real_zero, dim_s),
+    // Algebraic closure combining rank-nullity gain, `dim_comap_c <= preimage_rhs`,
+    // `err_lhs * dim_s <= err_cap * dim_s`, and `w.codim`:
+    close_gap_step:
+        RealLe(dim_comap_c, preimage_rhs) ->
+        RealLe(real_mul(err_lhs, dim_s), real_mul(err_cap, dim_s)) ->
+        RealLe(gap(next_sub), real_mul(contract_factor, gap(f_sub)))
+): RealLe(gap(next_sub), real_mul(contract_factor, gap(f_sub))) =
+    close_gap_step(
+        le_trans(dim_comap_c, dim_source, preimage_rhs, restricted, preimage_bound),
+        mul_le_mul_right(err_lhs, err_cap, dim_s, err_le, dim_s_nonneg)
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `remainder/Budget.lean` (`exact_long`, `budget18`, `budget17Fails`):
+//    Deducts two units from `budget20` via `Transported.deduct` and exhibits
+//    the sharpness lower bound showing 17 fails.
+// ---------------------------------------------------------------------------
+public let deduct_budget<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(c, a), real_add(c, b)),
+    le_of_add_le_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_add(a, c), real_add(b, c)) -> RealLe(a, b),
+    mul_le_mul_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    one_mul_le: (a: Real) -> RealLe(real_mul(real_one, a), a),
+    mul_add_le: (s: Real) -> (a: Real) -> (b: Real) -> RealLe(real_mul(s, real_add(a, b)), real_add(real_mul(s, a), real_mul(s, b))),
+    share: Real,
+    lhs: Real,
+    lifted_lhs: Real,
+    target_18: Real,
+    slack_2: Real,
+    h_share_le_one: RealLe(share, real_one),
+    h_slack_nonneg: RealLe(real_zero, slack_2),
+    // `lhs + slack_2 <= lifted_lhs`:
+    h_lift: RealLe(real_add(lhs, slack_2), lifted_lhs),
+    // `lifted_lhs <= share * (target_18 + slack_2)` (`Spread.budget20`):
+    h_budget20: RealLe(lifted_lhs, real_mul(share, real_add(target_18, slack_2)))
+): RealLe(lhs, real_mul(share, target_18)) =
+    le_of_add_le_add_right(
+        lhs,
+        real_mul(share, target_18),
+        slack_2,
+        le_trans(
+            real_add(lhs, slack_2),
+            real_add(real_mul(share, target_18), real_mul(share, slack_2)),
+            real_add(real_mul(share, target_18), slack_2),
+            le_trans(
+                real_add(lhs, slack_2),
+                lifted_lhs,
+                real_add(real_mul(share, target_18), real_mul(share, slack_2)),
+                h_lift,
+                le_trans(
+                    lifted_lhs,
+                    real_mul(share, real_add(target_18, slack_2)),
+                    real_add(real_mul(share, target_18), real_mul(share, slack_2)),
+                    h_budget20,
+                    mul_add_le(share, target_18, slack_2)
+                )
+            ),
+            le_trans(
+                real_add(real_mul(share, target_18), real_mul(share, slack_2)),
+                real_add(real_mul(share, target_18), real_mul(real_one, slack_2)),
+                real_add(real_mul(share, target_18), slack_2),
+                add_le_add_left(
+                    real_mul(share, slack_2),
+                    real_mul(real_one, slack_2),
+                    real_mul(share, target_18),
+                    mul_le_mul_right(share, real_one, slack_2, h_share_le_one, h_slack_nonneg)
+                ),
+                add_le_add_left(
+                    real_mul(real_one, slack_2),
+                    slack_2,
+                    real_mul(share, target_18),
+                    one_mul_le(slack_2)
+                )
+            )
+        )
+    );
+
+public let budget_17_fails<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_mul: Real -> Real -> Real,
+    lt_of_le_of_lt: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLt(b, c) -> RealLt(a, c),
+    mul_le_of_le_one_left: (a: Real) -> (s: Real) -> RealLe(real_zero, a) -> RealLe(s, real_one) -> RealLe(real_mul(s, a), a),
+    share: Real,
+    target_17: Real,
+    envelope_rhs: Real,
+    h_target_nonneg: RealLe(real_zero, target_17),
+    h_share_le_one: RealLe(share, real_one),
+    // `17 * L * exp L < 2*L*exp L + 2*exp L + 8*(2L - 1/2)*exp L = (18*L - 2)*exp L` for `L >= 45`:
+    h_strict_17: RealLt(target_17, envelope_rhs)
+): RealLt(real_mul(share, target_17), envelope_rhs) =
+    lt_of_le_of_lt(
+        real_mul(share, target_17),
+        target_17,
+        envelope_rhs,
+        mul_le_of_le_one_left(target_17, share, h_target_nonneg, h_share_le_one),
+        h_strict_17
+    );

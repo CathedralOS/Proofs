@@ -35,6 +35,14 @@ without legacy baggage.
 - `mathematics/numbers/real_embed.omg`: Exact real constants (`zero`, `one`,
   `two`) and natural-number embedding (`of_nat`) over
   `{omega}/language/core/math/real.omg`'s Cauchy set-quotient `Real`.
+- `mathematics/numbers/integers.omg`: Concrete zero-axiom signed integer ring
+  (`SignedInt`) over `{omega}/language/core/math/nat.omg::Nat` with Peano
+  cancellation (`nat_succ_inj`, `nat_add_cancel_left`, `nat_add_cancel_right`),
+  equivalence/ring laws (`int_eq_trans`, `int_add_comm`, `int_add_assoc`,
+  `int_add_zero_right`, `int_neg_involutive`, `int_add_neg_equiv_zero`,
+  `int_add_congr`, `int_mul_comm`, `int_mul_one_right`), and Peano's fourth
+  axiom (`nat_zero_ne_succ`, `int_zero_ne_one`) via large elimination into
+  `|proof|::Strict<0>`.
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
   arithmetic (`add`, `negate`, `subtract`, `multiply`, `conjugate`, `norm_sq`)
   and projection lemmas.
@@ -106,6 +114,10 @@ without legacy baggage.
   `inequality/threshold/{Price,Selection}.lean` and `Comparison.lean`
   (`threshold_completion`, `threshold_budget`, `cancel_average`,
   `exists_large`, `star_of_sharp_45`, and sharpness witness `budget_44_fails`).
+- `riemann/weighted_spread.omg`: Native port of `short/Normalize.lean`,
+  `weighted/{Energy,Deficit}.lean`, and `remainder/Budget.lean`
+  (`multiply_bound`, `normalize_square`, `energy_joint`, `energy_tangent`,
+  `deficit_step`, `deduct_budget`, and sharpness witness `budget_17_fails`).
 - `riemann/prime_sums.omg`: Native port of `grh-lean`'s
   `New/Reduction/PrimeSums.lean` (`total_remainder_eq_prime_remainders`,
   `assemble_three_term_bound_of_total_remainder_eq`).
@@ -125,12 +137,13 @@ without legacy baggage.
   exponential pullback, Landau's lemma, and vanishing-order sum = 0).
 - `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing
   `covolume.omg`, `covolume_clearing.omg`, `short_restriction.omg`,
-  `threshold.omg`, `weighted_pnt.omg`, `main_inequality.omg`,
-  `twisted_lattice.omg`, `one_sided_bound.omg`, and `zero_criterion.omg`
-  (`nonvanishing_of_main_inequality_and_zero_criterion`,
+  `threshold.omg`, `weighted_spread.omg`, `weighted_pnt.omg`,
+  `main_inequality.omg`, `twisted_lattice.omg`, `one_sided_bound.omg`, and
+  `zero_criterion.omg` (`nonvanishing_of_main_inequality_and_zero_criterion`,
   `star_inequality_of_covolume_and_union_index`,
   `one_sided_bound_of_weighted_pnt_and_floor_interpolation`,
-  `star_of_threshold_restriction_and_clearing`).
+  `star_of_threshold_restriction_and_clearing`,
+  `budget18_star_of_weighted_spread_and_deficit`).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -159,6 +172,12 @@ without legacy baggage.
   (`seam_positive`, `same_orientation_fails`, `identity_fails`,
   `fold_connected_sum`, `canonical_total_eq` by dependent `Items` induction,
   and `rebuild_diffeo`).
+- `poincare/binary_normalize.omg`: Native port of `binary/Normalize.lean`
+  (`local_diffeo_cancel`, `connected_sum_move_at` over 3-case `CoverPiece`,
+  `binary_of_fixed`, and `fixed_of_binary`).
+- `poincare/event_times.omg`: Native port of `events/EventTimes.lean` and
+  `extinction/Components.lean` (`event_times_propagate` over `core/math/nat.omg::Nat`,
+  `retract_component_diffeo`, and `cap_component_dichotomy` over `|logic|::Either`).
 - `poincare/isotopy_trace.omg`: Native port of `isotopy/{Leaf,Trace}.lean` and
   `secants/{Periodic,Evacuation}.lean` (`leaf_rejoin`, `leaf_reconstruct`,
   `trace_caps_good`, `trace_backward_component`, `trace_all_stages_good`,
@@ -174,8 +193,9 @@ without legacy baggage.
   `simply_connected_sphere_sum_is_s3`) via
   `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`,
   `smooth_poincare_of_width_and_classification`,
-  `smooth_poincare_of_barrier_width_and_controlled_trace`, and
-  `smooth_poincare_of_canonical_atlas_and_secants`.
+  `smooth_poincare_of_barrier_width_and_controlled_trace`,
+  `smooth_poincare_of_canonical_atlas_and_secants`, and
+  `smooth_poincare_of_event_times_and_binary_fixed`.
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal
