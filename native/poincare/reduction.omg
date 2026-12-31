@@ -20,6 +20,7 @@ use poincare/width_control.omg as width_control;
 use poincare/barrier.omg as barrier;
 use poincare/classification.omg as classification;
 use poincare/atlas.omg as atlas;
+use poincare/alexander_cone.omg as alexander_cone;
 use poincare/binary_normalize.omg as binary_normalize;
 use poincare/event_times.omg as event_times;
 use poincare/isotopy_trace.omg as isotopy_trace;
@@ -1712,4 +1713,105 @@ public let smooth_poincare_of_event_times_and_binary_fixed<
         initial_stage_of(manifold),
         transitions_of(manifold),
         initial_diffeo(manifold)
+    );
+
+// ---------------------------------------------------------------------------
+// 10. Alexander cone radial inverse & two-sided collar core agreement
+//     (`poincare/alexander_cone.omg`).
+// ---------------------------------------------------------------------------
+public let alexander_cone_and_collar_core<
+    E: |proof|::Type<0>,
+    F: |proof|::Type<0>,
+    SurfE: |proof|::Type<0>,
+    SurfF: |proof|::Type<0>,
+    CollarDom: |proof|::Type<0>,
+    CollarPt: |proof|::Type<0>,
+    CappedPt: |proof|::Type<0>
+>(
+    EqE: E -> E -> |proof|::Strict<0>,
+    EqF: F -> F -> |proof|::Strict<0>,
+    EqSurfE: SurfE -> SurfE -> |proof|::Strict<0>,
+    EqCap: CappedPt -> CappedPt -> |proof|::Strict<0>,
+    EqDom: CollarDom -> CollarDom -> |proof|::Strict<0>,
+    NonnegLevel: CollarDom -> |proof|::Strict<0>,
+    InSource: CollarDom -> |proof|::Strict<0>,
+    Goal: |proof|::Strict<0>,
+    scale_e: SurfE -> E,
+    scale_f: SurfF -> F,
+    f: SurfE -> SurfF,
+    f_inv: SurfF -> SurfE,
+    ext_f: E -> F,
+    ext_f_inv: F -> E,
+    eq_e_trans: (a: E) -> (b: E) -> (c: E) -> EqE(a, b) -> EqE(b, c) -> EqE(a, c),
+    eq_e_symm: (a: E) -> (b: E) -> EqE(a, b) -> EqE(b, a),
+    congr_ext_comp: (a: E) -> (b: E) -> EqE(a, b) -> EqE(ext_f_inv(ext_f(a)), ext_f_inv(ext_f(b))),
+    congr_ext_inv: (a: F) -> (b: F) -> EqF(a, b) -> EqE(ext_f_inv(a), ext_f_inv(b)),
+    congr_scale_e: (a: SurfE) -> (b: SurfE) -> EqSurfE(a, b) -> EqE(scale_e(a), scale_e(b)),
+    f_left_inv: (z: SurfE) -> EqSurfE(f_inv(f(z)), z),
+    ray_f: (z: SurfE) -> EqF(ext_f(scale_e(z)), scale_f(f(z))),
+    ray_f_inv: (w: SurfF) -> EqE(ext_f_inv(scale_f(w)), scale_e(f_inv(w))),
+    x: E,
+    dir_x: SurfE,
+    radial_eq: EqE(scale_e(dir_x), x),
+    eq_cap_trans: (a: CappedPt) -> (b: CappedPt) -> (c: CappedPt) -> EqCap(a, b) -> EqCap(b, c) -> EqCap(a, c),
+    k_on_rad: CollarDom -> CappedPt,
+    d_to_fun: CollarPt -> CappedPt,
+    germ_paste: CollarDom -> CappedPt,
+    core_incl_lift: CollarDom -> CappedPt,
+    rev_pt: CollarDom -> CollarPt,
+    strip_to_dom: CollarPt -> CollarDom,
+    congr_paste: (a: CollarDom) -> (b: CollarDom) -> EqDom(a, b) -> EqCap(germ_paste(a), germ_paste(b)),
+    origin_eq: (q: CollarDom) -> InSource(q) -> EqCap(k_on_rad(q), d_to_fun(rev_pt(q))),
+    collar_eq: (q: CollarDom) -> NonnegLevel(q) -> EqCap(d_to_fun(rev_pt(q)), germ_paste(strip_to_dom(rev_pt(q)))),
+    recover_eq: (q: CollarDom) -> EqDom(strip_to_dom(rev_pt(q)), q),
+    at_core_eq: (q: CollarDom) -> NonnegLevel(q) -> EqCap(germ_paste(q), core_incl_lift(q)),
+    q: CollarDom,
+    h_src: InSource(q),
+    h_pos: NonnegLevel(q),
+    combine: EqE(ext_f_inv(ext_f(x)), x) -> EqCap(k_on_rad(q), core_incl_lift(q)) -> Goal
+): Goal =
+    combine(
+        |alexander_cone|::cone_inverse_nonzero::<E, F, SurfE, SurfF>(
+            EqE,
+            EqF,
+            EqSurfE,
+            scale_e,
+            scale_f,
+            f,
+            f_inv,
+            ext_f,
+            ext_f_inv,
+            eq_e_trans,
+            eq_e_symm,
+            congr_ext_comp,
+            congr_ext_inv,
+            congr_scale_e,
+            f_left_inv,
+            ray_f,
+            ray_f_inv,
+            x,
+            dir_x,
+            radial_eq
+        ),
+        |alexander_cone|::collar_core_chart_agrees::<CollarDom, CollarPt, CappedPt>(
+            EqCap,
+            EqDom,
+            NonnegLevel,
+            InSource,
+            eq_cap_trans,
+            k_on_rad,
+            d_to_fun,
+            germ_paste,
+            core_incl_lift,
+            rev_pt,
+            strip_to_dom,
+            congr_paste,
+            origin_eq,
+            collar_eq,
+            recover_eq,
+            at_core_eq,
+            q,
+            h_src,
+            h_pos
+        )
     );

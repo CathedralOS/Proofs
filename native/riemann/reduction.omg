@@ -23,6 +23,7 @@ use riemann/short_and_enough.omg as short_and_enough;
 use riemann/short_restriction.omg as short_restriction;
 use riemann/threshold.omg as threshold;
 use riemann/weighted_spread.omg as weighted_spread;
+use riemann/ramification_tower.omg as ramification_tower;
 use riemann/prime_sums.omg as prime_sums;
 use riemann/weighted_pnt.omg as weighted_pnt;
 use riemann/main_inequality.omg as main_inequality;
@@ -3442,4 +3443,122 @@ public let budget18_star_of_weighted_spread_and_deficit<
             )
         ),
         add_le_add_right
+    );
+
+// ---------------------------------------------------------------------------
+// 15. Ramification tower & full-growth spanning reduction
+//     (`riemann/ramification_tower.omg` -> `Criterion.fromTower` -> all five
+//     RH/GRH targets).
+// ---------------------------------------------------------------------------
+public let rh_grh_of_ramification_tower_and_growth<
+    NatT: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Ambient: |proof|::Type<0>,
+    Cutoff: |proof|::Type<0>,
+    TowerData: |proof|::Type<0>
+>(
+    NatLe: NatT -> NatT -> |proof|::Strict<0>,
+    NatLt: NatT -> NatT -> |proof|::Strict<0>,
+    NatEq: NatT -> NatT -> |proof|::Strict<0>,
+    ShortBases: Real -> |proof|::Strict<0>,
+    TowerBounds: Cutoff -> |proof|::Strict<0>,
+    MinorEstimates: Cutoff -> |proof|::Strict<0>,
+    Realized: Cutoff -> TowerData -> |proof|::Strict<0>,
+    Tested: Cutoff -> TowerData -> |proof|::Strict<0>,
+    TargetAllFive: |proof|::Strict<0>,
+    nat_one: NatT,
+    nat_add: NatT -> NatT -> NatT,
+    nat_mul: NatT -> NatT -> NatT,
+    nat_pow: NatT -> NatT -> NatT,
+    real_mul: Real -> Real -> Real,
+    nat_to_real: NatT -> Real,
+    box_card: Real -> Ambient -> NatT,
+    lt_of_lt_of_le: (x: NatT) -> (y: NatT) -> (z: NatT) -> NatLt(x, y) -> NatLe(y, z) -> NatLt(x, z),
+    lt_transport_left: (x1: NatT) -> (x2: NatT) -> (y: NatT) -> NatEq(x1, x2) -> NatLt(x2, y) -> NatLt(x1, y),
+    le_transport_left: (x1: NatT) -> (x2: NatT) -> (y: NatT) -> NatEq(x1, x2) -> NatLe(x2, y) -> NatLe(x1, y),
+    mul_lt_mul_left_pos:
+        (base: NatT) -> (x: NatT) -> (y: NatT) ->
+        NatLt(x, y) -> NatLt(nat_mul(base, x), nat_mul(base, y)),
+    pow_mono_exp:
+        (n: NatT) -> (e1: NatT) -> (e2: NatT) ->
+        NatLe(e1, e2) -> NatLe(nat_pow(n, e1), nat_pow(n, e2)),
+    c: Real,
+    a: NatT,
+    e: NatT,
+    dk: NatT,
+    h_lt_succ: NatLt(nat_pow(a, e), nat_add(nat_pow(a, e), nat_one)),
+    h_deg: NatLe(nat_add(e, nat_one), dk),
+    h_mul_pow_comm:
+        NatEq(
+            nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_pow(a, e))
+        ),
+    h_pow_succ:
+        NatEq(
+            nat_mul(nat_pow(nat_add(nat_pow(a, e), nat_one), e), nat_add(nat_pow(a, e), nat_one)),
+            nat_pow(nat_add(nat_pow(a, e), nat_one), nat_add(e, nat_one))
+        ),
+    growth_at_n:
+        (x: Ambient) ->
+        NatLe(
+            nat_pow(nat_add(nat_pow(a, e), nat_one), dk),
+            box_card(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one))), x)
+        ),
+    short_of_many:
+        ((x: Ambient) ->
+            NatLt(
+                nat_pow(nat_mul(a, nat_add(nat_pow(a, e), nat_one)), e),
+                box_card(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one))), x)
+            )) ->
+        ShortBases(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one)))),
+    cutoff: Cutoff,
+    tower_of_short_bases:
+        ShortBases(real_mul(c, nat_to_real(nat_add(nat_pow(a, e), nat_one)))) ->
+        TowerBounds(cutoff),
+    tested_of_realized: (cut: Cutoff) -> (d: TowerData) -> Realized(cut, d) -> Tested(cut, d),
+    realized_of_tower: (cut: Cutoff) -> TowerBounds(cut) -> (d: TowerData) -> Realized(cut, d),
+    minor_estimates_intro: (cut: Cutoff) -> ((d: TowerData) -> Tested(cut, d)) -> MinorEstimates(cut),
+    from_minors: (cut: Cutoff) -> MinorEstimates(cut) -> TargetAllFive
+): TargetAllFive =
+    |ramification_tower|::criterion_from_tower::<Cutoff, TowerData>(
+        TowerBounds,
+        MinorEstimates,
+        Realized,
+        Tested,
+        TargetAllFive,
+        tested_of_realized,
+        realized_of_tower,
+        minor_estimates_intro,
+        from_minors,
+        cutoff,
+        tower_of_short_bases(
+            |ramification_tower|::short_bases_of_full_growth::<NatT, Real, Ambient>(
+                NatLe,
+                NatLt,
+                NatEq,
+                ShortBases,
+                nat_one,
+                nat_add,
+                nat_mul,
+                nat_pow,
+                real_mul,
+                nat_to_real,
+                box_card,
+                lt_of_lt_of_le,
+                lt_transport_left,
+                le_transport_left,
+                mul_lt_mul_left_pos,
+                pow_mono_exp,
+                c,
+                a,
+                e,
+                dk,
+                h_lt_succ,
+                h_deg,
+                h_mul_pow_comm,
+                h_pow_succ,
+                growth_at_n,
+                short_of_many
+            )
+        )
     );

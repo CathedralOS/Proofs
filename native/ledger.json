@@ -32,7 +32,8 @@
         "one_sided_bound_of_weighted_pnt_and_floor_interpolation",
         "near_isometry_of_prime_factor_traces",
         "star_of_threshold_restriction_and_clearing",
-        "budget18_star_of_weighted_spread_and_deficit"
+        "budget18_star_of_weighted_spread_and_deficit",
+        "rh_grh_of_ramification_tower_and_growth"
       ],
       "open_assumptions": [
         "le_trans",
@@ -124,7 +125,8 @@
         "smooth_poincare_of_width_and_classification",
         "smooth_poincare_of_barrier_width_and_controlled_trace",
         "smooth_poincare_of_canonical_atlas_and_secants",
-        "smooth_poincare_of_event_times_and_binary_fixed"
+        "smooth_poincare_of_event_times_and_binary_fixed",
+        "alexander_cone_and_collar_core"
       ],
       "open_assumptions": [
         "sphere3_simply_connected",
