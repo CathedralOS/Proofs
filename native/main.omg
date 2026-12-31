@@ -2,6 +2,7 @@
 // landmark formalization spines.
 use {omega}/language/core/math/real.omg as real;
 use mathematics/foundation/logic.omg as logic;
+use mathematics/foundation/classical.omg as classical;
 use mathematics/algebra/structures.omg as structures;
 use mathematics/algebra/ordered.omg as ordered;
 use mathematics/algebra/ordered_laws.omg as ordered_laws;

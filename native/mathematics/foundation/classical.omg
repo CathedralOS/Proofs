@@ -1,0 +1,163 @@
+// Explicit classical axioms declared via Omega `boundary let` (`Omega #30676` /
+// `#30762`) with exact kernel assumption-closure accounting, plus derived
+// classical principles (`classical_dne`, `classical_by_contradiction`,
+// `classical_not_forall_to_exists`, `classical_choice_witness`) and a pure
+// constructive companion (`constructive_not_not_intro`) whose assumption
+// closure remains empty.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Explicit classical `boundary let` axioms (kernel-tracked assumptions)
+// ---------------------------------------------------------------------------
+public boundary let classical_choice<
+    u: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    inhabited: |proof|::Squash<Carrier>
+): Carrier;
+
+public boundary let classical_excluded_middle<
+    v: |proof|::Level
+>(
+    Claim: |proof|::Strict<v>
+): |logic|::Or<v>(Claim, |logic|::Not::<v>(Claim));
+
+// ---------------------------------------------------------------------------
+// 2. Derived classical principles (checked in Omega's proof kernel)
+// ---------------------------------------------------------------------------
+public let classical_dne<
+    v: |proof|::Level
+>(
+    Claim: |proof|::Strict<v>,
+    double_neg: |logic|::Not<v>(|logic|::Not::<v>(Claim))
+): Claim =
+    |logic|::excluded_middle_to_dne::<v, Claim>(
+        classical_excluded_middle::<v>,
+        double_neg
+    );
+
+public let classical_by_contradiction<
+    v: |proof|::Level,
+    Claim: |proof|::Strict<v>
+>(
+    refutes_not: (not_claim: |logic|::Not<v>(Claim)) -> |logic|::False()
+): Claim = classical_dne::<v>(Claim, refutes_not);
+
+// Classical De Morgan quantifier rule:
+// `Not((x: Carrier) -> Predicate(x)) -> Exists(Carrier, Not(Predicate))`.
+let negate_predicate<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Predicate: Carrier -> |proof|::Strict<v>,
+    value: Carrier
+): |proof|::Strict<v> = |logic|::Not::<v>(Predicate(value));
+
+let not_exists_not_gives_not_not<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Predicate: Carrier -> |proof|::Strict<v>,
+    no_counterexample: |logic|::Not<|proof|::maximum_level(u, v)>(
+        |logic|::Exists::<u, v>(Carrier, negate_predicate::<u, v, Carrier>(Predicate))
+    ),
+    value: Carrier,
+    not_holds: |logic|::Not<v>(Predicate(value))
+): |logic|::False() =
+    no_counterexample(
+        |logic|::exists_intro::<u, v, Carrier, negate_predicate::<u, v, Carrier>(Predicate)>(
+            value,
+            not_holds
+        )
+    );
+
+let not_exists_not_gives_forall<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Predicate: Carrier -> |proof|::Strict<v>,
+    no_counterexample: |logic|::Not<|proof|::maximum_level(u, v)>(
+        |logic|::Exists::<u, v>(Carrier, negate_predicate::<u, v, Carrier>(Predicate))
+    ),
+    value: Carrier
+): Predicate(value) =
+    classical_dne::<v>(
+        Predicate(value),
+        not_exists_not_gives_not_not::<u, v, Carrier>(Predicate, no_counterexample, value)
+    );
+
+let ForAll<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Predicate: Carrier -> |proof|::Strict<v>
+): |proof|::Strict<|proof|::maximum_level(u, v)> = (value: Carrier) -> Predicate(value);
+
+let not_forall_refutes_not_exists<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Predicate: Carrier -> |proof|::Strict<v>,
+    not_all: |logic|::Not<|proof|::maximum_level(u, v)>(ForAll::<u, v, Carrier>(Predicate)),
+    no_counterexample: |logic|::Not<|proof|::maximum_level(u, v)>(
+        |logic|::Exists::<u, v>(Carrier, negate_predicate::<u, v, Carrier>(Predicate))
+    )
+): |logic|::False() =
+    not_all(not_exists_not_gives_forall::<u, v, Carrier>(Predicate, no_counterexample));
+
+public let classical_not_forall_to_exists<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Predicate: Carrier -> |proof|::Strict<v>,
+    not_all: |logic|::Not<|proof|::maximum_level(u, v)>(ForAll::<u, v, Carrier>(Predicate))
+): |logic|::Exists<u, v>(Carrier, negate_predicate::<u, v, Carrier>(Predicate)) =
+    classical_dne::<|proof|::maximum_level(u, v)>(
+        |logic|::Exists::<u, v>(Carrier, negate_predicate::<u, v, Carrier>(Predicate)),
+        not_forall_refutes_not_exists::<u, v, Carrier>(Predicate, not_all)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Choice-based witness extraction from squashed existence (`Exists`)
+// ---------------------------------------------------------------------------
+public let classical_choice_witness<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Predicate: Carrier -> |proof|::Strict<v>
+>(
+    present: |logic|::Exists<u, v>(Carrier, Predicate)
+): |logic|::Subtype<u, v, Carrier, Predicate> =
+    classical_choice::<|proof|::maximum_level(u, v), |logic|::Subtype<u, v, Carrier, Predicate>>(
+        present
+    );
+
+public let classical_choice_value<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Predicate: Carrier -> |proof|::Strict<v>
+>(
+    present: |logic|::Exists<u, v>(Carrier, Predicate)
+): Carrier =
+    |logic|::subtype_val::<u, v, Carrier, Predicate>(
+        classical_choice_witness::<u, v, Carrier, Predicate>(present)
+    );
+
+// ---------------------------------------------------------------------------
+// 4. Constructive companion in the same module (empty assumption closure)
+// ---------------------------------------------------------------------------
+public let constructive_not_not_intro<
+    v: |proof|::Level,
+    Claim: |proof|::Strict<v>
+>(
+    holds: Claim,
+    refutes: |logic|::Not<v>(Claim)
+): |logic|::False() = refutes(holds);

@@ -21,6 +21,8 @@ use {omega}/language/core/proof/foundation.omg as proof;
 use {omega}/language/core/proof/quotient.omg as quot;
 use {omega}/language/core/proof/relation.omg;
 use mathematics/foundation/logic.omg;
+use mathematics/number_theory/congruences.omg as congruences;
+use mathematics/number_theory/zmod_and_characters.omg as zmod;
 use mathematics/numbers/integers.omg;
 
 // ---------------------------------------------------------------------------
@@ -46,6 +48,8 @@ public machine real_mul_comm(
 
 // ---------------------------------------------------------------------------
 // 2. Grothendieck set-quotient integers (`QuotientInt = SignedInt % SameDiff`)
+//    Full commutative ring on `Identity<QuotientInt>` via `Quotient::define`
+//    and nested `Quotient::induct`.
 // ---------------------------------------------------------------------------
 public let SameDiff(left: |integers|::SignedInt, right: |integers|::SignedInt): |proof|::Type<0> = |proof|::Identity::<|nat|::Nat>(
     |nat|::add(left.pos, right.neg),
@@ -166,6 +170,51 @@ public machine qint_add(
     Quotient::define::<|integers|::int_add, qint_add_respects>(left, right)
 }
 
+// Left congruence for multiplication: `a ~ a2` implies `a * b ~ a2 * b`.
+machine qint_mul_respects_left(
+    a: |integers|::SignedInt,
+    a2: |integers|::SignedInt,
+    b: |integers|::SignedInt
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(a.pos, a2.neg), |nat|::add(a2.pos, a.neg))
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|integers|::int_mul(a, b).pos, |integers|::int_mul(a2, b).neg), |nat|::add(|integers|::int_mul(a2, b).pos, |integers|::int_mul(a, b).neg))
+{
+    |nat|::add_comm(|nat|::mul(a2.pos, b.neg), |nat|::mul(a2.neg, b.pos));
+    |nat|::add_comm(|nat|::mul(a.pos, b.neg), |nat|::mul(a.neg, b.pos));
+    nat_four_swap(|nat|::mul(a.pos, b.pos), |nat|::mul(a.neg, b.neg), |nat|::mul(a2.neg, b.pos), |nat|::mul(a2.pos, b.neg));
+    nat_four_swap(|nat|::mul(a2.pos, b.pos), |nat|::mul(a2.neg, b.neg), |nat|::mul(a.neg, b.pos), |nat|::mul(a.pos, b.neg));
+    |congruences|::nat_add_mul_right(a.pos, a2.neg, b.pos);
+    |congruences|::nat_add_mul_right(a.neg, a2.pos, b.neg);
+    |congruences|::nat_add_mul_right(a2.pos, a.neg, b.pos);
+    |congruences|::nat_add_mul_right(a2.neg, a.pos, b.neg);
+    |nat|::add_comm(a.neg, a2.pos);
+    |nat|::add_comm(a2.neg, a.pos);
+}
+
+// Two-sided congruence for multiplication: `a ~ a2` and `b ~ b2` implies `a * b ~ a2 * b2`.
+machine qint_mul_respects(
+    a: |integers|::SignedInt,
+    a2: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    b2: |integers|::SignedInt
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(a.pos, a2.neg), |nat|::add(a2.pos, a.neg)), |proof|::Identity::<|nat|::Nat>(|nat|::add(b.pos, b2.neg), |nat|::add(b2.pos, b.neg))
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::add(|integers|::int_mul(a, b).pos, |integers|::int_mul(a2, b2).neg), |nat|::add(|integers|::int_mul(a2, b2).pos, |integers|::int_mul(a, b).neg))
+{
+    qint_mul_respects_left(a, a2, b);
+    qint_mul_respects_left(b, b2, a2);
+    |integers|::int_mul_comm(a2, b);
+    |integers|::int_mul_comm(a2, b2);
+    |integers|::int_eq_trans(|integers|::int_mul(a, b), |integers|::int_mul(a2, b), |integers|::int_mul(a2, b2));
+}
+
+public machine qint_mul(
+    left: QuotientInt,
+    right: QuotientInt
+) -> QuotientInt {
+    Quotient::define::<|integers|::int_mul, qint_mul_respects>(left, right)
+}
+
 machine qint_neg_involutive_rep(
     a: |integers|::SignedInt
 )
@@ -250,6 +299,149 @@ public machine qint_add_neg_right(
     ensures |proof|::Identity::<QuotientInt>(qint_add(x, qint_neg(x)), qint_zero())
 {
     Quotient::induct::<qint_add_neg_right_rep>(x);
+}
+
+machine qint_mul_comm_rep(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_mul(a, b) as QuotientInt, |integers|::int_mul(b, a) as QuotientInt)
+{
+    |integers|::int_mul_comm(a, b);
+}
+
+public machine qint_mul_comm(
+    x: QuotientInt,
+    y: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_mul(x, y), qint_mul(y, x))
+{
+    Quotient::induct::<qint_mul_comm_rep>(x, y);
+}
+
+machine qint_mul_one_right_rep(
+    a: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_mul(a, |integers|::int_one()) as QuotientInt, a as QuotientInt)
+{
+    |integers|::int_mul_one_right(a);
+}
+
+public machine qint_mul_one_right(
+    x: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_mul(x, qint_one()), x)
+{
+    Quotient::induct::<qint_mul_one_right_rep>(x);
+}
+
+machine int_mul_zero_right(
+    a: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<|integers|::SignedInt>(|integers|::int_mul(a, |integers|::int_zero()), |integers|::int_zero())
+{
+    |nat|::mul_comm(a.pos, |nat|::Nat::Zero);
+    |nat|::mul_comm(a.neg, |nat|::Nat::Zero);
+}
+
+machine qint_mul_zero_right_rep(
+    a: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_mul(a, |integers|::int_zero()) as QuotientInt, |integers|::int_zero() as QuotientInt)
+{
+    int_mul_zero_right(a);
+}
+
+public machine qint_mul_zero_right(
+    x: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_mul(x, qint_zero()), qint_zero())
+{
+    Quotient::induct::<qint_mul_zero_right_rep>(x);
+}
+
+machine int_mul_add_left(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    c: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<|integers|::SignedInt>(|integers|::int_mul(a, |integers|::int_add(b, c)), |integers|::int_add(|integers|::int_mul(a, b), |integers|::int_mul(a, c)))
+{
+    |congruences|::nat_mul_add_left(a.pos, b.pos, c.pos);
+    |congruences|::nat_mul_add_left(a.neg, b.neg, c.neg);
+    nat_four_swap(|nat|::mul(a.pos, b.pos), |nat|::mul(a.pos, c.pos), |nat|::mul(a.neg, b.neg), |nat|::mul(a.neg, c.neg));
+    |congruences|::nat_mul_add_left(a.pos, b.neg, c.neg);
+    |congruences|::nat_mul_add_left(a.neg, b.pos, c.pos);
+    nat_four_swap(|nat|::mul(a.pos, b.neg), |nat|::mul(a.pos, c.neg), |nat|::mul(a.neg, b.pos), |nat|::mul(a.neg, c.pos));
+}
+
+machine qint_mul_add_left_rep(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    c: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_mul(a, |integers|::int_add(b, c)) as QuotientInt, |integers|::int_add(|integers|::int_mul(a, b), |integers|::int_mul(a, c)) as QuotientInt)
+{
+    int_mul_add_left(a, b, c);
+}
+
+public machine qint_mul_add_left(
+    x: QuotientInt,
+    y: QuotientInt,
+    z: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_mul(x, qint_add(y, z)), qint_add(qint_mul(x, y), qint_mul(x, z)))
+{
+    Quotient::induct::<qint_mul_add_left_rep>(x, y, z);
+}
+
+machine int_mul_assoc(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    c: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<|integers|::SignedInt>(|integers|::int_mul(|integers|::int_mul(a, b), c), |integers|::int_mul(a, |integers|::int_mul(b, c)))
+{
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.pos), |nat|::mul(a.neg, b.neg), c.pos);
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.neg), |nat|::mul(a.neg, b.pos), c.neg);
+    |zmod|::nat_mul_assoc(a.pos, b.pos, c.pos);
+    |zmod|::nat_mul_assoc(a.neg, b.neg, c.pos);
+    |zmod|::nat_mul_assoc(a.pos, b.neg, c.neg);
+    |zmod|::nat_mul_assoc(a.neg, b.pos, c.neg);
+    nat_four_swap(|nat|::mul(a.pos, |nat|::mul(b.pos, c.pos)), |nat|::mul(a.neg, |nat|::mul(b.neg, c.pos)), |nat|::mul(a.pos, |nat|::mul(b.neg, c.neg)), |nat|::mul(a.neg, |nat|::mul(b.pos, c.neg)));
+    |congruences|::nat_mul_add_left(a.pos, |nat|::mul(b.pos, c.pos), |nat|::mul(b.neg, c.neg));
+    |congruences|::nat_mul_add_left(a.neg, |nat|::mul(b.neg, c.pos), |nat|::mul(b.pos, c.neg));
+    |nat|::add_comm(|nat|::mul(b.neg, c.pos), |nat|::mul(b.pos, c.neg));
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.pos), |nat|::mul(a.neg, b.neg), c.neg);
+    |congruences|::nat_add_mul_right(|nat|::mul(a.pos, b.neg), |nat|::mul(a.neg, b.pos), c.pos);
+    |zmod|::nat_mul_assoc(a.pos, b.pos, c.neg);
+    |zmod|::nat_mul_assoc(a.neg, b.neg, c.neg);
+    |zmod|::nat_mul_assoc(a.pos, b.neg, c.pos);
+    |zmod|::nat_mul_assoc(a.neg, b.pos, c.pos);
+    nat_four_swap(|nat|::mul(a.pos, |nat|::mul(b.pos, c.neg)), |nat|::mul(a.neg, |nat|::mul(b.neg, c.neg)), |nat|::mul(a.pos, |nat|::mul(b.neg, c.pos)), |nat|::mul(a.neg, |nat|::mul(b.pos, c.pos)));
+    |congruences|::nat_mul_add_left(a.pos, |nat|::mul(b.pos, c.neg), |nat|::mul(b.neg, c.pos));
+    |congruences|::nat_mul_add_left(a.neg, |nat|::mul(b.neg, c.neg), |nat|::mul(b.pos, c.pos));
+    |nat|::add_comm(|nat|::mul(b.neg, c.neg), |nat|::mul(b.pos, c.pos));
+}
+
+machine qint_mul_assoc_rep(
+    a: |integers|::SignedInt,
+    b: |integers|::SignedInt,
+    c: |integers|::SignedInt
+)
+    ensures |proof|::Identity::<QuotientInt>(|integers|::int_mul(|integers|::int_mul(a, b), c) as QuotientInt, |integers|::int_mul(a, |integers|::int_mul(b, c)) as QuotientInt)
+{
+    int_mul_assoc(a, b, c);
+}
+
+public machine qint_mul_assoc(
+    x: QuotientInt,
+    y: QuotientInt,
+    z: QuotientInt
+)
+    ensures |proof|::Identity::<QuotientInt>(qint_mul(qint_mul(x, y), z), qint_mul(x, qint_mul(y, z)))
+{
+    Quotient::induct::<qint_mul_assoc_rep>(x, y, z);
 }
 
 // ---------------------------------------------------------------------------

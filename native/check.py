@@ -28,6 +28,7 @@ DEFAULT_OMEGA_CANDIDATES = [
 # package-root relative imports like `use mathematics/...` resolve uniformly).
 MODULES = [
     ("mathematics/foundation/logic.omg", False),
+    ("mathematics/foundation/classical.omg", True),
     ("mathematics/algebra/structures.omg", False),
     ("mathematics/algebra/ordered.omg", True),
     ("mathematics/algebra/ordered_laws.omg", True),
@@ -759,6 +760,34 @@ NEGATIVE_CONTROLS = [
         "old": "Quotient::effective::<ZMod2>(\n    left,\n    right,\n    eq\n);",
         "new": "Quotient::effective::<ZMod2>(\n    right,\n    left,\n    eq\n);",
         "expect": "TypeMismatch",
+    },
+    {
+        "name": "classical_unsanctioned_squash_extract_without_choice",
+        "source": "mathematics/foundation/classical.omg",
+        "old": "public let classical_choice_witness<\n    u: |proof|::Level,\n    v: |proof|::Level,\n    Carrier: |proof|::Type<u>,\n    Predicate: Carrier -> |proof|::Strict<v>\n>(\n    present: |logic|::Exists<u, v>(Carrier, Predicate)\n): |logic|::Subtype<u, v, Carrier, Predicate> =\n    classical_choice::<|proof|::maximum_level(u, v), |logic|::Subtype<u, v, Carrier, Predicate>>(\n        present\n    );",
+        "new": "public let classical_choice_witness<\n    u: |proof|::Level,\n    v: |proof|::Level,\n    Carrier: |proof|::Type<u>,\n    Predicate: Carrier -> |proof|::Strict<v>\n>(\n    present: |logic|::Exists<u, v>(Carrier, Predicate)\n): |logic|::Subtype<u, v, Carrier, Predicate> =\n    |proof|::open_squash(\n        present,\n        |logic|::identity_proof::<|proof|::maximum_level(u, v), |logic|::Subtype<u, v, Carrier, Predicate>>\n    );",
+        "expect": "SquashTargetNotStrict",
+    },
+    {
+        "name": "classical_swapped_dne_claim_refused",
+        "source": "mathematics/foundation/classical.omg",
+        "old": "public let classical_by_contradiction<\n    v: |proof|::Level,\n    Claim: |proof|::Strict<v>\n>(\n    refutes_not: (not_claim: |logic|::Not<v>(Claim)) -> |logic|::False()\n): Claim = classical_dne::<v>(Claim, refutes_not);",
+        "new": "public let classical_by_contradiction<\n    v: |proof|::Level,\n    Claim: |proof|::Strict<v>\n>(\n    refutes_not: (not_claim: |logic|::Not<v>(Claim)) -> |logic|::False()\n): Claim = classical_dne::<v>(|logic|::Not::<v>(Claim), refutes_not);",
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "quotient_reals_dropped_qint_mul_add_left_induct",
+        "source": "mathematics/numbers/quotient_reals.omg",
+        "old": "    Quotient::induct::<qint_mul_add_left_rep>(x, y, z);\n",
+        "new": "",
+        "expect": "cannot prove ensures contract for `qint_mul_add_left`",
+    },
+    {
+        "name": "quotient_reals_dropped_qint_mul_assoc_induct",
+        "source": "mathematics/numbers/quotient_reals.omg",
+        "old": "    Quotient::induct::<qint_mul_assoc_rep>(x, y, z);\n",
+        "new": "",
+        "expect": "cannot prove ensures contract for `qint_mul_assoc`",
     },
 ]
 
