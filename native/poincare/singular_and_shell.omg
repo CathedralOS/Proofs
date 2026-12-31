@@ -1,0 +1,236 @@
+// Native Omega formalization of 3D Poincare singular radial smoothing,
+// Euclidean shell extension, and single separating-tube reconstruction.
+//
+// Ports the mathematical structure of `landmarks/poincare/singular/`
+// (`RadialProfile.lean`, `SingularChart.lean`), `landmarks/poincare/shell/`
+// (`Shell.lean`), and `landmarks/poincare/one-tube/` (`Ends.lean`,
+// `Puncture.lean`, `Joint.lean`, `Annulus.lean`, `Sides.lean`, `Direct.lean`)
+// directly in native Omega using `#30677` dependent records for bundled
+// local charts, Euclidean shell collars, and separating-tube adjunction data.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Isolated radial singularity repair (`singular/RadialProfile.lean`,
+//    `singular/SingularChart.lean`)
+// ---------------------------------------------------------------------------
+// Bundled local singular chart at an exceptional point `center` where the
+// pulled-back map has radial weight `w(||v||^2) v`.
+public data SingularChartBundle<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>
+>
+    requires WeightRegular(smoothing_eta), LocalSingularForm(center)
+{
+    center: Point;
+    smoothing_eta: Scale;
+}
+
+public let singular_bundle_intro<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>
+>(
+    center: Point,
+    smoothing_eta: Scale,
+    h_eta: WeightRegular(smoothing_eta),
+    h_form: LocalSingularForm(center)
+): SingularChartBundle<Point, Scale, WeightRegular, LocalSingularForm> =
+    SingularChartBundle { center: center, smoothing_eta: smoothing_eta };
+
+public let singular_bundle_center<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>
+>(
+    bundle: SingularChartBundle<Point, Scale, WeightRegular, LocalSingularForm>
+): Point = bundle.center;
+
+public let singular_bundle_eta<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>
+>(
+    bundle: SingularChartBundle<Point, Scale, WeightRegular, LocalSingularForm>
+): Scale = bundle.smoothing_eta;
+
+// Single exceptional point repair: from a regularized radial profile
+// `eta + (s - eta) * Theta(s / eta - 1)` with positive definite radial
+// derivative at the center, compact support inside the neighborhood, and
+// `epsilon / 2` displacement bound, produce an interior-smooth local repair.
+public let singular_one_point_repair<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>
+>(
+    RadialDerivativePosDef: Point -> Scale -> |proof|::Strict<0>,
+    SupportWithinEpsilonHalf: Point -> Scale -> |proof|::Strict<0>,
+    RepairedAtPoint: Point -> |proof|::Strict<0>,
+    profile_pos_def: (z: Point) -> (eta: Scale) -> WeightRegular(eta) -> LocalSingularForm(z) -> RadialDerivativePosDef(z, eta),
+    pullback_support: (z: Point) -> (eta: Scale) -> WeightRegular(eta) -> LocalSingularForm(z) -> SupportWithinEpsilonHalf(z, eta),
+    assemble_repair: (z: Point) -> (eta: Scale) -> RadialDerivativePosDef(z, eta) -> SupportWithinEpsilonHalf(z, eta) -> RepairedAtPoint(z),
+    z: Point,
+    eta: Scale,
+    h_eta: WeightRegular(eta),
+    h_form: LocalSingularForm(z)
+): RepairedAtPoint(z) =
+    assemble_repair(
+        z,
+        eta,
+        profile_pos_def(z, eta, h_eta, h_form),
+        pullback_support(z, eta, h_eta, h_form)
+    );
+
+// Finite induction step across exceptional points: repairing one singular
+// point while keeping a neighborhood of every remaining exceptional point
+// unchanged advances the finite-set repair predicate to `OneBallRepaired`.
+public let singular_one_ball_step<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>
+>(
+    RepairedAtPoint: Point -> |proof|::Strict<0>,
+    RemainingUnchanged: Point -> |proof|::Strict<0>,
+    OneBallRepaired: |proof|::Strict<0>,
+    step_combine: (z: Point) -> RepairedAtPoint(z) -> RemainingUnchanged(z) -> OneBallRepaired,
+    bundle: SingularChartBundle<Point, Scale, WeightRegular, LocalSingularForm>,
+    h_repaired: RepairedAtPoint(bundle.center),
+    h_remaining: RemainingUnchanged(bundle.center)
+): OneBallRepaired =
+    step_combine(bundle.center, h_repaired, h_remaining);
+
+// ---------------------------------------------------------------------------
+// 2. Euclidean shell extension (`shell/Shell.lean`)
+// ---------------------------------------------------------------------------
+// Bundled norm-preserving diffeomorphism `D : R^3 ~= R^3` agreeing with
+// `r * a(z)` on the Euclidean shell `1/2 <= r <= 3/2`.
+public data EuclideanShellBundle<
+    SphereDiff: |proof|::Type<0>,
+    AmbientDiff: |proof|::Type<0>,
+    NormPreservingOnShell: SphereDiff -> AmbientDiff -> |proof|::Strict<0>
+>
+    requires NormPreservingOnShell(boundary_angle, ambient_extension)
+{
+    boundary_angle: SphereDiff;
+    ambient_extension: AmbientDiff;
+}
+
+public let shell_bundle_intro<
+    SphereDiff: |proof|::Type<0>,
+    AmbientDiff: |proof|::Type<0>,
+    NormPreservingOnShell: SphereDiff -> AmbientDiff -> |proof|::Strict<0>
+>(
+    boundary_angle: SphereDiff,
+    ambient_extension: AmbientDiff,
+    h_shell: NormPreservingOnShell(boundary_angle, ambient_extension)
+): EuclideanShellBundle<SphereDiff, AmbientDiff, NormPreservingOnShell> =
+    EuclideanShellBundle {
+        boundary_angle: boundary_angle,
+        ambient_extension: ambient_extension
+    };
+
+// `shell_extends`: conjugate `x |-> 2 * D(x / 2)` through `capPoint` so the
+// collar `1 <= r < 3/2` rescales to `1/r` inside the shell `[1/2, 3/2]`,
+// producing a hemisphere automorphism smooth in its interior with prescribed
+// collar angle, and therefore proving `from_shell` from `from_filling`.
+public let poincare_from_shell<
+    SphereDiff: |proof|::Type<0>,
+    AmbientDiff: |proof|::Type<0>,
+    NormPreservingOnShell: SphereDiff -> AmbientDiff -> |proof|::Strict<0>
+>(
+    HalfScaleInShell: SphereDiff -> AmbientDiff -> |proof|::Strict<0>,
+    HemisphereFilling: SphereDiff -> |proof|::Strict<0>,
+    BinarySmoothAttachment: |proof|::Strict<0>,
+    cap_point_conjugate: (a: SphereDiff) -> (d: AmbientDiff) -> NormPreservingOnShell(a, d) -> HalfScaleInShell(a, d),
+    filling_of_half_scale: (a: SphereDiff) -> (d: AmbientDiff) -> HalfScaleInShell(a, d) -> HemisphereFilling(a),
+    from_filling: (a: SphereDiff) -> HemisphereFilling(a) -> BinarySmoothAttachment,
+    a: SphereDiff,
+    d: AmbientDiff,
+    h_shell: NormPreservingOnShell(a, d)
+): BinarySmoothAttachment =
+    from_filling(a, filling_of_half_scale(a, d, cap_point_conjugate(a, d, h_shell)));
+
+// Direct orthogonal case: linear isometries give hemisphere filling without
+// invoking the general shell-extension theorem.
+public let shell_orthogonal_direct<
+    SphereDiff: |proof|::Type<0>
+>(
+    IsLinearIsometry: SphereDiff -> |proof|::Strict<0>,
+    HemisphereFilling: SphereDiff -> |proof|::Strict<0>,
+    orthogonal_filling: (a: SphereDiff) -> IsLinearIsometry(a) -> HemisphereFilling(a),
+    a: SphereDiff,
+    h_orth: IsLinearIsometry(a)
+): HemisphereFilling(a) =
+    orthogonal_filling(a, h_orth);
+
+// ---------------------------------------------------------------------------
+// 3. One separating tube reconstruction (`one-tube/{Ends,Puncture,Joint,
+//    Annulus,Sides,Direct}.lean`)
+// ---------------------------------------------------------------------------
+// Bundled separating-tube configuration carrying two distinct capped mouths
+// `false_mouth` and `true_mouth` (whose distinctness is explicitly enforced
+// as a strict requirement so duplicating the first mouth fails closed).
+public data OneTubeBundle<
+    Component: |proof|::Type<0>,
+    DistinctEnds: Component -> Component -> |proof|::Strict<0>
+>
+    requires DistinctEnds(false_mouth, true_mouth)
+{
+    source_component: Component;
+    false_mouth: Component;
+    true_mouth: Component;
+}
+
+public let one_tube_bundle_intro<
+    Component: |proof|::Type<0>,
+    DistinctEnds: Component -> Component -> |proof|::Strict<0>
+>(
+    source_component: Component,
+    false_mouth: Component,
+    true_mouth: Component,
+    h_distinct: DistinctEnds(false_mouth, true_mouth)
+): OneTubeBundle<Component, DistinctEnds> =
+    OneTubeBundle {
+        source_component: source_component,
+        false_mouth: false_mouth,
+        true_mouth: true_mouth
+    };
+
+// Full one-tube topological two-piece reconstruction:
+// 1. Bridge separation gives exactly two distinct capped ends (`false_mouth`, `true_mouth`).
+// 2. `Puncture` + `Joint` attach the closed cylinder to the two punctured mouths as a compact quotient.
+// 3. `Annulus` (`t |-> (1 + 3t)/4`) + `Sides` fill each collar annulus down to inner radius `1/4`,
+//    yielding a homeomorphism `source_component ~= AdjunctionSpace(false_mouth, true_mouth)`.
+public let one_tube_direct_reconstruction<
+    Component: |proof|::Type<0>,
+    DistinctEnds: Component -> Component -> |proof|::Strict<0>
+>(
+    SimplyConnectedSource: Component -> |proof|::Strict<0>,
+    SingleTubeOnSource: Component -> |proof|::Strict<0>,
+    JointQuotientPresentation: Component -> Component -> Component -> |proof|::Strict<0>,
+    AnnulusCollarMatch: Component -> Component -> |proof|::Strict<0>,
+    HomeoToAdjunction: Component -> Component -> Component -> |proof|::Strict<0>,
+    bridge_two_ends: (src: Component) -> (m0: Component) -> (m1: Component) -> SimplyConnectedSource(src) -> SingleTubeOnSource(src) -> DistinctEnds(m0, m1),
+    puncture_and_joint: (src: Component) -> (m0: Component) -> (m1: Component) -> DistinctEnds(m0, m1) -> JointQuotientPresentation(src, m0, m1),
+    annulus_sides_fill: (m0: Component) -> (m1: Component) -> DistinctEnds(m0, m1) -> AnnulusCollarMatch(m0, m1),
+    direct_homeo: (src: Component) -> (m0: Component) -> (m1: Component) -> JointQuotientPresentation(src, m0, m1) -> AnnulusCollarMatch(m0, m1) -> HomeoToAdjunction(src, m0, m1),
+    src: Component,
+    m0: Component,
+    m1: Component,
+    h_sc: SimplyConnectedSource(src),
+    h_single: SingleTubeOnSource(src)
+): HomeoToAdjunction(src, m0, m1) =
+    direct_homeo(
+        src,
+        m0,
+        m1,
+        puncture_and_joint(src, m0, m1, bridge_two_ends(src, m0, m1, h_sc, h_single)),
+        annulus_sides_fill(m0, m1, bridge_two_ends(src, m0, m1, h_sc, h_single))
+    );

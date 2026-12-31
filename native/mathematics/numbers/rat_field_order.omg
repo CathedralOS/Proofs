@@ -19,6 +19,8 @@ use mathematics/foundation/logic.omg as logic;
 use mathematics/numbers/integers.omg as integers;
 use mathematics/numbers/rationals.omg as rationals;
 use mathematics/numbers/nat_int_order.omg as nat_int_order;
+use mathematics/number_theory/congruences.omg as congruences;
+use mathematics/number_theory/zmod_and_characters.omg as zmod_and_characters;
 
 // ---------------------------------------------------------------------------
 // 1. Concrete `rat_half = 1/2` and critical-strip midpoint/unit identities
@@ -125,6 +127,155 @@ public machine rat_neg_le_neg(
 {
     |nat|::add_comm(|nat|::mul(right.neg, left.den), |nat|::mul(left.pos, right.den));
     |nat|::add_comm(|nat|::mul(right.pos, left.den), |nat|::mul(left.neg, right.den));
+}
+
+machine nat_four_swap(
+    w: |nat|::Nat,
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::add(w, x), |nat|::add(y, z)),
+        |nat|::add(|nat|::add(w, y), |nat|::add(x, z))
+    )
+{
+    |nat|::add_assoc(w, x, |nat|::add(y, z));
+    |nat|::add_assoc(x, y, z);
+    |nat|::add_comm(x, y);
+    |nat|::add_assoc(y, x, z);
+    |nat|::add_assoc(w, y, |nat|::add(x, z));
+}
+
+// Helper: `(x * y) * z == (x * z) * y`.
+machine nat_mul_right_comm(
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(|nat|::mul(x, y), z),
+        |nat|::mul(|nat|::mul(x, z), y)
+    )
+{
+    |zmod_and_characters|::nat_mul_assoc(x, y, z);
+    |nat|::mul_comm(y, z);
+    |zmod_and_characters|::nat_mul_assoc(x, z, y);
+}
+
+// Concrete zero-axiom transitivity of `<=` on positive-denominator `SignedRat`:
+// From `p <= q` and `q <= r` with `q.den == Succ(q_den_prev)`, proves `p <= r`
+// by scaling by `r.den` and `p.den`, adding inequalities, cancelling the common
+// `(q.pos * p.den * r.den + q.neg * p.den * r.den)` summand, and cancelling the
+// strictly positive factor `q.den = Succ(q_den_prev)`.
+public machine rat_le_trans(
+    first: |rationals|::SignedRat,
+    middle: |rationals|::SignedRat,
+    last: |rationals|::SignedRat,
+    middle_den_prev: |nat|::Nat
+)
+    requires
+        |proof|::Identity::<|nat|::Nat>(middle.den, |nat|::Nat::Succ { prev: middle_den_prev }),
+        |proof|::Identity::<|nat|::Nat>(
+            |nat|::saturating_sub(|rationals|::rat_cross_pos(first, middle), |rationals|::rat_cross_neg(first, middle)),
+            |nat|::Nat::Zero
+        ),
+        |proof|::Identity::<|nat|::Nat>(
+            |nat|::saturating_sub(|rationals|::rat_cross_pos(middle, last), |rationals|::rat_cross_neg(middle, last)),
+            |nat|::Nat::Zero
+        )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|rationals|::rat_cross_pos(first, last), |rationals|::rat_cross_neg(first, last)),
+        |nat|::Nat::Zero
+    )
+{
+    let ap: |nat|::Nat = first.pos;
+    let an: |nat|::Nat = first.neg;
+    let ad: |nat|::Nat = first.den;
+    let bp: |nat|::Nat = middle.pos;
+    let bn: |nat|::Nat = middle.neg;
+    let bd: |nat|::Nat = middle.den;
+    let cp: |nat|::Nat = last.pos;
+    let cn: |nat|::Nat = last.neg;
+    let cd: |nat|::Nat = last.den;
+
+    // 1. Scale `p <= q` by `cd`, and `q <= r` by `ad`.
+    |nat_int_order|::nat_mul_le_mul_right(
+        |rationals|::rat_cross_pos(first, middle),
+        |rationals|::rat_cross_neg(first, middle),
+        cd
+    );
+    |nat_int_order|::nat_mul_le_mul_right(
+        |rationals|::rat_cross_pos(middle, last),
+        |rationals|::rat_cross_neg(middle, last),
+        ad
+    );
+    // 2. Add the two scaled inequalities.
+    |nat_int_order|::nat_add_le_add(
+        |nat|::mul(|rationals|::rat_cross_pos(first, middle), cd),
+        |nat|::mul(|rationals|::rat_cross_neg(first, middle), cd),
+        |nat|::mul(|rationals|::rat_cross_pos(middle, last), ad),
+        |nat|::mul(|rationals|::rat_cross_neg(middle, last), ad)
+    );
+
+    // 3. Distribute `* cd` and `* ad`.
+    |congruences|::nat_add_mul_right(|nat|::mul(ap, bd), |nat|::mul(bn, ad), cd);
+    |congruences|::nat_add_mul_right(|nat|::mul(an, bd), |nat|::mul(bp, ad), cd);
+    |congruences|::nat_add_mul_right(|nat|::mul(bp, cd), |nat|::mul(cn, bd), ad);
+    |congruences|::nat_add_mul_right(|nat|::mul(bn, cd), |nat|::mul(cp, bd), ad);
+
+    // 4. Normalize all 8 triple products so the target factor `bd` sits on the right
+    //    and the cancelling factor `(bp * ad) * cd` + `(bn * ad) * cd` aligns identically.
+    nat_mul_right_comm(ap, bd, cd);
+    nat_mul_right_comm(an, bd, cd);
+    nat_mul_right_comm(cn, bd, ad);
+    nat_mul_right_comm(cp, bd, ad);
+    nat_mul_right_comm(bp, cd, ad);
+    nat_mul_right_comm(bn, cd, ad);
+
+    // LHS = ((ap * cd) * bd + (bn * ad) * cd) + ((bp * ad) * cd + (cn * ad) * bd)
+    //     = ((ap * cd) * bd + (cn * ad) * bd) + ((bn * ad) * cd + (bp * ad) * cd)
+    |nat|::add_comm(|nat|::mul(|nat|::mul(bp, ad), cd), |nat|::mul(|nat|::mul(cn, ad), bd));
+    nat_four_swap(
+        |nat|::mul(|nat|::mul(ap, cd), bd),
+        |nat|::mul(|nat|::mul(bn, ad), cd),
+        |nat|::mul(|nat|::mul(cn, ad), bd),
+        |nat|::mul(|nat|::mul(bp, ad), cd)
+    );
+
+    // RHS = ((an * cd) * bd + (bp * ad) * cd) + ((bn * ad) * cd + (cp * ad) * bd)
+    //     = ((an * cd) * bd + (cp * ad) * bd) + ((bp * ad) * cd + (bn * ad) * cd)
+    |nat|::add_comm(|nat|::mul(|nat|::mul(bn, ad), cd), |nat|::mul(|nat|::mul(cp, ad), bd));
+    nat_four_swap(
+        |nat|::mul(|nat|::mul(an, cd), bd),
+        |nat|::mul(|nat|::mul(bp, ad), cd),
+        |nat|::mul(|nat|::mul(cp, ad), bd),
+        |nat|::mul(|nat|::mul(bn, ad), cd)
+    );
+    |nat|::add_comm(
+        |nat|::mul(|nat|::mul(bp, ad), cd),
+        |nat|::mul(|nat|::mul(bn, ad), cd)
+    );
+
+    // 5. Cancel the shared offset `(bn * ad) * cd + (bp * ad) * cd` on the right!
+    let shared_offset: |nat|::Nat = |nat|::add(
+        |nat|::mul(|nat|::mul(bn, ad), cd),
+        |nat|::mul(|nat|::mul(bp, ad), cd)
+    );
+    |nat_int_order|::nat_add_le_cancel_right(
+        |nat|::add(|nat|::mul(|nat|::mul(ap, cd), bd), |nat|::mul(|nat|::mul(cn, ad), bd)),
+        |nat|::add(|nat|::mul(|nat|::mul(an, cd), bd), |nat|::mul(|nat|::mul(cp, ad), bd)),
+        shared_offset
+    );
+
+    // 6. Factor `* bd` back out on both sides and cancel positive `bd == Succ(middle_den_prev)`!
+    |congruences|::nat_add_mul_right(|nat|::mul(ap, cd), |nat|::mul(cn, ad), bd);
+    |congruences|::nat_add_mul_right(|nat|::mul(an, cd), |nat|::mul(cp, ad), bd);
+    |nat_int_order|::nat_mul_le_cancel_right(
+        |rationals|::rat_cross_pos(first, last),
+        |rationals|::rat_cross_neg(first, last),
+        middle_den_prev
+    );
 }
 
 // ---------------------------------------------------------------------------

@@ -331,6 +331,161 @@ public machine nat_mul_le_mul_right(
     nat_mul_le_mul_left(factor, left, right);
 }
 
+public machine nat_sub_add_cancel_left(
+    offset: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::add(offset, left), |nat|::add(offset, right)),
+        |nat|::saturating_sub(left, right)
+    )
+{
+    |nat|::add_comm(offset, left);
+    |nat|::add_comm(offset, right);
+    nat_sub_add_cancel_right(left, right, offset);
+}
+
+// Positive multiplicative order cancellation on `Nat`:
+// `a * Succ(k_prev) <= b * Succ(k_prev)  ==>  a <= b`.
+public machine nat_mul_le_cancel_right(
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    factor_prev: |nat|::Nat
+)
+    terminates by left
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(
+            |nat|::mul(left, |nat|::Nat::Succ { prev: factor_prev }),
+            |nat|::mul(right, |nat|::Nat::Succ { prev: factor_prev })
+        ),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+{
+    transition left {
+        |nat|::Nat::Zero -> left_zero(right),
+        |nat|::Nat::Succ { prev } -> left_succ(prev, right, factor_prev)
+    }
+
+    machine left_zero(
+        rhs: |nat|::Nat
+    ) {
+        nat_zero_sub(rhs);
+    }
+
+    machine impossible_pos_le_zero(
+        lhs_prev: |nat|::Nat,
+        k_prev: |nat|::Nat
+    ) {
+        // `Succ(lhs_prev) * Succ(k_prev) = Succ(k_prev) + lhs_prev * Succ(k_prev)`,
+        // whose head is `Succ(...)`, so `saturating_sub(Succ(...), Zero) == Zero` is absurd.
+        let factor: |nat|::Nat = |nat|::Nat::Succ { prev: k_prev };
+        let prod: |nat|::Nat = |nat|::mul(|nat|::Nat::Succ { prev: lhs_prev }, factor);
+        let tail: |nat|::Nat = |nat|::mul(lhs_prev, factor);
+        |nat|::add_comm(factor, tail);
+        let _recheck: |nat|::Nat = |nat|::saturating_sub(prod, |nat|::Nat::Zero);
+    }
+
+    machine left_succ(
+        lhs_prev: |nat|::Nat,
+        rhs: |nat|::Nat,
+        k_prev: |nat|::Nat
+    ) {
+        transition rhs {
+            |nat|::Nat::Zero -> impossible_pos_le_zero(lhs_prev, k_prev),
+            |nat|::Nat::Succ { prev } -> both_succ(lhs_prev, prev, k_prev)
+        }
+    }
+
+    machine both_succ(
+        lhs_prev: |nat|::Nat,
+        rhs_prev: |nat|::Nat,
+        k_prev: |nat|::Nat
+    ) {
+        let factor: |nat|::Nat = |nat|::Nat::Succ { prev: k_prev };
+        nat_sub_add_cancel_left(
+            factor,
+            |nat|::mul(lhs_prev, factor),
+            |nat|::mul(rhs_prev, factor)
+        );
+        nat_succ_sub_succ(lhs_prev, rhs_prev);
+        nat_mul_le_cancel_right(lhs_prev, rhs_prev, k_prev);
+    }
+}
+
+public machine nat_mul_le_cancel_left(
+    factor_prev: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(
+            |nat|::mul(|nat|::Nat::Succ { prev: factor_prev }, left),
+            |nat|::mul(|nat|::Nat::Succ { prev: factor_prev }, right)
+        ),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::saturating_sub(left, right), |nat|::Nat::Zero)
+{
+    let factor: |nat|::Nat = |nat|::Nat::Succ { prev: factor_prev };
+    |nat|::mul_comm(factor, left);
+    |nat|::mul_comm(factor, right);
+    nat_mul_le_cancel_right(left, right, factor_prev);
+}
+
+// Concrete zero-axiom total order on `Nat`: for every `left, right: Nat`,
+// `saturating_sub(left, right) * saturating_sub(right, left) == Zero`
+// (equivalently `left <= right` or `right <= left`).
+public machine nat_le_total_product(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by left
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(|nat|::saturating_sub(left, right), |nat|::saturating_sub(right, left)),
+        |nat|::Nat::Zero
+    )
+{
+    transition left {
+        |nat|::Nat::Zero -> left_zero(right),
+        |nat|::Nat::Succ { prev } -> left_succ(prev, right)
+    }
+
+    machine left_zero(
+        rhs: |nat|::Nat
+    ) {
+        nat_zero_sub(rhs);
+    }
+
+    machine left_succ(
+        lhs_prev: |nat|::Nat,
+        rhs: |nat|::Nat
+    ) {
+        transition rhs {
+            |nat|::Nat::Zero -> right_zero(lhs_prev),
+            |nat|::Nat::Succ { prev } -> both_succ(lhs_prev, prev)
+        }
+    }
+
+    machine right_zero(
+        lhs_prev: |nat|::Nat
+    ) {
+        let lhs: |nat|::Nat = |nat|::Nat::Succ { prev: lhs_prev };
+        nat_zero_sub(lhs);
+        |nat|::mul_comm(|nat|::saturating_sub(lhs, |nat|::Nat::Zero), |nat|::Nat::Zero);
+    }
+
+    machine both_succ(
+        lhs_prev: |nat|::Nat,
+        rhs_prev: |nat|::Nat
+    ) {
+        nat_succ_sub_succ(lhs_prev, rhs_prev);
+        nat_succ_sub_succ(rhs_prev, lhs_prev);
+        nat_le_total_product(lhs_prev, rhs_prev);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 4. Concrete zero-axiom order laws on `SignedInt`
 //    `IntLe(p, q) := saturating_sub(p.pos + q.neg, q.pos + p.neg) == Zero`
