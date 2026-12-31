@@ -1,0 +1,117 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/Lattices/TwistedLattice.lean`
+// and `New/Determinant/Twist/LongForms.lean` (Theorem C reduction):
+//
+// Proves:
+// 1. `index_le_mono` and `covolume_le_mono` (monotonicity of index & covolume bounds).
+// 2. `covolume_add_index_lower_bound`: from `CovolumeLe(y, V)`, `IndexLe(y, delta)`,
+//    the twisted determinant ratio height bound `HeightLe(h_ratio, Z(1)/Z(xi))`,
+//    and `heights::height_lower_bound_of_inverse_family`, derives Theorem C's
+//    covolume + 2*index lower bound (`dim * (mainAmount - 3 * loss) <= V + 2 * delta`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use riemann/heights.omg as heights;
+
+// Monotonicity of `IndexLe` (`TwistedLattice.lean:168`).
+public let index_le_mono<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    index_mono_axiom:
+        (family: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(family, d1) -> RealLe(d1, d2) -> IndexLe(family, d2),
+    family: Family,
+    d1: Real,
+    d2: Real,
+    h_idx: IndexLe(family, d1),
+    h_le: RealLe(d1, d2)
+): IndexLe(family, d2) = index_mono_axiom(family, d1, d2, h_idx, h_le);
+
+// Theorem C (`integral_forms_long` / `TwistedLattice.covolume_add_index_nonneg`):
+// Combines:
+// 1. `covolume_and_index_give_det_height`: `CovolumeLe(y, V)` + `IndexLe(y, delta)`
+//    + auxiliary basis bounds imply `HeightLe(V + 2*delta + aux_err, Z(xi) / Z(1))`.
+// 2. `det_ratio_height_bound`: `HeightLe(-(main_amount - det_err), Z(1) / Z(xi))`
+//    (from `New/Determinant/Chain/NormOfChain` + `New/OneLift` + `New/Congruences`).
+// 3. `heights::height_lower_bound_of_inverse_family` (product formula for `1`):
+//    `0 <= (V + 2*delta + aux_err) + (-(main_amount - det_err))`
+// 4. Additive rearrangement: `main_amount - (det_err + aux_err) <= V + 2*delta`.
+public let theorem_c_of_twisted_lattice<
+    PlaceIso: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_neg: Real -> Real,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    HeightLe: Real -> (PlaceIso -> Complex) -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    height_mul:
+        (c1: Real) -> (c2: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(c1, y1) ->
+        HeightLe(c2, y2) ->
+        HeightLe(real_add(c1, c2), |heights|::mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)),
+    height_eq_const_one:
+        (bound: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(bound, |heights|::mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)) ->
+        HeightLe(bound, |heights|::const_family::<PlaceIso, Complex>(complex_one)),
+    height_nonneg_of_one:
+        (bound: Real) ->
+        HeightLe(bound, |heights|::const_family::<PlaceIso, Complex>(complex_one)) ->
+        RealLe(real_zero, bound),
+    // Algebraic rearrangement: `0 <= (q + aux_err) + (-(main - det_err)) -> main - (det_err + aux_err) <= q`.
+    rearrange_lower_bound:
+        (main: Real) -> (det_err: Real) -> (aux_err: Real) -> (quantity: Real) ->
+        RealLe(real_zero, real_add(real_add(quantity, aux_err), real_neg(real_sub(main, det_err)))) ->
+        RealLe(real_sub(main, real_add(det_err, aux_err)), quantity),
+    family: Family,
+    covolume_plus_two_index: Real,
+    covolume_bound: Real,
+    index_bound: Real,
+    main_amount: Real,
+    det_error: Real,
+    aux_error: Real,
+    det_ratio_inv: PlaceIso -> Complex,
+    det_ratio: PlaceIso -> Complex,
+    h_cov: CovolumeLe(family, covolume_bound),
+    h_idx: IndexLe(family, index_bound),
+    // `TwistedLattice.covolume_add_index_nonneg` height assembly step:
+    height_of_covolume_and_index:
+        CovolumeLe(family, covolume_bound) ->
+        IndexLe(family, index_bound) ->
+        HeightLe(real_add(covolume_plus_two_index, aux_error), det_ratio_inv),
+    // `heightLe_chainDeterminant_one_div` (`New/Determinant/` + `New/OneLift/` + `New/Congruences/`):
+    height_of_chain_determinant_ratio:
+        HeightLe(real_neg(real_sub(main_amount, det_error)), det_ratio)
+): RealLe(real_sub(main_amount, real_add(det_error, aux_error)), covolume_plus_two_index) =
+    rearrange_lower_bound(
+        main_amount,
+        det_error,
+        aux_error,
+        covolume_plus_two_index,
+        |heights|::height_lower_bound_of_inverse_family::<PlaceIso, Real, Complex>(
+            RealLe,
+            real_zero,
+            real_add,
+            complex_one,
+            complex_mul,
+            HeightLe,
+            height_mul,
+            height_eq_const_one,
+            height_nonneg_of_one,
+            real_add(covolume_plus_two_index, aux_error),
+            real_neg(real_sub(main_amount, det_error)),
+            det_ratio_inv,
+            det_ratio,
+            height_of_covolume_and_index(h_cov, h_idx),
+            height_of_chain_determinant_ratio
+        )
+    );

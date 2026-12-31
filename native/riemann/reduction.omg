@@ -9,9 +9,13 @@
 use {omega}/language/core/proof/foundation.omg as proof;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/algebra/ordered.omg as ordered;
+use mathematics/analysis/filters.omg as filters;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/number_theory/divisibility.omg as nt;
 use riemann/statements.omg as statements;
+use riemann/heights.omg as heights;
+use riemann/twisted_lattice.omg as twisted_lattice;
+use riemann/one_sided_bound.omg as one_sided_bound;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
 public let IsNonzero<Carrier: |proof|::Type<0>>(
@@ -1001,4 +1005,332 @@ public let dirichlet_zeros_of_theorems_abc_and_primitivity<
         pos_re,
         re_lt_one,
         is_zero
+    );
+
+// ---------------------------------------------------------------------------
+// 6. Discharge `theorem_c_lower_bound` via `riemann/twisted_lattice.omg`
+//    (`heights::height_lower_bound_of_inverse_family`) and
+//    `one_sided_bound_of_star_inequality` via `riemann/one_sided_bound.omg`
+//    (`filters::eventually_combine2`).
+// ---------------------------------------------------------------------------
+let combined_theorem_c_error<Real: |proof|::Type<0>, AdmissibleData: |proof|::Type<0>>(
+    real_add: Real -> Real -> Real,
+    det_error: AdmissibleData -> Real,
+    aux_error: AdmissibleData -> Real,
+    datum: AdmissibleData
+): Real = real_add(det_error(datum), aux_error(datum));
+
+let datum_theorem_c_lower_bound<
+    PlaceIso: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Family: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_neg: Real -> Real,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    HeightLe: Real -> (PlaceIso -> Complex) -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    height_mul:
+        (c1: Real) -> (c2: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(c1, y1) ->
+        HeightLe(c2, y2) ->
+        HeightLe(real_add(c1, c2), |heights|::mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)),
+    height_eq_const_one:
+        (bound: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(bound, |heights|::mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)) ->
+        HeightLe(bound, |heights|::const_family::<PlaceIso, Complex>(complex_one)),
+    height_nonneg_of_one:
+        (bound: Real) ->
+        HeightLe(bound, |heights|::const_family::<PlaceIso, Complex>(complex_one)) ->
+        RealLe(real_zero, bound),
+    rearrange_lower_bound:
+        (main: Real) -> (det_err: Real) -> (aux_err: Real) -> (quantity: Real) ->
+        RealLe(real_zero, real_add(real_add(quantity, aux_err), real_neg(real_sub(main, det_err)))) ->
+        RealLe(real_sub(main, real_add(det_err, aux_err)), quantity),
+    family_of: AdmissibleData -> Family,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    covolume_bound_of: AdmissibleData -> Real,
+    index_bound_of: AdmissibleData -> Real,
+    main_amount: AdmissibleData -> Real,
+    det_error: AdmissibleData -> Real,
+    aux_error: AdmissibleData -> Real,
+    det_ratio_inv_of: AdmissibleData -> PlaceIso -> Complex,
+    det_ratio_of: AdmissibleData -> PlaceIso -> Complex,
+    h_cov: (datum: AdmissibleData) -> CovolumeLe(family_of(datum), covolume_bound_of(datum)),
+    h_idx: (datum: AdmissibleData) -> IndexLe(family_of(datum), index_bound_of(datum)),
+    height_of_covolume_and_index:
+        (datum: AdmissibleData) ->
+        CovolumeLe(family_of(datum), covolume_bound_of(datum)) ->
+        IndexLe(family_of(datum), index_bound_of(datum)) ->
+        HeightLe(
+            real_add(normalized_covolume_plus_index(datum), aux_error(datum)),
+            det_ratio_inv_of(datum)
+        ),
+    height_of_chain_determinant_ratio:
+        (datum: AdmissibleData) ->
+        HeightLe(
+            real_neg(real_sub(main_amount(datum), det_error(datum))),
+            det_ratio_of(datum)
+        ),
+    datum: AdmissibleData
+): RealLe(
+    real_sub(main_amount(datum), combined_theorem_c_error::<Real, AdmissibleData>(real_add, det_error, aux_error, datum)),
+    normalized_covolume_plus_index(datum)
+) =
+    |twisted_lattice|::theorem_c_of_twisted_lattice::<PlaceIso, Real, Complex, Family>(
+        RealLe,
+        real_zero,
+        real_add,
+        real_sub,
+        real_neg,
+        complex_one,
+        complex_mul,
+        HeightLe,
+        IndexLe,
+        CovolumeLe,
+        height_mul,
+        height_eq_const_one,
+        height_nonneg_of_one,
+        rearrange_lower_bound,
+        family_of(datum),
+        normalized_covolume_plus_index(datum),
+        covolume_bound_of(datum),
+        index_bound_of(datum),
+        main_amount(datum),
+        det_error(datum),
+        aux_error(datum),
+        det_ratio_inv_of(datum),
+        det_ratio_of(datum),
+        h_cov(datum),
+        h_idx(datum),
+        height_of_covolume_and_index(datum),
+        height_of_chain_determinant_ratio(datum)
+    );
+
+public let primitive_nonvanishing_of_twisted_lattice_and_filters<
+    NatIndex: |proof|::Type<0>,
+    PlaceIso: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Family: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    NatLe: NatIndex -> NatIndex -> |proof|::Strict<0>,
+    nat_max: NatIndex -> NatIndex -> NatIndex,
+    nat_le_trans:
+        (a: NatIndex) -> (b: NatIndex) -> (c: NatIndex) ->
+        NatLe(a, b) -> NatLe(b, c) -> NatLe(a, c),
+    nat_le_max_left: (a: NatIndex) -> (b: NatIndex) -> NatLe(a, nat_max(a, b)),
+    nat_le_max_right: (a: NatIndex) -> (b: NatIndex) -> NatLe(b, nat_max(a, b)),
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_neg: Real -> Real,
+    re_part: Complex -> Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    HeightLe: Real -> (PlaceIso -> Complex) -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    cancel_main_sub:
+        (main: Real) -> (lower_err: Real) -> (excess: Real) -> (upper_err: Real) ->
+        RealLe(real_sub(main, lower_err), real_add(real_sub(main, excess), upper_err)) ->
+        RealLe(excess, real_add(lower_err, upper_err)),
+    height_mul:
+        (c1: Real) -> (c2: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(c1, y1) ->
+        HeightLe(c2, y2) ->
+        HeightLe(real_add(c1, c2), |heights|::mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)),
+    height_eq_const_one:
+        (bound: Real) ->
+        (y1: PlaceIso -> Complex) -> (y2: PlaceIso -> Complex) ->
+        HeightLe(bound, |heights|::mul_family::<PlaceIso, Complex>(complex_mul, y1, y2)) ->
+        HeightLe(bound, |heights|::const_family::<PlaceIso, Complex>(complex_one)),
+    height_nonneg_of_one:
+        (bound: Real) ->
+        HeightLe(bound, |heights|::const_family::<PlaceIso, Complex>(complex_one)) ->
+        RealLe(real_zero, bound),
+    rearrange_lower_bound:
+        (main: Real) -> (det_err: Real) -> (aux_err: Real) -> (quantity: Real) ->
+        RealLe(real_zero, real_add(real_add(quantity, aux_err), real_neg(real_sub(main, det_err)))) ->
+        RealLe(real_sub(main, real_add(det_err, aux_err)), quantity),
+    family_of: AdmissibleData -> Family,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    covolume_bound_of: AdmissibleData -> Real,
+    index_bound_of: AdmissibleData -> Real,
+    main_amount: AdmissibleData -> Real,
+    det_error: AdmissibleData -> Real,
+    aux_error: AdmissibleData -> Real,
+    theorem_ab_error: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    det_ratio_inv_of: AdmissibleData -> PlaceIso -> Complex,
+    det_ratio_of: AdmissibleData -> PlaceIso -> Complex,
+    prime_remainder_at_x: AdmissibleData -> Real,
+    main_quotient_term: AdmissibleData -> Real,
+    tail_q0_term: AdmissibleData -> Real,
+    tail_one_term: AdmissibleData -> Real,
+    data_for_x: NatIndex -> AdmissibleData,
+    ScaleOk: NatIndex -> |proof|::Strict<0>,
+    PntTailOk: NatIndex -> |proof|::Strict<0>,
+    FinalBound: NatIndex -> |proof|::Strict<0>,
+    h_cov: (datum: AdmissibleData) -> CovolumeLe(family_of(datum), covolume_bound_of(datum)),
+    h_idx: (datum: AdmissibleData) -> IndexLe(family_of(datum), index_bound_of(datum)),
+    height_of_covolume_and_index:
+        (datum: AdmissibleData) ->
+        CovolumeLe(family_of(datum), covolume_bound_of(datum)) ->
+        IndexLe(family_of(datum), index_bound_of(datum)) ->
+        HeightLe(
+            real_add(normalized_covolume_plus_index(datum), aux_error(datum)),
+            det_ratio_inv_of(datum)
+        ),
+    height_of_chain_determinant_ratio:
+        (datum: AdmissibleData) ->
+        HeightLe(
+            real_neg(real_sub(main_amount(datum), det_error(datum))),
+            det_ratio_of(datum)
+        ),
+    theorems_ab_upper_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            normalized_covolume_plus_index(datum),
+            real_add(
+                real_sub(main_amount(datum), scaled_remainder(datum)),
+                theorem_ab_error(datum)
+            )
+        ),
+    combined_errors_within_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_add(
+                combined_theorem_c_error::<Real, AdmissibleData>(real_add, det_error, aux_error, datum),
+                theorem_ab_error(datum)
+            ),
+            target_budget(datum)
+        ),
+    assemble_three_term_bound:
+        (datum: AdmissibleData) ->
+        RealLe(scaled_remainder(datum), target_budget(datum)) ->
+        RealLe(
+            prime_remainder_at_x(datum),
+            real_add(real_add(main_quotient_term(datum), tail_q0_term(datum)), tail_one_term(datum))
+        ),
+    insert_scales_and_pnt:
+        (x: NatIndex) ->
+        ScaleOk(x) ->
+        PntTailOk(x) ->
+        RealLe(
+            prime_remainder_at_x(data_for_x(x)),
+            real_add(
+                real_add(main_quotient_term(data_for_x(x)), tail_q0_term(data_for_x(x))),
+                tail_one_term(data_for_x(x))
+            )
+        ) ->
+        FinalBound(x),
+    ev_scales: |filters|::EventuallyAtTop<NatIndex>(NatLe, ScaleOk),
+    ev_pnt: |filters|::EventuallyAtTop<NatIndex>(NatLe, PntTailOk),
+    zero_criterion_of_eventual_bound:
+        |filters|::EventuallyAtTop<NatIndex>(NatLe, FinalBound) ->
+        |statements|::PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+            ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+        ),
+    character: Char,
+    primitive: IsPrimitiveChar(character),
+    point: Complex,
+    gt_half: RealLt(half, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one)
+): |logic|::Not<0>(ComplexEq(LFunction(character, point), complex_zero)) =
+    zero_criterion_of_eventual_bound(
+        |one_sided_bound|::eventually_prime_remainder_nat_le::<NatIndex, Real, AdmissibleData>(
+            NatLe,
+            nat_max,
+            nat_le_trans,
+            nat_le_max_left,
+            nat_le_max_right,
+            RealLe,
+            real_add,
+            scaled_remainder,
+            target_budget,
+            prime_remainder_at_x,
+            main_quotient_term,
+            tail_q0_term,
+            tail_one_term,
+            data_for_x,
+            ScaleOk,
+            PntTailOk,
+            FinalBound,
+            assemble_three_term_bound,
+            insert_scales_and_pnt,
+            star_inequality_of_theorems_abc::<Real, AdmissibleData>(
+                RealLe,
+                real_add,
+                real_sub,
+                le_trans,
+                cancel_main_sub,
+                main_amount,
+                normalized_covolume_plus_index,
+                scaled_remainder,
+                combined_theorem_c_error::<Real, AdmissibleData>(real_add, det_error, aux_error),
+                theorem_ab_error,
+                target_budget,
+                datum_theorem_c_lower_bound::<PlaceIso, Real, Complex, Family, AdmissibleData>(
+                    RealLe,
+                    real_zero,
+                    real_add,
+                    real_sub,
+                    real_neg,
+                    complex_one,
+                    complex_mul,
+                    HeightLe,
+                    IndexLe,
+                    CovolumeLe,
+                    height_mul,
+                    height_eq_const_one,
+                    height_nonneg_of_one,
+                    rearrange_lower_bound,
+                    family_of,
+                    normalized_covolume_plus_index,
+                    covolume_bound_of,
+                    index_bound_of,
+                    main_amount,
+                    det_error,
+                    aux_error,
+                    det_ratio_inv_of,
+                    det_ratio_of,
+                    h_cov,
+                    h_idx,
+                    height_of_covolume_and_index,
+                    height_of_chain_determinant_ratio
+                ),
+                theorems_ab_upper_bound,
+                combined_errors_within_budget
+            ),
+            ev_scales,
+            ev_pnt
+        ),
+        character,
+        primitive,
+        point,
+        gt_half,
+        re_lt_one
     );
