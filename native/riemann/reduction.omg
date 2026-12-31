@@ -31,6 +31,8 @@ use riemann/main_inequality.omg as main_inequality;
 use riemann/one_sided_bound.omg as one_sided_bound;
 use riemann/zero_criterion.omg as zero_criterion;
 use riemann/reflection_direct.omg as reflection_direct;
+use riemann/tauberian_pnt.omg as tauberian_pnt;
+use riemann/criterion_primitive.omg as criterion_primitive;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
 public let IsNonzero<Carrier: |proof|::Type<0>>(
@@ -3895,5 +3897,173 @@ public let rh_of_direct_euler_factors_and_strip_reflection<
         h_nontrivial,
         h_ne_one
     );
+
+// ---------------------------------------------------------------------------
+// 18. Tauberian weighted PNT (`tauberian_pnt.omg`, discharging `ev_pnt`).
+// ---------------------------------------------------------------------------
+public let weighted_pnt_of_tauberian_and_zero_free_region<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_max: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_max_left: (a: Real) -> (b: Real) -> RealLe(a, real_max(a, b)),
+    le_max_right: (a: Real) -> (b: Real) -> RealLe(b, real_max(a, b)),
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ReInRegion26: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    PlainOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    TwistOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    MeanAnalytic: Complex -> |proof|::Strict<0>,
+    MeanNormLePow26: Real -> Complex -> |proof|::Strict<0>,
+    LargeScale: Real -> |proof|::Strict<0>,
+    MeasurableExp: |proof|::Strict<0>,
+    LocalBound: |proof|::Strict<0>,
+    LaplaceIdentity: |proof|::Strict<0>,
+    LogSmallAt: Real -> |proof|::Strict<0>,
+    PosAt: Real -> |proof|::Strict<0>,
+    WeightedPntAt: Real -> |proof|::Strict<0>,
+    region26_to_region25:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) -> ReInRegion26(l, s) -> ReInRegion25(l, s),
+    analytic_div_s:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) ->
+        ReInRegion25(l, s) ->
+        ((psi: Char) -> PlainOk(psi, l, s)) ->
+        ((psi: Char) -> TwistOk(psi, l, s)) ->
+        MeanAnalytic(s),
+    norm_absorb_pow26:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) ->
+        ReInRegion25(l, s) ->
+        ((psi: Char) -> PlainOk(psi, l, s)) ->
+        ((psi: Char) -> TwistOk(psi, l, s)) ->
+        MeanNormLePow26(l, s),
+    tauber:
+        MeasurableExp ->
+        LocalBound ->
+        LaplaceIdentity ->
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |tauberian_pnt|::MeanRegionAt::<Real, Complex>(ReInRegion26, ImBounded, MeanAnalytic, MeanNormLePow26)
+        ) ->
+        |filters|::EventuallyAtTop<Real>(RealLe, LogSmallAt),
+    exp_log_rewrite:
+        (y: Real) -> LogSmallAt(y) -> PosAt(y) -> WeightedPntAt(y),
+    h_meas: MeasurableExp,
+    h_local: LocalBound,
+    h_laplace: LaplaceIdentity,
+    ev_plain:
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |tauberian_pnt|::CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk)
+        ),
+    ev_twist:
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |tauberian_pnt|::CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk)
+        ),
+    ev_large: |filters|::EventuallyAtTop<Real>(RealLe, LargeScale),
+    ev_pos: |filters|::EventuallyAtTop<Real>(RealLe, PosAt)
+): |filters|::EventuallyAtTop<Real>(RealLe, WeightedPntAt) =
+    |tauberian_pnt|::weighted_pnt_of_tauberian::<Real>(
+        RealLe,
+        real_max,
+        le_trans,
+        le_max_left,
+        le_max_right,
+        MeasurableExp,
+        LocalBound,
+        LaplaceIdentity,
+        |filters|::EventuallyAtTop::<Real>(
+            RealLe,
+            |tauberian_pnt|::MeanRegionAt::<Real, Complex>(ReInRegion26, ImBounded, MeanAnalytic, MeanNormLePow26)
+        ),
+        LogSmallAt,
+        PosAt,
+        WeightedPntAt,
+        tauber,
+        exp_log_rewrite,
+        h_meas,
+        h_local,
+        h_laplace,
+        |tauberian_pnt|::mean_region_of_character_region::<Real, Complex, Char>(
+            RealLe,
+            real_max,
+            le_trans,
+            le_max_left,
+            le_max_right,
+            ReInRegion25,
+            ReInRegion26,
+            ImBounded,
+            PlainOk,
+            TwistOk,
+            MeanAnalytic,
+            MeanNormLePow26,
+            LargeScale,
+            region26_to_region25,
+            analytic_div_s,
+            norm_absorb_pow26,
+            ev_plain,
+            ev_twist,
+            ev_large
+        ),
+        ev_pos
+    );
+
+// ---------------------------------------------------------------------------
+// 19. Primitive zero-criterion & analytic order-sum tail
+//     (`criterion_primitive.omg`, discharging `order_sum_zero_of_residue_zero`,
+//     `entire_nonzero_of_order_sum_zero`, `l_nonzero_of_entire_nonzero`).
+// ---------------------------------------------------------------------------
+public let primitive_criterion_and_order_sum_nonvanishing<
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    OrderSum: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    OrderEq: OrderSum -> OrderSum -> |proof|::Strict<0>,
+    complex_zero: Complex,
+    complex_one: Complex,
+    order_zero: OrderSum,
+    LFunction: Char -> Complex -> Complex,
+    entireL: Char -> Complex -> Complex,
+    order_sum_at: Complex -> OrderSum,
+    residue_eq_zero: |proof|::Strict<0>,
+    psi: Char,
+    rho: Complex,
+    order_sum_zero_of_landau: residue_eq_zero -> OrderEq(order_sum_at(rho), order_zero),
+    entire_nonzero_of_zero_order:
+        OrderEq(order_sum_at(rho), order_zero) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)),
+    l_eq_entire_away_from_one:
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        ComplexEq(LFunction(psi, rho), complex_zero) ->
+        ComplexEq(entireL(psi, rho), complex_zero),
+    h_res_zero: residue_eq_zero,
+    h_rho_ne_one: |logic|::Not<0>(ComplexEq(rho, complex_one))
+): |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)) =
+    |criterion_primitive|::l_nonzero_of_order_sum_and_entire::<Complex, Char, OrderSum>(
+        ComplexEq,
+        OrderEq,
+        complex_zero,
+        complex_one,
+        order_zero,
+        LFunction,
+        entireL,
+        order_sum_at,
+        residue_eq_zero,
+        psi,
+        rho,
+        order_sum_zero_of_landau,
+        entire_nonzero_of_zero_order,
+        l_eq_entire_away_from_one,
+        h_res_zero,
+        h_rho_ne_one
+    );
+
 
 
