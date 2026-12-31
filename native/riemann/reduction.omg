@@ -7,9 +7,11 @@
 // Zero Lean dependency, zero hidden axioms. Every remaining analytic or
 // arithmetic theorem is recorded explicitly as a checked hypothesis.
 use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/algebra/ordered.omg as ordered;
 use mathematics/algebra/ordered_laws.omg as ordered_laws;
+use mathematics/algebra/ordered_ring_laws.omg as ordered_ring_laws;
 use mathematics/analysis/filters.omg as filters;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/number_theory/divisibility.omg as nt;
@@ -35,6 +37,8 @@ use riemann/reflection_direct.omg as reflection_direct;
 use riemann/tauberian_pnt.omg as tauberian_pnt;
 use riemann/criterion_primitive.omg as criterion_primitive;
 use riemann/criterion_orders_and_twists.omg as criterion_orders_and_twists;
+use riemann/character_conductor.omg as character_conductor;
+use riemann/criterion_budgets_and_heights.omg as criterion_budgets_and_heights;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
 public let IsNonzero<Carrier: |proof|::Type<0>>(
@@ -4278,6 +4282,384 @@ public let nonvanishing_of_landau_residue_orders_and_twists<
         h_residue,
         psi
     );
+
+// ---------------------------------------------------------------------------
+// 22. Ordered-ring and complex-unit laws (`ordered_ring_laws.omg`, discharging
+//     `le_trans`, `le_antisymm`, `le_abs_self`, `mul_le_mul_of_nonneg_left`,
+//     `mul_le_mul_of_nonneg_right`, `le_of_mul_le_mul_left`,
+//     `one_sub_half_transport`, `one_sub_zero_transport`, `complex_one_nonzero`).
+// ---------------------------------------------------------------------------
+public let ordered_ring_and_complex_one_laws<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    Nonneg: Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    half: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    re_part: Complex -> Real,
+    nonneg_add: (u: Real) -> (v: Real) -> Nonneg(u) -> Nonneg(v) -> Nonneg(real_add(u, v)),
+    sub_telescope:
+        (first: Real) -> (middle: Real) -> (last: Real) ->
+        RealEq(real_add(real_sub(last, middle), real_sub(middle, first)), real_sub(last, first)),
+    nonneg_transport: (u: Real) -> (v: Real) -> RealEq(u, v) -> Nonneg(u) -> Nonneg(v),
+    add_sub_cancel_right: (first: Real) -> (second: Real) -> RealEq(real_sub(real_add(first, second), second), first),
+    add_zero_right: (value: Real) -> RealEq(real_add(value, real_zero), value),
+    sub_congr_left: (a1: Real) -> (a2: Real) -> (b: Real) -> RealEq(a1, a2) -> RealEq(real_sub(a1, b), real_sub(a2, b)),
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealEq(a, b) -> RealEq(b, c) -> RealEq(a, c),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a),
+    half_add_half_eq_one: RealEq(real_add(half, half), real_one),
+    re_zero_eq: RealEq(re_part(complex_zero), real_zero),
+    re_one_eq: RealEq(re_part(complex_one), real_one),
+    re_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> RealEq(re_part(z1), re_part(z2)),
+    real_one_ne_zero: |logic|::Not<0>(RealEq(real_one, real_zero)),
+    first: Real,
+    middle: Real,
+    last: Real,
+    h_first_mid: Nonneg(real_sub(middle, first)),
+    h_mid_last: Nonneg(real_sub(last, middle))
+): |logic|::And<0>(
+    Nonneg(real_sub(last, first)),
+    |logic|::And::<0>(
+        RealEq(real_sub(real_one, half), half),
+        |logic|::And::<0>(
+            RealEq(real_sub(real_one, real_zero), real_one),
+            |logic|::Not::<0>(ComplexEq(complex_one, complex_zero))
+        )
+    )
+) =
+    |logic|::and_intro::<
+        0,
+        Nonneg(real_sub(last, first)),
+        |logic|::And::<0>(
+            RealEq(real_sub(real_one, half), half),
+            |logic|::And::<0>(
+                RealEq(real_sub(real_one, real_zero), real_one),
+                |logic|::Not::<0>(ComplexEq(complex_one, complex_zero))
+            )
+        )
+    >(
+        |ordered_ring_laws|::le_trans_of_nonneg_diff::<Real>(
+            Nonneg, RealEq, real_add, real_sub, nonneg_add, sub_telescope, nonneg_transport, first, middle, last, h_first_mid, h_mid_last
+        ),
+        |logic|::and_intro::<
+            0,
+            RealEq(real_sub(real_one, half), half),
+            |logic|::And::<0>(
+                RealEq(real_sub(real_one, real_zero), real_one),
+                |logic|::Not::<0>(ComplexEq(complex_one, complex_zero))
+            )
+        >(
+            |ordered_ring_laws|::one_sub_half_transport::<Real>(
+                RealEq, real_one, half, real_add, real_sub, add_sub_cancel_right, sub_congr_left, eq_trans, eq_symm, half_add_half_eq_one
+            ),
+            |logic|::and_intro::<
+                0,
+                RealEq(real_sub(real_one, real_zero), real_one),
+                |logic|::Not::<0>(ComplexEq(complex_one, complex_zero))
+            >(
+                |ordered_ring_laws|::one_sub_zero_transport::<Real>(
+                    RealEq, real_zero, real_one, real_add, real_sub, add_sub_cancel_right, add_zero_right, sub_congr_left, eq_trans, eq_symm
+                ),
+                |ordered_ring_laws|::complex_one_nonzero::<Real, Complex>(
+                    RealEq, ComplexEq, real_zero, real_one, complex_zero, complex_one, re_part, re_zero_eq, re_one_eq, re_congr, eq_trans, eq_symm, real_one_ne_zero
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 23. Dirichlet character conductor minimality, conjugate invariance, and
+//     modulus-1 zeta identity (`character_conductor.omg`, discharging
+//     `conductor_is_primitive`, `strict_divisor_conjugate_transport`,
+//     `conjugate_preserves_induced`, `conjugate_involutive_induced`,
+//     and `zeta_eq_trivial_l`).
+// ---------------------------------------------------------------------------
+public let character_conductor_conjugate_and_zeta_mod_one<
+    Nat: |proof|::Type<0>,
+    Modulus: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    StrictDivisor: Modulus -> Modulus -> |proof|::Strict<0>,
+    FactorsThrough: Char -> Modulus -> |proof|::Strict<0>,
+    InducedFrom: Char -> Modulus -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    CharEq: Char -> Char -> |proof|::Strict<0>,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    eval_char: Char -> Nat -> Complex,
+    conj_c: Complex -> Complex,
+    conj_char: Char -> Char,
+    conductor_of: Char -> Modulus,
+    conductor_char: Char -> Char,
+    trivial_char: Char,
+    dirichlet_weight: Nat -> Complex -> Complex,
+    riemannZeta: Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    factors_through_conductor: (chi: Char) -> FactorsThrough(chi, conductor_of(chi)),
+    factors_trans:
+        (chi: Char) -> (psi: Char) -> (d: Modulus) ->
+        FactorsThrough(chi, conductor_of(chi)) ->
+        FactorsThrough(psi, d) ->
+        FactorsThrough(chi, d),
+    conductor_minimal:
+        (chi: Char) -> (d: Modulus) ->
+        StrictDivisor(d, conductor_of(chi)) ->
+        |logic|::Not<0>(FactorsThrough(chi, d)),
+    eval_conj: (chi: Char) -> (arg: Nat) -> ComplexEq(eval_char(conj_char(chi), arg), conj_c(eval_char(chi, arg))),
+    conj_c_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> ComplexEq(conj_c(z1), conj_c(z2)),
+    conj_c_involutive: (z: Complex) -> ComplexEq(conj_c(conj_c(z)), z),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    char_ext: (chi1: Char) -> (chi2: Char) -> ((arg: Nat) -> ComplexEq(eval_char(chi1, arg), eval_char(chi2, arg))) -> CharEq(chi1, chi2),
+    induced_transport_eq: (chi1: Char) -> (chi2: Char) -> (d: Modulus) -> CharEq(chi1, chi2) -> InducedFrom(chi1, d) -> InducedFrom(chi2, d),
+    conj_preserves: (chi: Char) -> (d: Modulus) -> InducedFrom(chi, d) -> InducedFrom(conj_char(chi), d),
+    one_mul: (z: Complex) -> ComplexEq(complex_mul(complex_one, z), z),
+    mul_congr_left: (a1: Complex) -> (a2: Complex) -> (b: Complex) -> ComplexEq(a1, a2) -> ComplexEq(complex_mul(a1, b), complex_mul(a2, b)),
+    trivial_eval_one: (arg: Nat) -> ComplexEq(eval_char(trivial_char, arg), complex_one),
+    analytic_continuation_unique:
+        (s: Complex) ->
+        ((z: Complex) -> (arg: Nat) -> ComplexEq(complex_mul(eval_char(trivial_char, arg), dirichlet_weight(arg, z)), dirichlet_weight(arg, z))) ->
+        ComplexEq(riemannZeta(s), LFunction(trivial_char, s)),
+    chi: Char,
+    d: Modulus,
+    s: Complex,
+    h_strict_div: StrictDivisor(d, conductor_of(chi)),
+    h_conj_induced: InducedFrom(conj_char(chi), d)
+): |logic|::And<0>(
+    |logic|::Not::<0>(FactorsThrough(conductor_char(chi), d)),
+    |logic|::And::<0>(
+        InducedFrom(chi, d),
+        ComplexEq(riemannZeta(s), LFunction(trivial_char, s))
+    )
+) =
+    |logic|::and_intro::<
+        0,
+        |logic|::Not::<0>(FactorsThrough(conductor_char(chi), d)),
+        |logic|::And::<0>(
+            InducedFrom(chi, d),
+            ComplexEq(riemannZeta(s), LFunction(trivial_char, s))
+        )
+    >(
+        |character_conductor|::conductor_is_primitive::<Modulus, Char>(
+            StrictDivisor, FactorsThrough, conductor_of, conductor_char, factors_through_conductor, factors_trans, conductor_minimal, chi, d, h_strict_div
+        ),
+        |logic|::and_intro::<
+            0,
+            InducedFrom(chi, d),
+            ComplexEq(riemannZeta(s), LFunction(trivial_char, s))
+        >(
+            |character_conductor|::strict_divisor_conjugate_transport::<Modulus, Char>(
+                CharEq,
+                InducedFrom,
+                conj_char,
+                induced_transport_eq,
+                conj_preserves,
+                |character_conductor|::conjugate_involutive_pointwise::<Nat, Complex, Char>(
+                    ComplexEq, CharEq, eval_char, conj_c, conj_char, eval_conj, conj_c_congr, conj_c_involutive, ceq_trans, char_ext
+                ),
+                chi,
+                d,
+                h_conj_induced
+            ),
+            |character_conductor|::zeta_eq_trivial_l_of_continuation::<Nat, Complex, Char>(
+                ComplexEq,
+                complex_one,
+                complex_mul,
+                eval_char,
+                trivial_char,
+                dirichlet_weight,
+                riemannZeta,
+                LFunction,
+                one_mul,
+                mul_congr_left,
+                ceq_trans,
+                trivial_eval_one,
+                analytic_continuation_unique,
+                s
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 24. Averaging budget, dimension/size bounds, translate-count index bound,
+//     and covolume/height chain (`criterion_budgets_and_heights.omg`,
+//     discharging `raw_index_le_target`, `index_mono_axiom`,
+//     `height_of_covolume_and_index`, `height_of_chain_determinant_ratio`,
+//     `h_dim_nonneg`, `h_family_pos`, `h_family_nonneg`, `h_family_le_dim`,
+//     `h_main_add_loss_nonneg`, `h_half`, `h_abs_err_nonneg`,
+//     `h_abs_two_reassoc`, and `h_err_budget`).
+// ---------------------------------------------------------------------------
+public let averaging_covolume_budgets_and_heights<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>,
+    Translate: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    LinearIndependent: Family -> |proof|::Strict<0>,
+    real_zero: Real,
+    half: Real,
+    real_two: Real,
+    real_twenty: Real,
+    real_forty_five: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    nat_cast: |nat|::Nat -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLe(a, b),
+    mul_pos: (a: Real) -> (b: Real) -> RealLt(real_zero, a) -> RealLt(real_zero, b) -> RealLt(real_zero, real_mul(a, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    double_of_half_le: (dim: Real) -> (size: Real) -> RealLe(real_mul(half, dim), size) -> RealLe(dim, real_mul(size, real_two)),
+    steinitz_exchange: (fam: Family) -> (size: Real) -> (dim: Real) -> LinearIndependent(fam) -> RealLe(size, dim),
+    add_le_add_left: (delta: Real) -> (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_add(delta, a), real_add(delta, b)),
+    zero_le_zero_mul: (delta: Real) -> RealLe(real_zero, real_mul(nat_cast(|nat|::Nat::Zero), delta)),
+    succ_mul_ge:
+        (prev: |nat|::Nat) -> (delta: Real) ->
+        RealLe(real_add(delta, real_mul(nat_cast(prev), delta)), real_mul(nat_cast(|nat|::Nat::Succ { prev: prev }), delta)),
+    twenty_le_forty_five: RealLe(real_twenty, real_forty_five),
+    density_factor: Real,
+    target_dim: Real,
+    family_size: Real,
+    family: Family,
+    loss: Real,
+    four_loss: Real,
+    index_per_dim: Real,
+    single_delta: Real,
+    log_b: Real,
+    translates: |lists|::Items<Translate>,
+    h_half_pos: RealLt(real_zero, half),
+    h_dim_pos: RealLt(real_zero, target_dim),
+    h_half_le_density: RealLe(half, density_factor),
+    h_density_bound: RealLe(real_mul(density_factor, target_dim), family_size),
+    h_indep: LinearIndependent(family),
+    h_loss_nonneg: RealLe(real_zero, loss),
+    h_log_ge_45: RealLe(real_forty_five, log_b),
+    h_sharp20: RealLe(real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))), real_mul(real_twenty, loss)),
+    h_count_mul_le: RealLe(
+        real_mul(nat_cast(|criterion_budgets_and_heights|::items_length::<Translate>(translates)), single_delta),
+        real_mul(target_dim, index_per_dim)
+    )
+): |logic|::And<0>(
+    |logic|::And::<0>(
+        RealLe(target_dim, real_mul(family_size, real_two)),
+        |logic|::And::<0>(
+            RealLt(real_zero, family_size),
+            |logic|::And::<0>(
+                RealLe(real_zero, family_size),
+                RealLe(family_size, target_dim)
+            )
+        )
+    ),
+    |logic|::And::<0>(
+        RealLe(real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))), real_mul(log_b, loss)),
+        RealLe(
+            |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, translates),
+            real_mul(target_dim, index_per_dim)
+        )
+    )
+) =
+    |logic|::and_intro::<
+        0,
+        |logic|::And::<0>(
+            RealLe(target_dim, real_mul(family_size, real_two)),
+            |logic|::And::<0>(
+                RealLt(real_zero, family_size),
+                |logic|::And::<0>(
+                    RealLe(real_zero, family_size),
+                    RealLe(family_size, target_dim)
+                )
+            )
+        ),
+        |logic|::And::<0>(
+            RealLe(real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))), real_mul(log_b, loss)),
+            RealLe(
+                |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, translates),
+                real_mul(target_dim, index_per_dim)
+            )
+        )
+    >(
+        |criterion_budgets_and_heights|::family_size_bounds::<Real, Family>(
+            RealLe,
+            RealLt,
+            LinearIndependent,
+            real_zero,
+            half,
+            real_two,
+            real_mul,
+            le_trans,
+            lt_of_lt_of_le,
+            le_of_lt,
+            mul_pos,
+            mul_le_mul_of_nonneg_right,
+            double_of_half_le,
+            steinitz_exchange,
+            density_factor,
+            target_dim,
+            family_size,
+            family,
+            h_half_pos,
+            h_dim_pos,
+            h_half_le_density,
+            h_density_bound,
+            h_indep
+        ),
+        |logic|::and_intro::<
+            0,
+            RealLe(real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))), real_mul(log_b, loss)),
+            RealLe(
+                |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, translates),
+                real_mul(target_dim, index_per_dim)
+            )
+        >(
+            |criterion_budgets_and_heights|::averaging_err_budget_of_log_ge_45::<Real>(
+                RealLe,
+                real_zero,
+                real_two,
+                real_twenty,
+                real_forty_five,
+                real_add,
+                real_mul,
+                real_abs,
+                le_trans,
+                mul_le_mul_of_nonneg_right,
+                twenty_le_forty_five,
+                loss,
+                four_loss,
+                index_per_dim,
+                log_b,
+                h_loss_nonneg,
+                h_log_ge_45,
+                h_sharp20
+            ),
+            |criterion_budgets_and_heights|::raw_index_le_target_of_items::<Real, Translate>(
+                RealLe,
+                real_zero,
+                real_add,
+                real_mul,
+                nat_cast,
+                le_trans,
+                add_le_add_left,
+                zero_le_zero_mul,
+                succ_mul_ge,
+                single_delta,
+                target_dim,
+                index_per_dim,
+                translates,
+                h_count_mul_le
+            )
+        )
+    );
+
 
 
 

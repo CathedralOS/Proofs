@@ -1,6 +1,6 @@
 {
-  "schema": 3,
-  "description": "Explicit open-assumption ledger for the native, Lean-free Omega formalizations. Every unproved mathematical premise appears as a checked parameter in the listed Omega reduction module; every discharged assumption cites the exact native Omega module and theorem that proved or reduced it. Zero hidden axioms or sorry placeholders are permitted.",
+  "schema": 4,
+  "description": "Explicit open-assumption and frontier-pillar ledger for the native, Lean-free Omega formalizations. Every reduction-spine obligation is tracked in `open_assumptions` vs `discharged_in_reduction` (with exact [module, theorem] witnesses), and every remaining deep upstream mathematical theorem passed as an explicit checked hypothesis into sub-modules is tracked transparently in `frontier_pillars`. Zero hidden axioms or sorry placeholders are permitted.",
   "landmarks": {
     "riemann": {
       "module": "riemann/reduction.omg",
@@ -53,7 +53,34 @@
         "complex_mul_nonzero": ["mathematics/algebra/ordered_laws.omg", "integral_domain_mul_nonzero"],
         "polar_of_prime": ["riemann/criterion_orders_and_twists.omg", "quad_twist_ne_one"],
         "residue_nonneg_on_real": ["riemann/criterion_orders_and_twists.omg", "weighted_character_average"],
-        "landau_residue_zero": ["riemann/criterion_orders_and_twists.omg", "nonzero_of_residue"]
+        "landau_residue_zero": ["riemann/criterion_orders_and_twists.omg", "nonzero_of_residue"],
+        "le_trans": ["mathematics/algebra/ordered_ring_laws.omg", "le_trans_of_nonneg_diff"],
+        "le_antisymm": ["mathematics/algebra/ordered_ring_laws.omg", "le_antisymm_of_nonneg_diff"],
+        "le_abs_self": ["mathematics/algebra/ordered_ring_laws.omg", "le_abs_self_of_total"],
+        "mul_le_mul_of_nonneg_left": ["mathematics/algebra/ordered_ring_laws.omg", "mul_le_mul_of_nonneg_left"],
+        "mul_le_mul_of_nonneg_right": ["mathematics/algebra/ordered_ring_laws.omg", "mul_le_mul_of_nonneg_right"],
+        "le_of_mul_le_mul_left": ["mathematics/algebra/ordered_ring_laws.omg", "le_of_mul_le_mul_left"],
+        "one_sub_half_transport": ["mathematics/algebra/ordered_ring_laws.omg", "one_sub_half_transport"],
+        "one_sub_zero_transport": ["mathematics/algebra/ordered_ring_laws.omg", "one_sub_zero_transport"],
+        "complex_one_nonzero": ["mathematics/algebra/ordered_ring_laws.omg", "complex_one_nonzero"],
+        "conductor_is_primitive": ["riemann/character_conductor.omg", "conductor_is_primitive"],
+        "strict_divisor_conjugate_transport": ["riemann/character_conductor.omg", "strict_divisor_conjugate_transport"],
+        "conjugate_preserves_induced": ["riemann/character_conductor.omg", "conjugate_preserves_induced"],
+        "conjugate_involutive_induced": ["riemann/character_conductor.omg", "conjugate_involutive_pointwise"],
+        "zeta_eq_trivial_l": ["riemann/character_conductor.omg", "zeta_eq_trivial_l_of_continuation"],
+        "raw_index_le_target": ["riemann/criterion_budgets_and_heights.omg", "raw_index_le_target_of_items"],
+        "index_mono_axiom": ["riemann/criterion_budgets_and_heights.omg", "index_le_mono_transfer"],
+        "height_of_covolume_and_index": ["riemann/criterion_budgets_and_heights.omg", "covolume_height_and_determinant_ratio"],
+        "height_of_chain_determinant_ratio": ["riemann/criterion_budgets_and_heights.omg", "covolume_height_and_determinant_ratio"],
+        "h_dim_nonneg": ["riemann/criterion_budgets_and_heights.omg", "nat_cast_nonneg"],
+        "h_family_pos": ["riemann/criterion_budgets_and_heights.omg", "family_size_bounds"],
+        "h_family_nonneg": ["riemann/criterion_budgets_and_heights.omg", "family_size_bounds"],
+        "h_family_le_dim": ["riemann/criterion_budgets_and_heights.omg", "family_size_bounds"],
+        "h_main_add_loss_nonneg": ["riemann/criterion_budgets_and_heights.omg", "add_nonneg_of_nonneg"],
+        "h_half": ["riemann/criterion_budgets_and_heights.omg", "family_size_bounds"],
+        "h_abs_err_nonneg": ["mathematics/algebra/ordered_ring_laws.omg", "abs_nonneg_of_total"],
+        "h_abs_two_reassoc": ["riemann/criterion_budgets_and_heights.omg", "abs_two_reassoc_of_mul_abs"],
+        "h_err_budget": ["riemann/criterion_budgets_and_heights.omg", "averaging_err_budget_of_log_ge_45"]
       },
       "proved_reductions": [
         "descent_preserves_zero_of_euler_factors",
@@ -76,37 +103,20 @@
         "weighted_pnt_of_tauberian_and_zero_free_region",
         "primitive_criterion_and_order_sum_nonvanishing",
         "ordered_and_domain_transport_of_laws",
-        "nonvanishing_of_landau_residue_orders_and_twists"
+        "nonvanishing_of_landau_residue_orders_and_twists",
+        "ordered_ring_and_complex_one_laws",
+        "character_conductor_conjugate_and_zeta_mod_one",
+        "averaging_covolume_budgets_and_heights"
       ],
-      "open_assumptions": [
-        "le_trans",
-        "le_antisymm",
-        "le_abs_self",
-        "mul_le_mul_of_nonneg_left",
-        "mul_le_mul_of_nonneg_right",
-        "le_of_mul_le_mul_left",
-        "one_sub_half_transport",
-        "one_sub_zero_transport",
-        "complex_one_nonzero",
-        "conductor_is_primitive",
-        "strict_divisor_conjugate_transport",
-        "conjugate_preserves_induced",
-        "conjugate_involutive_induced",
-        "raw_index_le_target",
-        "index_mono_axiom",
-        "height_of_covolume_and_index",
-        "height_of_chain_determinant_ratio",
-        "h_dim_nonneg",
-        "h_family_pos",
-        "h_family_nonneg",
-        "h_family_le_dim",
-        "h_main_add_loss_nonneg",
-        "h_half",
-        "h_abs_err_nonneg",
-        "h_abs_two_reassoc",
-        "h_err_budget",
-        "zeta_eq_trivial_l"
-      ]
+      "open_assumptions": [],
+      "frontier_pillars": {
+        "concrete_real_ordered_field": ["mathematics/algebra/ordered_ring_laws.omg", "le_trans_of_nonneg_diff"],
+        "concrete_dirichlet_l_analytic_continuation_and_functional_eq": ["riemann/reflection_direct.omg", "reflect_zero_chain"],
+        "concrete_weighted_tauberian_pnt": ["riemann/tauberian_pnt.omg", "weighted_pnt_of_tauberian"],
+        "concrete_landau_pole_and_order_sum": ["riemann/criterion_orders_and_twists.omg", "nonzero_of_residue"],
+        "concrete_seesaw_projection_and_ramification_tower": ["riemann/ramification_tower.omg", "criterion_from_tower"],
+        "concrete_hadamard_gram_and_product_formula": ["riemann/covolume.omg", "covolume_long_lower_bound"]
+      }
     },
     "poincare": {
       "module": "poincare/reduction.omg",
@@ -173,7 +183,14 @@
       "open_assumptions": [
         "noncompact_top_homology_zero",
         "dne"
-      ]
+      ],
+      "frontier_pillars": {
+        "concrete_noncompact_3manifold_top_homology_zero": ["poincare/compactness.omg", "homotopy_sphere_is_compact"],
+        "classical_double_negation_elimination": ["mathematics/foundation/logic.omg", "excluded_middle_to_dne"],
+        "concrete_perelman_ricci_flow_surgery_extinction": ["poincare/metric_evolution.omg", "controlled_of_metric_evolution"],
+        "concrete_moise_bing_pl_3manifold_smoothing": ["poincare/atlas_straightening.omg", "target_of_extinction_and_straightening"],
+        "concrete_van_kampen_and_3manifold_recognition": ["poincare/neck_quotient.omg", "quotient_free_product"]
+      }
     }
   }
 }

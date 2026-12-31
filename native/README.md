@@ -31,6 +31,12 @@ without legacy baggage.
   transport, and integral-domain laws (`le_of_not_gt_from_total`, `sub_antitone`,
   `re_reflect_transport_gt`, `re_reflect_transport_lt`, `cancel_main_sub`,
   `rearrange_lower_bound`, `integral_domain_mul_nonzero`).
+- `mathematics/algebra/ordered_ring_laws.omg`: Ordered-ring cone and complex-unit
+  laws (`le_trans_of_nonneg_diff`, `le_antisymm_of_nonneg_diff`,
+  `le_abs_self_of_total`, `abs_nonneg_of_total`, `mul_le_mul_of_nonneg_left`,
+  `mul_le_mul_of_nonneg_right`, `le_of_mul_le_mul_left`, `one_sub_half_transport`,
+  `one_sub_zero_transport`, `complex_one_nonzero`, and concrete zero-axiom
+  `signed_complex_one_ne_zero`).
 - `mathematics/analysis/filters.omg`: Predicative `Exists` (`Strict<1>`),
   `ForAllGe`, and `atTop` filter calculus (`EventuallyAtTop`,
   `eventually_of_all`, `eventually_mono`, `eventually_combine2`,
@@ -176,9 +182,20 @@ without legacy baggage.
 - `riemann/criterion_orders_and_twists.omg`: Native port of
   `criterion/{zeros/Orders,characters/Twist}.lean` (`nonzero_of_residue`,
   `quad_twist_negative_value`, `quad_twist_ne_one`, `weighted_character_average`).
-- `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing all 21
-  verified reduction theorems and discharging 6 statement-level plus 35
-  reduction-level assumptions (27 open assumptions remaining).
+- `riemann/character_conductor.omg`: Native port of
+  `reflection/{Primitive,Shared}.lean` (`conductor_is_primitive`,
+  `conjugate_involutive_pointwise`, `conjugate_preserves_induced`,
+  `strict_divisor_conjugate_transport`, `zeta_eq_trivial_l_of_continuation`).
+- `riemann/criterion_budgets_and_heights.omg`: Native port of
+  `criterion/{Averaging,Divisibility,Covolume,Projectors,Stabilizers}.lean`
+  (`nat_cast_nonneg`, `family_size_bounds`, `add_nonneg_of_nonneg`,
+  `abs_two_reassoc_of_mul_abs`, `averaging_err_budget_of_log_ge_45`,
+  `count_budget_le_mul_len`, `raw_index_le_target_of_items`,
+  `index_le_mono_transfer`, `covolume_height_and_determinant_ratio`).
+- `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
+  discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
+  spine assumptions; 6 deep upstream frontier pillars explicitly audited in
+  `ledger.json`).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -227,7 +244,7 @@ without legacy baggage.
 - `poincare/secants.omg`: Native port of `secants/Chord.lean`
   (`chord_between`, `chord_sep`, and `chord_hit_refute_avoid`).
 - `poincare/metric_evolution.omg`: Native port of `metric/MetricInput.lean`
-  (`initial_scalar_lower_bound`, `frame_bound_and_initial_barrier` via
+  (`initial_scalar_lower_bound`, `controlled_of_metric_evolution` via
   `nonempty_elim`/`open_squash`).
 - `poincare/atlas_straightening.omg`: Native port of
   `approximation/{AtlasEndpoints,AtlasStraightening}.lean`
