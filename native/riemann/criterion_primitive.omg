@@ -1,0 +1,189 @@
+// Native Omega port of `landmarks/riemann/criterion/Primitive.lean` and
+// `Analytic.lean`:
+//
+// 1. `common_divides_remainder`: if `d * b = m * a + r` and `g | d` and `g | m`,
+//    then `g | r` (`Primitive.lean::common_divides_remainder`).
+// 2. `coprime_class_of_odd_square`: combines `congruences::odd_square_identity`
+//    with `common_divides_remainder` to prove `gcd(18480*q/2 - 1, 18480*q) | 1`.
+// 3. `exclude_zero_of_one_sided_and_criterion`: exact port of
+//    `Primitive.lean::primitive` (discharging `Reflection.PrimitiveBound` from
+//    `OneSided` + `ZeroCriterion`).
+// 4. `l_nonzero_of_order_sum_and_entire`: decomposes the analytic conclusion of
+//    `ZeroCriterion` (`order_sum = 0 -> entireL != 0 -> LFunction != 0`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Primitive.lean::common_divides_remainder`
+// ---------------------------------------------------------------------------
+public let common_divides_remainder<Nat: |proof|::Type<0>>(
+    nat_add: Nat -> Nat -> Nat,
+    nat_mul: Nat -> Nat -> Nat,
+    Eq: Nat -> Nat -> |proof|::Strict<0>,
+    Dvd: Nat -> Nat -> |proof|::Strict<0>,
+    dvd_mul_right: (g: Nat) -> (x: Nat) -> (y: Nat) -> Dvd(g, x) -> Dvd(g, nat_mul(x, y)),
+    eq_transport: (g: Nat) -> (x: Nat) -> (y: Nat) -> Eq(x, y) -> Dvd(g, x) -> Dvd(g, y),
+    dvd_add_right: (g: Nat) -> (x: Nat) -> (r: Nat) -> Dvd(g, x) -> Dvd(g, nat_add(x, r)) -> Dvd(g, r),
+    g: Nat,
+    d: Nat,
+    b: Nat,
+    m: Nat,
+    a: Nat,
+    r: Nat,
+    h_eq: Eq(nat_mul(d, b), nat_add(nat_mul(m, a), r)),
+    h_g_dvd_d: Dvd(g, d),
+    h_g_dvd_m: Dvd(g, m)
+): Dvd(g, r) =
+    dvd_add_right(
+        g,
+        nat_mul(m, a),
+        r,
+        dvd_mul_right(g, m, a, h_g_dvd_m),
+        eq_transport(
+            g,
+            nat_mul(d, b),
+            nat_add(nat_mul(m, a), r),
+            h_eq,
+            dvd_mul_right(g, d, b, h_g_dvd_d)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Primitive.lean::coprimeClass` via odd-square identity `D*D = Q*a + 1`
+// ---------------------------------------------------------------------------
+public let coprime_class_of_odd_square<Nat: |proof|::Type<0>>(
+    nat_add: Nat -> Nat -> Nat,
+    nat_mul: Nat -> Nat -> Nat,
+    nat_one: Nat,
+    Eq: Nat -> Nat -> |proof|::Strict<0>,
+    Dvd: Nat -> Nat -> |proof|::Strict<0>,
+    gcd_of: Nat -> Nat -> Nat,
+    dvd_mul_right: (g: Nat) -> (x: Nat) -> (y: Nat) -> Dvd(g, x) -> Dvd(g, nat_mul(x, y)),
+    eq_transport: (g: Nat) -> (x: Nat) -> (y: Nat) -> Eq(x, y) -> Dvd(g, x) -> Dvd(g, y),
+    dvd_add_right: (g: Nat) -> (x: Nat) -> (r: Nat) -> Dvd(g, x) -> Dvd(g, nat_add(x, r)) -> Dvd(g, r),
+    gcd_dvd_left: (x: Nat) -> (y: Nat) -> Dvd(gcd_of(x, y), x),
+    gcd_dvd_right: (x: Nat) -> (y: Nat) -> Dvd(gcd_of(x, y), y),
+    eq_one_of_dvd_one: (g: Nat) -> Dvd(g, nat_one) -> Eq(g, nat_one),
+    big_d: Nat,
+    big_q: Nat,
+    half_q_minus_one: Nat,
+    odd_sq: Eq(nat_mul(big_d, big_d), nat_add(nat_mul(big_q, half_q_minus_one), nat_one))
+): Eq(gcd_of(big_d, big_q), nat_one) =
+    eq_one_of_dvd_one(
+        gcd_of(big_d, big_q),
+        common_divides_remainder::<Nat>(
+            nat_add,
+            nat_mul,
+            Eq,
+            Dvd,
+            dvd_mul_right,
+            eq_transport,
+            dvd_add_right,
+            gcd_of(big_d, big_q),
+            big_d,
+            big_d,
+            big_q,
+            half_q_minus_one,
+            nat_one,
+            odd_sq,
+            gcd_dvd_left(big_d, big_q),
+            gcd_dvd_right(big_d, big_q)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Primitive.lean::exclude_zero` (discharging `Reflection.PrimitiveBound`)
+// ---------------------------------------------------------------------------
+let rewrite_exponent_for_prime<
+    Prime: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    PrimeCongruent: Prime -> |proof|::Strict<0>,
+    PrimeRemainderBound: Prime -> Real -> |proof|::Strict<0>,
+    exp_a: Real,
+    exp_b: Real,
+    change_exponent:
+        (d: Prime) -> PrimeRemainderBound(d, exp_a) -> PrimeRemainderBound(d, exp_b),
+    one_sided_at_a: (d: Prime) -> PrimeCongruent(d) -> PrimeRemainderBound(d, exp_a),
+    d: Prime,
+    hd: PrimeCongruent(d)
+): PrimeRemainderBound(d, exp_b) =
+    change_exponent(d, one_sided_at_a(d, hd));
+
+public let exclude_zero_of_one_sided_and_criterion<
+    Prime: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Below: |proof|::Strict<0>,
+    Away: |proof|::Strict<0>,
+    OrigZero: |proof|::Strict<0>,
+    InducedZero: |proof|::Strict<0>
+>(
+    exp_a: Real,
+    exp_b: Real,
+    PrimeCongruent: Prime -> |proof|::Strict<0>,
+    PrimeRemainderBound: Prime -> Real -> |proof|::Strict<0>,
+    change_exponent:
+        (d: Prime) -> PrimeRemainderBound(d, exp_a) -> PrimeRemainderBound(d, exp_b),
+    one_sided_at_a: (d: Prime) -> PrimeCongruent(d) -> PrimeRemainderBound(d, exp_a),
+    criterion_exclude:
+        ((d: Prime) -> PrimeCongruent(d) -> PrimeRemainderBound(d, exp_b)) ->
+        Away ->
+        InducedZero ->
+        |logic|::False(),
+    away_of_below: Below -> Away,
+    induce_zero: Away -> OrigZero -> InducedZero,
+    h_below: Below,
+    h_orig_zero: OrigZero
+): |logic|::False() =
+    criterion_exclude(
+        rewrite_exponent_for_prime::<Prime, Real>(
+            PrimeCongruent,
+            PrimeRemainderBound,
+            exp_a,
+            exp_b,
+            change_exponent,
+            one_sided_at_a
+        ),
+        away_of_below(h_below),
+        induce_zero(away_of_below(h_below), h_orig_zero)
+    );
+
+// ---------------------------------------------------------------------------
+// 4. Analytic zero-criterion tail (`order_sum = 0 -> entireL != 0 -> LFunction != 0`)
+// ---------------------------------------------------------------------------
+public let l_nonzero_of_order_sum_and_entire<
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    OrderSum: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    OrderEq: OrderSum -> OrderSum -> |proof|::Strict<0>,
+    complex_zero: Complex,
+    complex_one: Complex,
+    order_zero: OrderSum,
+    LFunction: Char -> Complex -> Complex,
+    entireL: Char -> Complex -> Complex,
+    order_sum_at: Complex -> OrderSum,
+    residue_eq_zero: |proof|::Strict<0>,
+    psi: Char,
+    rho: Complex,
+    order_sum_zero_of_landau: residue_eq_zero -> OrderEq(order_sum_at(rho), order_zero),
+    entire_nonzero_of_zero_order:
+        OrderEq(order_sum_at(rho), order_zero) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)),
+    l_eq_entire_away_from_one:
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        ComplexEq(LFunction(psi, rho), complex_zero) ->
+        ComplexEq(entireL(psi, rho), complex_zero),
+    h_res_zero: residue_eq_zero,
+    h_rho_ne_one: |logic|::Not<0>(ComplexEq(rho, complex_one))
+): |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)) =
+    |logic|::contrapositive::<
+        0,
+        0,
+        ComplexEq(LFunction(psi, rho), complex_zero),
+        ComplexEq(entireL(psi, rho), complex_zero)
+    >(
+        l_eq_entire_away_from_one(h_rho_ne_one),
+        entire_nonzero_of_zero_order(order_sum_zero_of_landau(h_res_zero))
+    );

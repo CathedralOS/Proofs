@@ -34,6 +34,8 @@ use riemann/main_inequality.omg as riemann_main_inequality;
 use riemann/one_sided_bound.omg as riemann_one_sided_bound;
 use riemann/zero_criterion.omg as riemann_zero_criterion;
 use riemann/reflection_direct.omg as riemann_reflection_direct;
+use riemann/tauberian_pnt.omg as riemann_tauberian_pnt;
+use riemann/criterion_primitive.omg as riemann_criterion_primitive;
 use riemann/reduction.omg as riemann_reduction;
 use poincare/statements.omg as poincare_statements;
 use poincare/compactness.omg as poincare_compactness;
@@ -50,6 +52,7 @@ use poincare/isotopy_trace.omg as poincare_isotopy_trace;
 use poincare/secants.omg as poincare_secants;
 use poincare/metric_evolution.omg as poincare_metric_evolution;
 use poincare/atlas_straightening.omg as poincare_atlas_straightening;
+use poincare/neck_quotient.omg as poincare_neck_quotient;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {

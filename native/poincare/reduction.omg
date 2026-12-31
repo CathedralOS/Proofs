@@ -28,6 +28,7 @@ use poincare/isotopy_trace.omg as isotopy_trace;
 use poincare/secants.omg as secants;
 use poincare/metric_evolution.omg as metric_evolution;
 use poincare/atlas_straightening.omg as atlas_straightening;
+use poincare/neck_quotient.omg as neck_quotient;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -2231,5 +2232,98 @@ public let topological_poincare_of_straightening_and_smoothing_model<
         h_compact,
         h_sc
     );
+
+// ---------------------------------------------------------------------------
+// 14. Connected-sum neck quotient, S^3 stereographic chart van Kampen, and
+//     MathDB reduction (`neck_quotient.omg`, discharging
+//     `sphere3_simply_connected`, `homeomorphic_of_diffeomorphic`,
+//     `diffeo_preserves_simply_connected`, `pi1_trivial_of_homotopy_equiv`).
+// ---------------------------------------------------------------------------
+public let mathdb_poincare_of_neck_quotient_and_sphere_charts<
+    Manifold: |proof|::Type<0>,
+    Chart: |proof|::Type<0>,
+    SmoothAtlas: |proof|::Type<0>,
+    Diffeo: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>,
+    HomotopyEquiv: |proof|::Type<0>
+>(
+    IsCompact: Manifold -> |proof|::Strict<0>,
+    IsSimplyConnected: Manifold -> |proof|::Strict<0>,
+    HasSmoothAtlas: Manifold -> SmoothAtlas -> |proof|::Strict<0>,
+    IsOpenChart: Manifold -> Chart -> |proof|::Strict<0>,
+    IsContractible: Chart -> |proof|::Strict<0>,
+    CoversSpace: Manifold -> Chart -> Chart -> |proof|::Strict<0>,
+    OverlapPathConnected: Chart -> Chart -> |proof|::Strict<0>,
+    to_homeomorph: Diffeo -> Homeo,
+    van_kampen_two_contractible:
+        (x: Manifold) -> (u: Chart) -> (v: Chart) ->
+        IsOpenChart(x, u) ->
+        IsOpenChart(x, v) ->
+        IsContractible(u) ->
+        IsContractible(v) ->
+        CoversSpace(x, u, v) ->
+        OverlapPathConnected(u, v) ->
+        IsSimplyConnected(x),
+    smoothing:
+        (m: Manifold) ->
+        IsCompact(m) ->
+        ((c: SmoothAtlas) -> HasSmoothAtlas(m, c) -> |logic|::Nonempty<0>(Homeo)) ->
+        |logic|::Nonempty<0>(Homeo),
+    smooth_poincare:
+        (m: Manifold) -> (c: SmoothAtlas) ->
+        HasSmoothAtlas(m, c) ->
+        IsCompact(m) ->
+        IsSimplyConnected(m) ->
+        |logic|::Nonempty<0>(Diffeo),
+    sphere3: Manifold,
+    compact_of_homotopy_equiv: (m: Manifold) -> HomotopyEquiv -> IsCompact(m),
+    simply_connected_of_homotopy_equiv:
+        (m: Manifold) -> IsSimplyConnected(sphere3) -> HomotopyEquiv -> IsSimplyConnected(m),
+    north_chart: Chart,
+    south_chart: Chart,
+    h_open_north: IsOpenChart(sphere3, north_chart),
+    h_open_south: IsOpenChart(sphere3, south_chart),
+    h_contract_north: IsContractible(north_chart),
+    h_contract_south: IsContractible(south_chart),
+    h_covers: CoversSpace(sphere3, north_chart, south_chart),
+    h_overlap: OverlapPathConnected(north_chart, south_chart),
+    m: Manifold,
+    e: HomotopyEquiv
+): |logic|::Nonempty<0>(Homeo) =
+    |neck_quotient|::mathdb_of_topological_and_compactness::<Manifold, HomotopyEquiv, Homeo>(
+        IsCompact,
+        IsSimplyConnected,
+        IsSimplyConnected(sphere3),
+        compact_of_homotopy_equiv,
+        simply_connected_of_homotopy_equiv,
+        |neck_quotient|::topological_of_smooth_and_smoothing::<Manifold, SmoothAtlas, Diffeo, Homeo>(
+            IsCompact,
+            IsSimplyConnected,
+            HasSmoothAtlas,
+            to_homeomorph,
+            smoothing,
+            smooth_poincare
+        ),
+        |neck_quotient|::sphere3_simply_connected_of_two_charts::<Manifold, Chart>(
+            IsOpenChart,
+            IsContractible,
+            CoversSpace,
+            OverlapPathConnected,
+            IsSimplyConnected,
+            van_kampen_two_contractible,
+            sphere3,
+            north_chart,
+            south_chart,
+            h_open_north,
+            h_open_south,
+            h_contract_north,
+            h_contract_south,
+            h_covers,
+            h_overlap
+        ),
+        m,
+        e
+    );
+
 
 

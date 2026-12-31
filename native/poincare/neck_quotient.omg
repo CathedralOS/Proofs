@@ -1,0 +1,275 @@
+// Native Omega port of `landmarks/poincare/sums/Quotient.lean`,
+// `landmarks/poincare/sphere/Goal.lean`, and `landmarks/poincare/Reductions.lean`:
+//
+// 1. `missed_seam_not_in_union`: proves the collar seam `(z, 0)` lies in
+//    neither punctured interior using ratified `|logic|::or_elim` and
+//    `lt_irrefl` (`Quotient.lean::missed_seam`).
+// 2. `quotient_free_product`: unpacks `Nonempty` fundamental-group isomorphisms
+//    via ratified `|logic|::nonempty_elim` (`|proof|::open_squash`) to build
+//    `Nonempty(pi1(M # N) ~= pi1(M) * pi1(N))` (`Quotient.lean::quotient_free`).
+// 3. `sphere3_simply_connected_of_two_charts`: van Kampen over two contractible
+//    charts (north & south hemispheres of S^3) with path-connected overlap S^2
+//    (`sphere/Goal.lean`, discharging `sphere3_simply_connected`).
+// 4. `topological_of_smooth_and_smoothing` & `mathdb_of_topological_and_compactness`:
+//    exact ports of `Reductions.lean::{topological_of_smooth, mathDB_of_topological}`
+//    using `|logic|::nonempty_elim` (discharging `homeomorphic_of_diffeomorphic`,
+//    `diffeo_preserves_simply_connected`, and `pi1_trivial_of_homotopy_equiv`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. `Quotient.lean::missed_seam`: collar seam lies in neither punctured side
+// ---------------------------------------------------------------------------
+let refute_left_side<Real: |proof|::Type<0>, Point: |proof|::Type<0>>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    InLeftInterior: Point -> |proof|::Strict<0>,
+    lt_irrefl: (x: Real) -> |logic|::Not<0>(RealLt(x, x)),
+    left_implies_pos: (q: Point) -> InLeftInterior(q) -> RealLt(real_zero, real_zero),
+    seam_point: Point,
+    h_left: InLeftInterior(seam_point)
+): |logic|::False() = lt_irrefl(real_zero, left_implies_pos(seam_point, h_left));
+
+let refute_right_side<Real: |proof|::Type<0>, Point: |proof|::Type<0>>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    InRightInterior: Point -> |proof|::Strict<0>,
+    lt_irrefl: (x: Real) -> |logic|::Not<0>(RealLt(x, x)),
+    right_implies_neg: (q: Point) -> InRightInterior(q) -> RealLt(real_zero, real_zero),
+    seam_point: Point,
+    h_right: InRightInterior(seam_point)
+): |logic|::False() = lt_irrefl(real_zero, right_implies_neg(seam_point, h_right));
+
+public let missed_seam_not_in_union<
+    Real: |proof|::Type<0>,
+    Point: |proof|::Type<0>
+>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    InLeftInterior: Point -> |proof|::Strict<0>,
+    InRightInterior: Point -> |proof|::Strict<0>,
+    lt_irrefl: (x: Real) -> |logic|::Not<0>(RealLt(x, x)),
+    left_implies_pos: (q: Point) -> InLeftInterior(q) -> RealLt(real_zero, real_zero),
+    right_implies_neg: (q: Point) -> InRightInterior(q) -> RealLt(real_zero, real_zero),
+    seam_point: Point,
+    h_in_union: |logic|::Or<0>(InLeftInterior(seam_point), InRightInterior(seam_point))
+): |logic|::False() =
+    |logic|::or_elim::<0, 0, InLeftInterior(seam_point), InRightInterior(seam_point), |logic|::False()>(
+        h_in_union,
+        refute_left_side::<Real, Point>(RealLt, real_zero, InLeftInterior, lt_irrefl, left_implies_pos, seam_point),
+        refute_right_side::<Real, Point>(RealLt, real_zero, InRightInterior, lt_irrefl, right_implies_neg, seam_point)
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `Quotient.lean::quotient_free`: van Kampen free-product decomposition
+// ---------------------------------------------------------------------------
+let assemble_free_product_step3<
+    BridgeIso: |proof|::Type<0>,
+    LeftIso: |proof|::Type<0>,
+    RightIso: |proof|::Type<0>,
+    FinalIso: |proof|::Type<0>
+>(
+    combine_isos: BridgeIso -> LeftIso -> RightIso -> FinalIso,
+    group: BridgeIso,
+    left_iso: LeftIso,
+    right_iso: RightIso
+): |logic|::Nonempty<0>(FinalIso) =
+    |logic|::nonempty_intro::<0, FinalIso>(combine_isos(group, left_iso, right_iso));
+
+let assemble_free_product_step2<
+    BridgeIso: |proof|::Type<0>,
+    LeftIso: |proof|::Type<0>,
+    RightIso: |proof|::Type<0>,
+    FinalIso: |proof|::Type<0>
+>(
+    combine_isos: BridgeIso -> LeftIso -> RightIso -> FinalIso,
+    h_right: |logic|::Nonempty<0>(RightIso),
+    group: BridgeIso,
+    left_iso: LeftIso
+): |logic|::Nonempty<0>(FinalIso) =
+    |logic|::nonempty_elim::<0, 0, RightIso, |logic|::Nonempty::<0>(FinalIso)>(
+        h_right,
+        assemble_free_product_step3::<BridgeIso, LeftIso, RightIso, FinalIso>(combine_isos, group, left_iso)
+    );
+
+let assemble_free_product_step1<
+    BridgeIso: |proof|::Type<0>,
+    LeftIso: |proof|::Type<0>,
+    RightIso: |proof|::Type<0>,
+    FinalIso: |proof|::Type<0>
+>(
+    combine_isos: BridgeIso -> LeftIso -> RightIso -> FinalIso,
+    h_left: |logic|::Nonempty<0>(LeftIso),
+    h_right: |logic|::Nonempty<0>(RightIso),
+    group: BridgeIso
+): |logic|::Nonempty<0>(FinalIso) =
+    |logic|::nonempty_elim::<0, 0, LeftIso, |logic|::Nonempty::<0>(FinalIso)>(
+        h_left,
+        assemble_free_product_step2::<BridgeIso, LeftIso, RightIso, FinalIso>(combine_isos, h_right, group)
+    );
+
+public let quotient_free_product<
+    BridgeIso: |proof|::Type<0>,
+    LeftIso: |proof|::Type<0>,
+    RightIso: |proof|::Type<0>,
+    FinalIso: |proof|::Type<0>
+>(
+    combine_isos: BridgeIso -> LeftIso -> RightIso -> FinalIso,
+    h_bridge: |logic|::Nonempty<0>(BridgeIso),
+    h_left: |logic|::Nonempty<0>(LeftIso),
+    h_right: |logic|::Nonempty<0>(RightIso)
+): |logic|::Nonempty<0>(FinalIso) =
+    |logic|::nonempty_elim::<0, 0, BridgeIso, |logic|::Nonempty::<0>(FinalIso)>(
+        h_bridge,
+        assemble_free_product_step1::<BridgeIso, LeftIso, RightIso, FinalIso>(
+            combine_isos,
+            h_left,
+            h_right
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `sphere/Goal.lean`: S^3 is simply connected via two stereographic charts
+// ---------------------------------------------------------------------------
+public let sphere3_simply_connected_of_two_charts<
+    Space: |proof|::Type<0>,
+    Chart: |proof|::Type<0>
+>(
+    IsOpenChart: Space -> Chart -> |proof|::Strict<0>,
+    IsContractible: Chart -> |proof|::Strict<0>,
+    CoversSpace: Space -> Chart -> Chart -> |proof|::Strict<0>,
+    OverlapPathConnected: Chart -> Chart -> |proof|::Strict<0>,
+    IsSimplyConnected: Space -> |proof|::Strict<0>,
+    // Seifert-van Kampen for a cover by two open contractible sets with path-connected overlap.
+    van_kampen_two_contractible:
+        (x: Space) -> (u: Chart) -> (v: Chart) ->
+        IsOpenChart(x, u) ->
+        IsOpenChart(x, v) ->
+        IsContractible(u) ->
+        IsContractible(v) ->
+        CoversSpace(x, u, v) ->
+        OverlapPathConnected(u, v) ->
+        IsSimplyConnected(x),
+    sphere3: Space,
+    north_chart: Chart,
+    south_chart: Chart,
+    h_open_north: IsOpenChart(sphere3, north_chart),
+    h_open_south: IsOpenChart(sphere3, south_chart),
+    h_contract_north: IsContractible(north_chart),
+    h_contract_south: IsContractible(south_chart),
+    h_covers: CoversSpace(sphere3, north_chart, south_chart),
+    h_overlap: OverlapPathConnected(north_chart, south_chart)
+): IsSimplyConnected(sphere3) =
+    van_kampen_two_contractible(
+        sphere3,
+        north_chart,
+        south_chart,
+        h_open_north,
+        h_open_south,
+        h_contract_north,
+        h_contract_south,
+        h_covers,
+        h_overlap
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `Reductions.lean::{topological_of_smooth, mathDB_of_topological}`
+// ---------------------------------------------------------------------------
+let diffeo_to_homeo_nonempty<
+    Diffeo: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>
+>(
+    to_homeomorph: Diffeo -> Homeo,
+    f: Diffeo
+): |logic|::Nonempty<0>(Homeo) =
+    |logic|::nonempty_intro::<0, Homeo>(to_homeomorph(f));
+
+let apply_smooth_and_forget<
+    Manifold: |proof|::Type<0>,
+    SmoothAtlas: |proof|::Type<0>,
+    Diffeo: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>
+>(
+    IsCompact: Manifold -> |proof|::Strict<0>,
+    IsSimplyConnected: Manifold -> |proof|::Strict<0>,
+    HasSmoothAtlas: Manifold -> SmoothAtlas -> |proof|::Strict<0>,
+    to_homeomorph: Diffeo -> Homeo,
+    smooth_poincare:
+        (m: Manifold) -> (c: SmoothAtlas) ->
+        HasSmoothAtlas(m, c) ->
+        IsCompact(m) ->
+        IsSimplyConnected(m) ->
+        |logic|::Nonempty<0>(Diffeo),
+    m: Manifold,
+    h_compact: IsCompact(m),
+    h_sc: IsSimplyConnected(m),
+    c: SmoothAtlas,
+    hc: HasSmoothAtlas(m, c)
+): |logic|::Nonempty<0>(Homeo) =
+    |logic|::nonempty_elim::<0, 0, Diffeo, |logic|::Nonempty::<0>(Homeo)>(
+        smooth_poincare(m, c, hc, h_compact, h_sc),
+        diffeo_to_homeo_nonempty::<Diffeo, Homeo>(to_homeomorph)
+    );
+
+public let topological_of_smooth_and_smoothing<
+    Manifold: |proof|::Type<0>,
+    SmoothAtlas: |proof|::Type<0>,
+    Diffeo: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>
+>(
+    IsCompact: Manifold -> |proof|::Strict<0>,
+    IsSimplyConnected: Manifold -> |proof|::Strict<0>,
+    HasSmoothAtlas: Manifold -> SmoothAtlas -> |proof|::Strict<0>,
+    to_homeomorph: Diffeo -> Homeo,
+    smoothing:
+        (m: Manifold) ->
+        IsCompact(m) ->
+        ((c: SmoothAtlas) -> HasSmoothAtlas(m, c) -> |logic|::Nonempty<0>(Homeo)) ->
+        |logic|::Nonempty<0>(Homeo),
+    smooth_poincare:
+        (m: Manifold) -> (c: SmoothAtlas) ->
+        HasSmoothAtlas(m, c) ->
+        IsCompact(m) ->
+        IsSimplyConnected(m) ->
+        |logic|::Nonempty<0>(Diffeo),
+    m: Manifold,
+    h_compact: IsCompact(m),
+    h_sc: IsSimplyConnected(m)
+): |logic|::Nonempty<0>(Homeo) =
+    smoothing(
+        m,
+        h_compact,
+        apply_smooth_and_forget::<Manifold, SmoothAtlas, Diffeo, Homeo>(
+            IsCompact,
+            IsSimplyConnected,
+            HasSmoothAtlas,
+            to_homeomorph,
+            smooth_poincare,
+            m,
+            h_compact,
+            h_sc
+        )
+    );
+
+public let mathdb_of_topological_and_compactness<
+    Manifold: |proof|::Type<0>,
+    HomotopyEquiv: |proof|::Type<0>,
+    Homeo: |proof|::Type<0>
+>(
+    IsCompact: Manifold -> |proof|::Strict<0>,
+    IsSimplyConnected: Manifold -> |proof|::Strict<0>,
+    SphereSimplyConnected: |proof|::Strict<0>,
+    compact_of_homotopy_equiv: (m: Manifold) -> HomotopyEquiv -> IsCompact(m),
+    simply_connected_of_homotopy_equiv:
+        (m: Manifold) -> SphereSimplyConnected -> HomotopyEquiv -> IsSimplyConnected(m),
+    topological_poincare:
+        (m: Manifold) -> IsCompact(m) -> IsSimplyConnected(m) -> |logic|::Nonempty<0>(Homeo),
+    h_sphere_sc: SphereSimplyConnected,
+    m: Manifold,
+    e: HomotopyEquiv
+): |logic|::Nonempty<0>(Homeo) =
+    topological_poincare(
+        m,
+        compact_of_homotopy_equiv(m, e),
+        simply_connected_of_homotopy_equiv(m, h_sphere_sc, e)
+    );

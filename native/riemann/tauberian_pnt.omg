@@ -1,0 +1,391 @@
+// Native Omega port of `landmarks/riemann/tauberian/Weighted.lean`:
+//
+// 1. `norm_mean_bound`: bounds `||logDerivMean(d, q, s)|| <= n * (2 * C) + 1`
+//    from per-character plain and quadratically-twisted log-derivative bounds.
+// 2. `mean_region_of_character_region`: combines all characters and quadratic
+//    twists over a zero-free region (`1 - 1/l^25` -> `1 - 1/l^26`), absorbing
+//    `8*n + 2 <= l` into `l^26` using ratified `|logic|::and_intro`,
+//    `|logic|::and_elim_left/right`, and `|filters|::eventually_combine2`.
+// 3. `weighted_pnt_of_tauberian`: exact port of `Weighted.lean::weighted`
+//    reducing `Estimate.WeightedPNT` (`ev_pnt`) to `Tauberian`, `CharacterRegion`,
+//    `Transform`, and `RealAtOne`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/analysis/filters.omg as filters;
+
+// ---------------------------------------------------------------------------
+// 1. Per-point mean log-derivative norm bound (`Weighted.lean::normMean`)
+// ---------------------------------------------------------------------------
+public let norm_mean_bound<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_one: Real,
+    real_two: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    card_chars: Real,
+    totient_q: Real,
+    norm_log_deriv_plain: Char -> Complex -> Real,
+    norm_log_deriv_twist: Char -> Complex -> Real,
+    norm_sum_diff: Complex -> Real,
+    norm_mean: Complex -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    norm_sum_le_of_pointwise:
+        (s: Complex) -> (bound: Real) ->
+        ((psi: Char) -> RealLe(norm_log_deriv_plain(psi, s), bound)) ->
+        ((psi: Char) -> RealLe(norm_log_deriv_twist(psi, s), bound)) ->
+        RealLe(norm_sum_diff(s), real_mul(card_chars, real_mul(real_two, bound))),
+    div_totient_le_sub_one:
+        (s: Complex) ->
+        RealLe(real_one, totient_q) ->
+        RealLe(norm_mean(s), real_add(norm_sum_diff(s), real_one)),
+    add_le_add_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_add(a, c), real_add(b, c)),
+    h_totient_ge_one: RealLe(real_one, totient_q),
+    s: Complex,
+    bound: Real,
+    h_plain: (psi: Char) -> RealLe(norm_log_deriv_plain(psi, s), bound),
+    h_twist: (psi: Char) -> RealLe(norm_log_deriv_twist(psi, s), bound)
+): RealLe(norm_mean(s), real_add(real_mul(card_chars, real_mul(real_two, bound)), real_one)) =
+    le_trans(
+        norm_mean(s),
+        real_add(norm_sum_diff(s), real_one),
+        real_add(real_mul(card_chars, real_mul(real_two, bound)), real_one),
+        div_totient_le_sub_one(s, h_totient_ge_one),
+        add_le_add_right(
+            norm_sum_diff(s),
+            real_mul(card_chars, real_mul(real_two, bound)),
+            real_one,
+            norm_sum_le_of_pointwise(s, bound, h_plain, h_twist)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Zero-free region shrink (`1 - 1/l^25` -> `1 - 1/l^26`, `Weighted.lean::meanRegion`)
+// ---------------------------------------------------------------------------
+public let CharRegionAt<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    Pred: Char -> Real -> Complex -> |proof|::Strict<0>,
+    l: Real
+): |proof|::Strict<0> =
+    (psi: Char) -> (z: Complex) -> (h_re: ReInRegion25(l, z)) -> (h_im: ImBounded(l, z)) -> Pred(psi, l, z);
+
+public let BothRegionsAt<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    PlainOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    TwistOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    l: Real
+): |proof|::Strict<0> =
+    |logic|::And::<0>(
+        CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+        CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+    );
+
+public let MeanRegionAt<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    ReInRegion26: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    MeanAnalytic: Complex -> |proof|::Strict<0>,
+    MeanNormLePow26: Real -> Complex -> |proof|::Strict<0>,
+    l: Real
+): |proof|::Strict<0> =
+    (s: Complex) -> (h_re: ReInRegion26(l, s)) -> (h_im: ImBounded(l, s)) ->
+    |logic|::And::<0>(MeanAnalytic(s), MeanNormLePow26(l, s));
+
+let extract_char_at<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    Pred: Char -> Real -> Complex -> |proof|::Strict<0>,
+    l: Real,
+    s: Complex,
+    h_re: ReInRegion25(l, s),
+    h_im: ImBounded(l, s),
+    all_chars: CharRegionAt<Real, Complex, Char>(ReInRegion25, ImBounded, Pred, l),
+    psi: Char
+): Pred(psi, l, s) = all_chars(psi, s, h_re, h_im);
+
+let pair_regions_at<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    PlainOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    TwistOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    l: Real,
+    h_plain: CharRegionAt<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+    h_twist: CharRegionAt<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+): BothRegionsAt<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, TwistOk, l) =
+    |logic|::and_intro::<
+        0,
+        CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+        CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+    >(h_plain, h_twist);
+
+let combine_plain_twist_at_scale<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ReInRegion26: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    PlainOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    TwistOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    MeanAnalytic: Complex -> |proof|::Strict<0>,
+    MeanNormLePow26: Real -> Complex -> |proof|::Strict<0>,
+    LargeScale: Real -> |proof|::Strict<0>,
+    region26_to_region25:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) -> ReInRegion26(l, s) -> ReInRegion25(l, s),
+    analytic_div_s:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) ->
+        ReInRegion25(l, s) ->
+        ((psi: Char) -> PlainOk(psi, l, s)) ->
+        ((psi: Char) -> TwistOk(psi, l, s)) ->
+        MeanAnalytic(s),
+    norm_absorb_pow26:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) ->
+        ReInRegion25(l, s) ->
+        ((psi: Char) -> PlainOk(psi, l, s)) ->
+        ((psi: Char) -> TwistOk(psi, l, s)) ->
+        MeanNormLePow26(l, s),
+    l: Real,
+    h_both: BothRegionsAt<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, TwistOk, l),
+    h_large: LargeScale(l),
+    s: Complex,
+    h_re26: ReInRegion26(l, s),
+    h_im: ImBounded(l, s)
+): |logic|::And<0>(MeanAnalytic(s), MeanNormLePow26(l, s)) =
+    |logic|::and_intro::<0, MeanAnalytic(s), MeanNormLePow26(l, s)>(
+        analytic_div_s(
+            l,
+            s,
+            h_large,
+            region26_to_region25(l, s, h_large, h_re26),
+            extract_char_at::<Real, Complex, Char>(
+                ReInRegion25,
+                ImBounded,
+                PlainOk,
+                l,
+                s,
+                region26_to_region25(l, s, h_large, h_re26),
+                h_im,
+                |logic|::and_elim_left::<
+                    0,
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+                >(h_both)
+            ),
+            extract_char_at::<Real, Complex, Char>(
+                ReInRegion25,
+                ImBounded,
+                TwistOk,
+                l,
+                s,
+                region26_to_region25(l, s, h_large, h_re26),
+                h_im,
+                |logic|::and_elim_right::<
+                    0,
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+                >(h_both)
+            )
+        ),
+        norm_absorb_pow26(
+            l,
+            s,
+            h_large,
+            region26_to_region25(l, s, h_large, h_re26),
+            extract_char_at::<Real, Complex, Char>(
+                ReInRegion25,
+                ImBounded,
+                PlainOk,
+                l,
+                s,
+                region26_to_region25(l, s, h_large, h_re26),
+                h_im,
+                |logic|::and_elim_left::<
+                    0,
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+                >(h_both)
+            ),
+            extract_char_at::<Real, Complex, Char>(
+                ReInRegion25,
+                ImBounded,
+                TwistOk,
+                l,
+                s,
+                region26_to_region25(l, s, h_large, h_re26),
+                h_im,
+                |logic|::and_elim_right::<
+                    0,
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, l),
+                    CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk, l)
+                >(h_both)
+            )
+        )
+    );
+
+public let mean_region_of_character_region<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_max: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_max_left: (a: Real) -> (b: Real) -> RealLe(a, real_max(a, b)),
+    le_max_right: (a: Real) -> (b: Real) -> RealLe(b, real_max(a, b)),
+    ReInRegion25: Real -> Complex -> |proof|::Strict<0>,
+    ReInRegion26: Real -> Complex -> |proof|::Strict<0>,
+    ImBounded: Real -> Complex -> |proof|::Strict<0>,
+    PlainOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    TwistOk: Char -> Real -> Complex -> |proof|::Strict<0>,
+    MeanAnalytic: Complex -> |proof|::Strict<0>,
+    MeanNormLePow26: Real -> Complex -> |proof|::Strict<0>,
+    LargeScale: Real -> |proof|::Strict<0>,
+    region26_to_region25:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) -> ReInRegion26(l, s) -> ReInRegion25(l, s),
+    analytic_div_s:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) ->
+        ReInRegion25(l, s) ->
+        ((psi: Char) -> PlainOk(psi, l, s)) ->
+        ((psi: Char) -> TwistOk(psi, l, s)) ->
+        MeanAnalytic(s),
+    norm_absorb_pow26:
+        (l: Real) -> (s: Complex) ->
+        LargeScale(l) ->
+        ReInRegion25(l, s) ->
+        ((psi: Char) -> PlainOk(psi, l, s)) ->
+        ((psi: Char) -> TwistOk(psi, l, s)) ->
+        MeanNormLePow26(l, s),
+    ev_plain:
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk)
+        ),
+    ev_twist:
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk)
+        ),
+    ev_large: |filters|::EventuallyAtTop<Real>(RealLe, LargeScale)
+): |filters|::EventuallyAtTop<Real>(
+    RealLe,
+    MeanRegionAt::<Real, Complex>(ReInRegion26, ImBounded, MeanAnalytic, MeanNormLePow26)
+) =
+    |filters|::eventually_combine2::<Real>(
+        RealLe,
+        BothRegionsAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, TwistOk),
+        LargeScale,
+        MeanRegionAt::<Real, Complex>(ReInRegion26, ImBounded, MeanAnalytic, MeanNormLePow26),
+        real_max,
+        le_trans,
+        le_max_left,
+        le_max_right,
+        combine_plain_twist_at_scale::<Real, Complex, Char>(
+            ReInRegion25,
+            ReInRegion26,
+            ImBounded,
+            PlainOk,
+            TwistOk,
+            MeanAnalytic,
+            MeanNormLePow26,
+            LargeScale,
+            region26_to_region25,
+            analytic_div_s,
+            norm_absorb_pow26
+        ),
+        |filters|::eventually_combine2::<Real>(
+            RealLe,
+            CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk),
+            CharRegionAt::<Real, Complex, Char>(ReInRegion25, ImBounded, TwistOk),
+            BothRegionsAt::<Real, Complex, Char>(ReInRegion25, ImBounded, PlainOk, TwistOk),
+            real_max,
+            le_trans,
+            le_max_left,
+            le_max_right,
+            pair_regions_at::<Real, Complex, Char>(
+                ReInRegion25,
+                ImBounded,
+                PlainOk,
+                TwistOk
+            ),
+            ev_plain,
+            ev_twist
+        ),
+        ev_large
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `Weighted.lean::weighted`: Tauberian + CharacterRegion + Transform + RealAtOne -> WeightedPNT
+// ---------------------------------------------------------------------------
+public let weighted_pnt_of_tauberian<
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_max: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_max_left: (a: Real) -> (b: Real) -> RealLe(a, real_max(a, b)),
+    le_max_right: (a: Real) -> (b: Real) -> RealLe(b, real_max(a, b)),
+    MeasurableExp: |proof|::Strict<0>,
+    LocalBound: |proof|::Strict<0>,
+    LaplaceIdentity: |proof|::Strict<0>,
+    MeanRegionHold: |proof|::Strict<1>,
+    LogSmallAt: Real -> |proof|::Strict<0>,
+    PosAt: Real -> |proof|::Strict<0>,
+    WeightedPntAt: Real -> |proof|::Strict<0>,
+    tauber:
+        MeasurableExp ->
+        LocalBound ->
+        LaplaceIdentity ->
+        MeanRegionHold ->
+        |filters|::EventuallyAtTop<Real>(RealLe, LogSmallAt),
+    exp_log_rewrite:
+        (y: Real) -> LogSmallAt(y) -> PosAt(y) -> WeightedPntAt(y),
+    h_meas: MeasurableExp,
+    h_local: LocalBound,
+    h_laplace: LaplaceIdentity,
+    h_region: MeanRegionHold,
+    ev_pos: |filters|::EventuallyAtTop<Real>(RealLe, PosAt)
+): |filters|::EventuallyAtTop<Real>(RealLe, WeightedPntAt) =
+    |filters|::eventually_combine2::<Real>(
+        RealLe,
+        LogSmallAt,
+        PosAt,
+        WeightedPntAt,
+        real_max,
+        le_trans,
+        le_max_left,
+        le_max_right,
+        exp_log_rewrite,
+        tauber(h_meas, h_local, h_laplace, h_region),
+        ev_pos
+    );
