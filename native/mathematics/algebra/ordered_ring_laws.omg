@@ -1,0 +1,403 @@
+// Native Omega ordered-ring and complex unit laws discharging the algebraic
+// order and unit premises of `riemann/reduction.omg`:
+//
+// 1. Order transitivity and antisymmetry derived from the nonnegativity cone
+//    `Le(a, b) := Nonneg(b - a)` (`le_trans_of_nonneg_diff`,
+//    `le_antisymm_of_nonneg_diff`).
+// 2. Absolute-value lower bound and nonnegativity (`le_abs_self_of_total`,
+//    `abs_nonneg_of_total`) proved constructively via `|logic|::or_elim`.
+// 3. Monotone multiplication on the left and right and positive cancellation
+//    (`mul_le_mul_of_nonneg_left`, `mul_le_mul_of_nonneg_right`,
+//    `le_of_mul_le_mul_left`).
+// 4. Critical-strip midpoint and unit identities (`one_sub_half_transport`,
+//    `one_sub_zero_transport`) and non-degeneracy of the complex unit
+//    (`complex_one_nonzero`, plus concrete zero-axiom `signed_complex_one_ne_zero`
+//    over `|integers|::SignedInt`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/numbers/integers.omg as integers;
+
+// ---------------------------------------------------------------------------
+// 1. Order transitivity & antisymmetry from the nonnegativity cone
+// ---------------------------------------------------------------------------
+public let le_trans_of_nonneg_diff<Real: |proof|::Type<0>>(
+    Nonneg: Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    nonneg_add: (u: Real) -> (v: Real) -> Nonneg(u) -> Nonneg(v) -> Nonneg(real_add(u, v)),
+    sub_telescope:
+        (first: Real) -> (middle: Real) -> (last: Real) ->
+        RealEq(real_add(real_sub(last, middle), real_sub(middle, first)), real_sub(last, first)),
+    nonneg_transport: (u: Real) -> (v: Real) -> RealEq(u, v) -> Nonneg(u) -> Nonneg(v),
+    first: Real,
+    middle: Real,
+    last: Real,
+    h_first_mid: Nonneg(real_sub(middle, first)),
+    h_mid_last: Nonneg(real_sub(last, middle))
+): Nonneg(real_sub(last, first)) =
+    nonneg_transport(
+        real_add(real_sub(last, middle), real_sub(middle, first)),
+        real_sub(last, first),
+        sub_telescope(first, middle, last),
+        nonneg_add(
+            real_sub(last, middle),
+            real_sub(middle, first),
+            h_mid_last,
+            h_first_mid
+        )
+    );
+
+public let le_antisymm_of_nonneg_diff<Real: |proof|::Type<0>>(
+    Nonneg: Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_neg: Real -> Real,
+    real_sub: Real -> Real -> Real,
+    neg_sub_eq: (left: Real) -> (right: Real) -> RealEq(real_sub(left, right), real_neg(real_sub(right, left))),
+    nonneg_transport: (u: Real) -> (v: Real) -> RealEq(u, v) -> Nonneg(u) -> Nonneg(v),
+    nonneg_and_neg_eq_zero: (diff: Real) -> Nonneg(diff) -> Nonneg(real_neg(diff)) -> RealEq(diff, real_zero),
+    eq_of_sub_eq_zero: (left: Real) -> (right: Real) -> RealEq(real_sub(right, left), real_zero) -> RealEq(left, right),
+    left: Real,
+    right: Real,
+    h_left_le_right: Nonneg(real_sub(right, left)),
+    h_right_le_left: Nonneg(real_sub(left, right))
+): RealEq(left, right) =
+    eq_of_sub_eq_zero(
+        left,
+        right,
+        nonneg_and_neg_eq_zero(
+            real_sub(right, left),
+            h_left_le_right,
+            nonneg_transport(
+                real_sub(left, right),
+                real_neg(real_sub(right, left)),
+                neg_sub_eq(left, right),
+                h_right_le_left
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Absolute-value lower bound (`le_abs_self`) and nonnegativity (`abs_nonneg`)
+// ---------------------------------------------------------------------------
+let le_abs_nonneg_branch<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_abs: Real -> Real,
+    le_refl: (value: Real) -> RealLe(value, value),
+    abs_of_nonneg: (value: Real) -> RealLe(real_zero, value) -> RealEq(value, real_abs(value)),
+    le_transport_right: (lhs: Real) -> (rhs1: Real) -> (rhs2: Real) -> RealEq(rhs1, rhs2) -> RealLe(lhs, rhs1) -> RealLe(lhs, rhs2),
+    value: Real,
+    h_nonneg: RealLe(real_zero, value)
+): RealLe(value, real_abs(value)) =
+    le_transport_right(
+        value,
+        value,
+        real_abs(value),
+        abs_of_nonneg(value, h_nonneg),
+        le_refl(value)
+    );
+
+let le_abs_nonpos_branch<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_neg: Real -> Real,
+    real_abs: Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    neg_nonneg_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealLe(real_zero, real_neg(value)),
+    abs_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealEq(real_neg(value), real_abs(value)),
+    le_transport_right: (lhs: Real) -> (rhs1: Real) -> (rhs2: Real) -> RealEq(rhs1, rhs2) -> RealLe(lhs, rhs1) -> RealLe(lhs, rhs2),
+    value: Real,
+    h_nonpos: RealLe(value, real_zero)
+): RealLe(value, real_abs(value)) =
+    le_transport_right(
+        value,
+        real_neg(value),
+        real_abs(value),
+        abs_of_nonpos(value, h_nonpos),
+        le_trans(value, real_zero, real_neg(value), h_nonpos, neg_nonneg_of_nonpos(value, h_nonpos))
+    );
+
+public let le_abs_self_of_total<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_neg: Real -> Real,
+    real_abs: Real -> Real,
+    le_refl: (value: Real) -> RealLe(value, value),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    neg_nonneg_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealLe(real_zero, real_neg(value)),
+    abs_of_nonneg: (value: Real) -> RealLe(real_zero, value) -> RealEq(value, real_abs(value)),
+    abs_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealEq(real_neg(value), real_abs(value)),
+    le_transport_right: (lhs: Real) -> (rhs1: Real) -> (rhs2: Real) -> RealEq(rhs1, rhs2) -> RealLe(lhs, rhs1) -> RealLe(lhs, rhs2),
+    nonneg_or_nonpos: (value: Real) -> |logic|::Or<0>(RealLe(real_zero, value), RealLe(value, real_zero)),
+    value: Real
+): RealLe(value, real_abs(value)) =
+    |logic|::or_elim::<
+        0,
+        RealLe(real_zero, value),
+        RealLe(value, real_zero),
+        RealLe(value, real_abs(value))
+    >(
+        nonneg_or_nonpos(value),
+        le_abs_nonneg_branch::<Real>(RealLe, RealEq, real_zero, real_abs, le_refl, abs_of_nonneg, le_transport_right, value),
+        le_abs_nonpos_branch::<Real>(RealLe, RealEq, real_zero, real_neg, real_abs, le_trans, neg_nonneg_of_nonpos, abs_of_nonpos, le_transport_right, value)
+    );
+
+let abs_nonneg_left_branch<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_abs: Real -> Real,
+    abs_of_nonneg: (value: Real) -> RealLe(real_zero, value) -> RealEq(value, real_abs(value)),
+    le_transport_right: (lhs: Real) -> (rhs1: Real) -> (rhs2: Real) -> RealEq(rhs1, rhs2) -> RealLe(lhs, rhs1) -> RealLe(lhs, rhs2),
+    value: Real,
+    h_nonneg: RealLe(real_zero, value)
+): RealLe(real_zero, real_abs(value)) =
+    le_transport_right(real_zero, value, real_abs(value), abs_of_nonneg(value, h_nonneg), h_nonneg);
+
+let abs_nonneg_right_branch<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_neg: Real -> Real,
+    real_abs: Real -> Real,
+    neg_nonneg_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealLe(real_zero, real_neg(value)),
+    abs_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealEq(real_neg(value), real_abs(value)),
+    le_transport_right: (lhs: Real) -> (rhs1: Real) -> (rhs2: Real) -> RealEq(rhs1, rhs2) -> RealLe(lhs, rhs1) -> RealLe(lhs, rhs2),
+    value: Real,
+    h_nonpos: RealLe(value, real_zero)
+): RealLe(real_zero, real_abs(value)) =
+    le_transport_right(
+        real_zero,
+        real_neg(value),
+        real_abs(value),
+        abs_of_nonpos(value, h_nonpos),
+        neg_nonneg_of_nonpos(value, h_nonpos)
+    );
+
+public let abs_nonneg_of_total<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_neg: Real -> Real,
+    real_abs: Real -> Real,
+    neg_nonneg_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealLe(real_zero, real_neg(value)),
+    abs_of_nonneg: (value: Real) -> RealLe(real_zero, value) -> RealEq(value, real_abs(value)),
+    abs_of_nonpos: (value: Real) -> RealLe(value, real_zero) -> RealEq(real_neg(value), real_abs(value)),
+    le_transport_right: (lhs: Real) -> (rhs1: Real) -> (rhs2: Real) -> RealEq(rhs1, rhs2) -> RealLe(lhs, rhs1) -> RealLe(lhs, rhs2),
+    nonneg_or_nonpos: (value: Real) -> |logic|::Or<0>(RealLe(real_zero, value), RealLe(value, real_zero)),
+    value: Real
+): RealLe(real_zero, real_abs(value)) =
+    |logic|::or_elim::<
+        0,
+        RealLe(real_zero, value),
+        RealLe(value, real_zero),
+        RealLe(real_zero, real_abs(value))
+    >(
+        nonneg_or_nonpos(value),
+        abs_nonneg_left_branch::<Real>(RealLe, RealEq, real_zero, real_abs, abs_of_nonneg, le_transport_right, value),
+        abs_nonneg_right_branch::<Real>(RealLe, RealEq, real_zero, real_neg, real_abs, neg_nonneg_of_nonpos, abs_of_nonpos, le_transport_right, value)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Monotone multiplication (`mul_le_mul_of_nonneg_left/right`, `le_of_mul_le_mul_left`)
+// ---------------------------------------------------------------------------
+public let mul_le_mul_of_nonneg_left<Real: |proof|::Type<0>>(
+    Nonneg: Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    nonneg_mul: (u: Real) -> (v: Real) -> Nonneg(u) -> Nonneg(v) -> Nonneg(real_mul(u, v)),
+    mul_sub_left:
+        (factor: Real) -> (left: Real) -> (right: Real) ->
+        RealEq(real_mul(factor, real_sub(right, left)), real_sub(real_mul(factor, right), real_mul(factor, left))),
+    nonneg_transport: (u: Real) -> (v: Real) -> RealEq(u, v) -> Nonneg(u) -> Nonneg(v),
+    factor: Real,
+    left: Real,
+    right: Real,
+    h_factor: Nonneg(factor),
+    h_le: Nonneg(real_sub(right, left))
+): Nonneg(real_sub(real_mul(factor, right), real_mul(factor, left))) =
+    nonneg_transport(
+        real_mul(factor, real_sub(right, left)),
+        real_sub(real_mul(factor, right), real_mul(factor, left)),
+        mul_sub_left(factor, left, right),
+        nonneg_mul(factor, real_sub(right, left), h_factor, h_le)
+    );
+
+public let mul_le_mul_of_nonneg_right<Real: |proof|::Type<0>>(
+    Nonneg: Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    nonneg_mul: (u: Real) -> (v: Real) -> Nonneg(u) -> Nonneg(v) -> Nonneg(real_mul(u, v)),
+    mul_sub_right:
+        (left: Real) -> (right: Real) -> (factor: Real) ->
+        RealEq(real_mul(real_sub(right, left), factor), real_sub(real_mul(right, factor), real_mul(left, factor))),
+    nonneg_transport: (u: Real) -> (v: Real) -> RealEq(u, v) -> Nonneg(u) -> Nonneg(v),
+    left: Real,
+    right: Real,
+    factor: Real,
+    h_le: Nonneg(real_sub(right, left)),
+    h_factor: Nonneg(factor)
+): Nonneg(real_sub(real_mul(right, factor), real_mul(left, factor))) =
+    nonneg_transport(
+        real_mul(real_sub(right, left), factor),
+        real_sub(real_mul(right, factor), real_mul(left, factor)),
+        mul_sub_right(left, right, factor),
+        nonneg_mul(real_sub(right, left), factor, h_le, h_factor)
+    );
+
+let cancel_mul_left_gt_branch<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_mul: Real -> Real -> Real,
+    mul_lt_mul_of_pos_left:
+        (factor: Real) -> (small: Real) -> (big: Real) ->
+        RealLt(real_zero, factor) -> RealLt(small, big) ->
+        RealLt(real_mul(factor, small), real_mul(factor, big)),
+    not_lt_of_le: (lhs: Real) -> (rhs: Real) -> RealLe(lhs, rhs) -> |logic|::Not<0>(RealLt(rhs, lhs)),
+    factor: Real,
+    left: Real,
+    right: Real,
+    h_pos: RealLt(real_zero, factor),
+    h_mul_le: RealLe(real_mul(factor, left), real_mul(factor, right)),
+    h_gt: RealLt(right, left)
+): RealLe(left, right) =
+    |logic|::ex_falso::<0, RealLe(left, right)>(
+        not_lt_of_le(
+            real_mul(factor, left),
+            real_mul(factor, right),
+            h_mul_le,
+            mul_lt_mul_of_pos_left(factor, right, left, h_pos, h_gt)
+        )
+    );
+
+let le_identity_branch<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    left: Real,
+    right: Real,
+    h_le: RealLe(left, right)
+): RealLe(left, right) = h_le;
+
+public let le_of_mul_le_mul_left<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_mul: Real -> Real -> Real,
+    lt_or_le: (left: Real) -> (right: Real) -> |logic|::Or<0>(RealLt(right, left), RealLe(left, right)),
+    mul_lt_mul_of_pos_left:
+        (factor: Real) -> (small: Real) -> (big: Real) ->
+        RealLt(real_zero, factor) -> RealLt(small, big) ->
+        RealLt(real_mul(factor, small), real_mul(factor, big)),
+    not_lt_of_le: (lhs: Real) -> (rhs: Real) -> RealLe(lhs, rhs) -> |logic|::Not<0>(RealLt(rhs, lhs)),
+    factor: Real,
+    left: Real,
+    right: Real,
+    h_pos: RealLt(real_zero, factor),
+    h_mul_le: RealLe(real_mul(factor, left), real_mul(factor, right))
+): RealLe(left, right) =
+    |logic|::or_elim::<
+        0,
+        RealLt(right, left),
+        RealLe(left, right),
+        RealLe(left, right)
+    >(
+        lt_or_le(left, right),
+        cancel_mul_left_gt_branch::<Real>(
+            RealLe, RealLt, real_zero, real_mul, mul_lt_mul_of_pos_left, not_lt_of_le, factor, left, right, h_pos, h_mul_le
+        ),
+        le_identity_branch::<Real>(RealLe, left, right)
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `one_sub_half_transport`, `one_sub_zero_transport`, `complex_one_nonzero`
+// ---------------------------------------------------------------------------
+public let one_sub_half_transport<Real: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_one: Real,
+    half: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    add_sub_cancel_right: (first: Real) -> (second: Real) -> RealEq(real_sub(real_add(first, second), second), first),
+    sub_congr_left: (a1: Real) -> (a2: Real) -> (b: Real) -> RealEq(a1, a2) -> RealEq(real_sub(a1, b), real_sub(a2, b)),
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealEq(a, b) -> RealEq(b, c) -> RealEq(a, c),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a),
+    half_add_half_eq_one: RealEq(real_add(half, half), real_one)
+): RealEq(real_sub(real_one, half), half) =
+    eq_trans(
+        real_sub(real_one, half),
+        real_sub(real_add(half, half), half),
+        half,
+        sub_congr_left(real_one, real_add(half, half), half, eq_symm(real_add(half, half), real_one, half_add_half_eq_one)),
+        add_sub_cancel_right(half, half)
+    );
+
+public let one_sub_zero_transport<Real: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    add_sub_cancel_right: (first: Real) -> (second: Real) -> RealEq(real_sub(real_add(first, second), second), first),
+    add_zero_right: (value: Real) -> RealEq(real_add(value, real_zero), value),
+    sub_congr_left: (a1: Real) -> (a2: Real) -> (b: Real) -> RealEq(a1, a2) -> RealEq(real_sub(a1, b), real_sub(a2, b)),
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealEq(a, b) -> RealEq(b, c) -> RealEq(a, c),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a)
+): RealEq(real_sub(real_one, real_zero), real_one) =
+    eq_trans(
+        real_sub(real_one, real_zero),
+        real_sub(real_add(real_one, real_zero), real_zero),
+        real_one,
+        sub_congr_left(
+            real_one,
+            real_add(real_one, real_zero),
+            real_zero,
+            eq_symm(real_add(real_one, real_zero), real_one, add_zero_right(real_one))
+        ),
+        add_sub_cancel_right(real_one, real_zero)
+    );
+
+public let complex_one_nonzero<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    re_part: Complex -> Real,
+    re_zero_eq: RealEq(re_part(complex_zero), real_zero),
+    re_one_eq: RealEq(re_part(complex_one), real_one),
+    re_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> RealEq(re_part(z1), re_part(z2)),
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealEq(a, b) -> RealEq(b, c) -> RealEq(a, c),
+    eq_symm: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealEq(b, a),
+    real_one_ne_zero: |logic|::Not<0>(RealEq(real_one, real_zero)),
+    h_eq: ComplexEq(complex_one, complex_zero)
+): |logic|::False() =
+    real_one_ne_zero(
+        eq_trans(
+            real_one,
+            re_part(complex_one),
+            real_zero,
+            eq_symm(re_part(complex_one), real_one, re_one_eq),
+            eq_trans(
+                re_part(complex_one),
+                re_part(complex_zero),
+                real_zero,
+                re_congr(complex_one, complex_zero, h_eq),
+                re_zero_eq
+            )
+        )
+    );
+
+// Concrete zero-axiom instantiation over Gaussian integers `SignedInt x SignedInt`:
+// `(1, 0) != (0, 0)` directly from `|integers|::int_zero_ne_one`.
+public let signed_complex_one_ne_zero(
+    h_re_eq: |proof|::Identity<|integers|::SignedInt>(|integers|::int_zero(), |integers|::int_one())
+): |proof|::Empty =
+    |integers|::int_zero_ne_one(h_re_eq);

@@ -31,6 +31,7 @@ MODULES = [
     ("mathematics/algebra/structures.omg", False),
     ("mathematics/algebra/ordered.omg", True),
     ("mathematics/algebra/ordered_laws.omg", True),
+    ("mathematics/algebra/ordered_ring_laws.omg", True),
     ("mathematics/analysis/filters.omg", False),
     ("mathematics/combinatorics/finite_lists.omg", False),
     ("mathematics/numbers/real_embed.omg", False),
@@ -65,6 +66,8 @@ MODULES = [
     ("riemann/tauberian_pnt.omg", True),
     ("riemann/criterion_primitive.omg", True),
     ("riemann/criterion_orders_and_twists.omg", True),
+    ("riemann/character_conductor.omg", True),
+    ("riemann/criterion_budgets_and_heights.omg", True),
     ("riemann/reduction.omg", True),
     ("poincare/statements.omg", True),
     ("poincare/compactness.omg", True),
@@ -610,6 +613,27 @@ NEGATIVE_CONTROLS = [
         "new": "                                        mul_ne_zero(s, complex_sub(complex_one, s), h_one_sub_s_ne_zero, h_s_ne_zero)",
         "expect": "ArgumentTypeMismatch",
     },
+    {
+        "name": "ordered_ring_laws_swapped_trans_diff_order",
+        "source": "mathematics/algebra/ordered_ring_laws.omg",
+        "old": "        nonneg_add(\n            real_sub(last, middle),\n            real_sub(middle, first),\n            h_mid_last,\n            h_first_mid\n        )",
+        "new": "        nonneg_add(\n            real_sub(last, middle),\n            real_sub(middle, first),\n            h_first_mid,\n            h_mid_last\n        )",
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "character_conductor_swapped_factors_trans_args",
+        "source": "riemann/character_conductor.omg",
+        "old": "            factors_through_conductor(chi),\n            h_psi_factors",
+        "new": "            h_psi_factors,\n            factors_through_conductor(chi)",
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "criterion_budgets_swapped_averaging_bounds",
+        "source": "riemann/criterion_budgets_and_heights.omg",
+        "old": "            le_trans(real_twenty, real_forty_five, log_b, twenty_le_forty_five, h_log_ge_45),",
+        "new": "            le_trans(real_twenty, real_forty_five, log_b, h_log_ge_45, twenty_le_forty_five),",
+        "expect": "ArgumentTypeMismatch",
+    },
 ]
 
 
@@ -733,15 +757,30 @@ def check_ledger() -> list[str]:
                 failures.append(
                     f"discharged assumption `{assumption}` cites undeclared `{thm}` in {mod_rel}"
                 )
+        for pillar, evidence in entry.get("frontier_pillars", {}).items():
+            mod_rel, thm = evidence
+            mod_file = NATIVE_DIR / mod_rel
+            if not mod_file.is_file():
+                failures.append(
+                    f"frontier pillar `{pillar}` references missing module {mod_rel}"
+                )
+                continue
+            mod_text = mod_file.read_text(encoding="utf-8")
+            if f"public let {thm}" not in mod_text and f"public machine {thm}" not in mod_text:
+                failures.append(
+                    f"frontier pillar `{pillar}` cites undeclared `{thm}` in {mod_rel}"
+                )
     if not failures:
         riemann_n = len(ledger["landmarks"]["riemann"]["open_assumptions"])
         riemann_d = len(ledger["landmarks"]["riemann"].get("discharged_in_reduction", {}))
+        riemann_f = len(ledger["landmarks"]["riemann"].get("frontier_pillars", {}))
         poincare_n = len(ledger["landmarks"]["poincare"]["open_assumptions"])
         poincare_d = len(ledger["landmarks"]["poincare"].get("discharged_in_reduction", {}))
+        poincare_f = len(ledger["landmarks"]["poincare"].get("frontier_pillars", {}))
         print(
             f"[PASS] native/ledger.json "
-            f"(open assumptions: riemann={riemann_n} [{riemann_d} discharged], "
-            f"poincare={poincare_n} [{poincare_d} discharged])"
+            f"(spine open: riemann={riemann_n} [{riemann_d} discharged, {riemann_f} frontier pillars], "
+            f"poincare={poincare_n} [{poincare_d} discharged, {poincare_f} frontier pillars])"
         )
     else:
         for failure in failures:

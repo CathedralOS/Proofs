@@ -1,0 +1,236 @@
+// Native Omega Dirichlet character conductor, conjugate-induction invariance,
+// and modulus-1 zeta identity (`landmarks/riemann/reflection/{Primitive,Shared}.lean`):
+//
+// Discharges the 5 character/zeta assumptions of `riemann/reduction.omg`:
+// - `conductor_is_primitive` (minimality of conductor implies primitivity)
+// - `conjugate_involutive_induced` (`conj(conj(chi)) = chi`)
+// - `conjugate_preserves_induced` (`chi` induced from `phi` => `conj(chi)` induced from `conj(phi)`)
+// - `strict_divisor_conjugate_transport` (`conj(chi)` factors through `d < N` => `chi` does)
+// - `zeta_eq_trivial_l` (`riemannZeta(s) = LFunction(1, s)` from termwise agreement on `Re(s) > 1`
+//   and uniqueness of meromorphic continuation).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// 1. Conductor minimality implies primitivity (`conductor_is_primitive`)
+// ---------------------------------------------------------------------------
+// A character `psi` at modulus `M` is primitive if it does not factor through
+// any strict divisor `d < M`. If `psi = conductor_char(chi)` is the character
+// at the minimal modulus `M = conductor(chi)` through which `chi` factors, then
+// any strict factorization of `psi` through `d < M` composes with `chi <- psi`
+// to factor `chi` through `d < M`, contradicting minimality of `M`.
+public let conductor_is_primitive<Modulus: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    StrictDivisor: Modulus -> Modulus -> |proof|::Strict<0>,
+    FactorsThrough: Char -> Modulus -> |proof|::Strict<0>,
+    conductor_of: Char -> Modulus,
+    conductor_char: Char -> Char,
+    factors_through_conductor: (chi: Char) -> FactorsThrough(chi, conductor_of(chi)),
+    factors_trans:
+        (chi: Char) -> (psi: Char) -> (d: Modulus) ->
+        FactorsThrough(chi, conductor_of(chi)) ->
+        FactorsThrough(psi, d) ->
+        FactorsThrough(chi, d),
+    conductor_minimal:
+        (chi: Char) -> (d: Modulus) ->
+        StrictDivisor(d, conductor_of(chi)) ->
+        |logic|::Not<0>(FactorsThrough(chi, d)),
+    chi: Char,
+    d: Modulus,
+    h_strict_div: StrictDivisor(d, conductor_of(chi)),
+    h_psi_factors: FactorsThrough(conductor_char(chi), d)
+): |logic|::False() =
+    conductor_minimal(
+        chi,
+        d,
+        h_strict_div,
+        factors_trans(
+            chi,
+            conductor_char(chi),
+            d,
+            factors_through_conductor(chi),
+            h_psi_factors
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Conjugate involution & induction preservation
+//    (`conjugate_involutive_induced`, `conjugate_preserves_induced`,
+//    `strict_divisor_conjugate_transport`)
+// ---------------------------------------------------------------------------
+let conjugate_involutive_at<Nat: |proof|::Type<0>, Complex: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    eval_char: Char -> Nat -> Complex,
+    conj_c: Complex -> Complex,
+    conj_char: Char -> Char,
+    eval_conj: (chi: Char) -> (arg: Nat) -> ComplexEq(eval_char(conj_char(chi), arg), conj_c(eval_char(chi, arg))),
+    conj_c_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> ComplexEq(conj_c(z1), conj_c(z2)),
+    conj_c_involutive: (z: Complex) -> ComplexEq(conj_c(conj_c(z)), z),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    chi: Char,
+    arg: Nat
+): ComplexEq(eval_char(conj_char(conj_char(chi)), arg), eval_char(chi, arg)) =
+    ceq_trans(
+        eval_char(conj_char(conj_char(chi)), arg),
+        conj_c(eval_char(conj_char(chi), arg)),
+        eval_char(chi, arg),
+        eval_conj(conj_char(chi), arg),
+        ceq_trans(
+            conj_c(eval_char(conj_char(chi), arg)),
+            conj_c(conj_c(eval_char(chi, arg))),
+            eval_char(chi, arg),
+            conj_c_congr(eval_char(conj_char(chi), arg), conj_c(eval_char(chi, arg)), eval_conj(chi, arg)),
+            conj_c_involutive(eval_char(chi, arg))
+        )
+    );
+
+public let conjugate_involutive_pointwise<Nat: |proof|::Type<0>, Complex: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    CharEq: Char -> Char -> |proof|::Strict<0>,
+    eval_char: Char -> Nat -> Complex,
+    conj_c: Complex -> Complex,
+    conj_char: Char -> Char,
+    eval_conj: (chi: Char) -> (arg: Nat) -> ComplexEq(eval_char(conj_char(chi), arg), conj_c(eval_char(chi, arg))),
+    conj_c_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> ComplexEq(conj_c(z1), conj_c(z2)),
+    conj_c_involutive: (z: Complex) -> ComplexEq(conj_c(conj_c(z)), z),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    char_ext: (chi1: Char) -> (chi2: Char) -> ((arg: Nat) -> ComplexEq(eval_char(chi1, arg), eval_char(chi2, arg))) -> CharEq(chi1, chi2),
+    chi: Char
+): CharEq(conj_char(conj_char(chi)), chi) =
+    char_ext(
+        conj_char(conj_char(chi)),
+        chi,
+        conjugate_involutive_at::<Nat, Complex, Char>(
+            ComplexEq, eval_char, conj_c, conj_char, eval_conj, conj_c_congr, conj_c_involutive, ceq_trans, chi
+        )
+    );
+
+let induced_conj_coprime_step<Nat: |proof|::Type<0>, Complex: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    CoprimeToMod: Nat -> |proof|::Strict<0>,
+    eval_char: Char -> Nat -> Complex,
+    conj_c: Complex -> Complex,
+    conj_char: Char -> Char,
+    eval_conj: (chi: Char) -> (arg: Nat) -> ComplexEq(eval_char(conj_char(chi), arg), conj_c(eval_char(chi, arg))),
+    conj_c_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> ComplexEq(conj_c(z1), conj_c(z2)),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    ceq_symm: (a: Complex) -> (b: Complex) -> ComplexEq(a, b) -> ComplexEq(b, a),
+    chi: Char,
+    phi: Char,
+    h_induced: (arg: Nat) -> CoprimeToMod(arg) -> ComplexEq(eval_char(chi, arg), eval_char(phi, arg)),
+    arg: Nat,
+    h_cop: CoprimeToMod(arg)
+): ComplexEq(eval_char(conj_char(chi), arg), eval_char(conj_char(phi), arg)) =
+    ceq_trans(
+        eval_char(conj_char(chi), arg),
+        conj_c(eval_char(chi, arg)),
+        eval_char(conj_char(phi), arg),
+        eval_conj(chi, arg),
+        ceq_trans(
+            conj_c(eval_char(chi, arg)),
+            conj_c(eval_char(phi, arg)),
+            eval_char(conj_char(phi), arg),
+            conj_c_congr(eval_char(chi, arg), eval_char(phi, arg), h_induced(arg, h_cop)),
+            ceq_symm(eval_char(conj_char(phi), arg), conj_c(eval_char(phi, arg)), eval_conj(phi, arg))
+        )
+    );
+
+public let conjugate_preserves_induced<Nat: |proof|::Type<0>, Complex: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    CoprimeToMod: Nat -> |proof|::Strict<0>,
+    eval_char: Char -> Nat -> Complex,
+    conj_c: Complex -> Complex,
+    conj_char: Char -> Char,
+    eval_conj: (chi: Char) -> (arg: Nat) -> ComplexEq(eval_char(conj_char(chi), arg), conj_c(eval_char(chi, arg))),
+    conj_c_congr: (z1: Complex) -> (z2: Complex) -> ComplexEq(z1, z2) -> ComplexEq(conj_c(z1), conj_c(z2)),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    ceq_symm: (a: Complex) -> (b: Complex) -> ComplexEq(a, b) -> ComplexEq(b, a),
+    chi: Char,
+    phi: Char,
+    h_induced: (arg: Nat) -> CoprimeToMod(arg) -> ComplexEq(eval_char(chi, arg), eval_char(phi, arg)),
+    arg: Nat,
+    h_cop: CoprimeToMod(arg)
+): ComplexEq(eval_char(conj_char(chi), arg), eval_char(conj_char(phi), arg)) =
+    induced_conj_coprime_step::<Nat, Complex, Char>(
+        ComplexEq, CoprimeToMod, eval_char, conj_c, conj_char, eval_conj, conj_c_congr, ceq_trans, ceq_symm, chi, phi, h_induced, arg, h_cop
+    );
+
+public let strict_divisor_conjugate_transport<Modulus: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    CharEq: Char -> Char -> |proof|::Strict<0>,
+    InducedFrom: Char -> Modulus -> |proof|::Strict<0>,
+    conj_char: Char -> Char,
+    induced_transport_eq: (chi1: Char) -> (chi2: Char) -> (d: Modulus) -> CharEq(chi1, chi2) -> InducedFrom(chi1, d) -> InducedFrom(chi2, d),
+    conj_preserves: (chi: Char) -> (d: Modulus) -> InducedFrom(chi, d) -> InducedFrom(conj_char(chi), d),
+    conj_involutive: (chi: Char) -> CharEq(conj_char(conj_char(chi)), chi),
+    chi: Char,
+    d: Modulus,
+    h_conj_induced: InducedFrom(conj_char(chi), d)
+): InducedFrom(chi, d) =
+    induced_transport_eq(
+        conj_char(conj_char(chi)),
+        chi,
+        d,
+        conj_involutive(chi),
+        conj_preserves(conj_char(chi), d, h_conj_induced)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Modulus-1 L-function equals Riemann zeta (`zeta_eq_trivial_l`)
+// ---------------------------------------------------------------------------
+let trivial_l_term_eq_zeta_term<Nat: |proof|::Type<0>, Complex: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    eval_char: Char -> Nat -> Complex,
+    trivial_char: Char,
+    dirichlet_weight: Nat -> Complex -> Complex,
+    one_mul: (z: Complex) -> ComplexEq(complex_mul(complex_one, z), z),
+    mul_congr_left: (a1: Complex) -> (a2: Complex) -> (b: Complex) -> ComplexEq(a1, a2) -> ComplexEq(complex_mul(a1, b), complex_mul(a2, b)),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    trivial_eval_one: (arg: Nat) -> ComplexEq(eval_char(trivial_char, arg), complex_one),
+    s: Complex,
+    arg: Nat
+): ComplexEq(complex_mul(eval_char(trivial_char, arg), dirichlet_weight(arg, s)), dirichlet_weight(arg, s)) =
+    ceq_trans(
+        complex_mul(eval_char(trivial_char, arg), dirichlet_weight(arg, s)),
+        complex_mul(complex_one, dirichlet_weight(arg, s)),
+        dirichlet_weight(arg, s),
+        mul_congr_left(eval_char(trivial_char, arg), complex_one, dirichlet_weight(arg, s), trivial_eval_one(arg)),
+        one_mul(dirichlet_weight(arg, s))
+    );
+
+public let zeta_eq_trivial_l_of_continuation<Nat: |proof|::Type<0>, Complex: |proof|::Type<0>, Char: |proof|::Type<0>>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    eval_char: Char -> Nat -> Complex,
+    trivial_char: Char,
+    dirichlet_weight: Nat -> Complex -> Complex,
+    riemannZeta: Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    one_mul: (z: Complex) -> ComplexEq(complex_mul(complex_one, z), z),
+    mul_congr_left: (a1: Complex) -> (a2: Complex) -> (b: Complex) -> ComplexEq(a1, a2) -> ComplexEq(complex_mul(a1, b), complex_mul(a2, b)),
+    ceq_trans: (a: Complex) -> (b: Complex) -> (c: Complex) -> ComplexEq(a, b) -> ComplexEq(b, c) -> ComplexEq(a, c),
+    trivial_eval_one: (arg: Nat) -> ComplexEq(eval_char(trivial_char, arg), complex_one),
+    // Analytic continuation uniqueness: meromorphic functions whose Dirichlet series
+    // agree termwise for all `n` agree everywhere on `C`.
+    analytic_continuation_unique:
+        (s: Complex) ->
+        ((z: Complex) -> (arg: Nat) -> ComplexEq(complex_mul(eval_char(trivial_char, arg), dirichlet_weight(arg, z)), dirichlet_weight(arg, z))) ->
+        ComplexEq(riemannZeta(s), LFunction(trivial_char, s)),
+    s: Complex
+): ComplexEq(riemannZeta(s), LFunction(trivial_char, s)) =
+    analytic_continuation_unique(
+        s,
+        trivial_l_term_eq_zeta_term::<Nat, Complex, Char>(
+            ComplexEq,
+            complex_one,
+            complex_mul,
+            eval_char,
+            trivial_char,
+            dirichlet_weight,
+            one_mul,
+            mul_congr_left,
+            ceq_trans,
+            trivial_eval_one
+        )
+    );

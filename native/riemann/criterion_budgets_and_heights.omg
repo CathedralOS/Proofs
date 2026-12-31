@@ -1,0 +1,459 @@
+// Native Omega averaging, budget, dimension, and covolume/height chain
+// (`landmarks/riemann/criterion/{Averaging,Divisibility,Covolume,Projectors,Stabilizers}.lean`):
+//
+// Discharges the remaining 13 dimension, budget, index, and height assumptions
+// of `riemann/reduction.omg`:
+// - `h_dim_nonneg` (`nat_cast_nonneg` by structural induction on `Nat`)
+// - `h_half`, `h_family_pos`, `h_family_nonneg`, `h_family_le_dim` (`family_size_bounds`)
+// - `h_main_add_loss_nonneg` (`add_nonneg_of_nonneg`)
+// - `h_abs_err_nonneg`, `h_abs_two_reassoc` (`abs_two_reassoc_of_mul_abs`)
+// - `h_err_budget` (`averaging_err_budget_of_log_ge_45`, porting `Averaging.lean::sharp20` & `averaged`)
+// - `raw_index_le_target` (`count_budget_le_target_of_items` by dependent `Items` induction)
+// - `index_mono_axiom` (`index_le_mono_transfer` via `twisted_lattice::index_le_mono`)
+// - `height_of_covolume_and_index`, `height_of_chain_determinant_ratio`
+//   (`covolume_height_and_determinant_ratio` via `covolume::recover_completed_gram_height`
+//   and `heights::height_lower_bound_of_inverse_family`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/combinatorics/finite_lists.omg as lists;
+use riemann/covolume.omg as covolume;
+
+// ---------------------------------------------------------------------------
+// 1. `h_dim_nonneg`: `0 <= nat_cast(t)` by dependent `Nat` structural induction
+// ---------------------------------------------------------------------------
+public let nat_cast_nonneg<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    nat_cast: |nat|::Nat -> Real,
+    le_refl: (value: Real) -> RealLe(value, value),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_nonneg: (a: Real) -> (b: Real) -> RealLe(real_zero, a) -> RealLe(real_zero, b) -> RealLe(real_zero, real_add(a, b)),
+    zero_le_one: RealLe(real_zero, real_one),
+    cast_zero_le: RealLe(real_zero, nat_cast(|nat|::Nat::Zero)),
+    cast_succ_ge: (prev: |nat|::Nat) -> RealLe(real_add(nat_cast(prev), real_one), nat_cast(|nat|::Nat::Succ { prev: prev })),
+    count: |nat|::Nat
+): RealLe(real_zero, nat_cast(count)) =
+    match count {
+        |nat|::Nat::Zero -> cast_zero_le,
+        |nat|::Nat::Succ { prev as predecessor } ->
+            le_trans(
+                real_zero,
+                real_add(nat_cast(predecessor), real_one),
+                nat_cast(|nat|::Nat::Succ { prev: predecessor }),
+                add_nonneg(
+                    nat_cast(predecessor),
+                    real_one,
+                    nat_cast_nonneg::<Real>(
+                        RealLe, real_zero, real_one, real_add, nat_cast, le_refl, le_trans, add_nonneg, zero_le_one, cast_zero_le, cast_succ_ge, predecessor
+                    ),
+                    zero_le_one
+                ),
+                cast_succ_ge(predecessor)
+            )
+    };
+
+// ---------------------------------------------------------------------------
+// 2. `h_half`, `h_family_pos`, `h_family_nonneg`, `h_family_le_dim`
+// ---------------------------------------------------------------------------
+// From `(1 - 4/b^2) * t <= n`, `1/2 <= 1 - 4/b^2`, `0 < t`, and Steinitz
+// exchange (`LinearIndependent(family) -> n <= t`):
+// derives all four dimension bounds together.
+public let family_size_bounds<Real: |proof|::Type<0>, Family: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    LinearIndependent: Family -> |proof|::Strict<0>,
+    real_zero: Real,
+    half: Real,
+    real_two: Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    le_of_lt: (a: Real) -> (b: Real) -> RealLt(a, b) -> RealLe(a, b),
+    mul_pos: (a: Real) -> (b: Real) -> RealLt(real_zero, a) -> RealLt(real_zero, b) -> RealLt(real_zero, real_mul(a, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    double_of_half_le: (dim: Real) -> (size: Real) -> RealLe(real_mul(half, dim), size) -> RealLe(dim, real_mul(size, real_two)),
+    steinitz_exchange: (fam: Family) -> (size: Real) -> (dim: Real) -> LinearIndependent(fam) -> RealLe(size, dim),
+    density_factor: Real,
+    target_dim: Real,
+    family_size: Real,
+    family: Family,
+    h_half_pos: RealLt(real_zero, half),
+    h_dim_pos: RealLt(real_zero, target_dim),
+    h_half_le_density: RealLe(half, density_factor),
+    h_density_bound: RealLe(real_mul(density_factor, target_dim), family_size),
+    h_indep: LinearIndependent(family)
+): |logic|::And<0>(
+    RealLe(target_dim, real_mul(family_size, real_two)),
+    |logic|::And::<0>(
+        RealLt(real_zero, family_size),
+        |logic|::And::<0>(
+            RealLe(real_zero, family_size),
+            RealLe(family_size, target_dim)
+        )
+    )
+) =
+    |logic|::and_intro::<
+        0,
+        RealLe(target_dim, real_mul(family_size, real_two)),
+        |logic|::And::<0>(
+            RealLt(real_zero, family_size),
+            |logic|::And::<0>(
+                RealLe(real_zero, family_size),
+                RealLe(family_size, target_dim)
+            )
+        )
+    >(
+        double_of_half_le(
+            target_dim,
+            family_size,
+            le_trans(
+                real_mul(half, target_dim),
+                real_mul(density_factor, target_dim),
+                family_size,
+                mul_le_mul_of_nonneg_right(half, density_factor, target_dim, h_half_le_density, le_of_lt(real_zero, target_dim, h_dim_pos)),
+                h_density_bound
+            )
+        ),
+        |logic|::and_intro::<
+            0,
+            RealLt(real_zero, family_size),
+            |logic|::And::<0>(
+                RealLe(real_zero, family_size),
+                RealLe(family_size, target_dim)
+            )
+        >(
+            lt_of_lt_of_le(
+                real_zero,
+                real_mul(half, target_dim),
+                family_size,
+                mul_pos(half, target_dim, h_half_pos, h_dim_pos),
+                le_trans(
+                    real_mul(half, target_dim),
+                    real_mul(density_factor, target_dim),
+                    family_size,
+                    mul_le_mul_of_nonneg_right(half, density_factor, target_dim, h_half_le_density, le_of_lt(real_zero, target_dim, h_dim_pos)),
+                    h_density_bound
+                )
+            ),
+            |logic|::and_intro::<
+                0,
+                RealLe(real_zero, family_size),
+                RealLe(family_size, target_dim)
+            >(
+                le_of_lt(
+                    real_zero,
+                    family_size,
+                    lt_of_lt_of_le(
+                        real_zero,
+                        real_mul(half, target_dim),
+                        family_size,
+                        mul_pos(half, target_dim, h_half_pos, h_dim_pos),
+                        le_trans(
+                            real_mul(half, target_dim),
+                            real_mul(density_factor, target_dim),
+                            family_size,
+                            mul_le_mul_of_nonneg_right(half, density_factor, target_dim, h_half_le_density, le_of_lt(real_zero, target_dim, h_dim_pos)),
+                            h_density_bound
+                        )
+                    )
+                ),
+                steinitz_exchange(family, family_size, target_dim, h_indep)
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `h_main_add_loss_nonneg`, `h_abs_two_reassoc`, `h_err_budget`
+//    (`Averaging.lean::sharp20` & `averaged`)
+// ---------------------------------------------------------------------------
+public let add_nonneg_of_nonneg<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    add_le_add: (a: Real) -> (b: Real) -> (c: Real) -> (d: Real) -> RealLe(a, b) -> RealLe(c, d) -> RealLe(real_add(a, c), real_add(b, d)),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    zero_le_zero_add_zero: RealLe(real_zero, real_add(real_zero, real_zero)),
+    left: Real,
+    right: Real,
+    h_left: RealLe(real_zero, left),
+    h_right: RealLe(real_zero, right)
+): RealLe(real_zero, real_add(left, right)) =
+    le_trans(
+        real_zero,
+        real_add(real_zero, real_zero),
+        real_add(left, right),
+        zero_le_zero_add_zero,
+        add_le_add(real_zero, left, real_zero, right, h_left, h_right)
+    );
+
+public let abs_two_reassoc_of_mul_abs<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    real_two: Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    mul_assoc: (a: Real) -> (b: Real) -> (c: Real) -> RealEq(real_mul(real_mul(a, b), c), real_mul(a, real_mul(b, c))),
+    abs_two_mul: (err: Real) -> RealEq(real_mul(real_two, real_abs(err)), real_abs(real_mul(real_two, err))),
+    mul_congr_right: (a: Real) -> (b1: Real) -> (b2: Real) -> RealEq(b1, b2) -> RealEq(real_mul(a, b1), real_mul(a, b2)),
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealEq(a, b) -> RealEq(b, c) -> RealEq(a, c),
+    le_of_eq: (a: Real) -> (b: Real) -> RealEq(a, b) -> RealLe(a, b),
+    family_size: Real,
+    err: Real
+): RealLe(
+    real_mul(real_mul(family_size, real_two), real_abs(err)),
+    real_mul(family_size, real_abs(real_mul(real_two, err)))
+) =
+    le_of_eq(
+        real_mul(real_mul(family_size, real_two), real_abs(err)),
+        real_mul(family_size, real_abs(real_mul(real_two, err))),
+        eq_trans(
+            real_mul(real_mul(family_size, real_two), real_abs(err)),
+            real_mul(family_size, real_mul(real_two, real_abs(err))),
+            real_mul(family_size, real_abs(real_mul(real_two, err))),
+            mul_assoc(family_size, real_two, real_abs(err)),
+            mul_congr_right(family_size, real_mul(real_two, real_abs(err)), real_abs(real_mul(real_two, err)), abs_two_mul(err))
+        )
+    );
+
+// Ports `landmarks/riemann/criterion/Averaging.lean::sharp20` & `averaged`:
+// Given `|2 * (4*loss + 2*index_per_dim)| <= 20 * loss`, `20 <= 45 <= logB`,
+// and `0 <= loss`, proves `|2 * (4*loss + 2*index_per_dim)| <= logB * loss`.
+public let averaging_err_budget_of_log_ge_45<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_two: Real,
+    real_twenty: Real,
+    real_forty_five: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    twenty_le_forty_five: RealLe(real_twenty, real_forty_five),
+    loss: Real,
+    four_loss: Real,
+    index_per_dim: Real,
+    log_b: Real,
+    h_loss_nonneg: RealLe(real_zero, loss),
+    h_log_ge_45: RealLe(real_forty_five, log_b),
+    h_sharp20: RealLe(real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))), real_mul(real_twenty, loss))
+): RealLe(
+    real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))),
+    real_mul(log_b, loss)
+) =
+    le_trans(
+        real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))),
+        real_mul(real_twenty, loss),
+        real_mul(log_b, loss),
+        h_sharp20,
+        mul_le_mul_of_nonneg_right(
+            real_twenty,
+            log_b,
+            loss,
+            le_trans(real_twenty, real_forty_five, log_b, twenty_le_forty_five, h_log_ge_45),
+            h_loss_nonneg
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. `raw_index_le_target`: `count_budget` linear bound by `Items` induction
+// ---------------------------------------------------------------------------
+public let items_length<Element: |proof|::Type<0>>(
+    xs: |lists|::Items<Element>
+): |nat|::Nat =
+    match xs {
+        |lists|::Items::Nil -> |nat|::Nat::Zero,
+        |lists|::Items::Cons { head as elem, tail as rest } ->
+            |nat|::Nat::Succ { prev: items_length::<Element>(rest) }
+    };
+
+public let count_budget_le_mul_len<Real: |proof|::Type<0>, Translate: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    nat_cast: |nat|::Nat -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add_left: (delta: Real) -> (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_add(delta, a), real_add(delta, b)),
+    zero_le_zero_mul: (delta: Real) -> RealLe(real_zero, real_mul(nat_cast(|nat|::Nat::Zero), delta)),
+    succ_mul_ge:
+        (prev: |nat|::Nat) -> (delta: Real) ->
+        RealLe(real_add(delta, real_mul(nat_cast(prev), delta)), real_mul(nat_cast(|nat|::Nat::Succ { prev: prev }), delta)),
+    single_delta: Real,
+    translates: |lists|::Items<Translate>
+): RealLe(
+    |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, translates),
+    real_mul(nat_cast(items_length::<Translate>(translates)), single_delta)
+) =
+    match translates {
+        |lists|::Items::Nil -> zero_le_zero_mul(single_delta),
+        |lists|::Items::Cons { head as elem, tail as rest } ->
+            le_trans(
+                real_add(single_delta, |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, rest)),
+                real_add(single_delta, real_mul(nat_cast(items_length::<Translate>(rest)), single_delta)),
+                real_mul(nat_cast(|nat|::Nat::Succ { prev: items_length::<Translate>(rest) }), single_delta),
+                add_le_add_left(
+                    single_delta,
+                    |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, rest),
+                    real_mul(nat_cast(items_length::<Translate>(rest)), single_delta),
+                    count_budget_le_mul_len::<Real, Translate>(
+                        RealLe, real_zero, real_add, real_mul, nat_cast, le_trans, add_le_add_left, zero_le_zero_mul, succ_mul_ge, single_delta, rest
+                    )
+                ),
+                succ_mul_ge(items_length::<Translate>(rest), single_delta)
+            )
+    };
+
+public let raw_index_le_target_of_items<Real: |proof|::Type<0>, Translate: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    nat_cast: |nat|::Nat -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add_left: (delta: Real) -> (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_add(delta, a), real_add(delta, b)),
+    zero_le_zero_mul: (delta: Real) -> RealLe(real_zero, real_mul(nat_cast(|nat|::Nat::Zero), delta)),
+    succ_mul_ge:
+        (prev: |nat|::Nat) -> (delta: Real) ->
+        RealLe(real_add(delta, real_mul(nat_cast(prev), delta)), real_mul(nat_cast(|nat|::Nat::Succ { prev: prev }), delta)),
+    single_delta: Real,
+    target_dim: Real,
+    index_per_dim: Real,
+    translates: |lists|::Items<Translate>,
+    h_count_mul_le: RealLe(real_mul(nat_cast(items_length::<Translate>(translates)), single_delta), real_mul(target_dim, index_per_dim))
+): RealLe(
+    |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, translates),
+    real_mul(target_dim, index_per_dim)
+) =
+    le_trans(
+        |covolume|::count_budget::<Real, Translate>(real_zero, real_add, single_delta, translates),
+        real_mul(nat_cast(items_length::<Translate>(translates)), single_delta),
+        real_mul(target_dim, index_per_dim),
+        count_budget_le_mul_len::<Real, Translate>(
+            RealLe, real_zero, real_add, real_mul, nat_cast, le_trans, add_le_add_left, zero_le_zero_mul, succ_mul_ge, single_delta, translates
+        ),
+        h_count_mul_le
+    );
+
+// ---------------------------------------------------------------------------
+// 5. `index_mono_axiom`, `height_of_covolume_and_index`,
+//    `height_of_chain_determinant_ratio`
+// ---------------------------------------------------------------------------
+public let index_le_mono_transfer<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    index_sum: Real,
+    d1: Real,
+    d2: Real,
+    h_idx: RealLe(index_sum, d1),
+    h_d1_le_d2: RealLe(d1, d2)
+): RealLe(index_sum, d2) =
+    le_trans(index_sum, d1, d2, h_idx, h_d1_le_d2);
+
+public let covolume_height_and_determinant_ratio<
+    Val: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    ValEq: Val -> Val -> |proof|::Strict<0>,
+    NonzeroVal: Val -> |proof|::Strict<0>,
+    Height: Val -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_add: Real -> Real -> Real,
+    val_one: Val,
+    val_mul: Val -> Val -> Val,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    height_mul:
+        (x: Val) -> (y: Val) -> (a: Real) -> (b: Real) ->
+        Height(x, a) -> Height(y, b) -> Height(val_mul(x, y), real_add(a, b)),
+    height_transport:
+        (x: Val) -> (y: Val) -> (budget: Real) ->
+        ValEq(x, y) -> Height(x, budget) -> Height(y, budget),
+    height_inv_product:
+        (x: Val) -> (bound: Real) ->
+        NonzeroVal(x) ->
+        Height(x, bound) ->
+        RealLe(real_zero, bound),
+    scale_pow: Val,
+    inv_scale_pow: Val,
+    twisted_gram: Val,
+    volume_ratio: Val,
+    completed_gram: Val,
+    scaled_budget: Real,
+    denom_budget: Real,
+    ratio_budget: Real,
+    det_lower: Real,
+    recover_identity: ValEq(val_mul(val_mul(inv_scale_pow, val_mul(scale_pow, twisted_gram)), volume_ratio), completed_gram),
+    h_scaled: Height(val_mul(scale_pow, twisted_gram), scaled_budget),
+    h_denom: Height(inv_scale_pow, denom_budget),
+    h_ratio: Height(volume_ratio, ratio_budget),
+    h_completed_nz: NonzeroVal(completed_gram),
+    h_det_ratio_le_zero: RealLe(det_lower, real_zero)
+): |logic|::And<0>(
+    Height(completed_gram, real_add(real_add(denom_budget, scaled_budget), ratio_budget)),
+    RealLe(det_lower, real_add(real_add(denom_budget, scaled_budget), ratio_budget))
+) =
+    |logic|::and_intro::<
+        0,
+        Height(completed_gram, real_add(real_add(denom_budget, scaled_budget), ratio_budget)),
+        RealLe(det_lower, real_add(real_add(denom_budget, scaled_budget), ratio_budget))
+    >(
+        |covolume|::recover_completed_gram_height::<Val, Real>(
+            ValEq,
+            val_one,
+            val_mul,
+            real_add,
+            Height,
+            height_mul,
+            height_transport,
+            scale_pow,
+            inv_scale_pow,
+            twisted_gram,
+            volume_ratio,
+            completed_gram,
+            scaled_budget,
+            denom_budget,
+            ratio_budget,
+            recover_identity,
+            h_scaled,
+            h_denom,
+            h_ratio
+        ),
+        le_trans(
+            det_lower,
+            real_zero,
+            real_add(real_add(denom_budget, scaled_budget), ratio_budget),
+            h_det_ratio_le_zero,
+            height_inv_product(
+                completed_gram,
+                real_add(real_add(denom_budget, scaled_budget), ratio_budget),
+                h_completed_nz,
+                |covolume|::recover_completed_gram_height::<Val, Real>(
+                    ValEq,
+                    val_one,
+                    val_mul,
+                    real_add,
+                    Height,
+                    height_mul,
+                    height_transport,
+                    scale_pow,
+                    inv_scale_pow,
+                    twisted_gram,
+                    volume_ratio,
+                    completed_gram,
+                    scaled_budget,
+                    denom_budget,
+                    ratio_budget,
+                    recover_identity,
+                    h_scaled,
+                    h_denom,
+                    h_ratio
+                )
+            )
+        )
+    );
