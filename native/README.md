@@ -56,6 +56,12 @@ without legacy baggage.
   `int_add_congr`, `int_mul_comm`, `int_mul_one_right`), and Peano's fourth
   axiom (`nat_zero_ne_succ`, `int_zero_ne_one`) via large elimination into
   `|proof|::Strict<0>`.
+- `mathematics/numbers/nat_int_order.omg`: Concrete zero-axiom Peano `Nat` and
+  `SignedInt` order theory (`nat_zero_sub`, `nat_succ_sub_succ`,
+  `nat_sub_add_cancel_right`, `nat_le_refl`, `nat_le_antisymm`, `nat_le_trans`,
+  `nat_add_le_add_right/left`, `nat_add_le_add`, `nat_add_le_cancel_right`,
+  `nat_mul_le_mul_left/right`, `int_le_refl`, `int_le_antisymm`, `int_le_trans`,
+  `int_neg_le_neg`, `int_nonpos_to_neg_nonneg`).
 - `mathematics/numbers/rationals.omg`: Concrete zero-axiom signed rational
   arithmetic (`SignedRat`) over `{omega}/language/core/math/nat.omg::Nat`
   with cross-multiplication equivalence and 13 zero-axiom ring identities
@@ -63,6 +69,10 @@ without legacy baggage.
   `rat_neg_add`, `rat_neg_mul_left`, `rat_add_comm`, `rat_add_zero_right`,
   `rat_add_zero_left`, `rat_mul_comm`, `rat_mul_one_right`, `rat_mul_one_left`,
   `rat_mul_zero_right`).
+- `mathematics/numbers/rat_field_order.omg`: Concrete zero-axiom ordered rational
+  and critical-strip identities (`rat_half`, `rat_half_add_half_eq_one`,
+  `rat_one_sub_half_eq_half`, `rat_one_sub_zero_eq_one`, `rat_le_refl`,
+  `rat_le_antisymm`, `rat_neg_le_neg`, `rat_zero_ne_one`).
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
   arithmetic (`add`, `negate`, `subtract`, `multiply`, `conjugate`, `norm_sq`)
   and projection lemmas.
@@ -254,10 +264,15 @@ without legacy baggage.
   `{sums/Quotient,sphere/Goal,Reductions}.lean` (`missed_seam_not_in_union`,
   `quotient_free_product`, `sphere3_simply_connected_of_two_charts`,
   `topological_of_smooth_and_smoothing`, `mathdb_of_topological_and_compactness`).
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 15
+- `poincare/descent_and_straighten.omg`: Native port of `descent/Descent.lean`
+  and `straighten/StraightenEndpoints.lean` (`no_return`, `convert_step`,
+  `convert_walk`, `not_reverse`, `strict_descent`,
+  `straighten_target_of_extinction`, `straighten_target_of_minmax`).
+- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 16
   verified reduction theorems and discharging 7 statement-level plus 27
-  reduction-level assumptions (2 open assumptions remaining:
-  `noncompact_top_homology_zero`, `dne`).
+  reduction-level assumptions (2 open spine assumptions:
+  `noncompact_top_homology_zero`, `dne`; 5 upstream frontier pillars audited in
+  `ledger.json`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal

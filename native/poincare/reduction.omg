@@ -30,6 +30,7 @@ use poincare/secants.omg as secants;
 use poincare/metric_evolution.omg as metric_evolution;
 use poincare/atlas_straightening.omg as atlas_straightening;
 use poincare/neck_quotient.omg as neck_quotient;
+use poincare/descent_and_straighten.omg as descent_and_straighten;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -2422,6 +2423,62 @@ public let poincare_homeo_and_iso_invariance<
             )
         )
     );
+
+// ---------------------------------------------------------------------------
+// 16. Cut-graph strict descent and straightened smooth-chart endpoints
+//     (`descent_and_straighten.omg`).
+// ---------------------------------------------------------------------------
+public let poincare_strict_descent_and_straighten_target<
+    Vertex: |proof|::Type<0>,
+    MinmaxSupply: |proof|::Strict<0>,
+    LocalSmooth: |proof|::Strict<0>,
+    Smoothing: |proof|::Strict<0>,
+    SmoothPoincare: |proof|::Strict<0>,
+    Target: |proof|::Strict<0>
+>(
+    KeepA: Vertex -> Vertex -> |proof|::Strict<0>,
+    KeepB: Vertex -> Vertex -> |proof|::Strict<0>,
+    Side: Vertex -> |proof|::Strict<0>,
+    Reach: Vertex -> Vertex -> |proof|::Strict<0>,
+    c: Vertex,
+    d: Vertex,
+    chain: (x: Vertex) -> Reach(d, x) -> Reach(x, c) -> Reach(d, c),
+    bridge: (Goal: |proof|::Strict<0>) -> Reach(d, c) -> Goal,
+    classify:
+        (x: Vertex) -> (y: Vertex) -> KeepB(x, y) ->
+        (Goal: |proof|::Strict<0>) ->
+        (KeepA(x, y) -> Goal) ->
+        (Reach(x, c) -> Goal) ->
+        Goal,
+    append: (x: Vertex) -> (y: Vertex) -> Side(x) -> KeepA(x, y) -> Side(y),
+    start: Side(c),
+    cross: KeepA(c, d),
+    walk:
+        (v: Vertex) -> Reach(d, v) ->
+        (PropV: Vertex -> |proof|::Strict<0>) ->
+        PropV(d) ->
+        ((x: Vertex) -> (y: Vertex) -> KeepB(x, y) -> Reach(d, x) -> PropV(x) -> PropV(y)) ->
+        PropV(v),
+    DescentGoal: |proof|::Strict<0>,
+    strict:
+        ((v: Vertex) -> Reach(d, v) -> Side(v)) ->
+        (((v: Vertex) -> Side(v) -> Reach(d, v)) -> |logic|::False()) ->
+        DescentGoal,
+    smoothing_of_local: LocalSmooth -> Smoothing,
+    smooth_of_families: MinmaxSupply -> SmoothPoincare,
+    target_of_smooth: Smoothing -> SmoothPoincare -> Target,
+    h_supply: MinmaxSupply,
+    h_local: LocalSmooth
+): |logic|::And<0>(DescentGoal, Target) =
+    |logic|::and_intro::<0, DescentGoal, Target>(
+        |descent_and_straighten|::strict_descent::<Vertex>(
+            KeepA, KeepB, Side, Reach, c, d, chain, bridge, classify, append, start, cross, walk, |logic|::False(), DescentGoal, strict
+        ),
+        |descent_and_straighten|::straighten_target_of_minmax::<MinmaxSupply, LocalSmooth, Smoothing, SmoothPoincare, Target>(
+            smoothing_of_local, smooth_of_families, target_of_smooth, h_supply, h_local
+        )
+    );
+
 
 
 
