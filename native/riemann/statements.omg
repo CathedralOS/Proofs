@@ -1,0 +1,418 @@
+// Native Omega statements and top-down reduction spine for the Riemann
+// Hypothesis and Generalized Riemann Hypothesis (blueprint: `grh-lean`
+// `Statements.lean` and `Main.lean`).
+//
+// All five endpoints and their top-down reductions are checked directly by
+// Omega's mathematical proof kernel with zero Lean dependency and zero hidden
+// axioms. Unproved analytic premises appear as explicit parameters so the
+// assumption ledger accounts for every remaining obligation honestly.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// ---------------------------------------------------------------------------
+// The 5 canonical RH / GRH statements over native mathematical carriers.
+// ---------------------------------------------------------------------------
+
+// 1 & 2. RiemannHypothesis / RiemannZetaZerosOnLine:
+// Every zero of zeta other than the trivial zeros `-2, -4, ...` and `1`
+// satisfies `Re(s) = 1/2`.
+public let RiemannZetaZerosOnLine<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    half: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    IsTrivialZetaZero: Complex -> |proof|::Strict<0>,
+    Zeta: Complex -> Complex
+): |proof|::Strict<0> =
+    (point: Complex) ->
+    (is_zero: ComplexEq(Zeta(point), complex_zero)) ->
+    (not_trivial: |logic|::Not<0>(IsTrivialZetaZero(point))) ->
+    (not_one: |logic|::Not<0>(ComplexEq(point, complex_one))) ->
+        RealEq(re_part(point), half);
+
+// 3. DirichletLNonvanishingRightOfHalf:
+// For every character chi and complex s with 1/2 < Re(s), if (chi != 1 or
+// s != 1) then L(chi, s) != 0.
+public let DirichletLNonvanishingRightOfHalf<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    half: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    IsTrivialChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex
+): |proof|::Strict<0> =
+    (character: Char) ->
+    (point: Complex) ->
+    (gt_half: RealLt(half, re_part(point))) ->
+    (not_pole: |logic|::Or<0>(
+        |logic|::Not::<0>(IsTrivialChar(character)),
+        |logic|::Not::<0>(ComplexEq(point, complex_one))
+    )) ->
+        |logic|::Not::<0>(ComplexEq(LFunction(character, point), complex_zero));
+
+// 4. DirichletLZerosOnLine:
+// Every zero of L(chi, s) with 0 < Re(s) < 1 satisfies Re(s) = 1/2.
+public let DirichletLZerosOnLine<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    LFunction: Char -> Complex -> Complex
+): |proof|::Strict<0> =
+    (character: Char) ->
+    (point: Complex) ->
+    (pos_re: RealLt(real_zero, re_part(point))) ->
+    (re_lt_one: RealLt(re_part(point), real_one)) ->
+    (is_zero: ComplexEq(LFunction(character, point), complex_zero)) ->
+        RealEq(re_part(point), half);
+
+// 5. PrimitiveDirichletLZerosOnLine:
+// Same critical-line statement restricted to primitive characters.
+public let PrimitiveDirichletLZerosOnLine<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex
+): |proof|::Strict<0> =
+    (character: Char) ->
+    (primitive: IsPrimitiveChar(character)) ->
+    (point: Complex) ->
+    (pos_re: RealLt(real_zero, re_part(point))) ->
+    (re_lt_one: RealLt(re_part(point), real_one)) ->
+    (is_zero: ComplexEq(LFunction(character, point), complex_zero)) ->
+        RealEq(re_part(point), half);
+
+// Minimal core target: nonvanishing of primitive L-functions in the open right
+// half-strip (1/2 < Re(s) < 1).
+public let PrimitiveNonvanishingHalfStrip<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex
+): |proof|::Strict<0> =
+    (character: Char) ->
+    (primitive: IsPrimitiveChar(character)) ->
+    (point: Complex) ->
+    (gt_half: RealLt(half, re_part(point))) ->
+    (re_lt_one: RealLt(re_part(point), real_one)) ->
+        |logic|::Not::<0>(ComplexEq(LFunction(character, point), complex_zero));
+
+// ---------------------------------------------------------------------------
+// Native Omega Top-Down Reductions (zero hidden axioms, all premises explicit)
+// ---------------------------------------------------------------------------
+
+// Endpoint 5 from Endpoint 4 (completely unconditional).
+public let primitive_zeros_of_dirichlet_zeros<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    all_zeros: DirichletLZerosOnLine<Real, Complex, Char>(
+        RealEq, ComplexEq, RealLt, re_part, real_zero, half, real_one, complex_zero, LFunction
+    ),
+    character: Char,
+    primitive: IsPrimitiveChar(character),
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero)
+): RealEq(re_part(point), half) =
+    all_zeros(character, point, pos_re, re_lt_one, is_zero);
+
+let upper_half_impossible<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    conductor_char: Char -> Char,
+    primitive_nonvanishing: PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+        ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+    ),
+    conductor_is_primitive: (character: Char) -> IsPrimitiveChar(conductor_char(character)),
+    descent_preserves_zero:
+        (character: Char) ->
+        (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    character: Char,
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero),
+    gt_half: RealLt(half, re_part(point))
+): |logic|::False() =
+    primitive_nonvanishing(
+        conductor_char(character),
+        conductor_is_primitive(character),
+        point,
+        gt_half,
+        re_lt_one,
+        descent_preserves_zero(character, point, pos_re, re_lt_one, is_zero)
+    );
+
+let lower_half_impossible<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    conductor_char: Char -> Char,
+    conjugate_char: Char -> Char,
+    reflect_point: Complex -> Complex,
+    primitive_nonvanishing: PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+        ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+    ),
+    conductor_is_primitive: (character: Char) -> IsPrimitiveChar(conductor_char(character)),
+    conjugate_is_primitive:
+        (character: Char) ->
+        IsPrimitiveChar(character) ->
+        IsPrimitiveChar(conjugate_char(character)),
+    descent_preserves_zero:
+        (character: Char) ->
+        (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    functional_equation_reflect:
+        (character: Char) ->
+        (point: Complex) ->
+        IsPrimitiveChar(character) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conjugate_char(character), reflect_point(point)), complex_zero),
+    reflect_gt_half:
+        (point: Complex) ->
+        RealLt(re_part(point), half) ->
+        RealLt(half, re_part(reflect_point(point))),
+    reflect_lt_one:
+        (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(reflect_point(point)), real_one),
+    character: Char,
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero),
+    lt_half: RealLt(re_part(point), half)
+): |logic|::False() =
+    primitive_nonvanishing(
+        conjugate_char(conductor_char(character)),
+        conjugate_is_primitive(conductor_char(character), conductor_is_primitive(character)),
+        reflect_point(point),
+        reflect_gt_half(point, lt_half),
+        reflect_lt_one(point, pos_re),
+        functional_equation_reflect(
+            conductor_char(character),
+            point,
+            conductor_is_primitive(character),
+            pos_re,
+            re_lt_one,
+            descent_preserves_zero(character, point, pos_re, re_lt_one, is_zero)
+        )
+    );
+
+// Endpoint 4 (DirichletLZerosOnLine) from PrimitiveNonvanishingHalfStrip +
+// conductor descent + functional-equation reflection + real-order squeeze.
+public let dirichlet_zeros_of_primitive_half_strip<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    conductor_char: Char -> Char,
+    conjugate_char: Char -> Char,
+    reflect_point: Complex -> Complex,
+    // Assumption 1: Primitive half-strip nonvanishing (the main RH/GRH core).
+    primitive_nonvanishing: PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+        ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+    ),
+    // Assumption 2: Conductor character is primitive.
+    conductor_is_primitive: (character: Char) -> IsPrimitiveChar(conductor_char(character)),
+    // Assumption 3: Conjugate of a primitive character is primitive.
+    conjugate_is_primitive:
+        (character: Char) ->
+        IsPrimitiveChar(character) ->
+        IsPrimitiveChar(conjugate_char(character)),
+    // Assumption 4: Descent to conductor preserves zeros in 0 < Re(s) < 1.
+    descent_preserves_zero:
+        (character: Char) ->
+        (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    // Assumption 5: Functional equation reflection for primitive characters in 0 < Re(s) < 1.
+    functional_equation_reflect:
+        (character: Char) ->
+        (point: Complex) ->
+        IsPrimitiveChar(character) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conjugate_char(character), reflect_point(point)), complex_zero),
+    // Assumption 6: Reflection maps 0 < Re(s) < 1/2 into 1/2 < Re(1 - s) < 1.
+    reflect_gt_half:
+        (point: Complex) ->
+        RealLt(re_part(point), half) ->
+        RealLt(half, re_part(reflect_point(point))),
+    reflect_lt_one:
+        (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(reflect_point(point)), real_one),
+    // Assumption 7: Real-order squeeze: not (1/2 < x) and not (x < 1/2) implies x = 1/2.
+    real_squeeze_half:
+        (value: Real) ->
+        |logic|::Not<0>(RealLt(half, value)) ->
+        |logic|::Not<0>(RealLt(value, half)) ->
+        RealEq(value, half),
+    character: Char,
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero)
+): RealEq(re_part(point), half) =
+    real_squeeze_half(
+        re_part(point),
+        upper_half_impossible::<Real, Complex, Char>(
+            ComplexEq, RealLt, re_part, real_zero, half, real_one, complex_zero,
+            IsPrimitiveChar, LFunction, conductor_char,
+            primitive_nonvanishing, conductor_is_primitive, descent_preserves_zero,
+            character, point, pos_re, re_lt_one, is_zero
+        ),
+        lower_half_impossible::<Real, Complex, Char>(
+            ComplexEq, RealLt, re_part, real_zero, half, real_one, complex_zero,
+            IsPrimitiveChar, LFunction, conductor_char, conjugate_char, reflect_point,
+            primitive_nonvanishing, conductor_is_primitive, conjugate_is_primitive,
+            descent_preserves_zero, functional_equation_reflect, reflect_gt_half, reflect_lt_one,
+            character, point, pos_re, re_lt_one, is_zero
+        )
+    );
+
+// Endpoint 1 & 2 (RiemannZetaZerosOnLine) from DirichletLZerosOnLine +
+// zeta = L(trivial_mod_1) + nontrivial zeros lie in the open strip 0 < Re(s) < 1.
+public let riemann_zeta_zeros_of_dirichlet<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    IsTrivialZetaZero: Complex -> |proof|::Strict<0>,
+    Zeta: Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    trivial_mod_one: Char,
+    all_dirichlet_zeros: DirichletLZerosOnLine<Real, Complex, Char>(
+        RealEq, ComplexEq, RealLt, re_part, real_zero, half, real_one, complex_zero, LFunction
+    ),
+    zeta_eq_trivial_l:
+        (point: Complex) ->
+        ComplexEq(Zeta(point), complex_zero) ->
+        ComplexEq(LFunction(trivial_mod_one, point), complex_zero),
+    nontrivial_zeta_zero_pos_re:
+        (point: Complex) ->
+        ComplexEq(Zeta(point), complex_zero) ->
+        |logic|::Not<0>(IsTrivialZetaZero(point)) ->
+        |logic|::Not<0>(ComplexEq(point, complex_one)) ->
+        RealLt(real_zero, re_part(point)),
+    nontrivial_zeta_zero_re_lt_one:
+        (point: Complex) ->
+        ComplexEq(Zeta(point), complex_zero) ->
+        |logic|::Not<0>(IsTrivialZetaZero(point)) ->
+        |logic|::Not<0>(ComplexEq(point, complex_one)) ->
+        RealLt(re_part(point), real_one),
+    point: Complex,
+    is_zero: ComplexEq(Zeta(point), complex_zero),
+    not_trivial: |logic|::Not<0>(IsTrivialZetaZero(point)),
+    not_one: |logic|::Not<0>(ComplexEq(point, complex_one))
+): RealEq(re_part(point), half) =
+    all_dirichlet_zeros(
+        trivial_mod_one,
+        point,
+        nontrivial_zeta_zero_pos_re(point, is_zero, not_trivial, not_one),
+        nontrivial_zeta_zero_re_lt_one(point, is_zero, not_trivial, not_one),
+        zeta_eq_trivial_l(point, is_zero)
+    );

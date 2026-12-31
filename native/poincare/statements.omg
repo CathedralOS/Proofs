@@ -1,0 +1,161 @@
+// Native Omega statements and top-down reduction spine for the
+// three-dimensional Poincaré conjecture (blueprint: `differential-geometry`
+// and `landmarks/poincare/{Compactness,Reductions,Smoothing,Classification}.lean`).
+//
+// All statements and reductions are checked directly by Omega's proof kernel
+// with zero Lean dependency and zero hidden axioms. Every remaining geometric
+// or topological lemma appears as an explicit parameter so the assumption
+// ledger tracks open obligations honestly.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// The 3 canonical 3D Poincaré statements in native Omega.
+// ---------------------------------------------------------------------------
+
+// 1. Homotopy-sphere form: every topological 3-manifold homotopy equivalent
+// to S^3 is homeomorphic to S^3.
+public let HomotopySpherePoincare3<TopManifold3: |proof|::Type<0>>(
+    HomotopyEquivSphere3: TopManifold3 -> |proof|::Strict<0>,
+    HomeomorphicSphere3: TopManifold3 -> |proof|::Strict<0>
+): |proof|::Strict<0> =
+    (manifold: TopManifold3) ->
+    (homotopy_eq: HomotopyEquivSphere3(manifold)) ->
+        HomeomorphicSphere3(manifold);
+
+// 2. Topological 3D Poincaré: every compact (closed), simply connected
+// topological 3-manifold is homeomorphic to S^3.
+public let TopologicalPoincare3<TopManifold3: |proof|::Type<0>>(
+    IsClosed: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnected: TopManifold3 -> |proof|::Strict<0>,
+    HomeomorphicSphere3: TopManifold3 -> |proof|::Strict<0>
+): |proof|::Strict<0> =
+    (manifold: TopManifold3) ->
+    (closed: IsClosed(manifold)) ->
+    (simply_connected: IsSimplyConnected(manifold)) ->
+        HomeomorphicSphere3(manifold);
+
+// 3. Smooth 3D Poincaré: every closed, simply connected smooth 3-manifold is
+// diffeomorphic to S^3.
+public let SmoothPoincare3<SmoothManifold3: |proof|::Type<0>>(
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicSphere3: SmoothManifold3 -> |proof|::Strict<0>
+): |proof|::Strict<0> =
+    (manifold: SmoothManifold3) ->
+    (closed: IsClosedSmooth(manifold)) ->
+    (simply_connected: IsSimplyConnectedSmooth(manifold)) ->
+        DiffeomorphicSphere3(manifold);
+
+// ---------------------------------------------------------------------------
+// Native Omega Top-Down Reductions (zero hidden axioms, all premises explicit)
+// ---------------------------------------------------------------------------
+
+// Reduction 1: Homotopy-sphere Poincaré follows from Topological 3D Poincaré
+// plus the facts that a 3-manifold homotopy equivalent to S^3 is closed and
+// simply connected.
+public let homotopy_sphere_of_topological_poincare<TopManifold3: |proof|::Type<0>>(
+    HomotopyEquivSphere3: TopManifold3 -> |proof|::Strict<0>,
+    IsClosed: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnected: TopManifold3 -> |proof|::Strict<0>,
+    HomeomorphicSphere3: TopManifold3 -> |proof|::Strict<0>,
+    topological_poincare: TopologicalPoincare3<TopManifold3>(
+        IsClosed, IsSimplyConnected, HomeomorphicSphere3
+    ),
+    homotopy_sphere_is_closed:
+        (manifold: TopManifold3) ->
+        HomotopyEquivSphere3(manifold) ->
+        IsClosed(manifold),
+    homotopy_sphere_is_simply_connected:
+        (manifold: TopManifold3) ->
+        HomotopyEquivSphere3(manifold) ->
+        IsSimplyConnected(manifold),
+    manifold: TopManifold3,
+    homotopy_eq: HomotopyEquivSphere3(manifold)
+): HomeomorphicSphere3(manifold) =
+    topological_poincare(
+        manifold,
+        homotopy_sphere_is_closed(manifold, homotopy_eq),
+        homotopy_sphere_is_simply_connected(manifold, homotopy_eq)
+    );
+
+// Reduction 2: Topological 3D Poincaré follows from Smooth 3D Poincaré plus
+// 3-manifold smoothing (Moise/PL smoothing) preserving closedness, simple
+// connectivity, and underlying homeomorphism type.
+public let topological_poincare_of_smooth_and_smoothing<
+    TopManifold3: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>
+>(
+    IsClosed: TopManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnected: TopManifold3 -> |proof|::Strict<0>,
+    HomeomorphicSphere3: TopManifold3 -> |proof|::Strict<0>,
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicSphere3: SmoothManifold3 -> |proof|::Strict<0>,
+    smooth_model: TopManifold3 -> SmoothManifold3,
+    smooth_poincare: SmoothPoincare3<SmoothManifold3>(
+        IsClosedSmooth, IsSimplyConnectedSmooth, DiffeomorphicSphere3
+    ),
+    smoothing_preserves_closed:
+        (manifold: TopManifold3) ->
+        IsClosed(manifold) ->
+        IsClosedSmooth(smooth_model(manifold)),
+    smoothing_preserves_simply_connected:
+        (manifold: TopManifold3) ->
+        IsSimplyConnected(manifold) ->
+        IsSimplyConnectedSmooth(smooth_model(manifold)),
+    diffeomorphic_model_gives_homeomorphism:
+        (manifold: TopManifold3) ->
+        DiffeomorphicSphere3(smooth_model(manifold)) ->
+        HomeomorphicSphere3(manifold),
+    manifold: TopManifold3,
+    closed: IsClosed(manifold),
+    simply_connected: IsSimplyConnected(manifold)
+): HomeomorphicSphere3(manifold) =
+    diffeomorphic_model_gives_homeomorphism(
+        manifold,
+        smooth_poincare(
+            smooth_model(manifold),
+            smoothing_preserves_closed(manifold, closed),
+            smoothing_preserves_simply_connected(manifold, simply_connected)
+        )
+    );
+
+// Reduction 3: Smooth 3D Poincaré follows from Perelman's controlled
+// Ricci-flow-with-surgery extinction plus connected-sum recognition of
+// finitely extinct simply connected 3-manifolds.
+public let smooth_poincare_of_controlled_extinction<SmoothManifold3: |proof|::Type<0>>(
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    HasControlledExtinction: SmoothManifold3 -> |proof|::Strict<0>,
+    IsFiniteConnectedSumOfSpheres: SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicSphere3: SmoothManifold3 -> |proof|::Strict<0>,
+    ricci_flow_extinction:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        HasControlledExtinction(manifold),
+    extinction_gives_sphere_sum:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        HasControlledExtinction(manifold) ->
+        IsFiniteConnectedSumOfSpheres(manifold),
+    simply_connected_sphere_sum_is_s3:
+        (manifold: SmoothManifold3) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        IsFiniteConnectedSumOfSpheres(manifold) ->
+        DiffeomorphicSphere3(manifold),
+    manifold: SmoothManifold3,
+    closed: IsClosedSmooth(manifold),
+    simply_connected: IsSimplyConnectedSmooth(manifold)
+): DiffeomorphicSphere3(manifold) =
+    simply_connected_sphere_sum_is_s3(
+        manifold,
+        simply_connected,
+        extinction_gives_sphere_sum(
+            manifold,
+            closed,
+            simply_connected,
+            ricci_flow_extinction(manifold, closed, simply_connected)
+        )
+    );

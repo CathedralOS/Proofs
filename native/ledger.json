@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "description": "Explicit open-assumption ledger for the native, Lean-free Omega formalizations. Every unproved mathematical premise appears as a checked parameter in the listed Omega reduction module; zero hidden axioms or sorry placeholders are permitted.",
+  "landmarks": {
+    "riemann": {
+      "module": "riemann/statements.omg",
+      "targets": [
+        "RiemannZetaZerosOnLine",
+        "DirichletLNonvanishingRightOfHalf",
+        "DirichletLZerosOnLine",
+        "PrimitiveDirichletLZerosOnLine"
+      ],
+      "proved_reductions": [
+        "primitive_zeros_of_dirichlet_zeros",
+        "dirichlet_zeros_of_primitive_half_strip",
+        "riemann_zeta_zeros_of_dirichlet"
+      ],
+      "open_assumptions": [
+        "primitive_nonvanishing",
+        "conductor_is_primitive",
+        "conjugate_is_primitive",
+        "descent_preserves_zero",
+        "functional_equation_reflect",
+        "reflect_gt_half",
+        "reflect_lt_one",
+        "real_squeeze_half",
+        "zeta_eq_trivial_l",
+        "nontrivial_zeta_zero_pos_re",
+        "nontrivial_zeta_zero_re_lt_one"
+      ]
+    },
+    "poincare": {
+      "module": "poincare/statements.omg",
+      "targets": [
+        "HomotopySpherePoincare3",
+        "TopologicalPoincare3",
+        "SmoothPoincare3"
+      ],
+      "proved_reductions": [
+        "homotopy_sphere_of_topological_poincare",
+        "topological_poincare_of_smooth_and_smoothing",
+        "smooth_poincare_of_controlled_extinction"
+      ],
+      "open_assumptions": [
+        "homotopy_sphere_is_closed",
+        "homotopy_sphere_is_simply_connected",
+        "smoothing_preserves_closed",
+        "smoothing_preserves_simply_connected",
+        "diffeomorphic_model_gives_homeomorphism",
+        "ricci_flow_extinction",
+        "extinction_gives_sphere_sum",
+        "simply_connected_sphere_sum_is_s3"
+      ]
+    }
+  }
+}

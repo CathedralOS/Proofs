@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Verify the native, Lean-free Omega formalization corpus under `native/`.
+
+Checks every module under `native/` with `omega --check --verify`, runs
+positive and negative (refusal) controls for each layer so weakened checkers
+or silently skipped definitions are caught immediately, and audits the
+explicit open-assumption ledger (`native/ledger.json`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+NATIVE_DIR = pathlib.Path(__file__).resolve().parent
+PROOFS_DIR = NATIVE_DIR.parent
+DEFAULT_OMEGA_CANDIDATES = [
+    pathlib.Path("/home/antigravity/CathedralOS/Omega/.agents/worktree/worker-1/target/release/omega"),
+    pathlib.Path("/home/antigravity/CathedralOS/Omega/target/release/omega"),
+]
+
+# Modules checked directly (either standalone or via a root import stub so
+# package-root relative imports like `use mathematics/...` resolve uniformly).
+MODULES = [
+    ("mathematics/foundation/logic.omg", False),
+    ("mathematics/algebra/structures.omg", False),
+    ("mathematics/numbers/real_embed.omg", False),
+    ("mathematics/numbers/complex.omg", True),
+    ("riemann/statements.omg", True),
+    ("poincare/statements.omg", True),
+    ("main.omg", False),
+]
+
+# Negative (refusal) controls: each entry mutates a checked module in a scratch
+# file and asserts that `omega --check --verify` exits nonzero with the
+# expected kernel/checker diagnostic fragment.
+NEGATIVE_CONTROLS = [
+    {
+        "name": "logic_bad_witness",
+        "source": "mathematics/foundation/logic.omg",
+        "old": "): False() = refute(witness);",
+        "new": "): False() = witness;",
+        "expect": "TypeMismatch",
+    },
+    {
+        "name": "algebra_missing_assoc_citation",
+        "source": "mathematics/algebra/structures.omg",
+        "old": "    Structure::combine_assoc(inverse_factor, factor, right);\n",
+        "new": "",
+        "expect": "no available equality proves the stated Identity",
+    },
+    {
+        "name": "algebra_missing_helper_premise",
+        "source": "mathematics/algebra/structures.omg",
+        "old": "    Structure::right_inverse(value);\n",
+        "new": "",
+        "expect": "a cited law's premise is not established at its citation",
+    },
+    {
+        "name": "riemann_swapped_strip_bounds",
+        "source": "riemann/statements.omg",
+        "old": (
+            "        nontrivial_zeta_zero_pos_re(point, is_zero, not_trivial, not_one),\n"
+            "        nontrivial_zeta_zero_re_lt_one(point, is_zero, not_trivial, not_one),"
+        ),
+        "new": (
+            "        nontrivial_zeta_zero_re_lt_one(point, is_zero, not_trivial, not_one),\n"
+            "        nontrivial_zeta_zero_pos_re(point, is_zero, not_trivial, not_one),"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "poincare_swapped_closed_and_simply_connected",
+        "source": "poincare/statements.omg",
+        "old": (
+            "        homotopy_sphere_is_closed(manifold, homotopy_eq),\n"
+            "        homotopy_sphere_is_simply_connected(manifold, homotopy_eq)"
+        ),
+        "new": (
+            "        homotopy_sphere_is_simply_connected(manifold, homotopy_eq),\n"
+            "        homotopy_sphere_is_closed(manifold, homotopy_eq)"
+        ),
+        "expect": "ArgumentTypeMismatch",
+    },
+]
+
+
+def resolve_omega(explicit: str | None) -> pathlib.Path:
+    if explicit:
+        return pathlib.Path(explicit)
+    env_bin = os.environ.get("OMEGA_BIN")
+    if env_bin:
+        return pathlib.Path(env_bin)
+    for candidate in DEFAULT_OMEGA_CANDIDATES:
+        if candidate.is_file():
+            return candidate
+    raise SystemExit("unable to locate release `omega` binary; pass --omega /path/to/omega")
+
+
+def run_omega(omega: pathlib.Path, target: pathlib.Path, cwd: pathlib.Path) -> tuple[int, str]:
+    proc = subprocess.run(
+        [str(omega), "--check", "--verify", str(target)],
+        cwd=str(cwd),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+
+def check_positive(omega: pathlib.Path) -> list[str]:
+    failures: list[str] = []
+    for rel_path, check_at_root in MODULES:
+        src = NATIVE_DIR / rel_path
+        if check_at_root:
+            # Copy to a temporary file in NATIVE_DIR so package-root `use ...`
+            # paths resolve identically to real root modules while ensuring the
+            # module's own definitions are checked directly (not pruned as unused).
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".omg", prefix="_check_", dir=NATIVE_DIR, delete=False
+            ) as tmp:
+                tmp.write(src.read_text(encoding="utf-8"))
+                tmp_path = pathlib.Path(tmp.name)
+            try:
+                rc, output = run_omega(omega, tmp_path, NATIVE_DIR)
+            finally:
+                tmp_path.unlink(missing_ok=True)
+        else:
+            rc, output = run_omega(omega, src, NATIVE_DIR)
+        if rc == 0:
+            print(f"[PASS] {rel_path}")
+        else:
+            print(f"[FAIL] {rel_path}\n{output}")
+            failures.append(rel_path)
+    return failures
+
+
+def check_negative(omega: pathlib.Path) -> list[str]:
+    failures: list[str] = []
+    for control in NEGATIVE_CONTROLS:
+        src = (NATIVE_DIR / control["source"]).read_text(encoding="utf-8")
+        if control["old"] not in src:
+            print(f"[FAIL] negative control {control['name']}: mutation target missing")
+            failures.append(control["name"])
+            continue
+        mutated = src.replace(control["old"], control["new"], 1)
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".omg", prefix="_neg_", dir=NATIVE_DIR, delete=False
+        ) as tmp:
+            tmp.write(mutated)
+            tmp_path = pathlib.Path(tmp.name)
+        try:
+            rc, output = run_omega(omega, tmp_path, NATIVE_DIR)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+        if rc != 0 and control["expect"] in output:
+            print(f"[PASS] negative control {control['name']} (refused as expected)")
+        else:
+            print(
+                f"[FAIL] negative control {control['name']}: rc={rc}, expected `{control['expect']}`\n{output}"
+            )
+            failures.append(control["name"])
+    return failures
+
+
+def check_ledger() -> list[str]:
+    ledger_path = NATIVE_DIR / "ledger.json"
+    if not ledger_path.is_file():
+        return ["missing native/ledger.json"]
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    failures: list[str] = []
+    for landmark, entry in ledger.get("landmarks", {}).items():
+        source_file = NATIVE_DIR / entry["module"]
+        if not source_file.is_file():
+            failures.append(f"ledger landmark `{landmark}` references missing {entry['module']}")
+            continue
+        text = source_file.read_text(encoding="utf-8")
+        for assumption in entry.get("open_assumptions", []):
+            if assumption not in text:
+                failures.append(
+                    f"ledger assumption `{assumption}` not found in {entry['module']}"
+                )
+        for theorem in entry.get("proved_reductions", []):
+            if f"public let {theorem}" not in text:
+                failures.append(
+                    f"ledger reduction `{theorem}` not declared in {entry['module']}"
+                )
+    if not failures:
+        riemann_n = len(ledger["landmarks"]["riemann"]["open_assumptions"])
+        poincare_n = len(ledger["landmarks"]["poincare"]["open_assumptions"])
+        print(
+            f"[PASS] native/ledger.json (open assumptions: riemann={riemann_n}, poincare={poincare_n})"
+        )
+    else:
+        for failure in failures:
+            print(f"[FAIL] {failure}")
+    return failures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--omega", help="Path to release omega binary")
+    args = parser.parse_args()
+    omega = resolve_omega(args.omega)
+    print(f"Checking native Omega corpus with {omega}")
+    failures = []
+    failures.extend(check_positive(omega))
+    failures.extend(check_negative(omega))
+    failures.extend(check_ledger())
+    if failures:
+        print(f"\nFAILED ({len(failures)}): {', '.join(failures)}")
+        return 1
+    print("\nALL NATIVE OMEGA CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

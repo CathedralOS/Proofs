@@ -1,0 +1,17 @@
+// Package root entry for the native, Lean-free Omega mathematical library and
+// landmark formalization spines.
+use {omega}/language/core/math/real.omg as real;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/algebra/structures.omg as structures;
+use mathematics/numbers/real_embed.omg as real_embed;
+use mathematics/numbers/complex.omg as complex;
+use riemann/statements.omg as riemann;
+use poincare/statements.omg as poincare;
+
+public machine native_complex_sample() -> |complex|::Complex {
+    |complex|::add(|complex|::one(), |complex|::imaginary_unit())
+}
+
+public machine native_real_sample() -> |real|::Real {
+    |real_embed|::two()
+}
