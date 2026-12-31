@@ -22,6 +22,7 @@ use riemann/isometry.omg as isometry;
 use riemann/short_and_enough.omg as short_and_enough;
 use riemann/short_restriction.omg as short_restriction;
 use riemann/threshold.omg as threshold;
+use riemann/weighted_spread.omg as weighted_spread;
 use riemann/prime_sums.omg as prime_sums;
 use riemann/weighted_pnt.omg as weighted_pnt;
 use riemann/main_inequality.omg as main_inequality;
@@ -3288,4 +3289,157 @@ public let star_of_threshold_restriction_and_clearing<
         ),
         h_base_nonneg,
         h_reassoc_log5
+    );
+
+// ---------------------------------------------------------------------------
+// 14. Budget-18 remainder reduction via `weighted_spread.omg` (`deficit_step`,
+//     `deduct_budget`, and `threshold::cancel_average`).
+// ---------------------------------------------------------------------------
+public let budget18_star_of_weighted_spread_and_deficit<
+    Real: |proof|::Type<0>,
+    Subspace: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_one: Real,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(c, a), real_add(c, b)),
+    add_le_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(real_add(a, c), real_add(b, c)),
+    le_of_add_le_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_add(c, a), real_add(c, b)) -> RealLe(a, b),
+    le_of_add_le_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_add(a, c), real_add(b, c)) -> RealLe(a, b),
+    mul_le_mul_of_nonneg_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, c) -> RealLe(a, b) -> RealLe(real_mul(c, a), real_mul(c, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (c: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, c) -> RealLe(real_mul(a, c), real_mul(b, c)),
+    mul_assoc_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(real_mul(a, real_mul(b, c)), real_mul(real_mul(a, b), c)),
+    le_of_mul_le_mul_left:
+        (c: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, c) -> RealLe(real_mul(c, a), real_mul(c, b)) -> RealLe(a, b),
+    one_mul_le: (a: Real) -> RealLe(real_mul(real_one, a), a),
+    mul_add_le: (s: Real) -> (a: Real) -> (b: Real) -> RealLe(real_mul(s, real_add(a, b)), real_add(real_mul(s, a), real_mul(s, b))),
+    // Weighted deficit contraction step (`Deficit.lean`):
+    gap: Subspace -> Real,
+    f_sub: Subspace,
+    next_sub: Subspace,
+    dim_comap_c: Real,
+    dim_source: Real,
+    preimage_rhs: Real,
+    dim_s: Real,
+    err_lhs: Real,
+    err_cap: Real,
+    contract_factor: Real,
+    restricted: RealLe(dim_comap_c, dim_source),
+    preimage_bound: RealLe(dim_source, preimage_rhs),
+    err_le: RealLe(err_lhs, err_cap),
+    dim_s_nonneg: RealLe(real_zero, dim_s),
+    close_gap_step:
+        RealLe(dim_comap_c, preimage_rhs) ->
+        RealLe(real_mul(err_lhs, dim_s), real_mul(err_cap, dim_s)) ->
+        RealLe(gap(next_sub), real_mul(contract_factor, gap(f_sub))),
+    // Budget-18 deduction & average cancellation (`remainder/Budget.lean` + `Comparison.lean`):
+    n_selected: Real,
+    t_dim: Real,
+    base_main: Real,
+    m_rem: Real,
+    err_18_lhs: Real,
+    lifted_20_lhs: Real,
+    share: Real,
+    target_18: Real,
+    slack_2: Real,
+    h_share_le_one: RealLe(share, real_one),
+    h_slack_nonneg: RealLe(real_zero, slack_2),
+    h_lift: RealLe(real_add(err_18_lhs, slack_2), lifted_20_lhs),
+    h_budget20: RealLe(lifted_20_lhs, real_mul(share, real_add(target_18, slack_2))),
+    hn_share: RealLe(real_mul(t_dim, share), n_selected),
+    hn_le_t: RealLe(n_selected, t_dim),
+    hn_pos: RealLt(real_zero, n_selected),
+    ht_nonneg: RealLe(real_zero, t_dim),
+    hbase_nonneg: RealLe(real_zero, base_main),
+    htarget_nonneg: RealLe(real_zero, target_18),
+    long_of_deficit:
+        RealLe(gap(next_sub), real_mul(contract_factor, gap(f_sub))) ->
+        RealLe(
+            real_add(real_mul(t_dim, base_main), real_mul(n_selected, m_rem)),
+            real_add(real_mul(n_selected, base_main), real_mul(t_dim, err_18_lhs))
+        )
+): RealLe(m_rem, target_18) =
+    |threshold|::cancel_average::<Real>(
+        RealLe,
+        RealLt,
+        real_zero,
+        real_add,
+        real_mul,
+        le_trans,
+        add_le_add_left,
+        le_of_add_le_add_left,
+        mul_le_mul_of_nonneg_left,
+        mul_le_mul_of_nonneg_right,
+        mul_assoc_le,
+        le_of_mul_le_mul_left,
+        n_selected,
+        t_dim,
+        base_main,
+        m_rem,
+        err_18_lhs,
+        share,
+        target_18,
+        hn_share,
+        hn_le_t,
+        hn_pos,
+        ht_nonneg,
+        hbase_nonneg,
+        htarget_nonneg,
+        |weighted_spread|::deduct_budget::<Real>(
+            RealLe,
+            real_zero,
+            real_one,
+            real_add,
+            real_mul,
+            le_trans,
+            add_le_add_left,
+            le_of_add_le_add_right,
+            mul_le_mul_of_nonneg_right,
+            one_mul_le,
+            mul_add_le,
+            share,
+            err_18_lhs,
+            lifted_20_lhs,
+            target_18,
+            slack_2,
+            h_share_le_one,
+            h_slack_nonneg,
+            h_lift,
+            h_budget20
+        ),
+        long_of_deficit(
+            |weighted_spread|::deficit_step::<Real, Subspace>(
+                RealLe,
+                real_zero,
+                real_add,
+                real_mul,
+                le_trans,
+                mul_le_mul_of_nonneg_right,
+                gap,
+                f_sub,
+                next_sub,
+                dim_comap_c,
+                dim_source,
+                preimage_rhs,
+                dim_s,
+                err_lhs,
+                err_cap,
+                contract_factor,
+                restricted,
+                preimage_bound,
+                err_le,
+                dim_s_nonneg,
+                close_gap_step
+            )
+        ),
+        add_le_add_right
     );

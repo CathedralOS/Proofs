@@ -31,7 +31,8 @@
         "star_inequality_of_covolume_and_union_index",
         "one_sided_bound_of_weighted_pnt_and_floor_interpolation",
         "near_isometry_of_prime_factor_traces",
-        "star_of_threshold_restriction_and_clearing"
+        "star_of_threshold_restriction_and_clearing",
+        "budget18_star_of_weighted_spread_and_deficit"
       ],
       "open_assumptions": [
         "le_trans",
@@ -122,7 +123,8 @@
         "homotopy_poincare_of_pl_smoothing_compactness_and_surgery",
         "smooth_poincare_of_width_and_classification",
         "smooth_poincare_of_barrier_width_and_controlled_trace",
-        "smooth_poincare_of_canonical_atlas_and_secants"
+        "smooth_poincare_of_canonical_atlas_and_secants",
+        "smooth_poincare_of_event_times_and_binary_fixed"
       ],
       "open_assumptions": [
         "sphere3_simply_connected",
