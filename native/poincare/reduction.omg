@@ -31,6 +31,7 @@ use poincare/metric_evolution.omg as metric_evolution;
 use poincare/atlas_straightening.omg as atlas_straightening;
 use poincare/neck_quotient.omg as neck_quotient;
 use poincare/descent_and_straighten.omg as descent_and_straighten;
+use poincare/minmax_and_radial.omg as minmax_and_radial;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -2476,6 +2477,118 @@ public let poincare_strict_descent_and_straighten_target<
         ),
         |descent_and_straighten|::straighten_target_of_minmax::<MinmaxSupply, LocalSmooth, Smoothing, SmoothPoincare, Target>(
             smoothing_of_local, smooth_of_families, target_of_smooth, h_supply, h_local
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 17. Min-max width nonnegativity and radial speed-matching surgery gluing
+//     (`minmax_and_radial.omg`).
+// ---------------------------------------------------------------------------
+public let poincare_minmax_width_and_radial_gluing<
+    Family: |proof|::Type<0>,
+    Slice: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Tube: |proof|::Type<0>,
+    Port: |proof|::Type<0>,
+    Speed: |proof|::Type<0>
+>(
+    zero: Real,
+    width: Real,
+    area: Family -> Slice -> Real,
+    Le: Real -> Real -> |proof|::Strict<0>,
+    le_trans: (x: Real) -> (y: Real) -> (z: Real) -> Le(x, y) -> Le(y, z) -> Le(x, z),
+    area_nonneg: (a: Family) -> (k: Slice) -> Le(zero, area(a, k)),
+    is_glb_ge_lower_bound:
+        (lower: Real) ->
+        ((z: Real) -> (a: Family) -> ((k: Slice) -> Le(area(a, k), z)) -> Le(lower, z)) ->
+        Le(lower, width),
+    nonempty_slice: |logic|::Nonempty<0>(Slice),
+    ValidSpeed: Speed -> |proof|::Strict<0>,
+    HasBicollar: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    TubeRegular: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    FitsAtSpeed: Tube -> Port -> Speed -> |proof|::Strict<0>,
+    CenterCollarMatch: Tube -> Speed -> Speed -> |proof|::Strict<0>,
+    OffPortsDiffeo: Tube -> Speed -> Speed -> |proof|::Strict<0>,
+    GlobalConnectedSumDiffeo: Tube -> Speed -> Speed -> |proof|::Strict<0>,
+    tube_regular_of_bicollar:
+        (tube: Tube) -> (port: Port) -> (speed: Speed) ->
+        ValidSpeed(speed) -> HasBicollar(tube, port, speed) -> TubeRegular(tube, port, speed),
+    chart_join_fits:
+        (tube: Tube) -> (port: Port) -> (speed: Speed) ->
+        TubeRegular(tube, port, speed) -> HasBicollar(tube, port, speed) -> FitsAtSpeed(tube, port, speed),
+    center_and_off_from_speeds:
+        (tube: Tube) -> (v: Speed) -> (w: Speed) ->
+        ValidSpeed(v) -> ValidSpeed(w) ->
+        |logic|::And<0>(CenterCollarMatch(tube, v, w), OffPortsDiffeo(tube, v, w)),
+    sew_global_diffeo:
+        (tube: Tube) -> (near_port: Port) -> (far_port: Port) -> (v: Speed) -> (w: Speed) ->
+        CenterCollarMatch(tube, v, w) ->
+        OffPortsDiffeo(tube, v, w) ->
+        FitsAtSpeed(tube, near_port, v) ->
+        FitsAtSpeed(tube, far_port, w) ->
+        GlobalConnectedSumDiffeo(tube, v, w),
+    tube: Tube,
+    near_port: Port,
+    far_port: Port,
+    v: Speed,
+    w: Speed,
+    h_v: ValidSpeed(v),
+    h_w: ValidSpeed(w),
+    h_near_bicollar: HasBicollar(tube, near_port, v),
+    h_far_bicollar: HasBicollar(tube, far_port, w)
+): |logic|::And<0>(Le(zero, width), GlobalConnectedSumDiffeo(tube, v, w)) =
+    |logic|::and_intro::<0, Le(zero, width), GlobalConnectedSumDiffeo(tube, v, w)>(
+        |minmax_and_radial|::minmax_presentation_nonneg::<Family, Slice, Real>(
+            zero,
+            width,
+            area,
+            Le,
+            le_trans,
+            area_nonneg,
+            is_glb_ge_lower_bound,
+            nonempty_slice
+        ),
+        |minmax_and_radial|::radial_glue_of_two_ends::<Tube, Port, Speed>(
+            ValidSpeed,
+            FitsAtSpeed,
+            CenterCollarMatch,
+            OffPortsDiffeo,
+            GlobalConnectedSumDiffeo,
+            center_and_off_from_speeds,
+            sew_global_diffeo,
+            tube,
+            near_port,
+            far_port,
+            v,
+            w,
+            h_v,
+            h_w,
+            |minmax_and_radial|::radial_fits_of_bicollar::<Tube, Port, Speed>(
+                ValidSpeed,
+                HasBicollar,
+                TubeRegular,
+                FitsAtSpeed,
+                tube_regular_of_bicollar,
+                chart_join_fits,
+                tube,
+                near_port,
+                v,
+                h_v,
+                h_near_bicollar
+            ),
+            |minmax_and_radial|::radial_fits_of_bicollar::<Tube, Port, Speed>(
+                ValidSpeed,
+                HasBicollar,
+                TubeRegular,
+                FitsAtSpeed,
+                tube_regular_of_bicollar,
+                chart_join_fits,
+                tube,
+                far_port,
+                w,
+                h_w,
+                h_far_bicollar
+            )
         )
     );
 

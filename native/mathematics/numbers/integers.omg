@@ -13,6 +13,7 @@
 //    `int_add_neg_zero`, `int_neg_involutive`, `int_add_congr`, `int_mul_comm`,
 //    `int_mul_one_right`).
 use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/equality.omg as eq_core;
 use {omega}/language/core/math/nat.omg as nat;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/number_theory/congruences.omg as congruences;
@@ -319,13 +320,9 @@ let true_witness_for<T: |proof|::Type<0>>(
 
 public let nat_zero_ne_succ(
     n: |nat|::Nat,
-    nat_transport:
-        (P: |nat|::Nat -> |proof|::Strict<0>) ->
-        (a: |nat|::Nat) -> (b: |nat|::Nat) ->
-        |proof|::Identity<|nat|::Nat>(a, b) -> P(a) -> P(b),
-    eq: |proof|::Identity<|nat|::Nat>(|nat|::Nat::Zero, |nat|::Nat::Succ { prev: n })
+    eq: |proof|::Identity::<|nat|::Nat>(|nat|::Nat::Zero, |nat|::Nat::Succ { prev: n })
 ): |logic|::False() =
-    nat_transport(
+    |eq_core|::transport_strict::<0, 0, |nat|::Nat>(
         nat_is_zero::<|nat|::Nat>(n),
         |nat|::Nat::Zero,
         |nat|::Nat::Succ { prev: n },
@@ -334,10 +331,9 @@ public let nat_zero_ne_succ(
     );
 
 public let int_zero_ne_one(
-    nat_transport:
-        (P: |nat|::Nat -> |proof|::Strict<0>) ->
-        (a: |nat|::Nat) -> (b: |nat|::Nat) ->
-        |proof|::Identity<|nat|::Nat>(a, b) -> P(a) -> P(b),
-    zero_eq_one: |proof|::Identity<|nat|::Nat>(|nat|::Nat::Zero, |nat|::Nat::Succ { prev: |nat|::Nat::Zero })
+    zero_eq_one: |proof|::Identity::<|nat|::Nat>(
+        |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    )
 ): |logic|::False() =
-    nat_zero_ne_succ(|nat|::Nat::Zero, nat_transport, zero_eq_one);
+    nat_zero_ne_succ(|nat|::Nat::Zero, zero_eq_one);

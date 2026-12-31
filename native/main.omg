@@ -18,6 +18,7 @@ use mathematics/numbers/complex_ring.omg as complex_ring;
 use mathematics/number_theory/divisibility.omg as divisibility;
 use mathematics/number_theory/euclidean.omg as euclidean;
 use mathematics/number_theory/congruences.omg as congruences;
+use mathematics/number_theory/zmod_and_characters.omg as zmod_and_characters;
 use mathematics/topology/spaces.omg as topology;
 use mathematics/topology/homotopy_and_homeo.omg as homotopy_and_homeo;
 use riemann/statements.omg as riemann_statements;
@@ -62,6 +63,7 @@ use poincare/metric_evolution.omg as poincare_metric_evolution;
 use poincare/atlas_straightening.omg as poincare_atlas_straightening;
 use poincare/neck_quotient.omg as poincare_neck_quotient;
 use poincare/descent_and_straighten.omg as poincare_descent_and_straighten;
+use poincare/minmax_and_radial.omg as poincare_minmax_and_radial;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {

@@ -179,7 +179,8 @@
         "topological_poincare_of_straightening_and_smoothing_model",
         "mathdb_poincare_of_neck_quotient_and_sphere_charts",
         "poincare_homeo_and_iso_invariance",
-        "poincare_strict_descent_and_straighten_target"
+        "poincare_strict_descent_and_straighten_target",
+        "poincare_minmax_width_and_radial_gluing"
       ],
       "open_assumptions": [
         "noncompact_top_homology_zero",

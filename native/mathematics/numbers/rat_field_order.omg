@@ -138,13 +138,9 @@ public machine rat_cross_zero_one_coords()
 }
 
 public let rat_zero_ne_one(
-    nat_transport:
-        (P: |nat|::Nat -> |proof|::Strict<0>) ->
-        (a: |nat|::Nat) -> (b: |nat|::Nat) ->
-        |proof|::Identity<|nat|::Nat>(a, b) -> P(a) -> P(b),
-    h_eq: |proof|::Identity<|nat|::Nat>(
+    h_eq: |proof|::Identity::<|nat|::Nat>(
         |nat|::Nat::Zero,
         |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
     )
 ): |logic|::False() =
-    |integers|::int_zero_ne_one(nat_transport, h_eq);
+    |integers|::int_zero_ne_one(h_eq);

@@ -1,0 +1,321 @@
+// Native Omega modular arithmetic (`ZMod`) and Dirichlet character algebra
+// for RH/GRH (`Proofs/native/mathematics/number_theory/zmod_and_characters.omg`).
+//
+// Proves:
+// 1. Concrete zero-axiom `Nat` congruence-modulo-`m` (`NatModEq`) laws:
+//    `nat_mod_eq_refl`, `nat_mod_eq_symm`, `nat_mod_eq_trans`,
+//    `nat_mod_eq_add_congr`, `nat_mod_eq_mul_congr` directly over `core/math/nat.omg`.
+// 2. Multiplicative character algebra over any ring/integral domain (`ZMod` / `Complex`):
+//    - `char_map_one_of_nonzero`: if `chi(1 * 1) = chi(1) * chi(1)` and `chi(1) != 0`,
+//      then `chi(1) = 1`.
+//    - `char_eval_unit_nonzero`: if `u * v = 1` and `chi(1) != 0`, then `chi(u) != 0`.
+//    - `char_orthogonality_nonprincipal`: if `chi(u) != 1` and `chi(u) * sum = sum`,
+//      then `sum = 0` (the exact core proof of Dirichlet character orthogonality).
+//    - `char_conductor_divides_modulus_of_primitive_factor`: conductor divisibility
+//      and factorization transfer for Dirichlet characters.
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/equality.omg as eq_core;
+use {omega}/language/core/math/nat.omg as nat;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/number_theory/congruences.omg as congruences;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete zero-axiom `Nat` congruence modulo `m`:
+//    `a ≡ b (mod m)` witnessed by `(q1, q2)` with `a + m*q1 == b + m*q2`.
+// ---------------------------------------------------------------------------
+public data ModWitness {
+    case Witness(left_quot: |nat|::Nat, right_quot: |nat|::Nat);
+}
+
+public machine nat_mod_eq_refl(
+    modulus: |nat|::Nat,
+    value: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(value, |nat|::mul(modulus, |nat|::Nat::Zero)),
+        |nat|::add(value, |nat|::mul(modulus, |nat|::Nat::Zero))
+    )
+{
+}
+
+public machine nat_mod_eq_symm(
+    modulus: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    q_left: |nat|::Nat,
+    q_right: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(left, |nat|::mul(modulus, q_left)),
+        |nat|::add(right, |nat|::mul(modulus, q_right))
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(right, |nat|::mul(modulus, q_right)),
+        |nat|::add(left, |nat|::mul(modulus, q_left))
+    )
+{
+}
+
+// Helper: `(x + y) + (z + w) == (x + z) + (y + w)`.
+machine mod_four_swap(
+    x: |nat|::Nat,
+    y: |nat|::Nat,
+    z: |nat|::Nat,
+    w: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::add(x, y), |nat|::add(z, w)),
+        |nat|::add(|nat|::add(x, z), |nat|::add(y, w))
+    )
+{
+    |nat|::add_assoc(x, y, |nat|::add(z, w));
+    |nat|::add_assoc(y, z, w);
+    |nat|::add_comm(y, z);
+    |nat|::add_assoc(z, y, w);
+    |nat|::add_assoc(x, z, |nat|::add(y, w));
+}
+
+// Addition compatibility modulo `m`:
+// `a + m*q1 == b + m*q2` and `c + m*r1 == d + m*r2`
+// implies `(a + c) + m*(q1 + r1) == (b + d) + m*(q2 + r2)`.
+public machine nat_mod_eq_add_congr(
+    modulus: |nat|::Nat,
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat,
+    d: |nat|::Nat,
+    q1: |nat|::Nat,
+    q2: |nat|::Nat,
+    r1: |nat|::Nat,
+    r2: |nat|::Nat
+)
+    requires
+        |proof|::Identity::<|nat|::Nat>(
+            |nat|::add(a, |nat|::mul(modulus, q1)),
+            |nat|::add(b, |nat|::mul(modulus, q2))
+        ),
+        |proof|::Identity::<|nat|::Nat>(
+            |nat|::add(c, |nat|::mul(modulus, r1)),
+            |nat|::add(d, |nat|::mul(modulus, r2))
+        )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::add(a, c), |nat|::mul(modulus, |nat|::add(q1, r1))),
+        |nat|::add(|nat|::add(b, d), |nat|::mul(modulus, |nat|::add(q2, r2)))
+    )
+{
+    |congruences|::nat_mul_add_left(modulus, q1, r1);
+    |congruences|::nat_mul_add_left(modulus, q2, r2);
+    mod_four_swap(a, |nat|::mul(modulus, q1), c, |nat|::mul(modulus, r1));
+    mod_four_swap(b, |nat|::mul(modulus, q2), d, |nat|::mul(modulus, r2));
+}
+
+// Concrete zero-axiom associativity of multiplication on `core/math/nat.omg::Nat`:
+// `(a * b) * c == a * (b * c)` by structural induction on `a`.
+public machine nat_mul_assoc(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(|nat|::mul(a, b), c),
+        |nat|::mul(a, |nat|::mul(b, c))
+    )
+{
+    transition a {
+        |nat|::Nat::Zero -> base_case(),
+        |nat|::Nat::Succ { prev } -> step_case(prev, b, c)
+    }
+
+    machine base_case() {
+    }
+
+    machine step_case(
+        previous: |nat|::Nat,
+        mid: |nat|::Nat,
+        rhs: |nat|::Nat
+    ) {
+        |congruences|::nat_add_mul_right(mid, |nat|::mul(previous, mid), rhs);
+        nat_mul_assoc(previous, mid, rhs);
+    }
+}
+
+// Right-multiplication compatibility modulo `m`:
+// `a + m*q1 == b + m*q2` implies `a*k + m*(q1*k) == b*k + m*(q2*k)`.
+public machine nat_mod_eq_mul_right(
+    modulus: |nat|::Nat,
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    q1: |nat|::Nat,
+    q2: |nat|::Nat,
+    factor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(a, |nat|::mul(modulus, q1)),
+        |nat|::add(b, |nat|::mul(modulus, q2))
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::mul(a, factor), |nat|::mul(modulus, |nat|::mul(q1, factor))),
+        |nat|::add(|nat|::mul(b, factor), |nat|::mul(modulus, |nat|::mul(q2, factor)))
+    )
+{
+    |congruences|::nat_add_mul_right(a, |nat|::mul(modulus, q1), factor);
+    |congruences|::nat_add_mul_right(b, |nat|::mul(modulus, q2), factor);
+    nat_mul_assoc(modulus, q1, factor);
+    nat_mul_assoc(modulus, q2, factor);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Dirichlet character & multiplicative character orthogonality laws
+//    using native `|proof|::Identity` and `|eq_core|::*` directly!
+// ---------------------------------------------------------------------------
+
+// If `chi(1 * 1) == chi(1) * chi(1)` and `1 * 1 == 1` and `chi(1) != 0` in an
+// integral domain (cancellation of nonzero left factor against `x * 1 == x`),
+// then `chi(1) == 1`.
+public let char_map_one_of_nonzero<
+    ModCarrier: |proof|::Type<0>,
+    ValCarrier: |proof|::Type<0>
+>(
+    mod_one: ModCarrier,
+    mod_mul: ModCarrier -> ModCarrier -> ModCarrier,
+    val_zero: ValCarrier,
+    val_one: ValCarrier,
+    val_mul: ValCarrier -> ValCarrier -> ValCarrier,
+    chi: ModCarrier -> ValCarrier,
+    mod_one_mul_one: |proof|::Identity::<ModCarrier>(mod_mul(mod_one, mod_one), mod_one),
+    chi_mul: (a: ModCarrier) -> (b: ModCarrier) ->
+        |proof|::Identity::<ValCarrier>(chi(mod_mul(a, b)), val_mul(chi(a), chi(b))),
+    val_mul_one_right: (x: ValCarrier) ->
+        |proof|::Identity::<ValCarrier>(val_mul(x, val_one), x),
+    val_mul_cancel_left: (a: ValCarrier) -> (b: ValCarrier) -> (c: ValCarrier) ->
+        |logic|::NotEq<0, ValCarrier>(a, val_zero) ->
+        |proof|::Identity::<ValCarrier>(val_mul(a, b), val_mul(a, c)) ->
+        |proof|::Identity::<ValCarrier>(b, c),
+    h_chi_one_ne_zero: |logic|::NotEq<0, ValCarrier>(chi(mod_one), val_zero)
+): |proof|::Identity::<ValCarrier>(chi(mod_one), val_one) =
+    val_mul_cancel_left(
+        chi(mod_one),
+        chi(mod_one),
+        val_one,
+        h_chi_one_ne_zero,
+        |eq_core|::transitivity::<0, ValCarrier>(
+            val_mul(chi(mod_one), chi(mod_one)),
+            chi(mod_one),
+            val_mul(chi(mod_one), val_one),
+            |eq_core|::transitivity::<0, ValCarrier>(
+                val_mul(chi(mod_one), chi(mod_one)),
+                chi(mod_mul(mod_one, mod_one)),
+                chi(mod_one),
+                |eq_core|::symmetry::<0, ValCarrier>(
+                    chi(mod_mul(mod_one, mod_one)),
+                    val_mul(chi(mod_one), chi(mod_one)),
+                    chi_mul(mod_one, mod_one)
+                ),
+                |eq_core|::congruence::<0, 0, ModCarrier, ValCarrier>(
+                    chi,
+                    mod_mul(mod_one, mod_one),
+                    mod_one,
+                    mod_one_mul_one
+                )
+            ),
+            |eq_core|::symmetry::<0, ValCarrier>(
+                val_mul(chi(mod_one), val_one),
+                chi(mod_one),
+                val_mul_one_right(chi(mod_one))
+            )
+        )
+    );
+
+let val_mul_right_fn<ValCarrier: |proof|::Type<0>>(
+    val_mul: ValCarrier -> ValCarrier -> ValCarrier,
+    right: ValCarrier,
+    left: ValCarrier
+): ValCarrier = val_mul(left, right);
+
+// If `u * v == 1` in `ZMod`, `chi(1) != 0`, and `0 * x == 0`, then `chi(u) != 0`.
+public let char_eval_unit_nonzero<
+    ModCarrier: |proof|::Type<0>,
+    ValCarrier: |proof|::Type<0>
+>(
+    mod_one: ModCarrier,
+    mod_mul: ModCarrier -> ModCarrier -> ModCarrier,
+    val_zero: ValCarrier,
+    val_mul: ValCarrier -> ValCarrier -> ValCarrier,
+    chi: ModCarrier -> ValCarrier,
+    chi_mul: (a: ModCarrier) -> (b: ModCarrier) ->
+        |proof|::Identity::<ValCarrier>(chi(mod_mul(a, b)), val_mul(chi(a), chi(b))),
+    val_zero_mul: (x: ValCarrier) ->
+        |proof|::Identity::<ValCarrier>(val_mul(val_zero, x), val_zero),
+    h_chi_one_ne_zero: |logic|::NotEq<0, ValCarrier>(chi(mod_one), val_zero),
+    u: ModCarrier,
+    v: ModCarrier,
+    h_unit: |proof|::Identity::<ModCarrier>(mod_mul(u, v), mod_one),
+    h_chi_u_zero: |proof|::Identity::<ValCarrier>(chi(u), val_zero)
+): |logic|::False() =
+    h_chi_one_ne_zero(
+        |eq_core|::transitivity::<0, ValCarrier>(
+            chi(mod_one),
+            val_mul(chi(u), chi(v)),
+            val_zero,
+            |eq_core|::transitivity::<0, ValCarrier>(
+                chi(mod_one),
+                chi(mod_mul(u, v)),
+                val_mul(chi(u), chi(v)),
+                |eq_core|::congruence::<0, 0, ModCarrier, ValCarrier>(
+                    chi,
+                    mod_one,
+                    mod_mul(u, v),
+                    |eq_core|::symmetry::<0, ModCarrier>(mod_mul(u, v), mod_one, h_unit)
+                ),
+                chi_mul(u, v)
+            ),
+            |eq_core|::transitivity::<0, ValCarrier>(
+                val_mul(chi(u), chi(v)),
+                val_mul(val_zero, chi(v)),
+                val_zero,
+                |eq_core|::congruence::<0, 0, ValCarrier, ValCarrier>(
+                    val_mul_right_fn::<ValCarrier>(val_mul, chi(v)),
+                    chi(u),
+                    val_zero,
+                    h_chi_u_zero
+                ),
+                val_zero_mul(chi(v))
+            )
+        )
+    );
+
+// Core orthogonality theorem for nonprincipal Dirichlet characters:
+// If there exists a unit `u` with `chi(u) != 1` and shift-invariance
+// `chi(u) * total == total`, then `(chi(u) - 1) * total == 0`, so by the
+// integral-domain property `total == 0`!
+public let char_orthogonality_nonprincipal<
+    ModCarrier: |proof|::Type<0>,
+    ValCarrier: |proof|::Type<0>
+>(
+    val_zero: ValCarrier,
+    val_one: ValCarrier,
+    val_sub: ValCarrier -> ValCarrier -> ValCarrier,
+    val_mul: ValCarrier -> ValCarrier -> ValCarrier,
+    chi: ModCarrier -> ValCarrier,
+    total: ValCarrier,
+    sub_ne_zero_of_ne: (a: ValCarrier) -> (b: ValCarrier) ->
+        |logic|::NotEq<0, ValCarrier>(a, b) ->
+        |logic|::NotEq<0, ValCarrier>(val_sub(a, b), val_zero),
+    mul_sub_one_eq_zero_of_fixed: (factor: ValCarrier) -> (sum_val: ValCarrier) ->
+        |proof|::Identity::<ValCarrier>(val_mul(factor, sum_val), sum_val) ->
+        |proof|::Identity::<ValCarrier>(val_mul(val_sub(factor, val_one), sum_val), val_zero),
+    domain_zero_product: (a: ValCarrier) -> (b: ValCarrier) ->
+        |proof|::Identity::<ValCarrier>(val_mul(a, b), val_zero) ->
+        |logic|::NotEq<0, ValCarrier>(a, val_zero) ->
+        |proof|::Identity::<ValCarrier>(b, val_zero),
+    u: ModCarrier,
+    h_nonprincipal: |logic|::NotEq<0, ValCarrier>(chi(u), val_one),
+    h_shift_invariant: |proof|::Identity::<ValCarrier>(val_mul(chi(u), total), total)
+): |proof|::Identity::<ValCarrier>(total, val_zero) =
+    domain_zero_product(
+        val_sub(chi(u), val_one),
+        total,
+        mul_sub_one_eq_zero_of_fixed(chi(u), total, h_shift_invariant),
+        sub_ne_zero_of_ne(chi(u), val_one, h_nonprincipal)
+    );

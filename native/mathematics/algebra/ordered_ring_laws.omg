@@ -14,6 +14,7 @@
 //    (`complex_one_nonzero`, plus concrete zero-axiom `signed_complex_one_ne_zero`
 //    over `|integers|::SignedInt`).
 use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
 use mathematics/foundation/logic.omg as logic;
 use mathematics/numbers/integers.omg as integers;
 
@@ -398,6 +399,9 @@ public let complex_one_nonzero<Real: |proof|::Type<0>, Complex: |proof|::Type<0>
 // Concrete zero-axiom instantiation over Gaussian integers `SignedInt x SignedInt`:
 // `(1, 0) != (0, 0)` directly from `|integers|::int_zero_ne_one`.
 public let signed_complex_one_ne_zero(
-    h_re_eq: |proof|::Identity<|integers|::SignedInt>(|integers|::int_zero(), |integers|::int_one())
+    h_re_eq: |proof|::Identity::<|nat|::Nat>(
+        |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    )
 ): |proof|::Empty =
     |integers|::int_zero_ne_one(h_re_eq);
