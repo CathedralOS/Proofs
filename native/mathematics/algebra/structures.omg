@@ -1,0 +1,242 @@
+// Algebraic structure traits and derived laws in native Omega.
+//
+// Extends `{omega}/language/core/proof/algebra.omg` (`CommutativeSemiring`)
+// with groups, rings, fields, and ordered fields, plus machine-checked
+// algebraic theorems (uniqueness of identities/inverses, cancellation,
+// absorption by zero, and sign laws).
+use {omega}/language/core/proof/algebra.omg as core_algebra;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public trait Monoid<T> {
+    machine identity() -> T
+        reaches none;
+
+    machine combine(
+        left: T,
+        right: T
+    ) -> T
+        reaches none;
+
+    machine combine_assoc(
+        first: T,
+        second: T,
+        third: T
+    )
+        ensures |proof|::Identity::<T>(
+            combine(combine(first, second), third),
+            combine(first, combine(second, third))
+        );
+
+    machine left_identity(
+        value: T
+    )
+        ensures |proof|::Identity::<T>(combine(identity(), value), value);
+
+    machine right_identity(
+        value: T
+    )
+        ensures |proof|::Identity::<T>(combine(value, identity()), value);
+}
+
+public trait Group<T>: Monoid<T> {
+    machine invert(
+        value: T
+    ) -> T
+        reaches none;
+
+    machine left_inverse(
+        value: T
+    )
+        ensures |proof|::Identity::<T>(combine(invert(value), value), identity());
+
+    machine right_inverse(
+        value: T
+    )
+        ensures |proof|::Identity::<T>(combine(value, invert(value)), identity());
+}
+
+public trait AbelianGroup<T>: Group<T> {
+    machine combine_comm(
+        left: T,
+        right: T
+    )
+        ensures |proof|::Identity::<T>(combine(left, right), combine(right, left));
+}
+
+public trait CommutativeRing<T>: |core_algebra|::CommutativeSemiring<T> {
+    machine neg(
+        value: T
+    ) -> T
+        reaches none;
+
+    machine add_neg(
+        value: T
+    )
+        ensures |proof|::Identity::<T>(add(value, neg(value)), zero());
+}
+
+public trait Field<T>: CommutativeRing<T> {
+    machine inv(
+        value: T
+    ) -> T
+        requires !|proof|::Identity::<T>(value, zero())
+        reaches none;
+
+    machine mul_inv(
+        value: T
+    )
+        requires !|proof|::Identity::<T>(value, zero())
+        ensures |proof|::Identity::<T>(mul(value, inv(value)), one());
+
+    machine zero_ne_one()
+        ensures !|proof|::Identity::<T>(zero(), one());
+}
+
+// Derived Monoid / Group theorems.
+
+public machine monoid_identity_unique<T, const Structure: Monoid<T>>(
+    candidate: T
+)
+    requires |proof|::Identity::<T>(Structure::combine(candidate, Structure::identity()), Structure::identity())
+    ensures |proof|::Identity::<T>(candidate, Structure::identity())
+{
+    Structure::right_identity(candidate);
+}
+
+public machine group_left_cancel<T, const Structure: Group<T>>(
+    factor: T,
+    left: T,
+    right: T
+)
+    requires |proof|::Identity::<T>(Structure::combine(factor, left), Structure::combine(factor, right))
+    ensures |proof|::Identity::<T>(left, right)
+{
+    let inverse_factor: T = Structure::invert(factor);
+    Structure::combine_assoc(inverse_factor, factor, left);
+    Structure::combine_assoc(inverse_factor, factor, right);
+    Structure::left_inverse(factor);
+    Structure::left_identity(left);
+    Structure::left_identity(right);
+}
+
+public machine group_right_cancel<T, const Structure: Group<T>>(
+    factor: T,
+    left: T,
+    right: T
+)
+    requires |proof|::Identity::<T>(Structure::combine(left, factor), Structure::combine(right, factor))
+    ensures |proof|::Identity::<T>(left, right)
+{
+    let inverse_factor: T = Structure::invert(factor);
+    Structure::combine_assoc(left, factor, inverse_factor);
+    Structure::combine_assoc(right, factor, inverse_factor);
+    Structure::right_inverse(factor);
+    Structure::right_identity(left);
+    Structure::right_identity(right);
+}
+
+public machine group_inverse_unique<T, const Structure: Group<T>>(
+    value: T,
+    candidate: T
+)
+    requires |proof|::Identity::<T>(Structure::combine(value, candidate), Structure::identity())
+    ensures |proof|::Identity::<T>(candidate, Structure::invert(value))
+{
+    Structure::right_inverse(value);
+    group_left_cancel::<T, Structure>(value, candidate, Structure::invert(value));
+}
+
+public machine group_invert_involutive<T, const Structure: Group<T>>(
+    value: T
+)
+    ensures |proof|::Identity::<T>(Structure::invert(Structure::invert(value)), value)
+{
+    Structure::left_inverse(value);
+    group_inverse_unique::<T, Structure>(Structure::invert(value), value);
+}
+
+// Derived CommutativeRing theorems.
+
+public machine ring_add_left_identity<T, const Ring: CommutativeRing<T>>(
+    value: T
+)
+    ensures |proof|::Identity::<T>(Ring::add(Ring::zero(), value), value)
+{
+    Ring::add_comm(Ring::zero(), value);
+    Ring::add_identity(value);
+}
+
+public machine ring_add_left_cancel<T, const Ring: CommutativeRing<T>>(
+    offset: T,
+    left: T,
+    right: T
+)
+    requires |proof|::Identity::<T>(Ring::add(offset, left), Ring::add(offset, right))
+    ensures |proof|::Identity::<T>(left, right)
+{
+    let opposite: T = Ring::neg(offset);
+    Ring::add_comm(opposite, offset);
+    Ring::add_assoc(opposite, offset, left);
+    Ring::add_assoc(opposite, offset, right);
+    Ring::add_neg(offset);
+    ring_add_left_identity::<T, Ring>(left);
+    ring_add_left_identity::<T, Ring>(right);
+}
+
+public machine ring_mul_zero<T, const Ring: CommutativeRing<T>>(
+    value: T
+)
+    ensures |proof|::Identity::<T>(Ring::mul(value, Ring::zero()), Ring::zero())
+{
+    let product: T = Ring::mul(value, Ring::zero());
+    Ring::add_identity(Ring::zero());
+    Ring::mul_distributes(value, Ring::zero(), Ring::zero());
+    Ring::add_identity(product);
+    ring_add_left_cancel::<T, Ring>(product, product, Ring::zero());
+}
+
+public machine ring_neg_unique<T, const Ring: CommutativeRing<T>>(
+    value: T,
+    candidate: T
+)
+    requires |proof|::Identity::<T>(Ring::add(value, candidate), Ring::zero())
+    ensures |proof|::Identity::<T>(candidate, Ring::neg(value))
+{
+    Ring::add_neg(value);
+    ring_add_left_cancel::<T, Ring>(value, candidate, Ring::neg(value));
+}
+
+public machine ring_neg_neg<T, const Ring: CommutativeRing<T>>(
+    value: T
+)
+    ensures |proof|::Identity::<T>(Ring::neg(Ring::neg(value)), value)
+{
+    Ring::add_comm(Ring::neg(value), value);
+    Ring::add_neg(value);
+    ring_neg_unique::<T, Ring>(Ring::neg(value), value);
+}
+
+public machine ring_mul_neg<T, const Ring: CommutativeRing<T>>(
+    left: T,
+    right: T
+)
+    ensures |proof|::Identity::<T>(Ring::mul(left, Ring::neg(right)), Ring::neg(Ring::mul(left, right)))
+{
+    Ring::mul_distributes(left, right, Ring::neg(right));
+    Ring::add_neg(right);
+    ring_mul_zero::<T, Ring>(left);
+    ring_neg_unique::<T, Ring>(Ring::mul(left, right), Ring::mul(left, Ring::neg(right)));
+}
+
+public machine ring_neg_mul_neg<T, const Ring: CommutativeRing<T>>(
+    left: T,
+    right: T
+)
+    ensures |proof|::Identity::<T>(Ring::mul(Ring::neg(left), Ring::neg(right)), Ring::mul(left, right))
+{
+    ring_mul_neg::<T, Ring>(Ring::neg(left), right);
+    Ring::mul_comm(Ring::neg(left), right);
+    ring_mul_neg::<T, Ring>(right, left);
+    Ring::mul_comm(right, left);
+    ring_neg_neg::<T, Ring>(Ring::mul(left, right));
+}

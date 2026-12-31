@@ -1,0 +1,110 @@
+// Exact mathematical complex numbers over `{omega}/language/core/math/real.omg`'s
+// Cauchy set-quotient `Real`.
+use {omega}/language/core/math/real.omg as real;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_embed.omg as real_embed;
+
+public data Complex {
+    re: |real|::Real;
+    im: |real|::Real;
+}
+
+public machine of_real(
+    value: |real|::Real
+) -> Complex {
+    Complex { re: value, im: |real_embed|::zero() }
+}
+
+public machine zero() -> Complex {
+    Complex { re: |real_embed|::zero(), im: |real_embed|::zero() }
+}
+
+public machine one() -> Complex {
+    Complex { re: |real_embed|::one(), im: |real_embed|::zero() }
+}
+
+public machine imaginary_unit() -> Complex {
+    Complex { re: |real_embed|::zero(), im: |real_embed|::one() }
+}
+
+public machine add(
+    left: Complex,
+    right: Complex
+) -> Complex {
+    Complex {
+        re: |real|::add(left.re, right.re),
+        im: |real|::add(left.im, right.im)
+    }
+}
+
+public machine negate(
+    value: Complex
+) -> Complex {
+    Complex {
+        re: |real|::negate(value.re),
+        im: |real|::negate(value.im)
+    }
+}
+
+public machine subtract(
+    left: Complex,
+    right: Complex
+) -> Complex {
+    Complex {
+        re: |real|::subtract(left.re, right.re),
+        im: |real|::subtract(left.im, right.im)
+    }
+}
+
+public machine multiply(
+    left: Complex,
+    right: Complex
+) -> Complex {
+    Complex {
+        re: |real|::subtract(|real|::multiply(left.re, right.re), |real|::multiply(left.im, right.im)),
+        im: |real|::add(|real|::multiply(left.re, right.im), |real|::multiply(left.im, right.re))
+    }
+}
+
+public machine conjugate(
+    value: Complex
+) -> Complex {
+    Complex {
+        re: value.re,
+        im: |real|::negate(value.im)
+    }
+}
+
+public machine norm_sq(
+    value: Complex
+) -> |real|::Real {
+    |real|::add(|real|::multiply(value.re, value.re), |real|::multiply(value.im, value.im))
+}
+
+public machine of_real_re(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(of_real(value).re, value)
+{
+}
+
+public machine of_real_im(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(of_real(value).im, |real_embed|::zero())
+{
+}
+
+public machine conjugate_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(conjugate(value).re, value.re)
+{
+}
+
+public machine conjugate_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(conjugate(value).im, |real|::negate(value.im))
+{
+}

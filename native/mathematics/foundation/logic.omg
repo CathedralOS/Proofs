@@ -1,0 +1,110 @@
+// Native Omega mathematical foundation: constructive predicative logic,
+// proof-relevant identity laws, and explicit classical hypothesis interfaces.
+//
+// Everything here is constructive, predicative, and axiom-free. Connectives
+// use native inductive `data` families so no universe-level bump or
+// impredicativity is required. Classical principles (excluded middle,
+// double-negation elimination) are explicit hypothesis types so any theorem
+// using them records the dependency in its signature.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public data Empty {}
+
+public data Both<Left, Right> {
+    case Pair(left: Left, right: Right);
+}
+
+public data Either<Left, Right> {
+    case Left(value: Left);
+    case Right(value: Right);
+}
+
+// Strict truth, falsehood, negation, conjunction, and disjunction.
+public let True(): |proof|::Strict<0> = (witness: Empty) -> Empty;
+
+public let true_intro(witness: Empty): Empty = witness;
+
+public let False(): |proof|::Strict<0> = Empty;
+
+public let Not<v: |proof|::Level>(Claim: |proof|::Strict<v>): |proof|::Strict<v> =
+    (witness: Claim) -> False();
+
+public let And<v: |proof|::Level>(
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+): |proof|::Strict<v> =
+    |proof|::Squash::<Both<|proof|::Box::<Left>, |proof|::Box::<Right>>>;
+
+public let Or<v: |proof|::Level>(
+    Left: |proof|::Strict<v>,
+    Right: |proof|::Strict<v>
+): |proof|::Strict<v> =
+    |proof|::Squash::<Either<|proof|::Box::<Left>, |proof|::Box::<Right>>>;
+
+// Basic constructive proof combinators in `Strict`.
+public let identity_proof<v: |proof|::Level, Claim: |proof|::Strict<v>>(
+    witness: Claim
+): Claim = witness;
+
+public let compose_implication<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    w: |proof|::Level,
+    First: |proof|::Strict<u>,
+    Middle: |proof|::Strict<v>,
+    Last: |proof|::Strict<w>
+>(
+    step: First -> Middle,
+    finish: Middle -> Last,
+    initial: First
+): Last = finish(step(initial));
+
+public let contrapositive<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Premise: |proof|::Strict<u>,
+    Conclusion: |proof|::Strict<v>
+>(
+    forward: Premise -> Conclusion,
+    refute_conclusion: Not<v>(Conclusion),
+    premise: Premise
+): False() = refute_conclusion(forward(premise));
+
+public let double_negation_intro<v: |proof|::Level, Claim: |proof|::Strict<v>>(
+    witness: Claim,
+    refute: Not<v>(Claim)
+): False() = refute(witness);
+
+// Explicit classical principles (never assumed silently).
+public let ExcludedMiddle<v: |proof|::Level>(): |proof|::Strict<v + 1> =
+    (Claim: |proof|::Strict<v>) -> Or::<v>(Claim, Not::<v>(Claim));
+
+public let DoubleNegationElim<v: |proof|::Level>(): |proof|::Strict<v + 1> =
+    (Claim: |proof|::Strict<v>) -> (double_neg: Not<v>(Not::<v>(Claim))) -> Claim;
+
+// Machine-level proof-relevant Identity laws (reflexivity, symmetry, transitivity).
+public machine identity_refl<Carrier>(
+    value: Carrier
+)
+    ensures |proof|::Identity::<Carrier>(value, value)
+{
+}
+
+public machine identity_symm<Carrier>(
+    left: Carrier,
+    right: Carrier
+)
+    requires |proof|::Identity::<Carrier>(left, right)
+    ensures |proof|::Identity::<Carrier>(right, left)
+{
+}
+
+public machine identity_trans<Carrier>(
+    left: Carrier,
+    middle: Carrier,
+    right: Carrier
+)
+    requires |proof|::Identity::<Carrier>(left, middle), |proof|::Identity::<Carrier>(middle, right)
+    ensures |proof|::Identity::<Carrier>(left, right)
+{
+}
