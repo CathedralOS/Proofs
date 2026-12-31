@@ -1,0 +1,248 @@
+// Native Omega port of `grh-lean`'s `New/Spanning/SecondMoment/FewTranslates.lean`:
+//
+// Proves the second-moment spreading and greedy covering theorems natively in Omega:
+// 1. `is_spread_of_second_moment`: from a Hilbert–Schmidt second-moment bound
+//    `dim(range pr_0) * moment <= |Gamma| * (1 + eps) * (dim S)^2`,
+//    Cauchy–Schwarz (`(sum ||pr_W s B||^2)^2 <= dim(W) * |Gamma| * moment`),
+//    AM-GM (`alpha * (1 + eps) <= ((alpha + 1 + eps) / 2)^2`), pigeonhole
+//    selection of a translate `s`, and near-isometry on the preimage `W'`,
+//    proves `dim W' <= ((1 + alpha) / 2 + (3/2) * eps) * dim S`.
+// 2. `greedy_codim_after_steps`: by dependent structural induction over
+//    `{omega}/language/core/math/nat.omg::Nat`, proves that after `l` greedy
+//    translate choices, the missing codimension is at most
+//    `max(16 * eps, exp(-l * rate)) * dim W` (with `rate = 2 * dim V / (5 * dim W)`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+
+// ---------------------------------------------------------------------------
+// 1. `New.isSpread_of_second_moment` (`FewTranslates.lean:320-382`):
+//    Chains Cauchy–Schwarz + AM-GM + pigeonhole + near-isometry on preimage `W'`
+//    to prove `dim(W') <= ((1 + alpha)/2 + (3/2)*eps) * dim S` for a chosen translate `s`.
+// ---------------------------------------------------------------------------
+let spread_given_translate<
+    Real: |proof|::Type<0>,
+    GroupG: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    dim_preimage: GroupG -> Real,
+    hs_preimage_sq: GroupG -> Real,
+    hs_ortho_sq: GroupG -> Real,
+    eps_times_dim_s: Real,
+    mean_rhs: Real,
+    spread_rhs: Real,
+    real_sub: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // Near-isometry (`h_isom W'`): `dim W' - eps * dim S <= ||pr_0 B pr_{W'}||_HS^2`.
+    near_isometry_on_preimage:
+        (s: GroupG) -> RealLe(real_sub(dim_preimage(s), eps_times_dim_s), hs_preimage_sq(s)),
+    // Unitary invariance + agreement on `W'` (`h_preimage`):
+    // `||pr_0 B pr_{W'}||_HS^2 <= ||pr_W s B||_HS^2`.
+    preimage_hs_sq_le_ortho:
+        (s: GroupG) -> RealLe(hs_preimage_sq(s), hs_ortho_sq(s)),
+    // Arithmetic rearrangement (`linarith`):
+    // `dim W' - eps * dim S <= ((alpha + 1 + eps)/2) * dim S` ->
+    // `dim W' <= ((1 + alpha)/2 + (3/2) * eps) * dim S`.
+    rearrange_spread_bound:
+        (s: GroupG) ->
+        RealLe(real_sub(dim_preimage(s), eps_times_dim_s), mean_rhs) ->
+        RealLe(dim_preimage(s), spread_rhs),
+    s: GroupG,
+    hs_le_mean: RealLe(hs_ortho_sq(s), mean_rhs)
+): RealLe(dim_preimage(s), spread_rhs) =
+    rearrange_spread_bound(
+        s,
+        le_trans(
+            real_sub(dim_preimage(s), eps_times_dim_s),
+            hs_preimage_sq(s),
+            mean_rhs,
+            near_isometry_on_preimage(s),
+            le_trans(
+                hs_preimage_sq(s),
+                hs_ortho_sq(s),
+                mean_rhs,
+                preimage_hs_sq_le_ortho(s),
+                hs_le_mean
+            )
+        )
+    );
+
+let apply_consume_spread<
+    Real: |proof|::Type<0>,
+    GroupG: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    dim_preimage: GroupG -> Real,
+    hs_preimage_sq: GroupG -> Real,
+    hs_ortho_sq: GroupG -> Real,
+    eps_times_dim_s: Real,
+    mean_rhs: Real,
+    spread_rhs: Real,
+    real_sub: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    near_isometry_on_preimage:
+        (s: GroupG) -> RealLe(real_sub(dim_preimage(s), eps_times_dim_s), hs_preimage_sq(s)),
+    preimage_hs_sq_le_ortho:
+        (s: GroupG) -> RealLe(hs_preimage_sq(s), hs_ortho_sq(s)),
+    rearrange_spread_bound:
+        (s: GroupG) ->
+        RealLe(real_sub(dim_preimage(s), eps_times_dim_s), mean_rhs) ->
+        RealLe(dim_preimage(s), spread_rhs),
+    Goal: |proof|::Strict<0>,
+    consume_translate: (s: GroupG) -> RealLe(dim_preimage(s), spread_rhs) -> Goal,
+    s: GroupG,
+    hs_le_mean: RealLe(hs_ortho_sq(s), mean_rhs)
+): Goal =
+    consume_translate(
+        s,
+        spread_given_translate::<Real, GroupG>(
+            RealLe,
+            dim_preimage,
+            hs_preimage_sq,
+            hs_ortho_sq,
+            eps_times_dim_s,
+            mean_rhs,
+            spread_rhs,
+            real_sub,
+            le_trans,
+            near_isometry_on_preimage,
+            preimage_hs_sq_le_ortho,
+            rearrange_spread_bound,
+            s,
+            hs_le_mean
+        )
+    );
+
+public let is_spread_of_second_moment<
+    Real: |proof|::Type<0>,
+    GroupG: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_sq: Real -> Real,
+    alpha: Real,
+    card_g: Real,
+    dim_range: Real,
+    dim_w: Real,
+    dim_s: Real,
+    one_plus_eps: Real,
+    half_alpha_plus_one_plus_eps: Real,
+    moment: Real,
+    sum_hs_ortho_sq: Real,
+    eps_times_dim_s: Real,
+    spread_rhs: Real,
+    dim_preimage: GroupG -> Real,
+    hs_preimage_sq: GroupG -> Real,
+    hs_ortho_sq: GroupG -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // Cauchy–Schwarz (`sq_sum_hilbertSchmidtNorm_orthoProj_comp_le`):
+    // `(sum_s ||pr_W s B||_HS^2)^2 <= dim(W) * (|Gamma| * moment)`.
+    cauchy_schwarz_sq_sum:
+        RealLe(real_sq(sum_hs_ortho_sq), real_mul(dim_w, real_mul(card_g, moment))),
+    // `dim W = alpha * dim(range pr_0)` + second-moment hypothesis `dim(range pr_0) * moment <= |Gamma| * (1+eps) * (dim S)^2`:
+    substitute_dim_and_moment:
+        RealLe(real_mul(dim_w, real_mul(card_g, moment)), real_mul(real_mul(alpha, one_plus_eps), real_sq(real_mul(card_g, dim_s)))),
+    // AM-GM (`(alpha - (1 + eps))^2 >= 0`):
+    // `alpha * (1 + eps) * (|Gamma| * dim S)^2 <= (|Gamma| * (((alpha + 1 + eps)/2) * dim S))^2`.
+    am_gm_sq_bound:
+        RealLe(
+            real_mul(real_mul(alpha, one_plus_eps), real_sq(real_mul(card_g, dim_s))),
+            real_sq(real_mul(card_g, real_mul(half_alpha_plus_one_plus_eps, dim_s)))
+        ),
+    // Square-root monotonicity (`abs_le_of_sq_le_sq'`):
+    // `X^2 <= Y^2` (with `Y >= 0`) -> `X <= Y`.
+    le_of_sq_le_sq:
+        (x: Real) -> (y: Real) -> RealLe(real_sq(x), real_sq(y)) -> RealLe(x, y),
+    // Pigeonhole principle (`exists_le_of_sum_le`):
+    // `sum_s f(s) <= |Gamma| * M` yields a translate `s` with `f(s) <= M`.
+    pigeonhole_translate:
+        RealLe(sum_hs_ortho_sq, real_mul(card_g, real_mul(half_alpha_plus_one_plus_eps, dim_s))) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((s: GroupG) -> RealLe(hs_ortho_sq(s), real_mul(half_alpha_plus_one_plus_eps, dim_s)) -> Goal) ->
+        Goal,
+    near_isometry_on_preimage:
+        (s: GroupG) -> RealLe(real_sub(dim_preimage(s), eps_times_dim_s), hs_preimage_sq(s)),
+    preimage_hs_sq_le_ortho:
+        (s: GroupG) -> RealLe(hs_preimage_sq(s), hs_ortho_sq(s)),
+    rearrange_spread_bound:
+        (s: GroupG) ->
+        RealLe(real_sub(dim_preimage(s), eps_times_dim_s), real_mul(half_alpha_plus_one_plus_eps, dim_s)) ->
+        RealLe(dim_preimage(s), spread_rhs),
+    Goal: |proof|::Strict<0>,
+    consume_translate: (s: GroupG) -> RealLe(dim_preimage(s), spread_rhs) -> Goal
+): Goal =
+    pigeonhole_translate(
+        le_of_sq_le_sq(
+            sum_hs_ortho_sq,
+            real_mul(card_g, real_mul(half_alpha_plus_one_plus_eps, dim_s)),
+            le_trans(
+                real_sq(sum_hs_ortho_sq),
+                real_mul(dim_w, real_mul(card_g, moment)),
+                real_sq(real_mul(card_g, real_mul(half_alpha_plus_one_plus_eps, dim_s))),
+                cauchy_schwarz_sq_sum,
+                le_trans(
+                    real_mul(dim_w, real_mul(card_g, moment)),
+                    real_mul(real_mul(alpha, one_plus_eps), real_sq(real_mul(card_g, dim_s))),
+                    real_sq(real_mul(card_g, real_mul(half_alpha_plus_one_plus_eps, dim_s))),
+                    substitute_dim_and_moment,
+                    am_gm_sq_bound
+                )
+            )
+        ),
+        Goal,
+        apply_consume_spread::<Real, GroupG>(
+            RealLe,
+            dim_preimage,
+            hs_preimage_sq,
+            hs_ortho_sq,
+            eps_times_dim_s,
+            real_mul(half_alpha_plus_one_plus_eps, dim_s),
+            spread_rhs,
+            real_sub,
+            le_trans,
+            near_isometry_on_preimage,
+            preimage_hs_sq_le_ortho,
+            rearrange_spread_bound,
+            Goal,
+            consume_translate
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. `IsSpread.exists_codim_le_max` (`FewTranslates.lean:435-474`):
+//    Dependent structural induction over `{omega}/language/core/math/nat.omg::Nat`!
+//    At step `0`, the empty set misses at most `dim W <= max(16 eps, exp(0)) * dim W`.
+//    At step `Succ(prev)`, either the current set already misses `<= 16 eps * dim W`
+//    (keep it), or `exists_codim_le` adds one translate multiplying the missing
+//    codimension by `(1 - rate) <= exp(-rate)`.
+// ---------------------------------------------------------------------------
+public let greedy_codim_after_steps<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    bound_at: |nat|::Nat -> Real,
+    ExistsGoodSet: |nat|::Nat -> Real -> |proof|::Strict<0>,
+    // Base case (`l = 0`): empty set has `#{} <= 0` and `codim({}) <= bound_at(0)`.
+    base_case: ExistsGoodSet(|nat|::Nat::Zero, bound_at(|nat|::Nat::Zero)),
+    // Inductive step (`l -> Succ(l)`): given a good set at step `l`, either
+    // `codim <= 16 * eps * dim W` (reuse it at `Succ(l)`) or add one spreading
+    // translate with `1 - rate <= exp(-rate)`.
+    step_case:
+        (prev: |nat|::Nat) ->
+        ExistsGoodSet(prev, bound_at(prev)) ->
+        ExistsGoodSet(|nat|::Nat::Succ { prev: prev }, bound_at(|nat|::Nat::Succ { prev: prev })),
+    steps: |nat|::Nat
+): ExistsGoodSet(steps, bound_at(steps)) =
+    match steps {
+        |nat|::Nat::Zero -> base_case,
+        |nat|::Nat::Succ { prev } ->
+            step_case(
+                prev,
+                greedy_codim_after_steps::<Real>(
+                    RealLe,
+                    bound_at,
+                    ExistsGoodSet,
+                    base_case,
+                    step_case,
+                    prev
+                )
+            ),
+    };

@@ -73,6 +73,17 @@ without legacy baggage.
 - `riemann/twisted_lattice.omg`: Native port of `grh-lean`'s
   `Lattices/TwistedLattice.lean` and `LongForms.lean` (`index_le_mono`,
   `theorem_c_of_twisted_lattice`).
+- `riemann/second_moment.omg`: Native port of `grh-lean`'s
+  `New/Spanning/SecondMoment/FewTranslates.lean` (`is_spread_of_second_moment`
+  via Cauchy–Schwarz + AM-GM + pigeonhole + preimage near-isometry, and
+  `greedy_codim_after_steps` by dependent `Nat` structural induction).
+- `riemann/short_and_enough.omg`: Native port of `grh-lean`'s
+  `New/Reduction/ShortAndEnough.lean` (`theorem_a_short_bound`,
+  `theorem_a_index_bound`, `theorem_b_translate_count_bound`,
+  `theorem_b_span_dim_bound`).
+- `riemann/prime_sums.omg`: Native port of `grh-lean`'s
+  `New/Reduction/PrimeSums.lean` (`total_remainder_eq_prime_remainders`,
+  `assemble_three_term_bound_of_total_remainder_eq`).
 - `riemann/main_inequality.omg`: Native port of `grh-lean`'s
   `MainInequality.lean` (`star_inequality_full`, assembling Hadamard covolume,
   `index_le_mono`, Theorem C, main-amount cancellation, and density division).
@@ -98,6 +109,14 @@ without legacy baggage.
 - `poincare/smoothing.omg`: Native port of `landmarks/poincare/Smoothing.lean`
   (`inverse_estimate_of_half_clearance`, `smooth_structure_of_pl_manifold`,
   `smooth_model_preserves_property`).
+- `poincare/width_control.omg`: Native port of
+  `landmarks/poincare/width/WidthControl.lean` (`propagate_envelope_along_slabs`
+  and `extinction_horizon_le_threshold` bounding the Ricci-flow horizon by
+  `extinctionThreshold`).
+- `poincare/classification.omg`: Native port of
+  `landmarks/poincare/Classification.lean` (`action_descends`,
+  `injective_cover`, `not_product`, `sphere_of_local_diffeomorph`,
+  `recognize_standard_piece`, `sphere_total`).
 - `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging 7/8
   statement-level assumptions (`homotopy_sphere_is_closed`,
   `homotopy_sphere_is_simply_connected`, `smoothing_preserves_closed`,

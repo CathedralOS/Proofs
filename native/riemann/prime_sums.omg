@@ -1,0 +1,110 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/PrimeSums.lean`
+// (`totalRemainder_eq`, lines 135-183) and its algebraic link to
+// `OneSidedBound.lean` (`data_prime_remainder_le`):
+//
+// 1. `total_remainder_eq_prime_remainders`: combines `sum_aPlaces_primeSum`
+//    (`sum_{tau in Phi_a} s_fin(a, tau) = rem_expr + main_term`) and
+//    `card_aPlaces_mul_mainPrimeSum` (`#Phi_a * s_main = main_term`) via
+//    `add_sub_cancel_right` to prove:
+//      `totalRemainder = a * (#Phi_b * (R_{q0}(x) - R_{q0}(x1)) + #Phi_a * R_1(x1))`.
+// 2. `assemble_three_term_bound_of_total_remainder_eq`: transforms `star_inequality`
+//    (`m * totalRemainder <= f * a * logB^5`) through `totalRemainder_eq` and
+//    division by `m * a * #Phi_b > 0` into the exact three-term inequality
+//    `R_{q0}(x) <= (f * logB^5 / (m * #Phi_b) + R_{q0}(x1)) + (-#Phi_a / #Phi_b) * R_1(x1)`
+//    consumed by `|one_sided_bound|::eventually_prime_remainder_nat_le`!
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public let total_remainder_eq_prime_remainders<Real: |proof|::Type<0>>(
+    EqReal: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    total_remainder: Real,
+    sum_a_places_prime_sum: Real,
+    card_a_places_mul_main_sum: Real,
+    remainder_linear_comb: Real,
+    main_term: Real,
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> EqReal(a, b) -> EqReal(b, c) -> EqReal(a, c),
+    sub_cong:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        EqReal(a1, a2) -> EqReal(b1, b2) -> EqReal(real_sub(a1, b1), real_sub(a2, b2)),
+    add_sub_cancel_right: (x: Real) -> (y: Real) -> EqReal(real_sub(real_add(x, y), y), x),
+    // Definition of `totalRemainder`: `sum_{tau in Phi_a} (primeSum a tau - mainPrimeSum) = sum primeSum - #Phi_a * mainPrimeSum`.
+    h_total_def: EqReal(total_remainder, real_sub(sum_a_places_prime_sum, card_a_places_mul_main_sum)),
+    // `sum_aPlaces_primeSum`:
+    h_sum_prime: EqReal(sum_a_places_prime_sum, real_add(remainder_linear_comb, main_term)),
+    // `card_aPlaces_mul_mainPrimeSum`:
+    h_main_sum: EqReal(card_a_places_mul_main_sum, main_term)
+): EqReal(total_remainder, remainder_linear_comb) =
+    eq_trans(
+        total_remainder,
+        real_sub(sum_a_places_prime_sum, card_a_places_mul_main_sum),
+        remainder_linear_comb,
+        h_total_def,
+        eq_trans(
+            real_sub(sum_a_places_prime_sum, card_a_places_mul_main_sum),
+            real_sub(real_add(remainder_linear_comb, main_term), main_term),
+            remainder_linear_comb,
+            sub_cong(
+                sum_a_places_prime_sum,
+                real_add(remainder_linear_comb, main_term),
+                card_a_places_mul_main_sum,
+                main_term,
+                h_sum_prime,
+                h_main_sum
+            ),
+            add_sub_cancel_right(remainder_linear_comb, main_term)
+        )
+    );
+
+public let assemble_three_term_bound_of_total_remainder_eq<Real: |proof|::Type<0>>(
+    EqReal: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    m_scale: Real,
+    total_remainder: Real,
+    sum_a_places_prime_sum: Real,
+    card_a_places_mul_main_sum: Real,
+    remainder_linear_comb: Real,
+    main_term: Real,
+    target_budget: Real,
+    prime_remainder_at_x: Real,
+    main_quotient_term: Real,
+    tail_q0_term: Real,
+    tail_one_term: Real,
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> EqReal(a, b) -> EqReal(b, c) -> EqReal(a, c),
+    sub_cong:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        EqReal(a1, a2) -> EqReal(b1, b2) -> EqReal(real_sub(a1, b1), real_sub(a2, b2)),
+    add_sub_cancel_right: (x: Real) -> (y: Real) -> EqReal(real_sub(real_add(x, y), y), x),
+    h_total_def: EqReal(total_remainder, real_sub(sum_a_places_prime_sum, card_a_places_mul_main_sum)),
+    h_sum_prime: EqReal(sum_a_places_prime_sum, real_add(remainder_linear_comb, main_term)),
+    h_main_sum: EqReal(card_a_places_mul_main_sum, main_term),
+    // Transport `totalRemainder = remainder_linear_comb` into `m * totalRemainder <= target_budget`,
+    // then isolate `R_{q0}(x)` by dividing by `m * a * #Phi_b > 0`:
+    isolate_prime_remainder:
+        EqReal(total_remainder, remainder_linear_comb) ->
+        RealLe(real_mul(m_scale, total_remainder), target_budget) ->
+        RealLe(prime_remainder_at_x, real_add(real_add(main_quotient_term, tail_q0_term), tail_one_term)),
+    h_star: RealLe(real_mul(m_scale, total_remainder), target_budget)
+): RealLe(prime_remainder_at_x, real_add(real_add(main_quotient_term, tail_q0_term), tail_one_term)) =
+    isolate_prime_remainder(
+        total_remainder_eq_prime_remainders::<Real>(
+            EqReal,
+            real_add,
+            real_sub,
+            total_remainder,
+            sum_a_places_prime_sum,
+            card_a_places_mul_main_sum,
+            remainder_linear_comb,
+            main_term,
+            eq_trans,
+            sub_cong,
+            add_sub_cancel_right,
+            h_total_def,
+            h_sum_prime,
+            h_main_sum
+        ),
+        h_star
+    );

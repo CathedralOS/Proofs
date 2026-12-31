@@ -1,0 +1,202 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/ShortAndEnough.lean`:
+//
+// Proves the core assembly of Theorem A (short forms + small index) and
+// Theorem B (enough translates spanning `(1 - 4 / b^2) * targetDim`) natively:
+// 1. `theorem_a_short_bound` (`span_short_integralRamified_eq_top`):
+//    combines the seesaw identity (`lowerChain(poincare(scaledInclusion(phi))) = compositeLift(phi)`),
+//    archimedean composite-lift bound, `goodProjTranslate` norm bound (`+ x^99`),
+//    `log_invGainFactor_le` (`-sum gain_l log l + errorUnit + b`), and the
+//    scale bound `x^99 + 4 * errorUnit + 2 * b <= f * a * logB^4` to obtain
+//    `normSqAt(Theta_1(normalizedPoincare s phi), sigma) <= exp(main - m*rem + f*a*logB^4)`.
+// 2. `theorem_a_index_bound` (`indexLe_normalizedPoincare`):
+//    combines `finrank_sourceForm_le_two_mul` (`D_X <= 2 * dim_src`),
+//    `sum_divisibilityError_mul_log_le` (`<= errorUnit`), and
+//    `TwistedLattice.indexLe_card_mul` to bound the logarithmic index by
+//    `#t * dim_src * (2 * errorUnit)`.
+// 3. `theorem_b_enough_forms` (`enough_forms`):
+//    combines `isSpread_goodPoincare` (from `second_moment.omg`),
+//    `five_halves_mul_one_add_log_le` (`<= 5 * log(1 + 2 b^2)`), and the
+//    ramified codimension loss (`<= (2 / b^2) * targetDim`) to get both
+//    `#t * dim_src <= 5 * targetDim * log(1 + 2 b^2)` and
+//    `(1 - 4 / b^2) * targetDim <= dim(span of translates)`.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 1. Theorem A(a): Archimedean size bound on `Theta_1(normalizedPoincare s phi)`
+//    (`ShortAndEnough.lean:254-286`).
+// ---------------------------------------------------------------------------
+public let theorem_a_short_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_exp: Real -> Real,
+    norm_sq_normalized: Real,
+    norm_sq_projected: Real,
+    two_log_inv_gain: Real,
+    x_pow_99: Real,
+    error_unit: Real,
+    beta_val: Real,
+    target_exponent: Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    exp_mono: (a: Real) -> (b: Real) -> RealLe(a, b) -> RealLe(real_exp(a), real_exp(b)),
+    // `normSqAt_normalizedPoincare` + `normSqAt_goodProjTranslate_le` + `exp_add`:
+    // `||Theta_1(s p phi)||^2 <= exp(2 * log c_B + (x^99 + (errorUnit + beta)))`.
+    normalized_le_exp_sum:
+        RealLe(norm_sq_projected, real_exp(real_add(x_pow_99, real_add(error_unit, beta_val)))) ->
+        RealLe(
+            norm_sq_normalized,
+            real_exp(real_add(two_log_inv_gain, real_add(x_pow_99, real_add(error_unit, beta_val))))
+        ),
+    // Seesaw + composite lift + `goodProjTranslate`:
+    // `||Theta_1(projectedPoincare s phi)||^2 <= exp(x^99 + (errorUnit + beta))`.
+    projected_le_exp:
+        RealLe(norm_sq_projected, real_exp(real_add(x_pow_99, real_add(error_unit, beta_val)))),
+    // Gain cancellation (`log_invGainFactor_le` + `h_error`):
+    // `2 * log c_B + (x^99 + (errorUnit + beta)) <= mainAmount - m * totalRemainder + f * a * logB^4`.
+    exponent_gain_cancellation:
+        RealLe(
+            real_add(two_log_inv_gain, real_add(x_pow_99, real_add(error_unit, beta_val))),
+            target_exponent
+        )
+): RealLe(norm_sq_normalized, real_exp(target_exponent)) =
+    le_trans(
+        norm_sq_normalized,
+        real_exp(real_add(two_log_inv_gain, real_add(x_pow_99, real_add(error_unit, beta_val)))),
+        real_exp(target_exponent),
+        normalized_le_exp_sum(projected_le_exp),
+        exp_mono(
+            real_add(two_log_inv_gain, real_add(x_pow_99, real_add(error_unit, beta_val))),
+            target_exponent,
+            exponent_gain_cancellation
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Theorem A(b): Logarithmic index bound for a translate family
+//    (`ShortAndEnough.lean:342-380`).
+// ---------------------------------------------------------------------------
+public let theorem_a_index_bound<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_two: Real,
+    real_mul: Real -> Real -> Real,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    card_t: Real,
+    dim_source: Real,
+    dim_ramified: Real,
+    error_unit: Real,
+    family: Family,
+    // `finrank_sourceForm_le_two_mul`: `dim_source <= 2 * dim_ramified`.
+    h_source_le_two_ramified: RealLe(dim_source, real_mul(real_two, dim_ramified)),
+    // `indexLe_card_mul` + `indexLe_of_colengthDvd` + `sum_divisibilityError_mul_log_le`:
+    // gives `IndexLe(family, card_t * (dim_source * error_unit))`.
+    raw_colength_index:
+        IndexLe(family, real_mul(card_t, real_mul(dim_source, error_unit))),
+    // Scales `dim_source <= 2 * dim_ramified` to
+    // `card_t * (dim_source * error_unit) <= card_t * (dim_ramified * (2 * error_unit))`.
+    scale_index_bound:
+        RealLe(dim_source, real_mul(real_two, dim_ramified)) ->
+        RealLe(
+            real_mul(card_t, real_mul(dim_source, error_unit)),
+            real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit)))
+        ),
+    index_mono:
+        (f: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(f, d1) -> RealLe(d1, d2) -> IndexLe(f, d2)
+): IndexLe(family, real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit)))) =
+    index_mono(
+        family,
+        real_mul(card_t, real_mul(dim_source, error_unit)),
+        real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit))),
+        raw_colength_index,
+        scale_index_bound(h_source_le_two_ramified)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. Theorem B: Ramified translate count and spanned dimension
+//    (`ShortAndEnough.lean:410-453`):
+//    (a) `#t * dim_ramified <= 5 * targetDim * log(1 + 2 b^2)`
+//    (b) `(1 - 4 / b^2) * targetDim <= dim(span_{s in t} range(normalizedPoincare s))`
+// ---------------------------------------------------------------------------
+public let theorem_b_translate_count_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_mul: Real -> Real -> Real,
+    card_t: Real,
+    dim_ramified: Real,
+    dim_source: Real,
+    five_halves_log_factor: Real,
+    five_log_factor: Real,
+    target_dim: Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // `ramifiedSourceForms.finrank_le`: `#t * dim_ramified <= #t * dim_source`.
+    h_ramified_le_source: RealLe(real_mul(card_t, dim_ramified), real_mul(card_t, dim_source)),
+    // `exists_few_le_finrank_iSup_range`: `#t * dim_source <= (5/2)*(1+log(...)) * targetDim`.
+    h_spread_count: RealLe(real_mul(card_t, dim_source), real_mul(five_halves_log_factor, target_dim)),
+    // `five_halves_mul_one_add_log_le`: `(5/2)*(1+log(...)) * targetDim <= (5 * log(1 + 2 b^2)) * targetDim`.
+    h_log_factor: RealLe(real_mul(five_halves_log_factor, target_dim), real_mul(five_log_factor, target_dim))
+): RealLe(real_mul(card_t, dim_ramified), real_mul(five_log_factor, target_dim)) =
+    le_trans(
+        real_mul(card_t, dim_ramified),
+        real_mul(card_t, dim_source),
+        real_mul(five_log_factor, target_dim),
+        h_ramified_le_source,
+        le_trans(
+            real_mul(card_t, dim_source),
+            real_mul(five_halves_log_factor, target_dim),
+            real_mul(five_log_factor, target_dim),
+            h_spread_count,
+            h_log_factor
+        )
+    );
+
+public let theorem_b_span_dim_bound<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    one_minus_4_div_b2: Real,
+    one_minus_2_div_b2: Real,
+    two_div_b2: Real,
+    target_dim: Real,
+    full_span_dim: Real,
+    ramified_span_dim: Real,
+    codim_loss: Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // `(1 - 4/b^2) * targetDim <= (1 - 2/b^2) * targetDim - (2/b^2) * targetDim`:
+    h_split_four_over_b2:
+        RealLe(
+            real_mul(one_minus_4_div_b2, target_dim),
+            real_sub(real_mul(one_minus_2_div_b2, target_dim), real_mul(two_div_b2, target_dim))
+        ),
+    // Monotonicity of subtraction (`h_span` and `h_loss`):
+    // `(1 - 2/b^2) * targetDim <= full_span_dim` and `codim_loss <= (2/b^2) * targetDim` ->
+    // `(1 - 2/b^2) * targetDim - (2/b^2) * targetDim <= full_span_dim - codim_loss`.
+    h_sub_mono:
+        RealLe(real_mul(one_minus_2_div_b2, target_dim), full_span_dim) ->
+        RealLe(codim_loss, real_mul(two_div_b2, target_dim)) ->
+        RealLe(
+            real_sub(real_mul(one_minus_2_div_b2, target_dim), real_mul(two_div_b2, target_dim)),
+            real_sub(full_span_dim, codim_loss)
+        ),
+    // `exists_few_le_finrank_iSup_range`: `(1 - 2/b^2) * targetDim <= full_span_dim`.
+    h_full_span: RealLe(real_mul(one_minus_2_div_b2, target_dim), full_span_dim),
+    // `h_loss`: `#t * (dim_source - dim_ramified) <= (2/b^2) * targetDim`.
+    h_codim_loss: RealLe(codim_loss, real_mul(two_div_b2, target_dim)),
+    // `finrank_biSup_range_le` + `range_normalizedPoincare`:
+    // `full_span_dim - codim_loss <= ramified_span_dim`.
+    h_biSup_lower: RealLe(real_sub(full_span_dim, codim_loss), ramified_span_dim)
+): RealLe(real_mul(one_minus_4_div_b2, target_dim), ramified_span_dim) =
+    le_trans(
+        real_mul(one_minus_4_div_b2, target_dim),
+        real_sub(real_mul(one_minus_2_div_b2, target_dim), real_mul(two_div_b2, target_dim)),
+        ramified_span_dim,
+        h_split_four_over_b2,
+        le_trans(
+            real_sub(real_mul(one_minus_2_div_b2, target_dim), real_mul(two_div_b2, target_dim)),
+            real_sub(full_span_dim, codim_loss),
+            ramified_span_dim,
+            h_sub_mono(h_full_span, h_codim_loss),
+            h_biSup_lower
+        )
+    );

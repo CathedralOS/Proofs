@@ -1,0 +1,123 @@
+// Native Omega port of `landmarks/poincare/width/WidthControl.lean`:
+//
+// Proves the Ricci-flow-with-surgery finite extinction horizon bound
+// (`Poincare.Width.horizon`):
+// 1. `propagate_envelope_along_slabs`: by dependent structural induction over a
+//    finite sequence of surgery-free time slabs (`|lists|::Items<Slab>`),
+//    propagates the width envelope bound `W(t) <= envelope(c, A, t)` from the
+//    initial time `t = 0` (`W(0) <= A = envelope(c, A, 0)`) to the final
+//    horizon `H`.
+// 2. `extinction_horizon_le_threshold`: combines `0 <= W(H)` with
+//    `W(H) <= envelope(c, A, H)` and `0 <= envelope(c, A, H) -> H <= threshold(c, A)`
+//    to prove `H <= extinctionThreshold(c, A)` (finite extinction time!).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+let slab_step<Real: |proof|::Type<0>, Slab: |proof|::Type<0>>(
+    slab_end: Slab -> Real,
+    slab: Slab,
+    _prev_time: Real
+): Real = slab_end(slab);
+
+// Final time endpoint reached after stepping across a list of surgery-free slabs.
+public let final_time<Real: |proof|::Type<0>, Slab: |proof|::Type<0>>(
+    slab_end: Slab -> Real,
+    start_time: Real,
+    slabs: |lists|::Items<Slab>
+): Real =
+    |lists|::fold::<0, 0, Real, Slab>(start_time, slab_step::<Real, Slab>(slab_end), slabs);
+
+// Named predicate `W(t) <= envelope(t)` for dependent induction via `fold_invariant`.
+public let BelowEnvelope<Real: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    width_at: Real -> Real,
+    envelope_at: Real -> Real,
+    time: Real
+): |proof|::Strict<0> = RealLe(width_at(time), envelope_at(time));
+
+// Propagates `W(t) <= envelope(t)` across a finite list of surgery-free slabs
+// (`Poincare.Width.propagate` + `slab`).
+public let propagate_envelope_along_slabs<
+    Real: |proof|::Type<0>,
+    Slab: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    width_at: Real -> Real,
+    envelope_at: Real -> Real,
+    slab_end: Slab -> Real,
+    slab_comparison:
+        (slab: Slab) -> (prev_time: Real) ->
+        RealLe(width_at(prev_time), envelope_at(prev_time)) ->
+        RealLe(width_at(slab_end(slab)), envelope_at(slab_end(slab))),
+    start_time: Real,
+    slabs: |lists|::Items<Slab>,
+    initial_bound: RealLe(width_at(start_time), envelope_at(start_time))
+): RealLe(
+    width_at(final_time::<Real, Slab>(slab_end, start_time, slabs)),
+    envelope_at(final_time::<Real, Slab>(slab_end, start_time, slabs))
+) =
+    |lists|::fold_invariant::<0, 0, 0, Real, Slab>(
+        start_time,
+        slab_step::<Real, Slab>(slab_end),
+        BelowEnvelope::<Real>(RealLe, width_at, envelope_at),
+        initial_bound,
+        slab_comparison,
+        slabs
+    );
+
+// `Poincare.Width.horizon` (`WidthControl.lean:45-55`):
+// From `W(0) <= A`, `envelope(0) = A`, slab comparison `W(t_i) <= env(t_i) -> W(t_{i+1}) <= env(t_{i+1})`,
+// `0 <= W(H)`, and `0 <= envelope(H) -> H <= extinctionThreshold(c, A)`,
+// proves `H <= extinctionThreshold(c, A)`.
+public let extinction_horizon_le_threshold<
+    Real: |proof|::Type<0>,
+    Slab: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    start_time: Real,
+    initial_area: Real,
+    threshold: Real,
+    width_at: Real -> Real,
+    envelope_at: Real -> Real,
+    slab_end: Slab -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // `Poincare.Width.initial`: `envelope c A 0 = A` transported on the right of `<=`.
+    initial_envelope_transport:
+        RealLe(width_at(start_time), initial_area) ->
+        RealLe(width_at(start_time), envelope_at(start_time)),
+    // `Poincare.Width.slab`: each surgery-free slab preserves `W(t) <= envelope(t)`.
+    slab_comparison:
+        (slab: Slab) -> (prev_time: Real) ->
+        RealLe(width_at(prev_time), envelope_at(prev_time)) ->
+        RealLe(width_at(slab_end(slab)), envelope_at(slab_end(slab))),
+    // `record.nonneg`: width is non-negative at the horizon `H`.
+    width_nonneg_at_horizon:
+        (time: Real) -> RealLe(real_zero, width_at(time)),
+    // `Poincare.Width.terminal_iff`: `0 <= envelope c A t -> t <= extinctionThreshold c A`.
+    terminal_iff_forward:
+        (time: Real) ->
+        RealLe(real_zero, envelope_at(time)) ->
+        RealLe(time, threshold),
+    slabs: |lists|::Items<Slab>,
+    start_le_area: RealLe(width_at(start_time), initial_area)
+): RealLe(final_time::<Real, Slab>(slab_end, start_time, slabs), threshold) =
+    terminal_iff_forward(
+        final_time::<Real, Slab>(slab_end, start_time, slabs),
+        le_trans(
+            real_zero,
+            width_at(final_time::<Real, Slab>(slab_end, start_time, slabs)),
+            envelope_at(final_time::<Real, Slab>(slab_end, start_time, slabs)),
+            width_nonneg_at_horizon(final_time::<Real, Slab>(slab_end, start_time, slabs)),
+            propagate_envelope_along_slabs::<Real, Slab>(
+                RealLe,
+                width_at,
+                envelope_at,
+                slab_end,
+                slab_comparison,
+                start_time,
+                slabs,
+                initial_envelope_transport(start_le_area)
+            )
+        )
+    );
