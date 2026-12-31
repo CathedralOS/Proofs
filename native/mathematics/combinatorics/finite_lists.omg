@@ -1,0 +1,263 @@
+// Native Omega finite combinatorics and dependent structural induction over
+// polymorphic lists: folds, maps, universal predicates, finite products,
+// finite sums, Euler-factor nonvanishing, sum monotonicity, and fold
+// homomorphisms.
+//
+// All induction proofs below are checked directly by Omega's proof kernel
+// using dependent match specialization (`#30562` / `#30567`) with zero axioms.
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public data Items<Element> {
+    case Nil;
+    case Cons(head: Element, tail: Items<Element>);
+}
+
+public let fold<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    Acc: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    seed: Acc,
+    step: Element -> Acc -> Acc,
+    xs: Items<Element>
+): Acc =
+    match xs {
+        Items::Nil -> seed,
+        Items::Cons { head, tail } -> step(head, fold::<u, w, Acc, Element>(seed, step, tail))
+    };
+
+public let map<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Source: |proof|::Type<u>,
+    Target: |proof|::Type<v>
+>(
+    transform: Source -> Target,
+    xs: Items<Source>
+): Items<Target> =
+    match xs {
+        Items::Nil -> Items::Nil,
+        Items::Cons { head, tail } ->
+            Items::Cons {
+                head: transform(head),
+                tail: map::<u, v, Source, Target>(transform, tail)
+            }
+    };
+
+public let append<u: |proof|::Level, Element: |proof|::Type<u>>(
+    right: Items<Element>,
+    left: Items<Element>
+): Items<Element> =
+    match left {
+        Items::Nil -> right,
+        Items::Cons { head, tail } ->
+            Items::Cons {
+                head: head,
+                tail: append::<u, Element>(right, tail)
+            }
+    };
+
+// Finite product `∏_{x in xs} factor(x)` over an arbitrary monoid carrier.
+public let finite_product<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    one: Carrier,
+    mul: Carrier -> Carrier -> Carrier,
+    factor: Element -> Carrier,
+    xs: Items<Element>
+): Carrier =
+    match xs {
+        Items::Nil -> one,
+        Items::Cons { head, tail } ->
+            mul(factor(head), finite_product::<u, w, Carrier, Element>(one, mul, factor, tail))
+    };
+
+// Finite sum `∑_{x in xs} term(x)` over an arbitrary additive monoid carrier.
+public let finite_sum<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    zero: Carrier,
+    add: Carrier -> Carrier -> Carrier,
+    term: Element -> Carrier,
+    xs: Items<Element>
+): Carrier =
+    match xs {
+        Items::Nil -> zero,
+        Items::Cons { head, tail } ->
+            add(term(head), finite_sum::<u, w, Carrier, Element>(zero, add, term, tail))
+    };
+
+// Dependent structural induction for any invariant preserved by `fold`.
+public let fold_invariant<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    v: |proof|::Level,
+    Acc: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    seed: Acc,
+    step: Element -> Acc -> Acc,
+    Invariant: Acc -> |proof|::Strict<v>,
+    base: Invariant(seed),
+    preserve: (elem: Element) -> (acc: Acc) -> Invariant(acc) -> Invariant(step(elem, acc)),
+    xs: Items<Element>
+): Invariant(fold::<u, w, Acc, Element>(seed, step, xs)) =
+    match xs {
+        Items::Nil -> base,
+        Items::Cons { head, tail } ->
+            preserve(
+                head,
+                fold::<u, w, Acc, Element>(seed, step, tail),
+                fold_invariant::<u, w, v, Acc, Element>(seed, step, Invariant, base, preserve, tail)
+            )
+    };
+
+// Nonvanishing of finite products (used directly for finite Euler-factor
+// products in Dirichlet L-function conductor descent):
+// if `one` is nonzero, every factor `factor(x)` is nonzero, and `mul`
+// preserves nonvanishing (integral domain / field), then `∏_{x in xs} factor(x)`
+// is nonzero.
+public let finite_product_nonzero<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    one: Carrier,
+    mul: Carrier -> Carrier -> Carrier,
+    factor: Element -> Carrier,
+    Nonzero: Carrier -> |proof|::Strict<v>,
+    one_nonzero: Nonzero(one),
+    mul_nonzero: (left: Carrier) -> (right: Carrier) -> Nonzero(left) -> Nonzero(right) -> Nonzero(mul(left, right)),
+    each_factor_nonzero: (elem: Element) -> Nonzero(factor(elem)),
+    xs: Items<Element>
+): Nonzero(finite_product::<u, w, Carrier, Element>(one, mul, factor, xs)) =
+    match xs {
+        Items::Nil -> one_nonzero,
+        Items::Cons { head, tail } ->
+            mul_nonzero(
+                factor(head),
+                finite_product::<u, w, Carrier, Element>(one, mul, factor, tail),
+                each_factor_nonzero(head),
+                finite_product_nonzero::<u, w, v, Carrier, Element>(
+                    one, mul, factor, Nonzero, one_nonzero, mul_nonzero, each_factor_nonzero, tail
+                )
+            )
+    };
+
+// Nonnegativity of finite sums: if `zero` is nonnegative, `add` preserves
+// nonnegativity, and every summand `term(x)` is nonnegative, then
+// `∑_{x in xs} term(x)` is nonnegative.
+public let finite_sum_nonneg<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    zero: Carrier,
+    add: Carrier -> Carrier -> Carrier,
+    term: Element -> Carrier,
+    Nonneg: Carrier -> |proof|::Strict<v>,
+    zero_nonneg: Nonneg(zero),
+    add_nonneg: (left: Carrier) -> (right: Carrier) -> Nonneg(left) -> Nonneg(right) -> Nonneg(add(left, right)),
+    each_term_nonneg: (elem: Element) -> Nonneg(term(elem)),
+    xs: Items<Element>
+): Nonneg(finite_sum::<u, w, Carrier, Element>(zero, add, term, xs)) =
+    match xs {
+        Items::Nil -> zero_nonneg,
+        Items::Cons { head, tail } ->
+            add_nonneg(
+                term(head),
+                finite_sum::<u, w, Carrier, Element>(zero, add, term, tail),
+                each_term_nonneg(head),
+                finite_sum_nonneg::<u, w, v, Carrier, Element>(
+                    zero, add, term, Nonneg, zero_nonneg, add_nonneg, each_term_nonneg, tail
+                )
+            )
+    };
+
+// Pointwise monotonicity of finite sums: if `f(x) <= g(x)` for all `x`,
+// then `∑_{x in xs} f(x) <= ∑_{x in xs} g(x)`.
+public let finite_sum_mono<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    zero: Carrier,
+    add: Carrier -> Carrier -> Carrier,
+    lower_term: Element -> Carrier,
+    upper_term: Element -> Carrier,
+    Le: Carrier -> Carrier -> |proof|::Strict<v>,
+    le_refl_zero: Le(zero, zero),
+    add_mono:
+        (a: Carrier) -> (b: Carrier) -> (c: Carrier) -> (d: Carrier) ->
+        Le(a, b) -> Le(c, d) -> Le(add(a, c), add(b, d)),
+    pointwise_le: (elem: Element) -> Le(lower_term(elem), upper_term(elem)),
+    xs: Items<Element>
+): Le(
+    finite_sum::<u, w, Carrier, Element>(zero, add, lower_term, xs),
+    finite_sum::<u, w, Carrier, Element>(zero, add, upper_term, xs)
+) =
+    match xs {
+        Items::Nil -> le_refl_zero,
+        Items::Cons { head, tail } ->
+            add_mono(
+                lower_term(head),
+                upper_term(head),
+                finite_sum::<u, w, Carrier, Element>(zero, add, lower_term, tail),
+                finite_sum::<u, w, Carrier, Element>(zero, add, upper_term, tail),
+                pointwise_le(head),
+                finite_sum_mono::<u, w, v, Carrier, Element>(
+                    zero, add, lower_term, upper_term, Le, le_refl_zero, add_mono, pointwise_le, tail
+                )
+            )
+    };
+
+// Fold homomorphism / congruence theorem: any map preserving seed and step
+// commutes with `fold` up to any relation `Same`.
+public let fold_homomorphism<
+    u: |proof|::Level,
+    w: |proof|::Level,
+    v: |proof|::Level,
+    SourceAcc: |proof|::Type<u>,
+    TargetAcc: |proof|::Type<u>,
+    Element: |proof|::Type<w>
+>(
+    source_seed: SourceAcc,
+    target_seed: TargetAcc,
+    source_step: Element -> SourceAcc -> SourceAcc,
+    target_step: Element -> TargetAcc -> TargetAcc,
+    hom: SourceAcc -> TargetAcc,
+    Same: TargetAcc -> TargetAcc -> |proof|::Strict<v>,
+    base: Same(hom(source_seed), target_seed),
+    step_commutes:
+        (elem: Element) -> (src: SourceAcc) -> (tgt: TargetAcc) ->
+        Same(hom(src), tgt) -> Same(hom(source_step(elem, src)), target_step(elem, tgt)),
+    xs: Items<Element>
+): Same(
+    hom(fold::<u, w, SourceAcc, Element>(source_seed, source_step, xs)),
+    fold::<u, w, TargetAcc, Element>(target_seed, target_step, xs)
+) =
+    match xs {
+        Items::Nil -> base,
+        Items::Cons { head, tail } ->
+            step_commutes(
+                head,
+                fold::<u, w, SourceAcc, Element>(source_seed, source_step, tail),
+                fold::<u, w, TargetAcc, Element>(target_seed, target_step, tail),
+                fold_homomorphism::<u, w, v, SourceAcc, TargetAcc, Element>(
+                    source_seed, target_seed, source_step, target_step, hom, Same, base, step_commutes, tail
+                )
+            )
+    };

@@ -1,0 +1,126 @@
+// Native Omega ordered algebraic reasoning: order transitivity, squeeze,
+// reflection across 1/2 and 1, and two-sided main-amount cancellation
+// (used directly by `riemann/statements.omg` and `riemann/reduction.omg`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+
+// Transitivity of strict/nonstrict order packaged as a reusable combinator.
+public let order_trans<
+    u: |proof|::Level,
+    v: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Le: Carrier -> Carrier -> |proof|::Strict<v>,
+    trans: (a: Carrier) -> (b: Carrier) -> (c: Carrier) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    first: Carrier,
+    middle: Carrier,
+    last: Carrier,
+    first_le_middle: Le(first, middle),
+    middle_le_last: Le(middle, last)
+): Le(first, last) = trans(first, middle, last, first_le_middle, middle_le_last);
+
+// Reflection across `1/2` in any ordered additive group where `half + half = one`:
+// `x < 1/2 -> 1/2 < 1 - x`, derived from `sub(one, half) = half` and order
+// reversal under subtraction (`a < b -> c - b < c - a`).
+public let reflect_lt_half_to_gt_half<
+    u: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Lt: Carrier -> Carrier -> |proof|::Strict<0>,
+    sub: Carrier -> Carrier -> Carrier,
+    one: Carrier,
+    half: Carrier,
+    sub_antitone:
+        (base: Carrier) -> (left: Carrier) -> (right: Carrier) ->
+        Lt(left, right) -> Lt(sub(base, right), sub(base, left)),
+    one_sub_half_transport:
+        (upper: Carrier) -> Lt(sub(one, half), upper) -> Lt(half, upper),
+    value: Carrier,
+    lt_half: Lt(value, half)
+): Lt(half, sub(one, value)) =
+    one_sub_half_transport(sub(one, value), sub_antitone(one, value, half, lt_half));
+
+// Reflection across `1` in any ordered additive group:
+// `0 < x -> 1 - x < 1`, derived from `sub(one, zero) = one` and order
+// reversal under subtraction (`a < b -> c - b < c - a`).
+public let reflect_pos_to_lt_one<
+    u: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Lt: Carrier -> Carrier -> |proof|::Strict<0>,
+    sub: Carrier -> Carrier -> Carrier,
+    zero: Carrier,
+    one: Carrier,
+    sub_antitone:
+        (base: Carrier) -> (left: Carrier) -> (right: Carrier) ->
+        Lt(left, right) -> Lt(sub(base, right), sub(base, left)),
+    one_sub_zero_transport:
+        (lower: Carrier) -> Lt(lower, sub(one, zero)) -> Lt(lower, one),
+    value: Carrier,
+    pos_value: Lt(zero, value)
+): Lt(sub(one, value), one) =
+    one_sub_zero_transport(sub(one, value), sub_antitone(one, zero, value, pos_value));
+
+// Strict order squeeze from antisymmetry of the weak order `<=` and
+// complementation `!(b < a) -> a <= b`:
+// if `!(target < x)` and `!(x < target)`, then `Eq(x, target)`.
+public let strict_order_squeeze<
+    u: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Eq: Carrier -> Carrier -> |proof|::Strict<0>,
+    Lt: Carrier -> Carrier -> |proof|::Strict<0>,
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    le_of_not_gt: (left: Carrier) -> (right: Carrier) -> |logic|::Not<0>(Lt(right, left)) -> Le(left, right),
+    le_antisymm: (left: Carrier) -> (right: Carrier) -> Le(left, right) -> Le(right, left) -> Eq(left, right),
+    value: Carrier,
+    target: Carrier,
+    not_gt: |logic|::Not<0>(Lt(target, value)),
+    not_lt: |logic|::Not<0>(Lt(value, target))
+): Eq(value, target) =
+    le_antisymm(
+        value,
+        target,
+        le_of_not_gt(value, target, not_gt),
+        le_of_not_gt(target, value, not_lt)
+    );
+
+// Two-sided cancellation of `mainAmount` in `grh-lean`'s `MainInequality`:
+// Given:
+//   (1) lower bound (Theorem C): `main - lower_err <= quantity`
+//   (2) upper bound (Theorems A + B + Hadamard): `quantity <= main - excess + upper_err`
+//   (3) transitivity of `<=` and additive cancellation `main - a <= main - b + c -> b <= a + c`
+// concludes `excess <= lower_err + upper_err` (the `star_inequality` core step!).
+public let cancel_two_sided_main_amount<
+    u: |proof|::Level,
+    Carrier: |proof|::Type<u>
+>(
+    Le: Carrier -> Carrier -> |proof|::Strict<0>,
+    add: Carrier -> Carrier -> Carrier,
+    sub: Carrier -> Carrier -> Carrier,
+    le_trans: (a: Carrier) -> (b: Carrier) -> (c: Carrier) -> Le(a, b) -> Le(b, c) -> Le(a, c),
+    cancel_main_sub:
+        (main: Carrier) -> (lower_err: Carrier) -> (excess: Carrier) -> (upper_err: Carrier) ->
+        Le(sub(main, lower_err), add(sub(main, excess), upper_err)) ->
+        Le(excess, add(lower_err, upper_err)),
+    main: Carrier,
+    quantity: Carrier,
+    lower_err: Carrier,
+    excess: Carrier,
+    upper_err: Carrier,
+    lower_bound: Le(sub(main, lower_err), quantity),
+    upper_bound: Le(quantity, add(sub(main, excess), upper_err))
+): Le(excess, add(lower_err, upper_err)) =
+    cancel_main_sub(
+        main,
+        lower_err,
+        excess,
+        upper_err,
+        le_trans(
+            sub(main, lower_err),
+            quantity,
+            add(sub(main, excess), upper_err),
+            lower_bound,
+            upper_bound
+        )
+    );

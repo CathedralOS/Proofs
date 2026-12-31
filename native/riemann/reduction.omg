@@ -1,0 +1,786 @@
+// Native Omega top-down reduction spine for RH and GRH from Theorems A, B, C
+// through `star_inequality` (`MainInequality.lean`), `OneSidedBound.lean`,
+// finite Euler-factor conductor descent (`finite_lists.omg`), and ordered-field
+// reflection & squeeze (`ordered.omg`), to `DirichletLZerosOnLine` and
+// `RiemannZetaZerosOnLine` (`statements.omg`).
+//
+// Zero Lean dependency, zero hidden axioms. Every remaining analytic or
+// arithmetic theorem is recorded explicitly as a checked hypothesis.
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/algebra/ordered.omg as ordered;
+use mathematics/combinatorics/finite_lists.omg as lists;
+use riemann/statements.omg as statements;
+
+// Named nonzero predicate for partial application without anonymous lambdas.
+public let IsNonzero<Carrier: |proof|::Type<0>>(
+    Eq: Carrier -> Carrier -> |proof|::Strict<0>,
+    zero: Carrier,
+    value: Carrier
+): |proof|::Strict<0> = |logic|::Not::<0>(Eq(value, zero));
+
+// ---------------------------------------------------------------------------
+// 1. Conductor descent proved via finite Euler-factor product nonvanishing.
+// ---------------------------------------------------------------------------
+public let descent_preserves_zero_of_euler_factors<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Prime: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    conductor_char: Char -> Char,
+    ramified_primes: Char -> |lists|::Items<Prime>,
+    euler_factor: Char -> Complex -> Prime -> Complex,
+    complex_one_nonzero: IsNonzero<Complex>(ComplexEq, complex_zero, complex_one),
+    complex_mul_nonzero:
+        (left: Complex) -> (right: Complex) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, left) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, right) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, complex_mul(left, right)),
+    euler_factor_nonzero:
+        (character: Char) -> (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        (prime: Prime) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, euler_factor(character, point, prime)),
+    // Integral domain cancellation of a nonzero left Euler-product factor:
+    zero_of_euler_product_eq_zero:
+        (character: Char) -> (point: Complex) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        IsNonzero<Complex>(
+            ComplexEq,
+            complex_zero,
+            |lists|::finite_product::<0, 0, Complex, Prime>(
+                complex_one, complex_mul, euler_factor(character, point), ramified_primes(character)
+            )
+        ) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    character: Char,
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero)
+): ComplexEq(LFunction(conductor_char(character), point), complex_zero) =
+    zero_of_euler_product_eq_zero(
+        character,
+        point,
+        is_zero,
+        |lists|::finite_product_nonzero::<0, 0, 0, Complex, Prime>(
+            complex_one,
+            complex_mul,
+            euler_factor(character, point),
+            IsNonzero::<Complex>(ComplexEq, complex_zero),
+            complex_one_nonzero,
+            complex_mul_nonzero,
+            euler_factor_nonzero(character, point, pos_re),
+            ramified_primes(character)
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Main Inequality (`grh-lean` `New/Reduction/MainInequality.lean`):
+//    `star_inequality`: `m * totalRemainder <= f * a * logB^5`
+//    derived from Theorems A (short forms + index), B (enough forms), and
+//    C (integral forms are long / determinant lower bound) via two-sided
+//    cancellation of `mainAmount`.
+// ---------------------------------------------------------------------------
+public let StarInequality<Real: |proof|::Type<0>, AdmissibleData: |proof|::Type<0>>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    scaled_remainder: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real
+): |proof|::Strict<0> =
+    (datum: AdmissibleData) -> RealLe(scaled_remainder(datum), target_budget(datum));
+
+public let star_inequality_of_theorems_abc<
+    Real: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    cancel_main_sub:
+        (main: Real) -> (lower_err: Real) -> (excess: Real) -> (upper_err: Real) ->
+        RealLe(real_sub(main, lower_err), real_add(real_sub(main, excess), upper_err)) ->
+        RealLe(excess, real_add(lower_err, upper_err)),
+    main_amount: AdmissibleData -> Real,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    theorem_c_error: AdmissibleData -> Real,
+    theorem_ab_error: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    // Theorem C (`integral_forms_long`): lower bound on normalized covolume + 2*index.
+    theorem_c_lower_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_sub(main_amount(datum), theorem_c_error(datum)),
+            normalized_covolume_plus_index(datum)
+        ),
+    // Theorems A + B + Hadamard (`span_short_integralRamified_eq_top`,
+    // `indexLe_normalizedPoincare`, `enough_forms`): upper bound.
+    theorems_ab_upper_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            normalized_covolume_plus_index(datum),
+            real_add(
+                real_sub(main_amount(datum), scaled_remainder(datum)),
+                theorem_ab_error(datum)
+            )
+        ),
+    // Scale-inequality budget (`Data.scale_inequalities`): combined errors <= f * a * logB^5.
+    combined_errors_within_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_add(theorem_c_error(datum), theorem_ab_error(datum)),
+            target_budget(datum)
+        ),
+    datum: AdmissibleData
+): RealLe(scaled_remainder(datum), target_budget(datum)) =
+    le_trans(
+        scaled_remainder(datum),
+        real_add(theorem_c_error(datum), theorem_ab_error(datum)),
+        target_budget(datum),
+        |ordered|::cancel_two_sided_main_amount::<0, Real>(
+            RealLe,
+            real_add,
+            real_sub,
+            le_trans,
+            cancel_main_sub,
+            main_amount(datum),
+            normalized_covolume_plus_index(datum),
+            theorem_c_error(datum),
+            scaled_remainder(datum),
+            theorem_ab_error(datum),
+            theorem_c_lower_bound(datum),
+            theorems_ab_upper_bound(datum)
+        ),
+        combined_errors_within_budget(datum)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. One-sided bound & Zero criterion (`OneSidedBound.lean`, `Criterion.lean`):
+//    `StarInequality` -> `OneSidedPrimeRemainderBound` -> `PrimitiveNonvanishingHalfStrip`.
+// ---------------------------------------------------------------------------
+public let primitive_nonvanishing_of_theorems_abc<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    OneSidedPrimeRemainderBound: |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    cancel_main_sub:
+        (main: Real) -> (lower_err: Real) -> (excess: Real) -> (upper_err: Real) ->
+        RealLe(real_sub(main, lower_err), real_add(real_sub(main, excess), upper_err)) ->
+        RealLe(excess, real_add(lower_err, upper_err)),
+    main_amount: AdmissibleData -> Real,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    theorem_c_error: AdmissibleData -> Real,
+    theorem_ab_error: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    theorem_c_lower_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_sub(main_amount(datum), theorem_c_error(datum)),
+            normalized_covolume_plus_index(datum)
+        ),
+    theorems_ab_upper_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            normalized_covolume_plus_index(datum),
+            real_add(
+                real_sub(main_amount(datum), scaled_remainder(datum)),
+                theorem_ab_error(datum)
+            )
+        ),
+    combined_errors_within_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_add(theorem_c_error(datum), theorem_ab_error(datum)),
+            target_budget(datum)
+        ),
+    // `OneSidedBound.lean`: star_inequality + eventually_exists_data_scales + PNT tail -> R_{q0}(x) <= x^{-1/2+eps}.
+    one_sided_bound_of_star_inequality:
+        StarInequality<Real, AdmissibleData>(RealLe, scaled_remainder, target_budget) ->
+        OneSidedPrimeRemainderBound,
+    // `Zeros/Criterion.lean`: one-sided prime remainder bound -> no primitive L-zeros in 1/2 < Re(s) < 1.
+    zero_criterion:
+        OneSidedPrimeRemainderBound ->
+        |statements|::PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+            ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+        ),
+    character: Char,
+    primitive: IsPrimitiveChar(character),
+    point: Complex,
+    gt_half: RealLt(half, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one)
+): |logic|::Not<0>(ComplexEq(LFunction(character, point), complex_zero)) =
+    zero_criterion(
+        one_sided_bound_of_star_inequality(
+            star_inequality_of_theorems_abc::<Real, AdmissibleData>(
+                RealLe,
+                real_add,
+                real_sub,
+                le_trans,
+                cancel_main_sub,
+                main_amount,
+                normalized_covolume_plus_index,
+                scaled_remainder,
+                theorem_c_error,
+                theorem_ab_error,
+                target_budget,
+                theorem_c_lower_bound,
+                theorems_ab_upper_bound,
+                combined_errors_within_budget
+            )
+        ),
+        character,
+        primitive,
+        point,
+        gt_half,
+        re_lt_one
+    );
+
+// ---------------------------------------------------------------------------
+// 4. End-to-end GRH (`DirichletLZerosOnLine`) and RH (`RiemannZetaZerosOnLine`)
+//    chaining Theorems A/B/C + Euler-factor descent + ordered reflection/squeeze.
+// ---------------------------------------------------------------------------
+let reflect_re_gt_half<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    real_one: Real,
+    half: Real,
+    reflect_point: Complex -> Complex,
+    sub_antitone:
+        (base: Real) -> (left: Real) -> (right: Real) ->
+        RealLt(left, right) -> RealLt(real_sub(base, right), real_sub(base, left)),
+    one_sub_half_transport:
+        (upper: Real) -> RealLt(real_sub(real_one, half), upper) -> RealLt(half, upper),
+    re_reflect_transport_gt:
+        (point: Complex) ->
+        RealLt(half, real_sub(real_one, re_part(point))) ->
+        RealLt(half, re_part(reflect_point(point))),
+    point: Complex,
+    lt_half: RealLt(re_part(point), half)
+): RealLt(half, re_part(reflect_point(point))) =
+    re_reflect_transport_gt(
+        point,
+        |ordered|::reflect_lt_half_to_gt_half::<0, Real>(
+            RealLt,
+            real_sub,
+            real_one,
+            half,
+            sub_antitone,
+            one_sub_half_transport,
+            re_part(point),
+            lt_half
+        )
+    );
+
+let reflect_re_lt_one<Real: |proof|::Type<0>, Complex: |proof|::Type<0>>(
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    real_one: Real,
+    reflect_point: Complex -> Complex,
+    sub_antitone:
+        (base: Real) -> (left: Real) -> (right: Real) ->
+        RealLt(left, right) -> RealLt(real_sub(base, right), real_sub(base, left)),
+    one_sub_zero_transport:
+        (lower: Real) -> RealLt(lower, real_sub(real_one, real_zero)) -> RealLt(lower, real_one),
+    re_reflect_transport_lt:
+        (point: Complex) ->
+        RealLt(real_sub(real_one, re_part(point)), real_one) ->
+        RealLt(re_part(reflect_point(point)), real_one),
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point))
+): RealLt(re_part(reflect_point(point)), real_one) =
+    re_reflect_transport_lt(
+        point,
+        |ordered|::reflect_pos_to_lt_one::<0, Real>(
+            RealLt,
+            real_sub,
+            real_zero,
+            real_one,
+            sub_antitone,
+            one_sub_zero_transport,
+            re_part(point),
+            pos_re
+        )
+    );
+
+let squeeze_to_half<Real: |proof|::Type<0>>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    half: Real,
+    le_of_not_gt: (left: Real) -> (right: Real) -> |logic|::Not<0>(RealLt(right, left)) -> RealLe(left, right),
+    le_antisymm: (left: Real) -> (right: Real) -> RealLe(left, right) -> RealLe(right, left) -> RealEq(left, right),
+    value: Real,
+    not_gt: |logic|::Not<0>(RealLt(half, value)),
+    not_lt: |logic|::Not<0>(RealLt(value, half))
+): RealEq(value, half) =
+    |ordered|::strict_order_squeeze::<0, Real>(
+        RealEq, RealLt, RealLe, le_of_not_gt, le_antisymm, value, half, not_gt, not_lt
+    );
+
+public let dirichlet_zeros_of_theorems_abc<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    LFunction: Char -> Complex -> Complex,
+    conductor_char: Char -> Char,
+    conjugate_char: Char -> Char,
+    reflect_point: Complex -> Complex,
+    ramified_primes: Char -> |lists|::Items<Prime>,
+    euler_factor: Char -> Complex -> Prime -> Complex,
+    OneSidedPrimeRemainderBound: |proof|::Strict<0>,
+    // Ordered-field / real-line laws (to be discharged by `numbers/real_laws.omg`):
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_of_not_gt: (left: Real) -> (right: Real) -> |logic|::Not<0>(RealLt(right, left)) -> RealLe(left, right),
+    le_antisymm: (left: Real) -> (right: Real) -> RealLe(left, right) -> RealLe(right, left) -> RealEq(left, right),
+    sub_antitone:
+        (base: Real) -> (left: Real) -> (right: Real) ->
+        RealLt(left, right) -> RealLt(real_sub(base, right), real_sub(base, left)),
+    one_sub_half_transport:
+        (upper: Real) -> RealLt(real_sub(real_one, half), upper) -> RealLt(half, upper),
+    one_sub_zero_transport:
+        (lower: Real) -> RealLt(lower, real_sub(real_one, real_zero)) -> RealLt(lower, real_one),
+    cancel_main_sub:
+        (main: Real) -> (lower_err: Real) -> (excess: Real) -> (upper_err: Real) ->
+        RealLe(real_sub(main, lower_err), real_add(real_sub(main, excess), upper_err)) ->
+        RealLe(excess, real_add(lower_err, upper_err)),
+    // Complex-field laws (to be discharged by `numbers/complex_laws.omg`):
+    re_reflect_transport_gt:
+        (point: Complex) ->
+        RealLt(half, real_sub(real_one, re_part(point))) ->
+        RealLt(half, re_part(reflect_point(point))),
+    re_reflect_transport_lt:
+        (point: Complex) ->
+        RealLt(real_sub(real_one, re_part(point)), real_one) ->
+        RealLt(re_part(reflect_point(point)), real_one),
+    complex_one_nonzero: IsNonzero<Complex>(ComplexEq, complex_zero, complex_one),
+    complex_mul_nonzero:
+        (left: Complex) -> (right: Complex) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, left) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, right) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, complex_mul(left, right)),
+    // Character & analytic L-function inputs:
+    conductor_is_primitive: (character: Char) -> IsPrimitiveChar(conductor_char(character)),
+    conjugate_is_primitive:
+        (character: Char) ->
+        IsPrimitiveChar(character) ->
+        IsPrimitiveChar(conjugate_char(character)),
+    euler_factor_nonzero:
+        (character: Char) -> (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        (prime: Prime) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, euler_factor(character, point, prime)),
+    zero_of_euler_product_eq_zero:
+        (character: Char) -> (point: Complex) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        IsNonzero<Complex>(
+            ComplexEq,
+            complex_zero,
+            |lists|::finite_product::<0, 0, Complex, Prime>(
+                complex_one, complex_mul, euler_factor(character, point), ramified_primes(character)
+            )
+        ) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    functional_equation_reflect:
+        (character: Char) ->
+        (point: Complex) ->
+        IsPrimitiveChar(character) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conjugate_char(character), reflect_point(point)), complex_zero),
+    // Admissible data & Theorems A, B, C + PNT + Zero criterion:
+    main_amount: AdmissibleData -> Real,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    theorem_c_error: AdmissibleData -> Real,
+    theorem_ab_error: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    theorem_c_lower_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_sub(main_amount(datum), theorem_c_error(datum)),
+            normalized_covolume_plus_index(datum)
+        ),
+    theorems_ab_upper_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            normalized_covolume_plus_index(datum),
+            real_add(
+                real_sub(main_amount(datum), scaled_remainder(datum)),
+                theorem_ab_error(datum)
+            )
+        ),
+    combined_errors_within_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_add(theorem_c_error(datum), theorem_ab_error(datum)),
+            target_budget(datum)
+        ),
+    one_sided_bound_of_star_inequality:
+        StarInequality<Real, AdmissibleData>(RealLe, scaled_remainder, target_budget) ->
+        OneSidedPrimeRemainderBound,
+    zero_criterion:
+        OneSidedPrimeRemainderBound ->
+        |statements|::PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+            ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+        ),
+    character: Char,
+    point: Complex,
+    pos_re: RealLt(real_zero, re_part(point)),
+    re_lt_one: RealLt(re_part(point), real_one),
+    is_zero: ComplexEq(LFunction(character, point), complex_zero)
+): RealEq(re_part(point), half) =
+    |statements|::dirichlet_zeros_of_primitive_half_strip::<Real, Complex, Char>(
+        RealEq,
+        ComplexEq,
+        RealLt,
+        re_part,
+        real_zero,
+        half,
+        real_one,
+        complex_zero,
+        IsPrimitiveChar,
+        LFunction,
+        conductor_char,
+        conjugate_char,
+        reflect_point,
+        primitive_nonvanishing_of_theorems_abc::<Real, Complex, Char, AdmissibleData>(
+            ComplexEq,
+            RealLt,
+            RealLe,
+            real_add,
+            real_sub,
+            re_part,
+            half,
+            real_one,
+            complex_zero,
+            IsPrimitiveChar,
+            LFunction,
+            OneSidedPrimeRemainderBound,
+            le_trans,
+            cancel_main_sub,
+            main_amount,
+            normalized_covolume_plus_index,
+            scaled_remainder,
+            theorem_c_error,
+            theorem_ab_error,
+            target_budget,
+            theorem_c_lower_bound,
+            theorems_ab_upper_bound,
+            combined_errors_within_budget,
+            one_sided_bound_of_star_inequality,
+            zero_criterion
+        ),
+        conductor_is_primitive,
+        conjugate_is_primitive,
+        descent_preserves_zero_of_euler_factors::<Real, Complex, Char, Prime>(
+            ComplexEq,
+            RealLt,
+            re_part,
+            real_zero,
+            real_one,
+            complex_zero,
+            complex_one,
+            complex_mul,
+            LFunction,
+            conductor_char,
+            ramified_primes,
+            euler_factor,
+            complex_one_nonzero,
+            complex_mul_nonzero,
+            euler_factor_nonzero,
+            zero_of_euler_product_eq_zero
+        ),
+        functional_equation_reflect,
+        reflect_re_gt_half::<Real, Complex>(
+            RealLt,
+            real_sub,
+            re_part,
+            real_one,
+            half,
+            reflect_point,
+            sub_antitone,
+            one_sub_half_transport,
+            re_reflect_transport_gt
+        ),
+        reflect_re_lt_one::<Real, Complex>(
+            RealLt,
+            real_sub,
+            re_part,
+            real_zero,
+            real_one,
+            reflect_point,
+            sub_antitone,
+            one_sub_zero_transport,
+            re_reflect_transport_lt
+        ),
+        squeeze_to_half::<Real>(RealEq, RealLt, RealLe, half, le_of_not_gt, le_antisymm),
+        character,
+        point,
+        pos_re,
+        re_lt_one,
+        is_zero
+    );
+
+public let riemann_hypothesis_of_theorems_abc<
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealEq: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    real_one: Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    complex_mul: Complex -> Complex -> Complex,
+    IsTrivialZetaZero: Complex -> |proof|::Strict<0>,
+    IsPrimitiveChar: Char -> |proof|::Strict<0>,
+    Zeta: Complex -> Complex,
+    LFunction: Char -> Complex -> Complex,
+    trivial_mod_one: Char,
+    conductor_char: Char -> Char,
+    conjugate_char: Char -> Char,
+    reflect_point: Complex -> Complex,
+    ramified_primes: Char -> |lists|::Items<Prime>,
+    euler_factor: Char -> Complex -> Prime -> Complex,
+    OneSidedPrimeRemainderBound: |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_of_not_gt: (left: Real) -> (right: Real) -> |logic|::Not<0>(RealLt(right, left)) -> RealLe(left, right),
+    le_antisymm: (left: Real) -> (right: Real) -> RealLe(left, right) -> RealLe(right, left) -> RealEq(left, right),
+    sub_antitone:
+        (base: Real) -> (left: Real) -> (right: Real) ->
+        RealLt(left, right) -> RealLt(real_sub(base, right), real_sub(base, left)),
+    one_sub_half_transport:
+        (upper: Real) -> RealLt(real_sub(real_one, half), upper) -> RealLt(half, upper),
+    one_sub_zero_transport:
+        (lower: Real) -> RealLt(lower, real_sub(real_one, real_zero)) -> RealLt(lower, real_one),
+    cancel_main_sub:
+        (main: Real) -> (lower_err: Real) -> (excess: Real) -> (upper_err: Real) ->
+        RealLe(real_sub(main, lower_err), real_add(real_sub(main, excess), upper_err)) ->
+        RealLe(excess, real_add(lower_err, upper_err)),
+    re_reflect_transport_gt:
+        (point: Complex) ->
+        RealLt(half, real_sub(real_one, re_part(point))) ->
+        RealLt(half, re_part(reflect_point(point))),
+    re_reflect_transport_lt:
+        (point: Complex) ->
+        RealLt(real_sub(real_one, re_part(point)), real_one) ->
+        RealLt(re_part(reflect_point(point)), real_one),
+    complex_one_nonzero: IsNonzero<Complex>(ComplexEq, complex_zero, complex_one),
+    complex_mul_nonzero:
+        (left: Complex) -> (right: Complex) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, left) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, right) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, complex_mul(left, right)),
+    conductor_is_primitive: (character: Char) -> IsPrimitiveChar(conductor_char(character)),
+    conjugate_is_primitive:
+        (character: Char) ->
+        IsPrimitiveChar(character) ->
+        IsPrimitiveChar(conjugate_char(character)),
+    euler_factor_nonzero:
+        (character: Char) -> (point: Complex) ->
+        RealLt(real_zero, re_part(point)) ->
+        (prime: Prime) ->
+        IsNonzero<Complex>(ComplexEq, complex_zero, euler_factor(character, point, prime)),
+    zero_of_euler_product_eq_zero:
+        (character: Char) -> (point: Complex) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        IsNonzero<Complex>(
+            ComplexEq,
+            complex_zero,
+            |lists|::finite_product::<0, 0, Complex, Prime>(
+                complex_one, complex_mul, euler_factor(character, point), ramified_primes(character)
+            )
+        ) ->
+        ComplexEq(LFunction(conductor_char(character), point), complex_zero),
+    functional_equation_reflect:
+        (character: Char) ->
+        (point: Complex) ->
+        IsPrimitiveChar(character) ->
+        RealLt(real_zero, re_part(point)) ->
+        RealLt(re_part(point), real_one) ->
+        ComplexEq(LFunction(character, point), complex_zero) ->
+        ComplexEq(LFunction(conjugate_char(character), reflect_point(point)), complex_zero),
+    main_amount: AdmissibleData -> Real,
+    normalized_covolume_plus_index: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    theorem_c_error: AdmissibleData -> Real,
+    theorem_ab_error: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    theorem_c_lower_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_sub(main_amount(datum), theorem_c_error(datum)),
+            normalized_covolume_plus_index(datum)
+        ),
+    theorems_ab_upper_bound:
+        (datum: AdmissibleData) ->
+        RealLe(
+            normalized_covolume_plus_index(datum),
+            real_add(
+                real_sub(main_amount(datum), scaled_remainder(datum)),
+                theorem_ab_error(datum)
+            )
+        ),
+    combined_errors_within_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_add(theorem_c_error(datum), theorem_ab_error(datum)),
+            target_budget(datum)
+        ),
+    one_sided_bound_of_star_inequality:
+        StarInequality<Real, AdmissibleData>(RealLe, scaled_remainder, target_budget) ->
+        OneSidedPrimeRemainderBound,
+    zero_criterion:
+        OneSidedPrimeRemainderBound ->
+        |statements|::PrimitiveNonvanishingHalfStrip<Real, Complex, Char>(
+            ComplexEq, RealLt, re_part, half, real_one, complex_zero, IsPrimitiveChar, LFunction
+        ),
+    zeta_eq_trivial_l:
+        (point: Complex) ->
+        ComplexEq(Zeta(point), complex_zero) ->
+        ComplexEq(LFunction(trivial_mod_one, point), complex_zero),
+    nontrivial_zeta_zero_pos_re:
+        (point: Complex) ->
+        ComplexEq(Zeta(point), complex_zero) ->
+        |logic|::Not<0>(IsTrivialZetaZero(point)) ->
+        |logic|::Not<0>(ComplexEq(point, complex_one)) ->
+        RealLt(real_zero, re_part(point)),
+    nontrivial_zeta_zero_re_lt_one:
+        (point: Complex) ->
+        ComplexEq(Zeta(point), complex_zero) ->
+        |logic|::Not<0>(IsTrivialZetaZero(point)) ->
+        |logic|::Not<0>(ComplexEq(point, complex_one)) ->
+        RealLt(re_part(point), real_one),
+    point: Complex,
+    is_zero: ComplexEq(Zeta(point), complex_zero),
+    not_trivial: |logic|::Not<0>(IsTrivialZetaZero(point)),
+    not_one: |logic|::Not<0>(ComplexEq(point, complex_one))
+): RealEq(re_part(point), half) =
+    |statements|::riemann_zeta_zeros_of_dirichlet::<Real, Complex, Char>(
+        RealEq,
+        ComplexEq,
+        RealLt,
+        re_part,
+        real_zero,
+        half,
+        real_one,
+        complex_zero,
+        complex_one,
+        IsTrivialZetaZero,
+        Zeta,
+        LFunction,
+        trivial_mod_one,
+        dirichlet_zeros_of_theorems_abc::<Real, Complex, Char, Prime, AdmissibleData>(
+            RealEq,
+            ComplexEq,
+            RealLt,
+            RealLe,
+            real_add,
+            real_sub,
+            re_part,
+            real_zero,
+            half,
+            real_one,
+            complex_zero,
+            complex_one,
+            complex_mul,
+            IsPrimitiveChar,
+            LFunction,
+            conductor_char,
+            conjugate_char,
+            reflect_point,
+            ramified_primes,
+            euler_factor,
+            OneSidedPrimeRemainderBound,
+            le_trans,
+            le_of_not_gt,
+            le_antisymm,
+            sub_antitone,
+            one_sub_half_transport,
+            one_sub_zero_transport,
+            cancel_main_sub,
+            re_reflect_transport_gt,
+            re_reflect_transport_lt,
+            complex_one_nonzero,
+            complex_mul_nonzero,
+            conductor_is_primitive,
+            conjugate_is_primitive,
+            euler_factor_nonzero,
+            zero_of_euler_product_eq_zero,
+            functional_equation_reflect,
+            main_amount,
+            normalized_covolume_plus_index,
+            scaled_remainder,
+            theorem_c_error,
+            theorem_ab_error,
+            target_budget,
+            theorem_c_lower_bound,
+            theorems_ab_upper_bound,
+            combined_errors_within_budget,
+            one_sided_bound_of_star_inequality,
+            zero_criterion
+        ),
+        zeta_eq_trivial_l,
+        nontrivial_zeta_zero_pos_re,
+        nontrivial_zeta_zero_re_lt_one,
+        point,
+        is_zero,
+        not_trivial,
+        not_one
+    );

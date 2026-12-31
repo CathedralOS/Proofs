@@ -1,45 +1,69 @@
 {
-  "schema": 1,
+  "schema": 2,
   "description": "Explicit open-assumption ledger for the native, Lean-free Omega formalizations. Every unproved mathematical premise appears as a checked parameter in the listed Omega reduction module; zero hidden axioms or sorry placeholders are permitted.",
   "landmarks": {
     "riemann": {
-      "module": "riemann/statements.omg",
+      "module": "riemann/reduction.omg",
       "targets": [
         "RiemannZetaZerosOnLine",
         "DirichletLNonvanishingRightOfHalf",
         "DirichletLZerosOnLine",
         "PrimitiveDirichletLZerosOnLine"
       ],
-      "proved_reductions": [
-        "primitive_zeros_of_dirichlet_zeros",
-        "dirichlet_zeros_of_primitive_half_strip",
-        "riemann_zeta_zeros_of_dirichlet"
-      ],
-      "open_assumptions": [
+      "discharged_from_statements": [
         "primitive_nonvanishing",
-        "conductor_is_primitive",
-        "conjugate_is_primitive",
         "descent_preserves_zero",
-        "functional_equation_reflect",
         "reflect_gt_half",
         "reflect_lt_one",
-        "real_squeeze_half",
+        "real_squeeze_half"
+      ],
+      "proved_reductions": [
+        "descent_preserves_zero_of_euler_factors",
+        "star_inequality_of_theorems_abc",
+        "primitive_nonvanishing_of_theorems_abc",
+        "dirichlet_zeros_of_theorems_abc",
+        "riemann_hypothesis_of_theorems_abc"
+      ],
+      "open_assumptions": [
+        "le_trans",
+        "le_of_not_gt",
+        "le_antisymm",
+        "sub_antitone",
+        "one_sub_half_transport",
+        "one_sub_zero_transport",
+        "cancel_main_sub",
+        "re_reflect_transport_gt",
+        "re_reflect_transport_lt",
+        "complex_one_nonzero",
+        "complex_mul_nonzero",
+        "conductor_is_primitive",
+        "conjugate_is_primitive",
+        "euler_factor_nonzero",
+        "zero_of_euler_product_eq_zero",
+        "functional_equation_reflect",
+        "theorem_c_lower_bound",
+        "theorems_ab_upper_bound",
+        "combined_errors_within_budget",
+        "one_sided_bound_of_star_inequality",
+        "zero_criterion",
         "zeta_eq_trivial_l",
         "nontrivial_zeta_zero_pos_re",
         "nontrivial_zeta_zero_re_lt_one"
       ]
     },
     "poincare": {
-      "module": "poincare/statements.omg",
+      "module": "poincare/reduction.omg",
       "targets": [
         "HomotopySpherePoincare3",
         "TopologicalPoincare3",
         "SmoothPoincare3"
       ],
+      "discharged_from_statements": [
+        "ricci_flow_extinction"
+      ],
       "proved_reductions": [
-        "homotopy_sphere_of_topological_poincare",
-        "topological_poincare_of_smooth_and_smoothing",
-        "smooth_poincare_of_controlled_extinction"
+        "controlled_extinction_of_surgery_history",
+        "homotopy_poincare_of_surgery_and_smoothing"
       ],
       "open_assumptions": [
         "homotopy_sphere_is_closed",
@@ -47,7 +71,9 @@
         "smoothing_preserves_closed",
         "smoothing_preserves_simply_connected",
         "diffeomorphic_model_gives_homeomorphism",
-        "ricci_flow_extinction",
+        "metric_initial_barrier",
+        "barrier_preserves_across_surgery",
+        "final_barrier_forces_extinction",
         "extinction_gives_sphere_sum",
         "simply_connected_sphere_sum_is_s3"
       ]
