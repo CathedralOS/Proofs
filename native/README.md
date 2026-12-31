@@ -45,9 +45,11 @@ without legacy baggage.
   `|proof|::Strict<0>`.
 - `mathematics/numbers/rationals.omg`: Concrete zero-axiom signed rational
   arithmetic (`SignedRat`) over `{omega}/language/core/math/nat.omg::Nat`
-  with cross-multiplication equivalence and ring identities (`rat_eq_refl`,
-  `rat_eq_symm`, `rat_neg_involutive`, `rat_add_comm`, `rat_add_zero_right`,
-  `rat_mul_comm`, `rat_mul_one_right`).
+  with cross-multiplication equivalence and 13 zero-axiom ring identities
+  (`rat_eq_refl`, `rat_eq_symm`, `rat_eq_neg_compat`, `rat_neg_involutive`,
+  `rat_neg_add`, `rat_neg_mul_left`, `rat_add_comm`, `rat_add_zero_right`,
+  `rat_add_zero_left`, `rat_mul_comm`, `rat_mul_one_right`, `rat_mul_one_left`,
+  `rat_mul_zero_right`).
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
   arithmetic (`add`, `negate`, `subtract`, `multiply`, `conjugate`, `norm_sq`)
   and projection lemmas.
@@ -127,6 +129,11 @@ without legacy baggage.
   `ramification/spanning/Growth.lean` (`beats_proper`,
   `short_bases_of_full_growth`) and `ramification/tower/FromTower.lean`
   (`criterion_from_tower` delivering all five RH/GRH targets).
+- `riemann/projection_construction.omg`: Native port of
+  `landmarks/riemann/construction/{Levels,Construction}.lean`
+  (`separate_windows_disjoint`, `principal_pair_of_disjoint_windows`,
+  `levels_of_prime_windows`, and `projection_available_and_existence` via
+  `filters::eventually_combine2`).
 - `riemann/prime_sums.omg`: Native port of `grh-lean`'s
   `New/Reduction/PrimeSums.lean` (`total_remainder_eq_prime_remainders`,
   `assemble_three_term_bound_of_total_remainder_eq`).
@@ -147,14 +154,15 @@ without legacy baggage.
 - `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing
   `covolume.omg`, `covolume_clearing.omg`, `short_restriction.omg`,
   `threshold.omg`, `weighted_spread.omg`, `ramification_tower.omg`,
-  `weighted_pnt.omg`, `main_inequality.omg`, `twisted_lattice.omg`,
-  `one_sided_bound.omg`, and `zero_criterion.omg`
+  `projection_construction.omg`, `weighted_pnt.omg`, `main_inequality.omg`,
+  `twisted_lattice.omg`, `one_sided_bound.omg`, and `zero_criterion.omg`
   (`nonvanishing_of_main_inequality_and_zero_criterion`,
   `star_inequality_of_covolume_and_union_index`,
   `one_sided_bound_of_weighted_pnt_and_floor_interpolation`,
   `star_of_threshold_restriction_and_clearing`,
   `budget18_star_of_weighted_spread_and_deficit`,
-  `rh_grh_of_ramification_tower_and_growth`).
+  `rh_grh_of_ramification_tower_and_growth`,
+  `ev_scales_of_projection_construction_and_levels`).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -186,6 +194,9 @@ without legacy baggage.
 - `poincare/alexander_cone.omg`: Native port of `cone/AlexanderCone.lean`
   (`retract_ray`, `cone_inverse_nonzero`) and `collars/Core.lean`
   (`collar_core_chart_agrees`).
+- `poincare/cylinder_and_flanks.omg`: Native port of
+  `cylinder/Assembly.lean` (`cylinder_assemble`) and `flanks/Attach.lean`
+  (`flanks_attach_forward`, `flanks_attach_backward`).
 - `poincare/binary_normalize.omg`: Native port of `binary/Normalize.lean`
   (`local_diffeo_cancel`, `connected_sum_move_at` over 3-case `CoverPiece`,
   `binary_of_fixed`, and `fixed_of_binary`).
@@ -200,17 +211,14 @@ without legacy baggage.
 - `poincare/secants.omg`: Native port of `secants/Chord.lean`
   (`chord_between`, `chord_sep`, and `chord_hit_refute_avoid`).
 - `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging 7/8
-  statement-level assumptions (`homotopy_sphere_is_closed`,
-  `homotopy_sphere_is_simply_connected`, `smoothing_preserves_closed`,
-  `smoothing_preserves_simply_connected`,
-  `diffeomorphic_model_gives_homeomorphism`, `ricci_flow_extinction`, and
-  `simply_connected_sphere_sum_is_s3`) via
+  statement-level assumptions plus 12 reduction-level assumptions via
   `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`,
   `smooth_poincare_of_width_and_classification`,
   `smooth_poincare_of_barrier_width_and_controlled_trace`,
   `smooth_poincare_of_canonical_atlas_and_secants`,
-  `smooth_poincare_of_event_times_and_binary_fixed`, and
-  `alexander_cone_and_collar_core`.
+  `smooth_poincare_of_event_times_and_binary_fixed`,
+  `alexander_cone_and_collar_core`, and
+  `surgery_cylinder_assembly_and_flanks_attach`.
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal

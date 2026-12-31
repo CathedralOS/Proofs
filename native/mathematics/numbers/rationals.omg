@@ -168,3 +168,71 @@ public machine rat_add_zero_right(
     |nat|::add_zero_right(p.pos);
     |nat|::add_zero_right(p.neg);
 }
+
+public machine rat_add_zero_left(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_add(rat_zero(), p), p)
+{
+    rat_add_comm(rat_zero(), p);
+    rat_add_zero_right(p);
+}
+
+public machine rat_mul_one_left(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(rat_mul(rat_one(), p), p)
+{
+    rat_mul_comm(rat_one(), p);
+    rat_mul_one_right(p);
+}
+
+public machine rat_mul_zero_right(
+    p: SignedRat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(
+        rat_cross_pos(rat_mul(p, rat_zero()), rat_zero()),
+        rat_cross_neg(rat_mul(p, rat_zero()), rat_zero())
+    )
+{
+    |nat|::mul_comm(p.pos, |nat|::Nat::Zero);
+    |nat|::mul_comm(p.neg, |nat|::Nat::Zero);
+    |congruences|::nat_mul_one_right(p.den);
+}
+
+public machine rat_neg_add(
+    p: SignedRat,
+    q: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(
+        rat_neg(rat_add(p, q)),
+        rat_add(rat_neg(p), rat_neg(q))
+    )
+{
+}
+
+public machine rat_neg_mul_left(
+    p: SignedRat,
+    q: SignedRat
+)
+    ensures |proof|::Identity::<SignedRat>(
+        rat_neg(rat_mul(p, q)),
+        rat_mul(rat_neg(p), q)
+    )
+{
+    |nat|::add_comm(|nat|::mul(p.pos, q.neg), |nat|::mul(p.neg, q.pos));
+    |nat|::add_comm(|nat|::mul(p.pos, q.pos), |nat|::mul(p.neg, q.neg));
+}
+
+public machine rat_eq_neg_compat(
+    p: SignedRat,
+    q: SignedRat
+)
+    requires |proof|::Identity::<|nat|::Nat>(rat_cross_pos(p, q), rat_cross_neg(p, q))
+    ensures |proof|::Identity::<|nat|::Nat>(
+        rat_cross_pos(rat_neg(p), rat_neg(q)),
+        rat_cross_neg(rat_neg(p), rat_neg(q))
+    )
+{
+}
+
