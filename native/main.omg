@@ -11,6 +11,7 @@ use mathematics/analysis/filters.omg as filters;
 use mathematics/combinatorics/finite_lists.omg as lists;
 use mathematics/numbers/real_embed.omg as real_embed;
 use mathematics/numbers/quotient_reals.omg as quotient_reals;
+use mathematics/numbers/quotient_rationals.omg as quotient_rationals;
 use mathematics/numbers/integers.omg as integers;
 use mathematics/numbers/nat_int_order.omg as nat_int_order;
 use mathematics/numbers/rationals.omg as rationals;
