@@ -15,6 +15,8 @@ use mathematics/topology/spaces.omg as topology;
 use poincare/statements.omg as statements;
 use poincare/compactness.omg as compactness;
 use poincare/smoothing.omg as smoothing;
+use poincare/width_control.omg as width_control;
+use poincare/classification.omg as classification;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -858,4 +860,382 @@ public let homotopy_poincare_of_pl_smoothing_compactness_and_surgery<
         sphere_form_attach_s3,
         manifold,
         homotopy_eq
+    );
+
+// ---------------------------------------------------------------------------
+// 6. Smooth 3D Poincaré directly from `width_control.omg` (finite extinction
+//    horizon `H <= extinctionThreshold`) and `classification.omg`
+//    (`not_product` + `sphere_of_local_diffeomorph` + `recognize_standard_piece`
+//    + `sphere_total`).
+// ---------------------------------------------------------------------------
+let sphere_of_cover_witness<
+    Label: |proof|::Type<0>,
+    CoverE: |proof|::Type<0>,
+    BaseB: |proof|::Type<0>,
+    LocalDiffeoWitness: |proof|::Type<0>
+>(
+    EqE: CoverE -> CoverE -> |proof|::Strict<0>,
+    EqB: BaseB -> BaseB -> |proof|::Strict<0>,
+    LocalDiffeo: Label -> |proof|::Strict<0>,
+    IsCovering: Label -> |proof|::Strict<0>,
+    IsSurjective: Label -> |proof|::Strict<0>,
+    HasSphereDiffeo: Label -> |proof|::Strict<0>,
+    cover_map: Label -> CoverE -> BaseB,
+    unpack_cover: (label: Label) -> LocalDiffeoWitness -> LocalDiffeo(label),
+    local_diffeo_is_covering: (label: Label) -> LocalDiffeo(label) -> IsCovering(label),
+    local_diffeo_is_surjective:
+        (label: Label) -> LocalDiffeo(label) -> IsCovering(label) -> IsSurjective(label),
+    diffeo_of_bijective_local_diffeo:
+        (label: Label) ->
+        LocalDiffeo(label) ->
+        ((x: CoverE) -> (y: CoverE) -> EqB(cover_map(label, x), cover_map(label, y)) -> EqE(x, y)) ->
+        IsSurjective(label) ->
+        HasSphereDiffeo(label),
+    cover_inj:
+        (label: Label) ->
+        IsCovering(label) ->
+        (x: CoverE) -> (y: CoverE) -> EqB(cover_map(label, x), cover_map(label, y)) -> EqE(x, y),
+    label: Label,
+    witness: LocalDiffeoWitness
+): HasSphereDiffeo(label) =
+    |classification|::sphere_of_local_diffeomorph::<Label, CoverE, BaseB>(
+        EqE,
+        EqB,
+        LocalDiffeo,
+        IsCovering,
+        IsSurjective,
+        HasSphereDiffeo,
+        cover_map,
+        local_diffeo_is_covering,
+        local_diffeo_is_surjective,
+        diffeo_of_bijective_local_diffeo,
+        label,
+        unpack_cover(label, witness),
+        cover_inj(label)
+    );
+
+let refute_product_witness<
+    Label: |proof|::Type<0>,
+    IntCoeff: |proof|::Type<0>,
+    CirclePi1: |proof|::Type<0>,
+    BasePi1: |proof|::Type<0>,
+    TargetH: |proof|::Type<0>,
+    ProductHomeoWitness: |proof|::Type<0>
+>(
+    EqInt: IntCoeff -> IntCoeff -> |proof|::Strict<0>,
+    EqCircle: CirclePi1 -> CirclePi1 -> |proof|::Strict<0>,
+    EqBase: BasePi1 -> BasePi1 -> |proof|::Strict<0>,
+    EqH: TargetH -> TargetH -> |proof|::Strict<0>,
+    int_zero: IntCoeff,
+    int_one: IntCoeff,
+    int_zero_ne_one: |logic|::Not<0>(EqInt(int_zero, int_one)),
+    winding_inv: IntCoeff -> CirclePi1,
+    incl_pi1: Label -> ProductHomeoWitness -> CirclePi1 -> BasePi1,
+    detect_hom: Label -> BasePi1 -> TargetH,
+    target_subsingleton: (u: TargetH) -> (v: TargetH) -> EqH(u, v),
+    detect_inj:
+        (label: Label) -> (u: BasePi1) -> (v: BasePi1) ->
+        EqH(detect_hom(label, u), detect_hom(label, v)) -> EqBase(u, v),
+    retract_pi1_inj:
+        (label: Label) -> (prod: ProductHomeoWitness) -> (u: CirclePi1) -> (v: CirclePi1) ->
+        EqBase(incl_pi1(label, prod, u), incl_pi1(label, prod, v)) -> EqCircle(u, v),
+    winding_inv_inj:
+        (m: IntCoeff) -> (n: IntCoeff) -> EqCircle(winding_inv(m), winding_inv(n)) -> EqInt(m, n),
+    label: Label,
+    prod: ProductHomeoWitness
+): |logic|::False() =
+    |classification|::not_product::<IntCoeff, CirclePi1, BasePi1, TargetH>(
+        EqInt,
+        EqCircle,
+        EqBase,
+        EqH,
+        int_zero,
+        int_one,
+        int_zero_ne_one,
+        winding_inv,
+        incl_pi1(label, prod),
+        detect_hom(label),
+        target_subsingleton,
+        detect_inj(label),
+        retract_pi1_inj(label, prod),
+        winding_inv_inj
+    );
+
+let recognize_piece_of_detection<
+    Label: |proof|::Type<0>,
+    CoverE: |proof|::Type<0>,
+    BaseB: |proof|::Type<0>,
+    IntCoeff: |proof|::Type<0>,
+    CirclePi1: |proof|::Type<0>,
+    BasePi1: |proof|::Type<0>,
+    TargetH: |proof|::Type<0>,
+    LocalDiffeoWitness: |proof|::Type<0>,
+    ProductHomeoWitness: |proof|::Type<0>
+>(
+    EqE: CoverE -> CoverE -> |proof|::Strict<0>,
+    EqB: BaseB -> BaseB -> |proof|::Strict<0>,
+    EqInt: IntCoeff -> IntCoeff -> |proof|::Strict<0>,
+    EqCircle: CirclePi1 -> CirclePi1 -> |proof|::Strict<0>,
+    EqBase: BasePi1 -> BasePi1 -> |proof|::Strict<0>,
+    EqH: TargetH -> TargetH -> |proof|::Strict<0>,
+    LocalDiffeo: Label -> |proof|::Strict<0>,
+    IsCovering: Label -> |proof|::Strict<0>,
+    IsSurjective: Label -> |proof|::Strict<0>,
+    HasSphereDiffeo: Label -> |proof|::Strict<0>,
+    cover_map: Label -> CoverE -> BaseB,
+    int_zero: IntCoeff,
+    int_one: IntCoeff,
+    int_zero_ne_one: |logic|::Not<0>(EqInt(int_zero, int_one)),
+    winding_inv: IntCoeff -> CirclePi1,
+    incl_pi1: Label -> ProductHomeoWitness -> CirclePi1 -> BasePi1,
+    detect_hom: Label -> BasePi1 -> TargetH,
+    target_subsingleton: (u: TargetH) -> (v: TargetH) -> EqH(u, v),
+    detect_inj:
+        (label: Label) -> (u: BasePi1) -> (v: BasePi1) ->
+        EqH(detect_hom(label, u), detect_hom(label, v)) -> EqBase(u, v),
+    retract_pi1_inj:
+        (label: Label) -> (prod: ProductHomeoWitness) -> (u: CirclePi1) -> (v: CirclePi1) ->
+        EqBase(incl_pi1(label, prod, u), incl_pi1(label, prod, v)) -> EqCircle(u, v),
+    winding_inv_inj:
+        (m: IntCoeff) -> (n: IntCoeff) -> EqCircle(winding_inv(m), winding_inv(n)) -> EqInt(m, n),
+    ex_falso: (Goal: |proof|::Strict<0>) -> |logic|::False() -> Goal,
+    unpack_cover: (label: Label) -> LocalDiffeoWitness -> LocalDiffeo(label),
+    local_diffeo_is_covering: (label: Label) -> LocalDiffeo(label) -> IsCovering(label),
+    local_diffeo_is_surjective:
+        (label: Label) -> LocalDiffeo(label) -> IsCovering(label) -> IsSurjective(label),
+    diffeo_of_bijective_local_diffeo:
+        (label: Label) ->
+        LocalDiffeo(label) ->
+        ((x: CoverE) -> (y: CoverE) -> EqB(cover_map(label, x), cover_map(label, y)) -> EqE(x, y)) ->
+        IsSurjective(label) ->
+        HasSphereDiffeo(label),
+    cover_inj:
+        (label: Label) ->
+        IsCovering(label) ->
+        (x: CoverE) -> (y: CoverE) -> EqB(cover_map(label, x), cover_map(label, y)) -> EqE(x, y),
+    standard_witness:
+        (label: Label) -> |classification|::StandardPieceWitness<LocalDiffeoWitness, ProductHomeoWitness>,
+    label: Label
+): HasSphereDiffeo(label) =
+    |classification|::recognize_standard_piece::<Label, LocalDiffeoWitness, ProductHomeoWitness>(
+        HasSphereDiffeo,
+        ex_falso,
+        label,
+        sphere_of_cover_witness::<Label, CoverE, BaseB, LocalDiffeoWitness>(
+            EqE,
+            EqB,
+            LocalDiffeo,
+            IsCovering,
+            IsSurjective,
+            HasSphereDiffeo,
+            cover_map,
+            unpack_cover,
+            local_diffeo_is_covering,
+            local_diffeo_is_surjective,
+            diffeo_of_bijective_local_diffeo,
+            cover_inj,
+            label
+        ),
+        refute_product_witness::<Label, IntCoeff, CirclePi1, BasePi1, TargetH, ProductHomeoWitness>(
+            EqInt,
+            EqCircle,
+            EqBase,
+            EqH,
+            int_zero,
+            int_one,
+            int_zero_ne_one,
+            winding_inv,
+            incl_pi1,
+            detect_hom,
+            target_subsingleton,
+            detect_inj,
+            retract_pi1_inj,
+            winding_inv_inj,
+            label
+        ),
+        standard_witness(label)
+    );
+
+public let smooth_poincare_of_width_and_classification<
+    SmoothManifold3: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Slab: |proof|::Type<0>,
+    Label: |proof|::Type<0>,
+    CoverE: |proof|::Type<0>,
+    BaseB: |proof|::Type<0>,
+    IntCoeff: |proof|::Type<0>,
+    CirclePi1: |proof|::Type<0>,
+    BasePi1: |proof|::Type<0>,
+    TargetH: |proof|::Type<0>,
+    LocalDiffeoWitness: |proof|::Type<0>,
+    ProductHomeoWitness: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    EqE: CoverE -> CoverE -> |proof|::Strict<0>,
+    EqB: BaseB -> BaseB -> |proof|::Strict<0>,
+    EqInt: IntCoeff -> IntCoeff -> |proof|::Strict<0>,
+    EqCircle: CirclePi1 -> CirclePi1 -> |proof|::Strict<0>,
+    EqBase: BasePi1 -> BasePi1 -> |proof|::Strict<0>,
+    EqH: TargetH -> TargetH -> |proof|::Strict<0>,
+    IsClosedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    IsSimplyConnectedSmooth: SmoothManifold3 -> |proof|::Strict<0>,
+    DiffeomorphicToS3: SmoothManifold3 -> |proof|::Strict<0>,
+    LocalDiffeo: Label -> |proof|::Strict<0>,
+    IsCovering: Label -> |proof|::Strict<0>,
+    IsSurjective: Label -> |proof|::Strict<0>,
+    HasSphereDiffeo: Label -> |proof|::Strict<0>,
+    real_zero: Real,
+    start_time: Real,
+    initial_area: SmoothManifold3 -> Real,
+    threshold: SmoothManifold3 -> Real,
+    width_at: SmoothManifold3 -> Real -> Real,
+    envelope_at: SmoothManifold3 -> Real -> Real,
+    slab_end: Slab -> Real,
+    slabs_of: SmoothManifold3 -> |lists|::Items<Slab>,
+    empty_label: Label,
+    glue_label: Label -> Label -> Label,
+    labels_of: SmoothManifold3 -> |lists|::Items<Label>,
+    cover_map: Label -> CoverE -> BaseB,
+    int_zero: IntCoeff,
+    int_one: IntCoeff,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    // Width-barrier extinction (`width_control.omg`):
+    initial_width_le_area:
+        (manifold: SmoothManifold3) ->
+        IsClosedSmooth(manifold) ->
+        IsSimplyConnectedSmooth(manifold) ->
+        RealLe(width_at(manifold, start_time), initial_area(manifold)),
+    initial_envelope_transport:
+        (manifold: SmoothManifold3) ->
+        RealLe(width_at(manifold, start_time), initial_area(manifold)) ->
+        RealLe(width_at(manifold, start_time), envelope_at(manifold, start_time)),
+    slab_comparison:
+        (manifold: SmoothManifold3) ->
+        (slab: Slab) -> (prev_time: Real) ->
+        RealLe(width_at(manifold, prev_time), envelope_at(manifold, prev_time)) ->
+        RealLe(width_at(manifold, slab_end(slab)), envelope_at(manifold, slab_end(slab))),
+    width_nonneg_at_horizon:
+        (manifold: SmoothManifold3) -> (time: Real) -> RealLe(real_zero, width_at(manifold, time)),
+    terminal_iff_forward:
+        (manifold: SmoothManifold3) -> (time: Real) ->
+        RealLe(real_zero, envelope_at(manifold, time)) ->
+        RealLe(time, threshold(manifold)),
+    // Finite extinction horizon yields a connected-sum reconstruction of standard pieces:
+    diffeo_of_reconstructed_sphere:
+        (manifold: SmoothManifold3) ->
+        RealLe(
+            |width_control|::final_time::<Real, Slab>(slab_end, start_time, slabs_of(manifold)),
+            threshold(manifold)
+        ) ->
+        HasSphereDiffeo(|classification|::sum_total::<Label>(empty_label, glue_label, labels_of(manifold))) ->
+        DiffeomorphicToS3(manifold),
+    // Connected-sum sphere laws (`Poincare.Sums.SphereLaws`):
+    empty_is_sphere: HasSphereDiffeo(empty_label),
+    glue_preserves_sphere:
+        (left: Label) -> (right: Label) ->
+        HasSphereDiffeo(left) ->
+        HasSphereDiffeo(right) ->
+        HasSphereDiffeo(glue_label(left, right)),
+    // Piece classification (`classification.omg`):
+    int_zero_ne_one: |logic|::Not<0>(EqInt(int_zero, int_one)),
+    winding_inv: IntCoeff -> CirclePi1,
+    incl_pi1: Label -> ProductHomeoWitness -> CirclePi1 -> BasePi1,
+    detect_hom: Label -> BasePi1 -> TargetH,
+    target_subsingleton: (u: TargetH) -> (v: TargetH) -> EqH(u, v),
+    detect_inj:
+        (label: Label) -> (u: BasePi1) -> (v: BasePi1) ->
+        EqH(detect_hom(label, u), detect_hom(label, v)) -> EqBase(u, v),
+    retract_pi1_inj:
+        (label: Label) -> (prod: ProductHomeoWitness) -> (u: CirclePi1) -> (v: CirclePi1) ->
+        EqBase(incl_pi1(label, prod, u), incl_pi1(label, prod, v)) -> EqCircle(u, v),
+    winding_inv_inj:
+        (m: IntCoeff) -> (n: IntCoeff) -> EqCircle(winding_inv(m), winding_inv(n)) -> EqInt(m, n),
+    ex_falso: (Goal: |proof|::Strict<0>) -> |logic|::False() -> Goal,
+    unpack_cover: (label: Label) -> LocalDiffeoWitness -> LocalDiffeo(label),
+    local_diffeo_is_covering: (label: Label) -> LocalDiffeo(label) -> IsCovering(label),
+    local_diffeo_is_surjective:
+        (label: Label) -> LocalDiffeo(label) -> IsCovering(label) -> IsSurjective(label),
+    diffeo_of_bijective_local_diffeo:
+        (label: Label) ->
+        LocalDiffeo(label) ->
+        ((x: CoverE) -> (y: CoverE) -> EqB(cover_map(label, x), cover_map(label, y)) -> EqE(x, y)) ->
+        IsSurjective(label) ->
+        HasSphereDiffeo(label),
+    cover_inj:
+        (label: Label) ->
+        IsCovering(label) ->
+        (x: CoverE) -> (y: CoverE) -> EqB(cover_map(label, x), cover_map(label, y)) -> EqE(x, y),
+    standard_witness:
+        (label: Label) -> |classification|::StandardPieceWitness<LocalDiffeoWitness, ProductHomeoWitness>,
+    manifold: SmoothManifold3,
+    closed: IsClosedSmooth(manifold),
+    simply_connected: IsSimplyConnectedSmooth(manifold)
+): DiffeomorphicToS3(manifold) =
+    diffeo_of_reconstructed_sphere(
+        manifold,
+        |width_control|::extinction_horizon_le_threshold::<Real, Slab>(
+            RealLe,
+            real_zero,
+            start_time,
+            initial_area(manifold),
+            threshold(manifold),
+            width_at(manifold),
+            envelope_at(manifold),
+            slab_end,
+            le_trans,
+            initial_envelope_transport(manifold),
+            slab_comparison(manifold),
+            width_nonneg_at_horizon(manifold),
+            terminal_iff_forward(manifold),
+            slabs_of(manifold),
+            initial_width_le_area(manifold, closed, simply_connected)
+        ),
+        |classification|::sphere_total::<Label>(
+            empty_label,
+            glue_label,
+            HasSphereDiffeo,
+            empty_is_sphere,
+            glue_preserves_sphere,
+            labels_of(manifold),
+            recognize_piece_of_detection::<
+                Label,
+                CoverE,
+                BaseB,
+                IntCoeff,
+                CirclePi1,
+                BasePi1,
+                TargetH,
+                LocalDiffeoWitness,
+                ProductHomeoWitness
+            >(
+                EqE,
+                EqB,
+                EqInt,
+                EqCircle,
+                EqBase,
+                EqH,
+                LocalDiffeo,
+                IsCovering,
+                IsSurjective,
+                HasSphereDiffeo,
+                cover_map,
+                int_zero,
+                int_one,
+                int_zero_ne_one,
+                winding_inv,
+                incl_pi1,
+                detect_hom,
+                target_subsingleton,
+                detect_inj,
+                retract_pi1_inj,
+                winding_inv_inj,
+                ex_falso,
+                unpack_cover,
+                local_diffeo_is_covering,
+                local_diffeo_is_surjective,
+                diffeo_of_bijective_local_diffeo,
+                cover_inj,
+                standard_witness
+            )
+        )
     );

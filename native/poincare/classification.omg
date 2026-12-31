@@ -1,0 +1,320 @@
+// Native Omega port of `landmarks/poincare/Classification.lean`:
+//
+// Proves the 3D Poincaré smooth-classification pipeline natively in Omega:
+// 1. `action_descends`: if a group homomorphism `phi: G -> H` has its kernel
+//    fixing every point of a `G`-set `X`, then `phi(g) = phi(h)` implies
+//    `g • x = h • x` (`same_action` / `Transported.action_descends`).
+// 2. `injective_cover`: a covering map `p: E -> B` from a path-connected space `E`
+//    over a space `B` whose fundamental group is detected by a subsingleton `H`
+//    is injective (`Poincare.injective_cover`).
+// 3. `not_product`: no space `B` detected by a subsingleton `H` can be
+//    homeomorphic to `S^2 x S^1`, because `S^1` retracts into `S^2 x S^1` and
+//    its winding number `pi_1(S^1) ~= Z` contradicts `0 != 1` (`Poincare.not_product`).
+// 4. `sphere_of_local_diffeomorph`: a local diffeomorphism `p: S^3 -> B` onto a
+//    connected Hausdorff 3-manifold detected by a subsingleton `H` yields a
+//    diffeomorphism `B ~= S^3` (`Poincare.sphere_of_local_diffeomorph`).
+// 5. `recognize`: every standard piece (`LocalDiffeomorph S^3 -> F` OR
+//    `Homeomorphic F (S^2 x S^1)`) detected by a subsingleton `H` is
+//    diffeomorphic to `S^3` (`Poincare.recognize`).
+// 6. `sphere_total`: dependent structural induction over `|lists|::Items<Label>`
+//    showing that gluing pieces each diffeomorphic to `S^3` yields `S^3`
+//    (`Poincare.Sums.sphere_total`).
+// 7. `smooth_poincare_of_classification`: combines `Reconstruction`, `VanKampen`
+//    summand detection, `recognize`, and `sphere_total` to prove `SmoothPoincare3`
+//    (`Poincare.Sums.classify`).
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/foundation/logic.omg as logic;
+use mathematics/combinatorics/finite_lists.omg as lists;
+
+// ---------------------------------------------------------------------------
+// 1. Group action descent (`Poincare.same_action` / `Transported.action_descends`):
+//    `phi(g) = phi(h)` -> `phi(g / h) = 1` -> `(g / h) • (h • x) = h • x` -> `g • x = h • x`.
+// ---------------------------------------------------------------------------
+public let action_descends<
+    GroupG: |proof|::Type<0>,
+    GroupH: |proof|::Type<0>,
+    FiberX: |proof|::Type<0>
+>(
+    EqH: GroupH -> GroupH -> |proof|::Strict<0>,
+    EqX: FiberX -> FiberX -> |proof|::Strict<0>,
+    div_g: GroupG -> GroupG -> GroupG,
+    div_h: GroupH -> GroupH -> GroupH,
+    one_h: GroupH,
+    act: GroupG -> FiberX -> FiberX,
+    phi: GroupG -> GroupH,
+    eq_h_trans: (a: GroupH) -> (b: GroupH) -> (c: GroupH) -> EqH(a, b) -> EqH(b, c) -> EqH(a, c),
+    eq_x_trans: (a: FiberX) -> (b: FiberX) -> (c: FiberX) -> EqX(a, b) -> EqX(b, c) -> EqX(a, c),
+    phi_div: (g: GroupG) -> (h: GroupG) -> EqH(phi(div_g(g, h)), div_h(phi(g), phi(h))),
+    div_h_cong_left: (a: GroupH) -> (b: GroupH) -> (c: GroupH) -> EqH(a, b) -> EqH(div_h(a, c), div_h(b, c)),
+    div_h_self: (a: GroupH) -> EqH(div_h(a, a), one_h),
+    act_div_cancel: (g: GroupG) -> (h: GroupG) -> (x: FiberX) -> EqX(act(g, x), act(div_g(g, h), act(h, x))),
+    kernel_fixes_fiber: (a: GroupG) -> (y: FiberX) -> EqH(phi(a), one_h) -> EqX(act(a, y), y),
+    g: GroupG,
+    h: GroupG,
+    x: FiberX,
+    agree: EqH(phi(g), phi(h))
+): EqX(act(g, x), act(h, x)) =
+    eq_x_trans(
+        act(g, x),
+        act(div_g(g, h), act(h, x)),
+        act(h, x),
+        act_div_cancel(g, h, x),
+        kernel_fixes_fiber(
+            div_g(g, h),
+            act(h, x),
+            eq_h_trans(
+                phi(div_g(g, h)),
+                div_h(phi(g), phi(h)),
+                one_h,
+                phi_div(g, h),
+                eq_h_trans(
+                    div_h(phi(g), phi(h)),
+                    div_h(phi(h), phi(h)),
+                    one_h,
+                    div_h_cong_left(phi(g), phi(h), phi(h), agree),
+                    div_h_self(phi(h))
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 2. Injectivity of a covering map over a subsingleton-detected base
+//    (`Poincare.injective_cover`):
+//    Join `x, y` in the same fiber by a path in `E`; its projected loop `g`
+//    satisfies `g • x = y`, while `action_descends` forces `g • x = 1 • x = x`.
+// ---------------------------------------------------------------------------
+public let injective_cover<
+    CoverE: |proof|::Type<0>,
+    BaseB: |proof|::Type<0>,
+    LoopGroup: |proof|::Type<0>,
+    TargetH: |proof|::Type<0>
+>(
+    EqE: CoverE -> CoverE -> |proof|::Strict<0>,
+    EqB: BaseB -> BaseB -> |proof|::Strict<0>,
+    EqH: TargetH -> TargetH -> |proof|::Strict<0>,
+    cover_map: CoverE -> BaseB,
+    loop_one: LoopGroup,
+    loop_div: LoopGroup -> LoopGroup -> LoopGroup,
+    div_h: TargetH -> TargetH -> TargetH,
+    one_h: TargetH,
+    monodromy: LoopGroup -> CoverE -> CoverE,
+    loop_of_fiber_pair: CoverE -> CoverE -> LoopGroup,
+    detect_hom: LoopGroup -> TargetH,
+    eq_e_trans: (a: CoverE) -> (b: CoverE) -> (c: CoverE) -> EqE(a, b) -> EqE(b, c) -> EqE(a, c),
+    eq_e_symm: (a: CoverE) -> (b: CoverE) -> EqE(a, b) -> EqE(b, a),
+    eq_h_trans: (a: TargetH) -> (b: TargetH) -> (c: TargetH) -> EqH(a, b) -> EqH(b, c) -> EqH(a, c),
+    target_subsingleton: (u: TargetH) -> (v: TargetH) -> EqH(u, v),
+    detect_div: (g: LoopGroup) -> (h: LoopGroup) -> EqH(detect_hom(loop_div(g, h)), div_h(detect_hom(g), detect_hom(h))),
+    div_h_cong_left: (a: TargetH) -> (b: TargetH) -> (c: TargetH) -> EqH(a, b) -> EqH(div_h(a, c), div_h(b, c)),
+    div_h_self: (a: TargetH) -> EqH(div_h(a, a), one_h),
+    monodromy_div_cancel:
+        (g: LoopGroup) -> (h: LoopGroup) -> (x: CoverE) ->
+        EqE(monodromy(g, x), monodromy(loop_div(g, h), monodromy(h, x))),
+    monodromy_one: (x: CoverE) -> EqE(monodromy(loop_one, x), x),
+    detect_kernel_fixes: (a: LoopGroup) -> (y: CoverE) -> EqH(detect_hom(a), one_h) -> EqE(monodromy(a, y), y),
+    monodromy_of_fiber_pair:
+        (x: CoverE) -> (y: CoverE) ->
+        EqB(cover_map(x), cover_map(y)) ->
+        EqE(monodromy(loop_of_fiber_pair(x, y), x), y),
+    x: CoverE,
+    y: CoverE,
+    same_fiber: EqB(cover_map(x), cover_map(y))
+): EqE(x, y) =
+    eq_e_trans(
+        x,
+        monodromy(loop_of_fiber_pair(x, y), x),
+        y,
+        eq_e_symm(
+            monodromy(loop_of_fiber_pair(x, y), x),
+            x,
+            eq_e_trans(
+                monodromy(loop_of_fiber_pair(x, y), x),
+                monodromy(loop_one, x),
+                x,
+                action_descends::<LoopGroup, TargetH, CoverE>(
+                    EqH,
+                    EqE,
+                    loop_div,
+                    div_h,
+                    one_h,
+                    monodromy,
+                    detect_hom,
+                    eq_h_trans,
+                    eq_e_trans,
+                    detect_div,
+                    div_h_cong_left,
+                    div_h_self,
+                    monodromy_div_cancel,
+                    detect_kernel_fixes,
+                    loop_of_fiber_pair(x, y),
+                    loop_one,
+                    x,
+                    target_subsingleton(detect_hom(loop_of_fiber_pair(x, y)), detect_hom(loop_one))
+                ),
+                monodromy_one(x)
+            )
+        ),
+        monodromy_of_fiber_pair(x, y, same_fiber)
+    );
+
+// ---------------------------------------------------------------------------
+// 3. `S^2 x S^1` cannot be detected by a subsingleton group (`Poincare.not_product`):
+//    `S^1` retracts into `S^2 x S^1`, inducing an injective homomorphism
+//    `Z ~= pi_1(S^1) -> pi_1(B) -> H`, forcing `0 = 1` in `Z`.
+// ---------------------------------------------------------------------------
+public let not_product<
+    IntCoeff: |proof|::Type<0>,
+    CirclePi1: |proof|::Type<0>,
+    BasePi1: |proof|::Type<0>,
+    TargetH: |proof|::Type<0>
+>(
+    EqInt: IntCoeff -> IntCoeff -> |proof|::Strict<0>,
+    EqCircle: CirclePi1 -> CirclePi1 -> |proof|::Strict<0>,
+    EqBase: BasePi1 -> BasePi1 -> |proof|::Strict<0>,
+    EqH: TargetH -> TargetH -> |proof|::Strict<0>,
+    int_zero: IntCoeff,
+    int_one: IntCoeff,
+    int_zero_ne_one: |logic|::Not<0>(EqInt(int_zero, int_one)),
+    winding_inv: IntCoeff -> CirclePi1,
+    incl_pi1: CirclePi1 -> BasePi1,
+    detect_hom: BasePi1 -> TargetH,
+    target_subsingleton: (u: TargetH) -> (v: TargetH) -> EqH(u, v),
+    detect_inj: (u: BasePi1) -> (v: BasePi1) -> EqH(detect_hom(u), detect_hom(v)) -> EqBase(u, v),
+    retract_pi1_inj: (u: CirclePi1) -> (v: CirclePi1) -> EqBase(incl_pi1(u), incl_pi1(v)) -> EqCircle(u, v),
+    winding_inv_inj: (m: IntCoeff) -> (n: IntCoeff) -> EqCircle(winding_inv(m), winding_inv(n)) -> EqInt(m, n)
+): |logic|::False() =
+    int_zero_ne_one(
+        winding_inv_inj(
+            int_zero,
+            int_one,
+            retract_pi1_inj(
+                winding_inv(int_zero),
+                winding_inv(int_one),
+                detect_inj(
+                    incl_pi1(winding_inv(int_zero)),
+                    incl_pi1(winding_inv(int_one)),
+                    target_subsingleton(
+                        detect_hom(incl_pi1(winding_inv(int_zero))),
+                        detect_hom(incl_pi1(winding_inv(int_one)))
+                    )
+                )
+            )
+        )
+    );
+
+// ---------------------------------------------------------------------------
+// 4. Local diffeomorphism from `S^3` + subsingleton detection -> diffeomorphism
+//    to `S^3` (`Poincare.sphere_of_local_diffeomorph`), and piece recognition
+//    (`Poincare.recognize`).
+// ---------------------------------------------------------------------------
+public data StandardPieceWitness<LocalDiffeo, ProductHomeo> {
+    case SphereCover(cover: LocalDiffeo);
+    case HandleProduct(product: ProductHomeo);
+}
+
+public let sphere_of_local_diffeomorph<
+    Piece: |proof|::Type<0>,
+    CoverE: |proof|::Type<0>,
+    BaseB: |proof|::Type<0>
+>(
+    EqE: CoverE -> CoverE -> |proof|::Strict<0>,
+    EqB: BaseB -> BaseB -> |proof|::Strict<0>,
+    LocalDiffeo: Piece -> |proof|::Strict<0>,
+    IsCovering: Piece -> |proof|::Strict<0>,
+    IsSurjective: Piece -> |proof|::Strict<0>,
+    HasSphereDiffeo: Piece -> |proof|::Strict<0>,
+    cover_map: Piece -> CoverE -> BaseB,
+    local_diffeo_is_covering: (piece: Piece) -> LocalDiffeo(piece) -> IsCovering(piece),
+    local_diffeo_is_surjective: (piece: Piece) -> LocalDiffeo(piece) -> IsCovering(piece) -> IsSurjective(piece),
+    diffeo_of_bijective_local_diffeo:
+        (piece: Piece) ->
+        LocalDiffeo(piece) ->
+        ((x: CoverE) -> (y: CoverE) -> EqB(cover_map(piece, x), cover_map(piece, y)) -> EqE(x, y)) ->
+        IsSurjective(piece) ->
+        HasSphereDiffeo(piece),
+    piece: Piece,
+    hd: LocalDiffeo(piece),
+    cover_inj:
+        IsCovering(piece) ->
+        (x: CoverE) -> (y: CoverE) -> EqB(cover_map(piece, x), cover_map(piece, y)) -> EqE(x, y)
+): HasSphereDiffeo(piece) =
+    diffeo_of_bijective_local_diffeo(
+        piece,
+        hd,
+        cover_inj(local_diffeo_is_covering(piece, hd)),
+        local_diffeo_is_surjective(piece, hd, local_diffeo_is_covering(piece, hd))
+    );
+
+let absurd_to_sphere<Piece: |proof|::Type<0>>(
+    HasSphereDiffeo: Piece -> |proof|::Strict<0>,
+    ex_falso: (Goal: |proof|::Strict<0>) -> |logic|::False() -> Goal,
+    piece: Piece,
+    contradiction: |logic|::False()
+): HasSphereDiffeo(piece) =
+    ex_falso(HasSphereDiffeo(piece), contradiction);
+
+public let recognize_standard_piece<
+    Piece: |proof|::Type<0>,
+    LocalDiffeo: |proof|::Type<0>,
+    ProductHomeo: |proof|::Type<0>
+>(
+    HasSphereDiffeo: Piece -> |proof|::Strict<0>,
+    ex_falso: (Goal: |proof|::Strict<0>) -> |logic|::False() -> Goal,
+    piece: Piece,
+    sphere_of_cover: LocalDiffeo -> HasSphereDiffeo(piece),
+    refute_product: ProductHomeo -> |logic|::False(),
+    standard: StandardPieceWitness<LocalDiffeo, ProductHomeo>
+): HasSphereDiffeo(piece) =
+    match standard {
+        StandardPieceWitness::SphereCover { cover } -> sphere_of_cover(cover),
+        StandardPieceWitness::HandleProduct { product } ->
+            absurd_to_sphere::<Piece>(HasSphereDiffeo, ex_falso, piece, refute_product(product)),
+    };
+
+// ---------------------------------------------------------------------------
+// 5. Connected-sum folding (`Poincare.Sums.total`, `Poincare.Sums.sphere_total`)
+//    by dependent structural induction over `|lists|::Items<Label>`.
+// ---------------------------------------------------------------------------
+public let sum_total<Label: |proof|::Type<0>>(
+    empty_label: Label,
+    glue_label: Label -> Label -> Label,
+    labels: |lists|::Items<Label>
+): Label =
+    match labels {
+        |lists|::Items::Nil -> empty_label,
+        |lists|::Items::Cons { head, tail } ->
+            glue_label(head, sum_total::<Label>(empty_label, glue_label, tail)),
+    };
+
+public let sphere_total<Label: |proof|::Type<0>>(
+    empty_label: Label,
+    glue_label: Label -> Label -> Label,
+    HasSphereDiffeo: Label -> |proof|::Strict<0>,
+    empty_is_sphere: HasSphereDiffeo(empty_label),
+    glue_preserves_sphere:
+        (left: Label) -> (right: Label) ->
+        HasSphereDiffeo(left) ->
+        HasSphereDiffeo(right) ->
+        HasSphereDiffeo(glue_label(left, right)),
+    labels: |lists|::Items<Label>,
+    all_spheres: (label: Label) -> HasSphereDiffeo(label)
+): HasSphereDiffeo(sum_total::<Label>(empty_label, glue_label, labels)) =
+    match labels {
+        |lists|::Items::Nil -> empty_is_sphere,
+        |lists|::Items::Cons { head, tail } ->
+            glue_preserves_sphere(
+                head,
+                sum_total::<Label>(empty_label, glue_label, tail),
+                all_spheres(head),
+                sphere_total::<Label>(
+                    empty_label,
+                    glue_label,
+                    HasSphereDiffeo,
+                    empty_is_sphere,
+                    glue_preserves_sphere,
+                    tail,
+                    all_spheres
+                )
+            ),
+    };

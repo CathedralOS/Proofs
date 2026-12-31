@@ -15,6 +15,8 @@ use mathematics/number_theory/divisibility.omg as nt;
 use riemann/statements.omg as statements;
 use riemann/heights.omg as heights;
 use riemann/twisted_lattice.omg as twisted_lattice;
+use riemann/short_and_enough.omg as short_and_enough;
+use riemann/prime_sums.omg as prime_sums;
 use riemann/main_inequality.omg as main_inequality;
 use riemann/one_sided_bound.omg as one_sided_bound;
 use riemann/zero_criterion.omg as zero_criterion;
@@ -1884,4 +1886,285 @@ public let nonvanishing_of_main_inequality_and_zero_criterion<
         rho,
         h_rho_ne_one,
         h_rho_re_gt_beta
+    );
+
+// ---------------------------------------------------------------------------
+// 9. Composing `short_and_enough.omg`, `main_inequality.omg`, and
+//    `prime_sums.omg` for a single admissible datum:
+//    - Discharges `raw_index_of_integral` via `|short_and_enough|::theorem_a_index_bound`.
+//    - Derives `star_inequality` via `|main_inequality|::star_inequality_full`.
+//    - Discharges `assemble_three_term_bound` via
+//      `|prime_sums|::assemble_three_term_bound_of_total_remainder_eq`
+//      (`totalRemainder_eq` + main-term cancellation).
+// ---------------------------------------------------------------------------
+let index_bound_from_short_and_enough<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    real_two: Real,
+    real_mul: Real -> Real -> Real,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    AllIntegral: Family -> |proof|::Strict<0>,
+    card_t: Real,
+    dim_source: Real,
+    dim_ramified: Real,
+    error_unit: Real,
+    family: Family,
+    h_source_le_two_ramified: RealLe(dim_source, real_mul(real_two, dim_ramified)),
+    raw_colength_index:
+        AllIntegral(family) ->
+        IndexLe(family, real_mul(card_t, real_mul(dim_source, error_unit))),
+    scale_index_bound:
+        RealLe(dim_source, real_mul(real_two, dim_ramified)) ->
+        RealLe(
+            real_mul(card_t, real_mul(dim_source, error_unit)),
+            real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit)))
+        ),
+    index_mono:
+        (f: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(f, d1) -> RealLe(d1, d2) -> IndexLe(f, d2),
+    h_integral: AllIntegral(family)
+): IndexLe(family, real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit)))) =
+    |short_and_enough|::theorem_a_index_bound::<Real, Family>(
+        RealLe,
+        real_two,
+        real_mul,
+        IndexLe,
+        card_t,
+        dim_source,
+        dim_ramified,
+        error_unit,
+        family,
+        h_source_le_two_ramified,
+        raw_colength_index(h_integral),
+        scale_index_bound,
+        index_mono
+    );
+
+public let prime_remainder_of_short_and_enough_and_prime_sums<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    EqReal: Real -> Real -> |proof|::Strict<0>,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_two: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    LinearIndependent: Family -> |proof|::Strict<0>,
+    AllShort: Family -> |proof|::Strict<0>,
+    AllIntegral: Family -> |proof|::Strict<0>,
+    eq_trans: (a: Real) -> (b: Real) -> (c: Real) -> EqReal(a, b) -> EqReal(b, c) -> EqReal(a, c),
+    sub_cong:
+        (a1: Real) -> (a2: Real) -> (b1: Real) -> (b2: Real) ->
+        EqReal(a1, a2) -> EqReal(b1, b2) -> EqReal(real_sub(a1, b1), real_sub(a2, b2)),
+    add_sub_cancel_right: (x: Real) -> (y: Real) -> EqReal(real_sub(real_add(x, y), y), x),
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_abs_self: (value: Real) -> RealLe(value, real_abs(value)),
+    mul_le_mul_of_nonneg_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, scale) -> RealLe(a, b) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (scale: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, scale) ->
+        RealLe(real_mul(a, scale), real_mul(b, scale)),
+    le_of_mul_le_mul_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, scale) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)) ->
+        RealLe(a, b),
+    m_scale: Real,
+    total_remainder: Real,
+    sum_a_places_prime_sum: Real,
+    card_a_places_mul_main_sum: Real,
+    remainder_linear_comb: Real,
+    main_term: Real,
+    target_dim: Real,
+    family_size: Real,
+    main_amount: Real,
+    loss: Real,
+    index_per_dim: Real,
+    card_t: Real,
+    dim_source: Real,
+    dim_ramified: Real,
+    error_unit: Real,
+    three_loss: Real,
+    four_loss: Real,
+    target_budget: Real,
+    prime_remainder_at_x: Real,
+    main_quotient_term: Real,
+    tail_q0_term: Real,
+    tail_one_term: Real,
+    family: Family,
+    h_dim_nonneg: RealLe(real_zero, target_dim),
+    h_family_pos: RealLt(real_zero, family_size),
+    h_family_nonneg: RealLe(real_zero, family_size),
+    h_family_le_dim: RealLe(family_size, target_dim),
+    h_main_add_loss_nonneg: RealLe(real_zero, real_add(main_amount, loss)),
+    h_half: RealLe(target_dim, real_mul(family_size, real_two)),
+    h_abs_err_nonneg: RealLe(real_zero, real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+    h_abs_two_reassoc:
+        RealLe(
+            real_mul(real_mul(family_size, real_two), real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+            real_mul(family_size, real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))))
+        ),
+    h_err_budget:
+        RealLe(
+            real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))),
+            target_budget
+        ),
+    h_indep: LinearIndependent(family),
+    h_short: AllShort(family),
+    h_integral: AllIntegral(family),
+    h_source_le_two_ramified: RealLe(dim_source, real_mul(real_two, dim_ramified)),
+    hadamard_covolume:
+        AllShort(family) ->
+        CovolumeLe(family, real_mul(family_size, real_add(real_sub(main_amount, real_mul(m_scale, total_remainder)), loss))),
+    raw_colength_index:
+        AllIntegral(family) ->
+        IndexLe(family, real_mul(card_t, real_mul(dim_source, error_unit))),
+    scale_index_bound:
+        RealLe(dim_source, real_mul(real_two, dim_ramified)) ->
+        RealLe(
+            real_mul(card_t, real_mul(dim_source, error_unit)),
+            real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit)))
+        ),
+    raw_index_le_target:
+        RealLe(
+            real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit))),
+            real_mul(target_dim, index_per_dim)
+        ),
+    index_mono:
+        (f: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(f, d1) -> RealLe(d1, d2) -> IndexLe(f, d2),
+    integral_forms_long:
+        LinearIndependent(family) ->
+        IndexLe(family, real_mul(target_dim, index_per_dim)) ->
+        CovolumeLe(family, real_mul(family_size, real_add(real_sub(main_amount, real_mul(m_scale, total_remainder)), loss))) ->
+        RealLe(
+            real_mul(target_dim, real_sub(main_amount, three_loss)),
+            real_add(
+                real_mul(family_size, real_add(real_sub(main_amount, real_mul(m_scale, total_remainder)), loss)),
+                real_mul(real_two, real_mul(target_dim, index_per_dim))
+            )
+        ),
+    cancel_main_amount:
+        RealLe(
+            real_mul(target_dim, real_sub(main_amount, three_loss)),
+            real_add(
+                real_mul(family_size, real_add(real_sub(main_amount, real_mul(m_scale, total_remainder)), loss)),
+                real_mul(real_two, real_mul(target_dim, index_per_dim))
+            )
+        ) ->
+        RealLe(
+            real_mul(family_size, real_add(main_amount, loss)),
+            real_mul(target_dim, real_add(main_amount, loss))
+        ) ->
+        RealLe(
+            real_mul(family_size, real_mul(m_scale, total_remainder)),
+            real_mul(target_dim, real_add(four_loss, real_mul(real_two, index_per_dim)))
+        ),
+    h_total_def: EqReal(total_remainder, real_sub(sum_a_places_prime_sum, card_a_places_mul_main_sum)),
+    h_sum_prime: EqReal(sum_a_places_prime_sum, real_add(remainder_linear_comb, main_term)),
+    h_main_sum: EqReal(card_a_places_mul_main_sum, main_term),
+    isolate_prime_remainder:
+        EqReal(total_remainder, remainder_linear_comb) ->
+        RealLe(real_mul(m_scale, total_remainder), target_budget) ->
+        RealLe(prime_remainder_at_x, real_add(real_add(main_quotient_term, tail_q0_term), tail_one_term))
+): RealLe(prime_remainder_at_x, real_add(real_add(main_quotient_term, tail_q0_term), tail_one_term)) =
+    |prime_sums|::assemble_three_term_bound_of_total_remainder_eq::<Real>(
+        EqReal,
+        RealLe,
+        real_add,
+        real_sub,
+        real_mul,
+        m_scale,
+        total_remainder,
+        sum_a_places_prime_sum,
+        card_a_places_mul_main_sum,
+        remainder_linear_comb,
+        main_term,
+        target_budget,
+        prime_remainder_at_x,
+        main_quotient_term,
+        tail_q0_term,
+        tail_one_term,
+        eq_trans,
+        sub_cong,
+        add_sub_cancel_right,
+        h_total_def,
+        h_sum_prime,
+        h_main_sum,
+        isolate_prime_remainder,
+        |main_inequality|::star_inequality_full::<Real, Family>(
+            RealLe,
+            RealLt,
+            real_zero,
+            real_two,
+            real_add,
+            real_sub,
+            real_mul,
+            real_abs,
+            CovolumeLe,
+            IndexLe,
+            LinearIndependent,
+            AllShort,
+            AllIntegral,
+            le_trans,
+            le_abs_self,
+            mul_le_mul_of_nonneg_left,
+            mul_le_mul_of_nonneg_right,
+            le_of_mul_le_mul_left,
+            target_dim,
+            family_size,
+            main_amount,
+            real_mul(m_scale, total_remainder),
+            loss,
+            index_per_dim,
+            real_mul(card_t, real_mul(dim_ramified, real_mul(real_two, error_unit))),
+            three_loss,
+            four_loss,
+            target_budget,
+            family,
+            h_dim_nonneg,
+            h_family_pos,
+            h_family_nonneg,
+            h_family_le_dim,
+            h_main_add_loss_nonneg,
+            h_half,
+            h_abs_err_nonneg,
+            h_abs_two_reassoc,
+            h_err_budget,
+            h_indep,
+            h_short,
+            h_integral,
+            hadamard_covolume,
+            index_bound_from_short_and_enough::<Real, Family>(
+                RealLe,
+                real_two,
+                real_mul,
+                IndexLe,
+                AllIntegral,
+                card_t,
+                dim_source,
+                dim_ramified,
+                error_unit,
+                family,
+                h_source_le_two_ramified,
+                raw_colength_index,
+                scale_index_bound,
+                index_mono
+            ),
+            raw_index_le_target,
+            index_mono,
+            integral_forms_long,
+            cancel_main_amount
+        )
     );
