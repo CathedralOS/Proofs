@@ -90,6 +90,7 @@ MODULES = [
     ("poincare/neck_quotient.omg", True),
     ("poincare/descent_and_straighten.omg", True),
     ("poincare/minmax_and_radial.omg", True),
+    ("poincare/singular_and_shell.omg", True),
     ("poincare/reduction.omg", True),
     ("main.omg", False),
 ]
@@ -546,7 +547,7 @@ NEGATIVE_CONTROLS = [
         "source": "mathematics/foundation/logic.omg",
         "old": "public let False(): |proof|::Strict<0> = |proof|::Empty;",
         "new": "public data FakeEmpty {}\npublic let False(): |proof|::Strict<0> = FakeEmpty;",
-        "expect": "unsupported construct",
+        "expect": "TypeMismatch",
     },
     {
         "name": "logic_absurd_wrong_scrutinee_refused",
@@ -687,6 +688,41 @@ NEGATIVE_CONTROLS = [
         "old": "        h_near,\n        h_far",
         "new": "        h_far,\n        h_near",
         "expect": "ArgumentTypeMismatch",
+    },
+    {
+        "name": "logic_subtype_missing_constraint",
+        "source": "mathematics/foundation/logic.omg",
+        "old": "    evidence: Predicate(value)\n): Subtype<carrier_level, predicate_level, Carrier, Predicate> =\n    Subtype { value: value };",
+        "new": "    other: Carrier\n): Subtype<carrier_level, predicate_level, Carrier, Predicate> =\n    Subtype { value: value };",
+        "expect": "could not establish required mathematical constraint",
+    },
+    {
+        "name": "logic_exists_squash_projection_refused",
+        "source": "mathematics/foundation/logic.omg",
+        "old": "public let exists_elim<\n    carrier_level: |proof|::Level,\n    predicate_level: |proof|::Level,\n    goal_level: |proof|::Level,\n    Carrier: |proof|::Type<carrier_level>,\n    Predicate: Carrier -> |proof|::Strict<predicate_level>,\n    Goal: |proof|::Strict<goal_level>\n>(\n    present: Exists<carrier_level, predicate_level>(Carrier, Predicate),\n    use_witness: Subtype<carrier_level, predicate_level, Carrier, Predicate> -> Goal\n): Goal = |proof|::open_squash(present, use_witness);",
+        "new": "public let bad_exists_project<\n    carrier_level: |proof|::Level,\n    predicate_level: |proof|::Level,\n    Carrier: |proof|::Type<carrier_level>,\n    Predicate: Carrier -> |proof|::Strict<predicate_level>\n>(\n    present: Exists<carrier_level, predicate_level>(Carrier, Predicate)\n): Carrier = present.value;",
+        "expect": "UnknownField",
+    },
+    {
+        "name": "nat_mul_le_cancel_missing_left_cancel",
+        "source": "mathematics/numbers/nat_int_order.omg",
+        "old": "        nat_sub_add_cancel_left(\n            factor,\n            |nat|::mul(lhs_prev, factor),\n            |nat|::mul(rhs_prev, factor)\n        );\n",
+        "new": "",
+        "expect": "a cited law's premise is not established at its citation",
+    },
+    {
+        "name": "rat_le_trans_missing_mul_cancel",
+        "source": "mathematics/numbers/rat_field_order.omg",
+        "old": "    |nat_int_order|::nat_mul_le_cancel_right(\n        |rationals|::rat_cross_pos(first, last),\n        |rationals|::rat_cross_neg(first, last),\n        middle_den_prev\n    );\n",
+        "new": "",
+        "expect": "cannot prove ensures contract for `rat_le_trans`",
+    },
+    {
+        "name": "poincare_one_tube_duplicate_mouth_refused",
+        "source": "poincare/singular_and_shell.omg",
+        "old": "        false_mouth: false_mouth,\n        true_mouth: true_mouth\n    };",
+        "new": "        false_mouth: false_mouth,\n        true_mouth: false_mouth\n    };",
+        "expect": "could not establish required mathematical constraint",
     },
 ]
 

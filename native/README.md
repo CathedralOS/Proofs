@@ -282,7 +282,12 @@ without legacy baggage.
   (`minmax_presentation_nonneg`, `minmax_comparison`,
   `minmax_increment_of_variation`) and `radial/{Fit,Bicollar,Global,Trace}.lean`
   (`radial_fits_of_bicollar`, `radial_glue_of_two_ends`).
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 17
+- `poincare/singular_and_shell.omg`: Native port of
+  `singular/{RadialProfile,SingularChart}.lean`, `shell/Shell.lean`, and
+  `one-tube/{Ends,Puncture,Joint,Annulus,Sides,Direct}.lean` using `#30677`
+  dependent records (`SingularChartBundle`, `EuclideanShellBundle`,
+  `OneTubeBundle`) with strict `requires` constraints.
+- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 18
   verified reduction theorems and discharging 7 statement-level plus 27
   reduction-level assumptions (2 open spine assumptions:
   `noncompact_top_homology_zero`, `dne`; 5 upstream frontier pillars audited in

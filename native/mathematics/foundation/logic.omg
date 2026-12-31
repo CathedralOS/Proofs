@@ -464,3 +464,226 @@ public let or2_elim<
     either,
     either2_elim_box::<left_level, right_level, goal_level, Left, Right, Goal>(on_left, on_right)
 );
+
+// ---------------------------------------------------------------------------
+// Dependent mathematical records, Sigma-types, Subtypes, Exists, and Bundles
+// (adopted from Omega #30677 / #30712).
+// ---------------------------------------------------------------------------
+public data Sigma<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+> {
+    value: Carrier;
+    witness: Family(value);
+}
+
+public let sigma_sort<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+>(): |proof|::Type<|proof|::maximum_level(carrier_level, family_level)> =
+    Sigma::<carrier_level, family_level, Carrier, Family>;
+
+public let sigma_intro<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+>(
+    value: Carrier,
+    witness: Family(value)
+): Sigma<carrier_level, family_level, Carrier, Family> =
+    Sigma { value: value, witness: witness };
+
+public let sigma_fst<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+>(
+    pair: Sigma<carrier_level, family_level, Carrier, Family>
+): Carrier = pair.value;
+
+public let sigma_snd<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+>(
+    pair: Sigma<carrier_level, family_level, Carrier, Family>
+): Family(pair.value) = pair.witness;
+
+public let sigma_fst_beta<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+>(
+    value: Carrier,
+    witness: Family(value)
+): |proof|::Identity::<Carrier>(
+    sigma_fst::<carrier_level, family_level, Carrier, Family>(
+        sigma_intro::<carrier_level, family_level, Carrier, Family>(value, witness)
+    ),
+    value
+) = |proof|::reflexivity(value);
+
+public let sigma_snd_beta<
+    carrier_level: |proof|::Level,
+    family_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Family: Carrier -> |proof|::Type<family_level>
+>(
+    value: Carrier,
+    witness: Family(value)
+): |proof|::Identity::<Family(value)>(
+    sigma_snd::<carrier_level, family_level, Carrier, Family>(
+        sigma_intro::<carrier_level, family_level, Carrier, Family>(value, witness)
+    ),
+    witness
+) = |proof|::reflexivity(witness);
+
+// Strict-witness subtype `{ value: Carrier | Predicate(value) }` and
+// constructive squashed existential `Exists<u, v>(Carrier, Predicate)`.
+public data Subtype<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+>
+    requires Predicate(value)
+{
+    value: Carrier;
+}
+
+public let subtype_intro<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+>(
+    value: Carrier,
+    evidence: Predicate(value)
+): Subtype<carrier_level, predicate_level, Carrier, Predicate> =
+    Subtype { value: value };
+
+public let subtype_val<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+>(
+    item: Subtype<carrier_level, predicate_level, Carrier, Predicate>
+): Carrier = item.value;
+
+public let subtype_val_beta<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+>(
+    value: Carrier,
+    evidence: Predicate(value)
+): |proof|::Identity::<Carrier>(
+    subtype_val::<carrier_level, predicate_level, Carrier, Predicate>(
+        subtype_intro::<carrier_level, predicate_level, Carrier, Predicate>(value, evidence)
+    ),
+    value
+) = |proof|::reflexivity(value);
+
+public let subtype_rebuild<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+>(
+    item: Subtype<carrier_level, predicate_level, Carrier, Predicate>
+): Subtype<carrier_level, predicate_level, Carrier, Predicate> =
+    Subtype { value: item.value };
+
+public let Exists<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level
+>(
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+): |proof|::Strict<|proof|::maximum_level(carrier_level, predicate_level)> =
+    |proof|::Squash::<Subtype::<carrier_level, predicate_level, Carrier, Predicate>>;
+
+public let exists_intro<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>
+>(
+    value: Carrier,
+    evidence: Predicate(value)
+): Exists<carrier_level, predicate_level>(Carrier, Predicate) =
+    |proof|::squash(subtype_intro::<carrier_level, predicate_level, Carrier, Predicate>(value, evidence));
+
+public let exists_elim<
+    carrier_level: |proof|::Level,
+    predicate_level: |proof|::Level,
+    goal_level: |proof|::Level,
+    Carrier: |proof|::Type<carrier_level>,
+    Predicate: Carrier -> |proof|::Strict<predicate_level>,
+    Goal: |proof|::Strict<goal_level>
+>(
+    present: Exists<carrier_level, predicate_level>(Carrier, Predicate),
+    use_witness: Subtype<carrier_level, predicate_level, Carrier, Predicate> -> Goal
+): Goal = |proof|::open_squash(present, use_witness);
+
+// Type-carrying dependent mathematical bundles (pointed carrier, reflexive witness).
+public data PointedCarrier<carrier_level: |proof|::Level> {
+    Carrier: |proof|::Type<carrier_level>;
+    basepoint: Carrier;
+}
+
+public let pointed_carrier_pack<carrier_level: |proof|::Level>(
+    Carrier: |proof|::Type<carrier_level>,
+    basepoint: Carrier
+): PointedCarrier<carrier_level> =
+    PointedCarrier { Carrier: Carrier, basepoint: basepoint };
+
+public let pointed_carrier_type<carrier_level: |proof|::Level>(
+    bundle: PointedCarrier<carrier_level>
+): |proof|::Type<carrier_level> = bundle.Carrier;
+
+public let pointed_carrier_basepoint<carrier_level: |proof|::Level>(
+    bundle: PointedCarrier<carrier_level>
+): bundle.Carrier = bundle.basepoint;
+
+public let pointed_carrier_basepoint_beta<carrier_level: |proof|::Level>(
+    Carrier: |proof|::Type<carrier_level>,
+    basepoint: Carrier
+): |proof|::Identity::<Carrier>(
+    pointed_carrier_basepoint::<carrier_level>(
+        pointed_carrier_pack::<carrier_level>(Carrier, basepoint)
+    ),
+    basepoint
+) = |proof|::reflexivity(basepoint);
+
+public data ReflexiveWitness<carrier_level: |proof|::Level> {
+    Carrier: |proof|::Type<carrier_level>;
+    value: Carrier;
+    self_eq: |proof|::Identity::<Carrier>(value, value);
+}
+
+public let reflexive_witness_pack<carrier_level: |proof|::Level>(
+    Carrier: |proof|::Type<carrier_level>,
+    value: Carrier
+): ReflexiveWitness<carrier_level> =
+    ReflexiveWitness {
+        Carrier: Carrier,
+        value: value,
+        self_eq: |proof|::reflexivity(value)
+    };
+
+public let reflexive_witness_eq<carrier_level: |proof|::Level>(
+    bundle: ReflexiveWitness<carrier_level>
+): |proof|::Identity::<bundle.Carrier>(bundle.value, bundle.value) =
+    bundle.self_eq;
+

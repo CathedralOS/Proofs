@@ -64,6 +64,7 @@ use poincare/atlas_straightening.omg as poincare_atlas_straightening;
 use poincare/neck_quotient.omg as poincare_neck_quotient;
 use poincare/descent_and_straighten.omg as poincare_descent_and_straighten;
 use poincare/minmax_and_radial.omg as poincare_minmax_and_radial;
+use poincare/singular_and_shell.omg as poincare_singular_and_shell;
 use poincare/reduction.omg as poincare_reduction;
 
 public machine native_complex_sample() -> |complex|::Complex {

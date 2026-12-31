@@ -32,6 +32,7 @@ use poincare/atlas_straightening.omg as atlas_straightening;
 use poincare/neck_quotient.omg as neck_quotient;
 use poincare/descent_and_straighten.omg as descent_and_straighten;
 use poincare/minmax_and_radial.omg as minmax_and_radial;
+use poincare/singular_and_shell.omg as singular_and_shell;
 
 // ---------------------------------------------------------------------------
 // 1. Surgery-event induction (`width/` + `events/` + `metric/` + `barrier/`).
@@ -2591,6 +2592,107 @@ public let poincare_minmax_width_and_radial_gluing<
             )
         )
     );
+
+// ---------------------------------------------------------------------------
+// 18. Singular radial repair, Euclidean shell extension, and single
+//     separating-tube reconstruction (`singular/`, `shell/`, `one-tube/`).
+// ---------------------------------------------------------------------------
+public let poincare_singular_shell_and_one_tube<
+    Point: |proof|::Type<0>,
+    Scale: |proof|::Type<0>,
+    SphereDiff: |proof|::Type<0>,
+    AmbientDiff: |proof|::Type<0>,
+    Component: |proof|::Type<0>,
+    WeightRegular: Scale -> |proof|::Strict<0>,
+    LocalSingularForm: Point -> |proof|::Strict<0>,
+    NormPreservingOnShell: SphereDiff -> AmbientDiff -> |proof|::Strict<0>,
+    DistinctEnds: Component -> Component -> |proof|::Strict<0>
+>(
+    RadialDerivativePosDef: Point -> Scale -> |proof|::Strict<0>,
+    SupportWithinEpsilonHalf: Point -> Scale -> |proof|::Strict<0>,
+    RepairedAtPoint: Point -> |proof|::Strict<0>,
+    HalfScaleInShell: SphereDiff -> AmbientDiff -> |proof|::Strict<0>,
+    HemisphereFilling: SphereDiff -> |proof|::Strict<0>,
+    BinarySmoothAttachment: |proof|::Strict<0>,
+    SimplyConnectedSource: Component -> |proof|::Strict<0>,
+    SingleTubeOnSource: Component -> |proof|::Strict<0>,
+    JointQuotientPresentation: Component -> Component -> Component -> |proof|::Strict<0>,
+    AnnulusCollarMatch: Component -> Component -> |proof|::Strict<0>,
+    HomeoToAdjunction: Component -> Component -> Component -> |proof|::Strict<0>,
+    profile_pos_def: (z: Point) -> (eta: Scale) -> WeightRegular(eta) -> LocalSingularForm(z) -> RadialDerivativePosDef(z, eta),
+    pullback_support: (z: Point) -> (eta: Scale) -> WeightRegular(eta) -> LocalSingularForm(z) -> SupportWithinEpsilonHalf(z, eta),
+    assemble_repair: (z: Point) -> (eta: Scale) -> RadialDerivativePosDef(z, eta) -> SupportWithinEpsilonHalf(z, eta) -> RepairedAtPoint(z),
+    cap_point_conjugate: (a: SphereDiff) -> (d: AmbientDiff) -> NormPreservingOnShell(a, d) -> HalfScaleInShell(a, d),
+    filling_of_half_scale: (a: SphereDiff) -> (d: AmbientDiff) -> HalfScaleInShell(a, d) -> HemisphereFilling(a),
+    from_filling: (a: SphereDiff) -> HemisphereFilling(a) -> BinarySmoothAttachment,
+    bridge_two_ends: (src: Component) -> (m0: Component) -> (m1: Component) -> SimplyConnectedSource(src) -> SingleTubeOnSource(src) -> DistinctEnds(m0, m1),
+    puncture_and_joint: (src: Component) -> (m0: Component) -> (m1: Component) -> DistinctEnds(m0, m1) -> JointQuotientPresentation(src, m0, m1),
+    annulus_sides_fill: (m0: Component) -> (m1: Component) -> DistinctEnds(m0, m1) -> AnnulusCollarMatch(m0, m1),
+    direct_homeo: (src: Component) -> (m0: Component) -> (m1: Component) -> JointQuotientPresentation(src, m0, m1) -> AnnulusCollarMatch(m0, m1) -> HomeoToAdjunction(src, m0, m1),
+    z: Point,
+    eta: Scale,
+    h_eta: WeightRegular(eta),
+    h_form: LocalSingularForm(z),
+    a: SphereDiff,
+    d: AmbientDiff,
+    h_shell: NormPreservingOnShell(a, d),
+    src: Component,
+    m0: Component,
+    m1: Component,
+    h_sc: SimplyConnectedSource(src),
+    h_single: SingleTubeOnSource(src)
+): |logic|::And<0>(
+    RepairedAtPoint(z),
+    |logic|::And::<0>(BinarySmoothAttachment, HomeoToAdjunction(src, m0, m1))
+) =
+    |logic|::and_intro::<
+        0,
+        RepairedAtPoint(z),
+        |logic|::And::<0>(BinarySmoothAttachment, HomeoToAdjunction(src, m0, m1))
+    >(
+        |singular_and_shell|::singular_one_point_repair::<Point, Scale, WeightRegular, LocalSingularForm>(
+            RadialDerivativePosDef,
+            SupportWithinEpsilonHalf,
+            RepairedAtPoint,
+            profile_pos_def,
+            pullback_support,
+            assemble_repair,
+            z,
+            eta,
+            h_eta,
+            h_form
+        ),
+        |logic|::and_intro::<0, BinarySmoothAttachment, HomeoToAdjunction(src, m0, m1)>(
+            |singular_and_shell|::poincare_from_shell::<SphereDiff, AmbientDiff, NormPreservingOnShell>(
+                HalfScaleInShell,
+                HemisphereFilling,
+                BinarySmoothAttachment,
+                cap_point_conjugate,
+                filling_of_half_scale,
+                from_filling,
+                a,
+                d,
+                h_shell
+            ),
+            |singular_and_shell|::one_tube_direct_reconstruction::<Component, DistinctEnds>(
+                SimplyConnectedSource,
+                SingleTubeOnSource,
+                JointQuotientPresentation,
+                AnnulusCollarMatch,
+                HomeoToAdjunction,
+                bridge_two_ends,
+                puncture_and_joint,
+                annulus_sides_fill,
+                direct_homeo,
+                src,
+                m0,
+                m1,
+                h_sc,
+                h_single
+            )
+        )
+    );
+
 
 
 
