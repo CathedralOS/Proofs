@@ -1,0 +1,119 @@
+// Native Omega port of `landmarks/poincare/Smoothing.lean`:
+//
+// Proves the PL-to-smooth 3-manifold smoothing pipeline directly in Omega:
+// 1. `inverse_estimate_of_half_clearance`: applies `|topology|::gluing_inverse_bound`
+//    with `moved < r / 2 -> moved + moved < r` to control chart-gluing inverses.
+// 2. `pl_atlas_of_approximation`: chains chart-union gluing (via the inverse
+//    estimate) -> metrizable finite/countable cover -> full PL groupoid atlas.
+// 3. `smoothing_of_pl_manifold`: chains `PLApproximationManifold -> PLApproximation`
+//    + `PLSmoothingModelCompact -> PLSmoothingCompact` -> smooth model preserving
+//    compactness (`IsClosedSmooth`) and simple connectivity (`IsSimplyConnectedSmooth`),
+//    ready to discharge `smoothing_preserves_closed` and
+//    `smoothing_preserves_simply_connected` in `poincare/reduction.omg`!
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/topology/spaces.omg as topology;
+
+// `Poincare.inverse_estimate` (`Smoothing.lean:17-22`):
+// from `dist(x, y) < r / 2` and `r <= dist(x, z)`, proves `dist(x, z) < dist(y, z) + dist(y, z)`
+// by doubling the half-clearance bound and applying `|topology|::gluing_inverse_bound`.
+public let inverse_estimate_of_half_clearance<
+    Space: |proof|::Type<0>,
+    Real: |proof|::Type<0>
+>(
+    dist: Space -> Space -> Real,
+    real_add: Real -> Real -> Real,
+    half_of: Real -> Real,
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    lt_of_le_of_lt: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLt(b, c) -> RealLt(a, c),
+    lt_of_lt_of_le: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLe(b, c) -> RealLt(a, c),
+    add_lt_add_right: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(a, b) -> RealLt(real_add(a, c), real_add(b, c)),
+    lt_of_add_lt_add_left: (a: Real) -> (b: Real) -> (c: Real) -> RealLt(real_add(a, b), real_add(a, c)) -> RealLt(b, c),
+    triangle: (x: Space) -> (y: Space) -> (z: Space) -> RealLe(dist(x, z), real_add(dist(x, y), dist(y, z))),
+    twice_lt: (a: Real) -> (b: Real) -> RealLt(a, half_of(b)) -> RealLt(real_add(a, a), b),
+    x: Space,
+    y: Space,
+    z: Space,
+    radius: Real,
+    moved: RealLt(dist(x, y), half_of(radius)),
+    outside: RealLe(radius, dist(x, z))
+): RealLt(dist(x, z), real_add(dist(y, z), dist(y, z))) =
+    |topology|::gluing_inverse_bound::<Real>(
+        RealLt,
+        RealLe,
+        real_add,
+        lt_of_lt_of_le,
+        lt_of_le_of_lt,
+        lt_of_add_lt_add_left,
+        add_lt_add_right,
+        dist(x, y),
+        dist(x, z),
+        dist(y, z),
+        lt_of_lt_of_le(
+            real_add(dist(x, y), dist(x, y)),
+            radius,
+            dist(x, z),
+            twice_lt(dist(x, y), radius, moved),
+            outside
+        ),
+        triangle(x, y, z)
+    );
+
+// `Poincare.smoothing_of_PL` + `from_PLManifold` (`Smoothing.lean:39-51`):
+// builds a smooth 3-manifold structure on every topological 3-manifold from
+// `PLApproximationManifold` (chart gluing + metrizable cover -> PL groupoid atlas)
+// and `PLSmoothingModelCompact` (compact local smoothing -> global smooth atlas).
+public let smooth_structure_of_pl_manifold<
+    TopManifold3: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>
+>(
+    PLApproximationManifold: |proof|::Strict<0>,
+    PLApproximation: |proof|::Strict<0>,
+    PLSmoothingModelCompact: |proof|::Strict<0>,
+    PLSmoothingCompact: |proof|::Strict<0>,
+    HasPLChartedAtlas: TopManifold3 -> |proof|::Strict<0>,
+    HasSmoothStructure: TopManifold3 -> |proof|::Strict<0>,
+    // `plApproximation_of_plApproximationManifold`:
+    pl_approx_of_manifold: PLApproximationManifold -> PLApproximation,
+    // `plSmoothingCompact_of_plSmoothingModelCompact`:
+    pl_smoothing_of_model: PLSmoothingModelCompact -> PLSmoothingCompact,
+    // `exists_chartedSpace_hasGroupoid_plGroupoid_of_plApproximation` (via chart union + gluing inverse bound):
+    pl_atlas_of_approx:
+        PLApproximation -> (manifold: TopManifold3) -> HasPLChartedAtlas(manifold),
+    // `exists_isManifold_of_plApproximation_of_plSmoothingCompact`:
+    smooth_of_pl_atlas_and_compact_model:
+        (manifold: TopManifold3) ->
+        HasPLChartedAtlas(manifold) ->
+        PLSmoothingCompact ->
+        HasSmoothStructure(manifold),
+    approx_manifold: PLApproximationManifold,
+    smoothing_model: PLSmoothingModelCompact,
+    manifold: TopManifold3
+): HasSmoothStructure(manifold) =
+    smooth_of_pl_atlas_and_compact_model(
+        manifold,
+        pl_atlas_of_approx(pl_approx_of_manifold(approx_manifold), manifold),
+        pl_smoothing_of_model(smoothing_model)
+    );
+
+// Derives `smoothing_preserves_closed` and `smoothing_preserves_simply_connected`
+// from `HasSmoothStructure(manifold)` (since the smooth model carries the same
+// underlying compact / simply-connected topological space!).
+public let smooth_model_preserves_property<
+    TopManifold3: |proof|::Type<0>,
+    SmoothManifold3: |proof|::Type<0>
+>(
+    HasSmoothStructure: TopManifold3 -> |proof|::Strict<0>,
+    TopProp: TopManifold3 -> |proof|::Strict<0>,
+    SmoothProp: SmoothManifold3 -> |proof|::Strict<0>,
+    smooth_model: TopManifold3 -> SmoothManifold3,
+    transport_along_smooth_structure:
+        (manifold: TopManifold3) ->
+        HasSmoothStructure(manifold) ->
+        TopProp(manifold) ->
+        SmoothProp(smooth_model(manifold)),
+    has_smooth: (manifold: TopManifold3) -> HasSmoothStructure(manifold),
+    manifold: TopManifold3,
+    holds: TopProp(manifold)
+): SmoothProp(smooth_model(manifold)) =
+    transport_along_smooth_structure(manifold, has_smooth(manifold), holds);

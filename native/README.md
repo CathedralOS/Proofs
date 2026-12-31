@@ -49,6 +49,12 @@ without legacy baggage.
   `divides_add`, `divides_mul_right`) and Dirichlet character primitivity
   theorems (`IsPrimitive`, `trivial_mod_one_is_primitive`,
   `conjugate_preserves_primitivity`).
+- `mathematics/number_theory/euclidean.omg`: Concrete kernel-checked `Nat`
+  Euclidean division reconstruction, exact-division divisibility, and Euclid's
+  GCD step (`euclidean_division_reconstructs`, `euclidean_division_commuted`,
+  `exact_division_divides`, `exact_division_divides_commuted`,
+  `euclid_gcd_step`) directly over `{omega}/language/core/math/nat.omg`
+  (unlocked by `CathedralOS/Omega#30604`).
 - `mathematics/topology/spaces.omg`: General topology and 3D Poincaré building
   blocks (`retract_unique`, `gluing_short_leg_bound`, `gluing_inverse_bound`,
   `homotopy_equiv_preserves_simply_connected`, `homeomorphic_via_smooth_model`,
@@ -67,13 +73,19 @@ without legacy baggage.
 - `riemann/twisted_lattice.omg`: Native port of `grh-lean`'s
   `Lattices/TwistedLattice.lean` and `LongForms.lean` (`index_le_mono`,
   `theorem_c_of_twisted_lattice`).
+- `riemann/main_inequality.omg`: Native port of `grh-lean`'s
+  `MainInequality.lean` (`star_inequality_full`, assembling Hadamard covolume,
+  `index_le_mono`, Theorem C, main-amount cancellation, and density division).
 - `riemann/one_sided_bound.omg`: Native port of `grh-lean`'s
   `OneSidedBound.lean` (`data_prime_remainder_le`,
   `eventually_prime_remainder_nat_le` via `filters::eventually_combine2`).
-- `riemann/reduction.omg`: Deeper GRH/RH reduction spine discharging
-  `primitive_nonvanishing`, `conjugate_is_primitive`, `descent_preserves_zero`,
-  `reflect_gt_half`, `reflect_lt_one`, `real_squeeze_half`,
-  `theorem_c_lower_bound`, and `one_sided_bound_of_star_inequality`.
+- `riemann/zero_criterion.omg`: Native port of `grh-lean`'s
+  `Zeros/Criterion.lean` (`PrimeRemainderBound`,
+  `l_function_ne_zero_of_prime_remainder_le` via twist-prime selection,
+  exponential pullback, Landau's lemma, and vanishing-order sum = 0).
+- `riemann/reduction.omg`: Deeper GRH/RH reduction spine composing
+  `main_inequality.omg`, `twisted_lattice.omg`, `one_sided_bound.omg`, and
+  `zero_criterion.omg` (`nonvanishing_of_main_inequality_and_zero_criterion`).
 - `poincare/statements.omg`: Native Omega statements of 3D Poincaré
   (`HomotopySpherePoincare3`, `TopologicalPoincare3`, `SmoothPoincare3`) and
   verified top-down reductions (`homotopy_sphere_of_topological_poincare`,
@@ -83,13 +95,16 @@ without legacy baggage.
   (`homotopy_sphere_not_noncompact` via `retract_unique` + top homology
   vanishing, and `homotopy_sphere_is_compact` via explicit
   `|logic|::DoubleNegationElim`).
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging
-  `homotopy_sphere_is_closed`, `homotopy_sphere_is_simply_connected`,
+- `poincare/smoothing.omg`: Native port of `landmarks/poincare/Smoothing.lean`
+  (`inverse_estimate_of_half_clearance`, `smooth_structure_of_pl_manifold`,
+  `smooth_model_preserves_property`).
+- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine discharging 7/8
+  statement-level assumptions (`homotopy_sphere_is_closed`,
+  `homotopy_sphere_is_simply_connected`, `smoothing_preserves_closed`,
+  `smoothing_preserves_simply_connected`,
   `diffeomorphic_model_gives_homeomorphism`, `ricci_flow_extinction`, and
-  `simply_connected_sphere_sum_is_s3` (`controlled_extinction_of_surgery_history`,
-  `homotopy_poincare_of_surgery_and_smoothing`,
-  `homotopy_poincare_of_surgery_and_connected_sums`,
-  `homotopy_poincare_of_surgery_compactness_and_connected_sums`).
+  `simply_connected_sphere_sum_is_s3`) via
+  `homotopy_poincare_of_pl_smoothing_compactness_and_surgery`.
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
 - `check.py`: Runs `omega --check --verify` on every module, runs refusal

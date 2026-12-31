@@ -1,0 +1,108 @@
+// Native Omega concrete Euclidean division and GCD library built directly on
+// `{omega}/language/core/math/nat.omg` (`div`, `mod`, `div_mod_reconstruction`,
+// `gcd`, `gcd_step`, `mul_comm`, `add_zero_right`).
+//
+// Unlocked by `CathedralOS/Omega#30604` (inline plain-data induction reduction
+// in Stage 06 equality normalization). Every theorem below is checked directly
+// by Omega's proof kernel with zero unproven assumptions.
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/math/nat.omg as nat;
+
+// Euclidean division reconstruction: for any `dividend` and positive `divisor`,
+// `div(dividend, divisor) * divisor + mod(dividend, divisor) == dividend`.
+public machine euclidean_division_reconstructs(
+    dividend: |nat|::Nat,
+    divisor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }, divisor),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::mul(|nat|::div(dividend, divisor), divisor), |nat|::mod(dividend, divisor)),
+        dividend
+    )
+{
+    _ = |nat|::div_mod_reconstruction(dividend, divisor);
+}
+
+// Commuted Euclidean division reconstruction:
+// `divisor * div(dividend, divisor) + mod(dividend, divisor) == dividend`.
+public machine euclidean_division_commuted(
+    dividend: |nat|::Nat,
+    divisor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }, divisor),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::add(|nat|::mul(divisor, |nat|::div(dividend, divisor)), |nat|::mod(dividend, divisor)),
+        dividend
+    )
+{
+    |nat|::mul_comm(divisor, |nat|::div(dividend, divisor));
+    _ = |nat|::div_mod_reconstruction(dividend, divisor);
+}
+
+// Exact division gives divisibility: when `divisor >= 1` and
+// `mod(dividend, divisor) == 0`, we have `div(dividend, divisor) * divisor == dividend`.
+public machine exact_division_divides(
+    dividend: |nat|::Nat,
+    divisor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }, divisor),
+        |nat|::Nat::Zero
+    ), |proof|::Identity::<|nat|::Nat>(
+        |nat|::mod(dividend, divisor),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(|nat|::div(dividend, divisor), divisor),
+        dividend
+    )
+{
+    _ = |nat|::div_mod_reconstruction(dividend, divisor);
+    |nat|::add_zero_right(|nat|::mul(|nat|::div(dividend, divisor), divisor));
+}
+
+// Commuted exact division: `divisor * div(dividend, divisor) == dividend`
+// whenever `divisor >= 1` and `mod(dividend, divisor) == 0`.
+public machine exact_division_divides_commuted(
+    dividend: |nat|::Nat,
+    divisor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }, divisor),
+        |nat|::Nat::Zero
+    ), |proof|::Identity::<|nat|::Nat>(
+        |nat|::mod(dividend, divisor),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::mul(divisor, |nat|::div(dividend, divisor)),
+        dividend
+    )
+{
+    |nat|::mul_comm(divisor, |nat|::div(dividend, divisor));
+    exact_division_divides(dividend, divisor);
+}
+
+// Euclid's GCD step for any positive `divisor`:
+// `gcd(dividend, divisor) == gcd(divisor, mod(dividend, divisor))`.
+public machine euclid_gcd_step(
+    dividend: |nat|::Nat,
+    divisor: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(
+        |nat|::saturating_sub(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }, divisor),
+        |nat|::Nat::Zero
+    )
+    ensures |proof|::Identity::<|nat|::Nat>(
+        |nat|::gcd(dividend, divisor),
+        |nat|::gcd(divisor, |nat|::mod(dividend, divisor))
+    )
+{
+    _ = |nat|::gcd_step(dividend, divisor);
+}

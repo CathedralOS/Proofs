@@ -15,7 +15,9 @@ use mathematics/number_theory/divisibility.omg as nt;
 use riemann/statements.omg as statements;
 use riemann/heights.omg as heights;
 use riemann/twisted_lattice.omg as twisted_lattice;
+use riemann/main_inequality.omg as main_inequality;
 use riemann/one_sided_bound.omg as one_sided_bound;
+use riemann/zero_criterion.omg as zero_criterion;
 
 // Named nonzero predicate for partial application without anonymous lambdas.
 public let IsNonzero<Carrier: |proof|::Type<0>>(
@@ -1333,4 +1335,553 @@ public let primitive_nonvanishing_of_twisted_lattice_and_filters<
         point,
         gt_half,
         re_lt_one
+    );
+
+// ---------------------------------------------------------------------------
+// 8. Full analytic chain composing `main_inequality.omg`, `one_sided_bound.omg`,
+//    and `zero_criterion.omg`:
+//    - Replaces the abstract `theorems_ab_upper_bound` + `combined_errors_within_budget`
+//      pair with `|main_inequality|::star_inequality_full` (Hadamard covolume +
+//      index monotonicity + Theorem C + main-amount cancellation + `n >= targetDim / 2`).
+//    - Replaces the abstract `zero_criterion_of_eventual_bound` with
+//      `|zero_criterion|::l_function_ne_zero_of_prime_remainder_le` (twist-prime
+//      selection + exponential pullback + Landau's lemma + vanishing-order sum = 0).
+// ---------------------------------------------------------------------------
+let datum_star_inequality_full<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_two: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    LinearIndependent: Family -> |proof|::Strict<0>,
+    AllShort: Family -> |proof|::Strict<0>,
+    AllIntegral: Family -> |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_abs_self: (value: Real) -> RealLe(value, real_abs(value)),
+    mul_le_mul_of_nonneg_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, scale) -> RealLe(a, b) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (scale: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, scale) ->
+        RealLe(real_mul(a, scale), real_mul(b, scale)),
+    le_of_mul_le_mul_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, scale) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)) ->
+        RealLe(a, b),
+    target_dim_of: AdmissibleData -> Real,
+    family_size_of: AdmissibleData -> Real,
+    main_amount_of: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    loss_of: AdmissibleData -> Real,
+    index_per_dim_of: AdmissibleData -> Real,
+    raw_index_bound_of: AdmissibleData -> Real,
+    three_loss_of: AdmissibleData -> Real,
+    four_loss_of: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    family_of: AdmissibleData -> Family,
+    h_dim_nonneg: (datum: AdmissibleData) -> RealLe(real_zero, target_dim_of(datum)),
+    h_family_pos: (datum: AdmissibleData) -> RealLt(real_zero, family_size_of(datum)),
+    h_family_nonneg: (datum: AdmissibleData) -> RealLe(real_zero, family_size_of(datum)),
+    h_family_le_dim: (datum: AdmissibleData) -> RealLe(family_size_of(datum), target_dim_of(datum)),
+    h_main_add_loss_nonneg:
+        (datum: AdmissibleData) -> RealLe(real_zero, real_add(main_amount_of(datum), loss_of(datum))),
+    h_half:
+        (datum: AdmissibleData) -> RealLe(target_dim_of(datum), real_mul(family_size_of(datum), real_two)),
+    h_abs_err_nonneg:
+        (datum: AdmissibleData) ->
+        RealLe(real_zero, real_abs(real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))),
+    h_abs_two_reassoc:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_mul(
+                real_mul(family_size_of(datum), real_two),
+                real_abs(real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))
+            ),
+            real_mul(
+                family_size_of(datum),
+                real_abs(real_mul(real_two, real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum)))))
+            )
+        ),
+    h_err_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_abs(real_mul(real_two, real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))),
+            target_budget(datum)
+        ),
+    h_indep: (datum: AdmissibleData) -> LinearIndependent(family_of(datum)),
+    h_short: (datum: AdmissibleData) -> AllShort(family_of(datum)),
+    h_integral: (datum: AdmissibleData) -> AllIntegral(family_of(datum)),
+    hadamard_covolume:
+        (datum: AdmissibleData) ->
+        AllShort(family_of(datum)) ->
+        CovolumeLe(
+            family_of(datum),
+            real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum)))
+        ),
+    raw_index_of_integral:
+        (datum: AdmissibleData) ->
+        AllIntegral(family_of(datum)) ->
+        IndexLe(family_of(datum), raw_index_bound_of(datum)),
+    raw_index_le_target:
+        (datum: AdmissibleData) ->
+        RealLe(raw_index_bound_of(datum), real_mul(target_dim_of(datum), index_per_dim_of(datum))),
+    index_mono_axiom:
+        (f: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(f, d1) -> RealLe(d1, d2) -> IndexLe(f, d2),
+    integral_forms_long:
+        (datum: AdmissibleData) ->
+        LinearIndependent(family_of(datum)) ->
+        IndexLe(family_of(datum), real_mul(target_dim_of(datum), index_per_dim_of(datum))) ->
+        CovolumeLe(
+            family_of(datum),
+            real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum)))
+        ) ->
+        RealLe(
+            real_mul(target_dim_of(datum), real_sub(main_amount_of(datum), three_loss_of(datum))),
+            real_add(
+                real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum))),
+                real_mul(real_two, real_mul(target_dim_of(datum), index_per_dim_of(datum)))
+            )
+        ),
+    cancel_main_amount:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_mul(target_dim_of(datum), real_sub(main_amount_of(datum), three_loss_of(datum))),
+            real_add(
+                real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum))),
+                real_mul(real_two, real_mul(target_dim_of(datum), index_per_dim_of(datum)))
+            )
+        ) ->
+        RealLe(
+            real_mul(family_size_of(datum), real_add(main_amount_of(datum), loss_of(datum))),
+            real_mul(target_dim_of(datum), real_add(main_amount_of(datum), loss_of(datum)))
+        ) ->
+        RealLe(
+            real_mul(family_size_of(datum), scaled_remainder(datum)),
+            real_mul(target_dim_of(datum), real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))
+        ),
+    datum: AdmissibleData
+): RealLe(scaled_remainder(datum), target_budget(datum)) =
+    |main_inequality|::star_inequality_full::<Real, Family>(
+        RealLe,
+        RealLt,
+        real_zero,
+        real_two,
+        real_add,
+        real_sub,
+        real_mul,
+        real_abs,
+        CovolumeLe,
+        IndexLe,
+        LinearIndependent,
+        AllShort,
+        AllIntegral,
+        le_trans,
+        le_abs_self,
+        mul_le_mul_of_nonneg_left,
+        mul_le_mul_of_nonneg_right,
+        le_of_mul_le_mul_left,
+        target_dim_of(datum),
+        family_size_of(datum),
+        main_amount_of(datum),
+        scaled_remainder(datum),
+        loss_of(datum),
+        index_per_dim_of(datum),
+        raw_index_bound_of(datum),
+        three_loss_of(datum),
+        four_loss_of(datum),
+        target_budget(datum),
+        family_of(datum),
+        h_dim_nonneg(datum),
+        h_family_pos(datum),
+        h_family_nonneg(datum),
+        h_family_le_dim(datum),
+        h_main_add_loss_nonneg(datum),
+        h_half(datum),
+        h_abs_err_nonneg(datum),
+        h_abs_two_reassoc(datum),
+        h_err_budget(datum),
+        h_indep(datum),
+        h_short(datum),
+        h_integral(datum),
+        hadamard_covolume(datum),
+        raw_index_of_integral(datum),
+        raw_index_le_target(datum),
+        index_mono_axiom,
+        integral_forms_long(datum),
+        cancel_main_amount(datum)
+    );
+
+public let nonvanishing_of_main_inequality_and_zero_criterion<
+    NatIndex: |proof|::Type<0>,
+    Real: |proof|::Type<0>,
+    Complex: |proof|::Type<0>,
+    Prime: |proof|::Type<0>,
+    Char: |proof|::Type<0>,
+    OrderSum: |proof|::Type<0>,
+    Family: |proof|::Type<0>,
+    AdmissibleData: |proof|::Type<0>
+>(
+    NatLe: NatIndex -> NatIndex -> |proof|::Strict<0>,
+    nat_max: NatIndex -> NatIndex -> NatIndex,
+    nat_le_trans:
+        (a: NatIndex) -> (b: NatIndex) -> (c: NatIndex) ->
+        NatLe(a, b) -> NatLe(b, c) -> NatLe(a, c),
+    nat_le_max_left: (a: NatIndex) -> (b: NatIndex) -> NatLe(a, nat_max(a, b)),
+    nat_le_max_right: (a: NatIndex) -> (b: NatIndex) -> NatLe(b, nat_max(a, b)),
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    ComplexEq: Complex -> Complex -> |proof|::Strict<0>,
+    OrderEq: OrderSum -> OrderSum -> |proof|::Strict<0>,
+    re_part: Complex -> Real,
+    real_zero: Real,
+    half: Real,
+    beta: Real,
+    real_two: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    complex_zero: Complex,
+    complex_one: Complex,
+    order_zero: OrderSum,
+    LFunction: Char -> Complex -> Complex,
+    entireL: Char -> Complex -> Complex,
+    residue_of: Prime -> Complex -> Complex,
+    order_sum_at: Complex -> OrderSum,
+    prime_remainder_at: Prime -> Real -> Real,
+    prime_remainder_exp: Prime -> Real -> Real,
+    target_x_bound: Real -> Real,
+    target_exp_bound: Real -> Real,
+    PrimeCongruent: Prime -> |proof|::Strict<0>,
+    NoTwistedZeroInBox: Prime -> Complex -> |proof|::Strict<0>,
+    IsPolar: Prime -> |proof|::Strict<0>,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    LinearIndependent: Family -> |proof|::Strict<0>,
+    AllShort: Family -> |proof|::Strict<0>,
+    AllIntegral: Family -> |proof|::Strict<0>,
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_abs_self: (value: Real) -> RealLe(value, real_abs(value)),
+    mul_le_mul_of_nonneg_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, scale) -> RealLe(a, b) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (scale: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, scale) ->
+        RealLe(real_mul(a, scale), real_mul(b, scale)),
+    le_of_mul_le_mul_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, scale) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)) ->
+        RealLe(a, b),
+    target_dim_of: AdmissibleData -> Real,
+    family_size_of: AdmissibleData -> Real,
+    main_amount_of: AdmissibleData -> Real,
+    scaled_remainder: AdmissibleData -> Real,
+    loss_of: AdmissibleData -> Real,
+    index_per_dim_of: AdmissibleData -> Real,
+    raw_index_bound_of: AdmissibleData -> Real,
+    three_loss_of: AdmissibleData -> Real,
+    four_loss_of: AdmissibleData -> Real,
+    target_budget: AdmissibleData -> Real,
+    family_of: AdmissibleData -> Family,
+    prime_remainder_at_x: AdmissibleData -> Real,
+    main_quotient_term: AdmissibleData -> Real,
+    tail_q0_term: AdmissibleData -> Real,
+    tail_one_term: AdmissibleData -> Real,
+    data_for_x: NatIndex -> AdmissibleData,
+    ScaleOk: NatIndex -> |proof|::Strict<0>,
+    PntTailOk: NatIndex -> |proof|::Strict<0>,
+    FinalBound: NatIndex -> |proof|::Strict<0>,
+    h_dim_nonneg: (datum: AdmissibleData) -> RealLe(real_zero, target_dim_of(datum)),
+    h_family_pos: (datum: AdmissibleData) -> RealLt(real_zero, family_size_of(datum)),
+    h_family_nonneg: (datum: AdmissibleData) -> RealLe(real_zero, family_size_of(datum)),
+    h_family_le_dim: (datum: AdmissibleData) -> RealLe(family_size_of(datum), target_dim_of(datum)),
+    h_main_add_loss_nonneg:
+        (datum: AdmissibleData) -> RealLe(real_zero, real_add(main_amount_of(datum), loss_of(datum))),
+    h_half:
+        (datum: AdmissibleData) -> RealLe(target_dim_of(datum), real_mul(family_size_of(datum), real_two)),
+    h_abs_err_nonneg:
+        (datum: AdmissibleData) ->
+        RealLe(real_zero, real_abs(real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))),
+    h_abs_two_reassoc:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_mul(
+                real_mul(family_size_of(datum), real_two),
+                real_abs(real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))
+            ),
+            real_mul(
+                family_size_of(datum),
+                real_abs(real_mul(real_two, real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum)))))
+            )
+        ),
+    h_err_budget:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_abs(real_mul(real_two, real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))),
+            target_budget(datum)
+        ),
+    h_indep: (datum: AdmissibleData) -> LinearIndependent(family_of(datum)),
+    h_short: (datum: AdmissibleData) -> AllShort(family_of(datum)),
+    h_integral: (datum: AdmissibleData) -> AllIntegral(family_of(datum)),
+    hadamard_covolume:
+        (datum: AdmissibleData) ->
+        AllShort(family_of(datum)) ->
+        CovolumeLe(
+            family_of(datum),
+            real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum)))
+        ),
+    raw_index_of_integral:
+        (datum: AdmissibleData) ->
+        AllIntegral(family_of(datum)) ->
+        IndexLe(family_of(datum), raw_index_bound_of(datum)),
+    raw_index_le_target:
+        (datum: AdmissibleData) ->
+        RealLe(raw_index_bound_of(datum), real_mul(target_dim_of(datum), index_per_dim_of(datum))),
+    index_mono_axiom:
+        (f: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(f, d1) -> RealLe(d1, d2) -> IndexLe(f, d2),
+    integral_forms_long:
+        (datum: AdmissibleData) ->
+        LinearIndependent(family_of(datum)) ->
+        IndexLe(family_of(datum), real_mul(target_dim_of(datum), index_per_dim_of(datum))) ->
+        CovolumeLe(
+            family_of(datum),
+            real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum)))
+        ) ->
+        RealLe(
+            real_mul(target_dim_of(datum), real_sub(main_amount_of(datum), three_loss_of(datum))),
+            real_add(
+                real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum))),
+                real_mul(real_two, real_mul(target_dim_of(datum), index_per_dim_of(datum)))
+            )
+        ),
+    cancel_main_amount:
+        (datum: AdmissibleData) ->
+        RealLe(
+            real_mul(target_dim_of(datum), real_sub(main_amount_of(datum), three_loss_of(datum))),
+            real_add(
+                real_mul(family_size_of(datum), real_add(real_sub(main_amount_of(datum), scaled_remainder(datum)), loss_of(datum))),
+                real_mul(real_two, real_mul(target_dim_of(datum), index_per_dim_of(datum)))
+            )
+        ) ->
+        RealLe(
+            real_mul(family_size_of(datum), real_add(main_amount_of(datum), loss_of(datum))),
+            real_mul(target_dim_of(datum), real_add(main_amount_of(datum), loss_of(datum)))
+        ) ->
+        RealLe(
+            real_mul(family_size_of(datum), scaled_remainder(datum)),
+            real_mul(target_dim_of(datum), real_add(four_loss_of(datum), real_mul(real_two, index_per_dim_of(datum))))
+        ),
+    assemble_three_term_bound:
+        (datum: AdmissibleData) ->
+        RealLe(scaled_remainder(datum), target_budget(datum)) ->
+        RealLe(
+            prime_remainder_at_x(datum),
+            real_add(real_add(main_quotient_term(datum), tail_q0_term(datum)), tail_one_term(datum))
+        ),
+    insert_scales_and_pnt:
+        (x: NatIndex) ->
+        ScaleOk(x) ->
+        PntTailOk(x) ->
+        RealLe(
+            prime_remainder_at_x(data_for_x(x)),
+            real_add(
+                real_add(main_quotient_term(data_for_x(x)), tail_q0_term(data_for_x(x))),
+                tail_one_term(data_for_x(x))
+            )
+        ) ->
+        FinalBound(x),
+    ev_scales: |filters|::EventuallyAtTop<NatIndex>(NatLe, ScaleOk),
+    ev_pnt: |filters|::EventuallyAtTop<NatIndex>(NatLe, PntTailOk),
+    // Real interpolation (`OneSidedBound.lean` -> `Criterion.lean`):
+    // lifts the eventual natural-index bound `FinalBound` into the continuous
+    // real bound `R_{q0}(d, x) <= x^(beta - 1)` for every congruent prime `d`.
+    lift_nat_to_real_bound:
+        |filters|::EventuallyAtTop<NatIndex>(NatLe, FinalBound) ->
+        (d: Prime) ->
+        PrimeCongruent(d) ->
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |zero_criterion|::PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_at, target_x_bound, d)
+        ),
+    choose_twist_prime:
+        (rho: Complex) ->
+        (Goal: |proof|::Strict<0>) ->
+        ((d: Prime) -> PrimeCongruent(d) -> NoTwistedZeroInBox(d, rho) -> Goal) ->
+        Goal,
+    pullback_exp_eventual:
+        (d: Prime) ->
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |zero_criterion|::PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_at, target_x_bound, d)
+        ) ->
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |zero_criterion|::PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_exp, target_exp_bound, d)
+        ),
+    polar_of_prime: (d: Prime) -> PrimeCongruent(d) -> IsPolar(d),
+    residue_nonneg_on_real:
+        (d: Prime) -> (rho: Complex) ->
+        PrimeCongruent(d) ->
+        NoTwistedZeroInBox(d, rho) ->
+        (x: Real) -> RealLt(beta, x) -> RealLe(real_zero, re_part(residue_of(d, rho))),
+    landau_residue_zero:
+        (d: Prime) -> (rho: Complex) ->
+        IsPolar(d) ->
+        RealLt(half, beta) ->
+        RealLt(beta, re_part(rho)) ->
+        ((x: Real) -> RealLt(beta, x) -> RealLe(real_zero, re_part(residue_of(d, rho)))) ->
+        |filters|::EventuallyAtTop<Real>(
+            RealLe,
+            |zero_criterion|::PrimeRemainderBound::<Real, Prime>(RealLe, prime_remainder_exp, target_exp_bound, d)
+        ) ->
+        ComplexEq(residue_of(d, rho), complex_zero),
+    order_sum_zero_of_residue_zero:
+        (d: Prime) -> (rho: Complex) ->
+        NoTwistedZeroInBox(d, rho) ->
+        RealLt(beta, re_part(rho)) ->
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        ComplexEq(residue_of(d, rho), complex_zero) ->
+        OrderEq(order_sum_at(rho), order_zero),
+    entire_nonzero_of_order_sum_zero:
+        (psi: Char) -> (rho: Complex) ->
+        OrderEq(order_sum_at(rho), order_zero) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)),
+    l_nonzero_of_entire_nonzero:
+        (psi: Char) -> (rho: Complex) ->
+        |logic|::Not<0>(ComplexEq(rho, complex_one)) ->
+        |logic|::Not<0>(ComplexEq(entireL(psi, rho), complex_zero)) ->
+        |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)),
+    h_beta_gt_half: RealLt(half, beta),
+    psi: Char,
+    rho: Complex,
+    h_rho_ne_one: |logic|::Not<0>(ComplexEq(rho, complex_one)),
+    h_rho_re_gt_beta: RealLt(beta, re_part(rho))
+): |logic|::Not<0>(ComplexEq(LFunction(psi, rho), complex_zero)) =
+    |zero_criterion|::l_function_ne_zero_of_prime_remainder_le::<Real, Complex, Prime, Char, OrderSum>(
+        RealLe,
+        RealLt,
+        ComplexEq,
+        OrderEq,
+        re_part,
+        real_zero,
+        half,
+        beta,
+        complex_zero,
+        complex_one,
+        order_zero,
+        LFunction,
+        entireL,
+        residue_of,
+        order_sum_at,
+        prime_remainder_at,
+        prime_remainder_exp,
+        target_x_bound,
+        target_exp_bound,
+        PrimeCongruent,
+        NoTwistedZeroInBox,
+        IsPolar,
+        choose_twist_prime,
+        pullback_exp_eventual,
+        polar_of_prime,
+        residue_nonneg_on_real,
+        landau_residue_zero,
+        order_sum_zero_of_residue_zero,
+        entire_nonzero_of_order_sum_zero,
+        l_nonzero_of_entire_nonzero,
+        h_beta_gt_half,
+        lift_nat_to_real_bound(
+            |one_sided_bound|::eventually_prime_remainder_nat_le::<NatIndex, Real, AdmissibleData>(
+                NatLe,
+                nat_max,
+                nat_le_trans,
+                nat_le_max_left,
+                nat_le_max_right,
+                RealLe,
+                real_add,
+                scaled_remainder,
+                target_budget,
+                prime_remainder_at_x,
+                main_quotient_term,
+                tail_q0_term,
+                tail_one_term,
+                data_for_x,
+                ScaleOk,
+                PntTailOk,
+                FinalBound,
+                assemble_three_term_bound,
+                insert_scales_and_pnt,
+                datum_star_inequality_full::<Real, Family, AdmissibleData>(
+                    RealLe,
+                    RealLt,
+                    real_zero,
+                    real_two,
+                    real_add,
+                    real_sub,
+                    real_mul,
+                    real_abs,
+                    CovolumeLe,
+                    IndexLe,
+                    LinearIndependent,
+                    AllShort,
+                    AllIntegral,
+                    le_trans,
+                    le_abs_self,
+                    mul_le_mul_of_nonneg_left,
+                    mul_le_mul_of_nonneg_right,
+                    le_of_mul_le_mul_left,
+                    target_dim_of,
+                    family_size_of,
+                    main_amount_of,
+                    scaled_remainder,
+                    loss_of,
+                    index_per_dim_of,
+                    raw_index_bound_of,
+                    three_loss_of,
+                    four_loss_of,
+                    target_budget,
+                    family_of,
+                    h_dim_nonneg,
+                    h_family_pos,
+                    h_family_nonneg,
+                    h_family_le_dim,
+                    h_main_add_loss_nonneg,
+                    h_half,
+                    h_abs_err_nonneg,
+                    h_abs_two_reassoc,
+                    h_err_budget,
+                    h_indep,
+                    h_short,
+                    h_integral,
+                    hadamard_covolume,
+                    raw_index_of_integral,
+                    raw_index_le_target,
+                    index_mono_axiom,
+                    integral_forms_long,
+                    cancel_main_amount
+                ),
+                ev_scales,
+                ev_pnt
+            )
+        ),
+        psi,
+        rho,
+        h_rho_ne_one,
+        h_rho_re_gt_beta
     );

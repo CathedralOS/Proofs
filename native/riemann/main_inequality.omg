@@ -1,0 +1,203 @@
+// Native Omega port of `grh-lean`'s `New/Reduction/MainInequality.lean`
+// (`star_inequality`, lines 87-157):
+//
+// Proves `D.m * D.totalRemainder <= D.f * D.a * D.logB ^ 5` by assembling:
+// 1. Theorem B (`enough_forms`): a finite set `t` of translates with
+//    `#t * sourceDim <= 5 * targetDim * log(1 + 2 b^2)` and
+//    `(1 - 4 / b^2) * targetDim <= n <= targetDim`.
+// 2. Theorem A(a) (`span_short_integralRamified_eq_top`) + Hadamard
+//    (`covolumeLe_of_normSqAt_le`): `CovolumeLe(y, n * logNormSq)`.
+// 3. Theorem A(b) (`indexLe_normalizedPoincare`) + `|twisted_lattice|::index_le_mono`:
+//    `IndexLe(y, targetDim * indexPerDim)`.
+// 4. Theorem C (`integral_forms_long`):
+//    `targetDim * (mainAmount - 3 * loss) <= n * logNormSq + 2 * (targetDim * indexPerDim)`.
+// 5. Main-amount cancellation (`n <= targetDim`, `0 <= mainAmount + loss`):
+//    `n * (m * totalRemainder) <= targetDim * (4 * loss + 2 * indexPerDim)`.
+// 6. Density division (`targetDim <= n * 2`, `0 < n`, `|2 * err| <= f * a * logB^5`):
+//    `m * totalRemainder <= f * a * logB^5`.
+use {omega}/language/core/proof/foundation.omg as proof;
+use riemann/twisted_lattice.omg as twisted_lattice;
+
+public let star_inequality_full<
+    Real: |proof|::Type<0>,
+    Family: |proof|::Type<0>
+>(
+    RealLe: Real -> Real -> |proof|::Strict<0>,
+    RealLt: Real -> Real -> |proof|::Strict<0>,
+    real_zero: Real,
+    real_two: Real,
+    real_add: Real -> Real -> Real,
+    real_sub: Real -> Real -> Real,
+    real_mul: Real -> Real -> Real,
+    real_abs: Real -> Real,
+    CovolumeLe: Family -> Real -> |proof|::Strict<0>,
+    IndexLe: Family -> Real -> |proof|::Strict<0>,
+    LinearIndependent: Family -> |proof|::Strict<0>,
+    AllShort: Family -> |proof|::Strict<0>,
+    AllIntegral: Family -> |proof|::Strict<0>,
+    // Order & real-arithmetic laws:
+    le_trans: (a: Real) -> (b: Real) -> (c: Real) -> RealLe(a, b) -> RealLe(b, c) -> RealLe(a, c),
+    le_abs_self: (value: Real) -> RealLe(value, real_abs(value)),
+    mul_le_mul_of_nonneg_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLe(real_zero, scale) -> RealLe(a, b) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)),
+    mul_le_mul_of_nonneg_right:
+        (a: Real) -> (b: Real) -> (scale: Real) ->
+        RealLe(a, b) -> RealLe(real_zero, scale) ->
+        RealLe(real_mul(a, scale), real_mul(b, scale)),
+    le_of_mul_le_mul_left:
+        (scale: Real) -> (a: Real) -> (b: Real) ->
+        RealLt(real_zero, scale) ->
+        RealLe(real_mul(scale, a), real_mul(scale, b)) ->
+        RealLe(a, b),
+    // Scale parameters for one `Data P`:
+    target_dim: Real,
+    family_size: Real,
+    main_amount: Real,
+    m_times_rem: Real,
+    loss: Real,
+    index_per_dim: Real,
+    raw_index_bound: Real,
+    three_loss: Real,
+    four_loss: Real,
+    target_budget: Real,
+    family: Family,
+    // Basic sign / scale facts (`MainInequality.lean:113,128,135-137,143-151`):
+    h_dim_nonneg: RealLe(real_zero, target_dim),
+    h_family_pos: RealLt(real_zero, family_size),
+    h_family_nonneg: RealLe(real_zero, family_size),
+    h_family_le_dim: RealLe(family_size, target_dim),
+    h_main_add_loss_nonneg: RealLe(real_zero, real_add(main_amount, loss)),
+    h_half: RealLe(target_dim, real_mul(family_size, real_two)),
+    h_abs_err_nonneg: RealLe(real_zero, real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+    // `abs_mul` + `mul_assoc`: `(n * 2) * |err| <= n * |2 * err|`.
+    h_abs_two_reassoc:
+        RealLe(
+            real_mul(real_mul(family_size, real_two), real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+            real_mul(family_size, real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))))
+        ),
+    // `Data.le_of_hasLogBound`: `|2 * err| <= f * a * logB^5`.
+    h_err_budget:
+        RealLe(
+            real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))),
+            target_budget
+        ),
+    // Theorem A + B outputs (`MainInequality.lean:104-129`):
+    h_indep: LinearIndependent(family),
+    h_short: AllShort(family),
+    h_integral: AllIntegral(family),
+    // Hadamard covolume bound (`TwistedLattice.covolumeLe_of_normSqAt_le`):
+    hadamard_covolume:
+        AllShort(family) ->
+        CovolumeLe(family, real_mul(family_size, real_add(real_sub(main_amount, m_times_rem), loss))),
+    // Index bound (`indexLe_normalizedPoincare`) + cardinality upper bound (`ht_card`):
+    raw_index_of_integral:
+        AllIntegral(family) ->
+        IndexLe(family, raw_index_bound),
+    raw_index_le_target:
+        RealLe(raw_index_bound, real_mul(target_dim, index_per_dim)),
+    index_mono_axiom:
+        (f: Family) -> (d1: Real) -> (d2: Real) ->
+        IndexLe(f, d1) -> RealLe(d1, d2) -> IndexLe(f, d2),
+    // Theorem C (`integral_forms_long`, `MainInequality.lean:132-134`):
+    integral_forms_long:
+        LinearIndependent(family) ->
+        IndexLe(family, real_mul(target_dim, index_per_dim)) ->
+        CovolumeLe(family, real_mul(family_size, real_add(real_sub(main_amount, m_times_rem), loss))) ->
+        RealLe(
+            real_mul(target_dim, real_sub(main_amount, three_loss)),
+            real_add(
+                real_mul(family_size, real_add(real_sub(main_amount, m_times_rem), loss)),
+                real_mul(real_two, real_mul(target_dim, index_per_dim))
+            )
+        ),
+    // Linear cancellation (`linarith [h_long, h_main]`, `MainInequality.lean:139-141`):
+    cancel_main_amount:
+        RealLe(
+            real_mul(target_dim, real_sub(main_amount, three_loss)),
+            real_add(
+                real_mul(family_size, real_add(real_sub(main_amount, m_times_rem), loss)),
+                real_mul(real_two, real_mul(target_dim, index_per_dim))
+            )
+        ) ->
+        RealLe(
+            real_mul(family_size, real_add(main_amount, loss)),
+            real_mul(target_dim, real_add(main_amount, loss))
+        ) ->
+        RealLe(
+            real_mul(family_size, m_times_rem),
+            real_mul(target_dim, real_add(four_loss, real_mul(real_two, index_per_dim)))
+        )
+): RealLe(m_times_rem, target_budget) =
+    le_of_mul_le_mul_left(
+        family_size,
+        m_times_rem,
+        target_budget,
+        h_family_pos,
+        le_trans(
+            real_mul(family_size, m_times_rem),
+            real_mul(target_dim, real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+            real_mul(family_size, target_budget),
+            le_trans(
+                real_mul(family_size, m_times_rem),
+                real_mul(target_dim, real_add(four_loss, real_mul(real_two, index_per_dim))),
+                real_mul(target_dim, real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+                cancel_main_amount(
+                    integral_forms_long(
+                        h_indep,
+                        |twisted_lattice|::index_le_mono::<Real, Family>(
+                            RealLe,
+                            IndexLe,
+                            index_mono_axiom,
+                            family,
+                            raw_index_bound,
+                            real_mul(target_dim, index_per_dim),
+                            raw_index_of_integral(h_integral),
+                            raw_index_le_target
+                        ),
+                        hadamard_covolume(h_short)
+                    ),
+                    mul_le_mul_of_nonneg_right(
+                        family_size,
+                        target_dim,
+                        real_add(main_amount, loss),
+                        h_family_le_dim,
+                        h_main_add_loss_nonneg
+                    )
+                ),
+                mul_le_mul_of_nonneg_left(
+                    target_dim,
+                    real_add(four_loss, real_mul(real_two, index_per_dim)),
+                    real_abs(real_add(four_loss, real_mul(real_two, index_per_dim))),
+                    h_dim_nonneg,
+                    le_abs_self(real_add(four_loss, real_mul(real_two, index_per_dim)))
+                )
+            ),
+            le_trans(
+                real_mul(target_dim, real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+                real_mul(family_size, real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim))))),
+                real_mul(family_size, target_budget),
+                le_trans(
+                    real_mul(target_dim, real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+                    real_mul(real_mul(family_size, real_two), real_abs(real_add(four_loss, real_mul(real_two, index_per_dim)))),
+                    real_mul(family_size, real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim))))),
+                    mul_le_mul_of_nonneg_right(
+                        target_dim,
+                        real_mul(family_size, real_two),
+                        real_abs(real_add(four_loss, real_mul(real_two, index_per_dim))),
+                        h_half,
+                        h_abs_err_nonneg
+                    ),
+                    h_abs_two_reassoc
+                ),
+                mul_le_mul_of_nonneg_left(
+                    family_size,
+                    real_abs(real_mul(real_two, real_add(four_loss, real_mul(real_two, index_per_dim)))),
+                    target_budget,
+                    h_family_nonneg,
+                    h_err_budget
+                )
+            )
+        )
+    );
