@@ -80,6 +80,13 @@ without legacy baggage.
   `ZMod2 = ParityPair % SameParity` exercising checked
   `Quotient::{set_proof, sound, effective}`, derived `coverage`, and
   `zmod2_zero_ne_one` (`0 != 1` in `ZMod2`).
+- `mathematics/numbers/real_ring.omg`: 13 zero-axiom Cauchy `Real`
+  commutative-ring completion and rearrangement laws (`real_mul_assoc`,
+  `real_mul_add_left`, `real_mul_add_right`, `real_mul_sub_left`,
+  `real_mul_sub_right`, `real_add_four_swap`, `real_mul_four_swap`,
+  `real_sub_add_sub`, `real_sub_sub_right`, `real_sub_sub_cancel_left`,
+  `real_sub_add_cancel_middle`, `real_square_sub`, `real_square_add`, unlocked
+  by `Omega #31026`).
 - `mathematics/numbers/quotient_rationals.omg`: Concrete zero-axiom set-quotient
   rational field `QuotientRat = PosRat % SameRat` where `PosRat` stores
   `(pos, neg, den_prev)` encoding `(pos - neg) / Succ(den_prev)` (strictly
@@ -120,13 +127,20 @@ without legacy baggage.
   `rat_le_antisymm`, `rat_neg_le_neg`, `rat_zero_ne_one`).
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
   arithmetic (`zero`, `one`, `imaginary_unit`, `of_real`, `add`, `negate`,
-  `subtract`, `multiply`, `conjugate`, `norm_sq`) with 33 concrete zero-axiom
-  Cauchy `Complex` laws (`add_comm`, `add_assoc`, `add_zero_right/left`,
-  `add_neg_right/left`, `sub_self`, `sub_zero_right`, `zero_sub`,
-  `negate_involutive`, `negate_zero`, `negate_add`, `conjugate_involutive`,
-  `conjugate_zero/one/of_real/i/add/negate`, `mul_comm`, `mul_zero_right/left`,
-  `mul_one_right/left`, `mul_i_i`, `norm_sq_conjugate`, `norm_sq_of_real`,
-  `norm_sq_zero/one/i`).
+  `subtract`, `multiply`, `conjugate`, `reflect`, `norm_sq`) with 33 concrete
+  zero-axiom Cauchy `Complex` laws (`add_comm`, `add_assoc`,
+  `add_zero_right/left`, `add_neg_right/left`, `sub_self`, `sub_zero_right`,
+  `zero_sub`, `negate_involutive`, `negate_zero`, `negate_add`,
+  `conjugate_involutive`, `conjugate_zero/one/of_real/i/add/negate`, `mul_comm`,
+  `mul_zero_right/left`, `mul_one_right/left`, `mul_i_i`, `norm_sq_conjugate`,
+  `norm_sq_of_real`, `norm_sq_zero/one/i`, `reflect_zero/one`).
+- `mathematics/numbers/complex_norm.omg`: 17 concrete zero-axiom Cauchy
+  `Complex` multiplicative ring, conjugation, norm-square multiplicativity, and
+  reflection involution laws (`mul_assoc_re/im`, `mul_add_left_re/im`,
+  `mul_add_right_re/im`, `negate_mul_left_re/im`, `negate_mul_right_re/im`,
+  `conjugate_mul_re/im`, `mul_conjugate_re/im`, `norm_sq_mul`
+  (`|z * w|^2 == |z|^2 * |w|^2`), and `reflect_involutive_re/im`
+  (`1 - (1 - s) == s`)).
 - `mathematics/numbers/complex_ring.omg`: Kernel-checked algebraic proofs over
   any `CommutativeRing<R>` (`ring_neg_zero`, `ring_neg_add`,
   `ring_sub_zero_right`, `ring_one_sub_half`, `complex_reflect_re_involutive`,
