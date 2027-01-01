@@ -1,0 +1,1743 @@
+// Pure-Omega verifier and corpus CLI for `CathedralOS/Proofs/native/`.
+//
+// Replaces `native/check.py` and the lookup commands of `verify.py` with a
+// standalone native Omega binary built strictly on `{omega}` and `{system}`.
+//
+// Usage:
+//   omega build --build-dir target/native-check native/check/build.omg
+//   ./target/native-check/native_check [--omega <path>] [--root <dir>] [--only <filter>]
+//   ./target/native-check/native_check --positive-only | --negative-only | --ledger-only | --ban-check
+//   ./target/native-check/native_check --find <text>
+//   ./target/native-check/native_check --show <name>
+
+use {omega}/language/core/authority/filesystem_authority.omg;
+use {omega}/language/core/authority/process_authority.omg;
+use {omega}/language/core/collections/byte_observation.omg;
+use {omega}/language/core/process/process_exit.omg;
+use {omega}/language/core/process/program_launch.omg;
+use {proofs_shared}/byte_buffer.omg;
+use {proofs_shared}/host_io.omg;
+use {proofs_shared}/json_codec.omg;
+use {proofs_shared}/process.omg;
+use {proofs_shared}/text_list.omg;
+use {system}/console/console.omg;
+use {system}/console/stderr.omg;
+use {system}/filesystem/filesystem.omg;
+use {system}/filesystem/filesystem_host.omg;
+use {system}/time/time_host.omg;
+use {system}/virtual_memory/virtual_memory.omg;
+
+const CHECK_TIMEOUT_MS: u64 = 120000u64;
+
+data CollectArgsOutcome {
+    case Failed;
+    case Ok(list: |text_list|::TextList);
+}
+
+data ReplaceOutcome {
+    case Missing;
+    case Ok(replaced: |byte_buffer|::ByteBuffer);
+}
+
+data CliMode [copy] {
+    case RunAll;
+    case PositiveOnly;
+    case NegativeOnly;
+    case LedgerOnly;
+    case BanCheckOnly;
+    case Find;
+    case Show;
+    case Help;
+}
+
+machine usage_text(
+) -> @[u8]
+    reaches none
+{
+    "usage: native_check [options]\n\nverification:\n  (default)             Run positive checks, negative refusal controls, ledger audit, and script-ban audit\n  --omega <path>        Path to release omega binary (defaults to $OMEGA_BIN or known release locations)\n  --root <dir>          Repository root containing `native/` (defaults to `.`)\n  --only <filter>       Run only modules or negative controls containing <filter>\n  --positive-only       Run only positive module checks\n  --negative-only       Run only negative refusal controls\n  --ledger-only         Run only `native/ledger.json` audit\n  --ban-check           Fail closed if any Python or other scripting-language file exists in the repository\n\ndiscovery:\n  --find <text>         Search public Omega declarations under `native/` matching <text>\n  --show <name>         Print the declaration block for <name> under `native/`\n  --help                Show this help text"
+}
+
+machine collect_cli_arguments(
+) -> CollectArgsOutcome
+    crashes? Trap
+    crashes? Abort
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    terminates?
+{
+    let initial_list: |text_list|::TextList = |text_list|::text_list_create();
+    step(1u64, move initial_list)
+
+    machine step(
+        index: u64,
+        list: |text_list|::TextList
+    ) -> CollectArgsOutcome
+        crashes? Trap
+        crashes? Abort
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        terminates?
+    {
+        let read_result: |host_io|::ArgReadOutcome = |host_io|::read_process_argument(index);
+        transition move read_result {
+            |host_io|::ArgReadOutcome::End -> CollectArgsOutcome::Ok { list: move list },
+            |host_io|::ArgReadOutcome::Failed -> fail_collect(move list),
+            |host_io|::ArgReadOutcome::Ok { value as arg_buffer } -> append_and_continue(index, move list, move arg_buffer)
+        }
+    }
+
+    machine fail_collect(
+        list: |text_list|::TextList
+    ) -> CollectArgsOutcome
+        reaches |virtual_memory|::OsPageMemory
+    {
+        |text_list|::text_list_release(move list);
+        CollectArgsOutcome::Failed
+    }
+
+    machine append_and_continue(
+        index: u64,
+        list: |text_list|::TextList,
+        arg_buffer: |byte_buffer|::ByteBuffer
+    ) -> CollectArgsOutcome
+        crashes? Trap
+        crashes? Abort
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        terminates?
+    {
+        mutable updated: |text_list|::TextList = move list;
+        |text_list|::text_list_append(@mutable updated, |byte_buffer|::buffer_as_bytes(@arg_buffer));
+        |byte_buffer|::buffer_release(move arg_buffer);
+        step(index +| 1u64, move updated)
+    }
+}
+
+machine remove_file_quiet(
+    file_path: @[u8]
+)
+    blocks?
+    reaches |filesystem_authority|::FilesystemNamespaceMutation
+{
+    match |byte_observation|::no_nul(file_path) {
+        false -> {},
+        true -> {
+            let _removed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::remove(file_path as + |filesystem_host|::Path);
+        }
+    };
+}
+
+machine replace_first_occurrence(
+    haystack: @[u8],
+    needle: @[u8],
+    replacement: @[u8]
+) -> ReplaceOutcome
+    reaches |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let match_offset: u64 = |byte_buffer|::find_bytes(haystack, needle);
+    let found: bool8 = needle.length > 0u64 && match_offset < haystack.length && match_offset +| needle.length <= haystack.length;
+    let outcome: ReplaceOutcome = match found {
+        false -> ReplaceOutcome::Missing,
+        true -> {
+            mutable output: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(haystack.length +| replacement.length);
+            |byte_buffer|::buffer_append_bytes(@mutable output, @haystack[0..match_offset]);
+            |byte_buffer|::buffer_append_bytes(@mutable output, replacement);
+            let tail_start: u64 = match_offset +| needle.length;
+            |byte_buffer|::buffer_append_bytes(@mutable output, @haystack[tail_start..haystack.length]);
+            ReplaceOutcome::Ok { replaced: move output }
+        }
+    };
+    move outcome
+}
+
+machine build_omega_environment(
+) -> |text_list|::TextList
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable env_list: |text_list|::TextList = |text_list|::text_list_create();
+    |host_io|::append_standard_inherited_env(@mutable env_list, "", "", "");
+    match |host_io|::read_env_value("OMEGA_LIBRARY_ROOT") {
+        |host_io|::BufferLookup::Missing -> {},
+        |host_io|::BufferLookup::Found { value } -> {
+            let entry: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_join2("OMEGA_LIBRARY_ROOT=", |byte_buffer|::buffer_as_bytes(@value));
+            |text_list|::text_list_append(@mutable env_list, |byte_buffer|::buffer_as_bytes(@entry));
+            |byte_buffer|::buffer_release(move entry);
+            |byte_buffer|::buffer_release(move value);
+        }
+    };
+    move env_list
+}
+
+machine run_omega_verify(
+    omega_path: @[u8],
+    target_path: @[u8],
+    native_dir: @[u8]
+) -> |process|::ProcessCapture
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+    crashes? Trap
+    crashes? Abort
+{
+    mutable args_list: |text_list|::TextList = |text_list|::text_list_create();
+    |text_list|::text_list_append(@mutable args_list, "--check");
+    |text_list|::text_list_append(@mutable args_list, "--verify");
+    |text_list|::text_list_append(@mutable args_list, target_path);
+    let env_list: |text_list|::TextList = build_omega_environment();
+    let capture: |process|::ProcessCapture = blocks? |process|::run_captured_text_lists(
+        omega_path,
+        @args_list,
+        native_dir,
+        @env_list,
+        "",
+        CHECK_TIMEOUT_MS,
+        0u32
+    );
+    |text_list|::text_list_release(move args_list);
+    |text_list|::text_list_release(move env_list);
+    move capture
+}
+
+machine resolve_omega_binary(
+    explicit_omega: @[u8]
+) -> |host_io|::BufferLookup
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let outcome: |host_io|::BufferLookup = match explicit_omega.length > 0u64 {
+        true -> |host_io|::buffer_lookup_found(|byte_buffer|::buffer_from_bytes(explicit_omega)),
+        false ->
+            match |host_io|::read_env_value("OMEGA_BIN") {
+                |host_io|::BufferLookup::Found { value } -> |host_io|::buffer_lookup_found(move value),
+                |host_io|::BufferLookup::Missing -> {
+                    let candidate_worker: @[u8] = "/home/antigravity/CathedralOS/Omega/.agents/worktree/worker-1/target/release/omega";
+                    let candidate_main: @[u8] = "/home/antigravity/CathedralOS/Omega/target/release/omega";
+                    match blocks? |host_io|::path_is_file(candidate_worker) {
+                        true -> |host_io|::buffer_lookup_found(|byte_buffer|::buffer_from_bytes(candidate_worker)),
+                        false ->
+                            match blocks? |host_io|::path_is_file(candidate_main) {
+                                true -> |host_io|::buffer_lookup_found(|byte_buffer|::buffer_from_bytes(candidate_main)),
+                                false -> |host_io|::buffer_lookup_missing()
+                            }
+                    }
+                }
+            }
+    };
+    move outcome
+}
+
+machine print_u64(
+    value: u64
+)
+    reaches |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable digits: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(32u64);
+    |byte_buffer|::buffer_append_u64(@mutable digits, value);
+    |console|::Console::write(|byte_buffer|::buffer_as_bytes(@digits));
+    |byte_buffer|::buffer_release(move digits);
+}
+
+machine check_positive_modules(
+    omega_path: @[u8],
+    native_dir: @[u8],
+    corpus_bytes: @[u8],
+    corpus_root: |json_codec|::JsonSpan,
+    only_filter: @[u8],
+    failures: @mutable |text_list|::TextList
+)
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+    crashes? Trap
+    crashes? Abort
+{
+    let modules_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(corpus_bytes, corpus_root, "modules");
+    let module_count: u64 = |json_codec|::json_array_length(corpus_bytes, modules_span);
+    blocks? step_module(omega_path, native_dir, corpus_bytes, modules_span, 0u64, module_count, only_filter, failures);
+
+    machine step_module(
+        omega_bin: @[u8],
+        root_native: @[u8],
+        json_text: @[u8],
+        array_span: |json_codec|::JsonSpan,
+        module_index: u64,
+        total_modules: u64,
+        filter_text: @[u8],
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+        crashes? Trap
+        crashes? Abort
+    {
+        let done: bool8 = module_index >= total_modules;
+        match done {
+            true -> {},
+            false -> {
+                let entry_span: |json_codec|::JsonSpan = |json_codec|::json_array_element_at(json_text, array_span, module_index);
+                let path_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "path");
+                let at_root_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "check_at_root");
+                let check_at_root: bool8 = match |json_codec|::json_parse_bool(json_text, at_root_span) {
+                    |json_codec|::JsonBoolOutcome::Invalid -> false,
+                    |json_codec|::JsonBoolOutcome::Ok { value } -> value
+                };
+                match |json_codec|::json_decode_string(json_text, path_span) {
+                    |json_codec|::JsonStringOutcome::Invalid -> {
+                        |console|::Console::write_line("[FAIL] invalid module path in native/corpus.json");
+                        |text_list|::text_list_append(failed_list, "invalid_module_entry");
+                    },
+                    |json_codec|::JsonStringOutcome::Ok { decoded as rel_path_buf } -> {
+                        let rel_path: @[u8] = |byte_buffer|::buffer_as_bytes(@rel_path_buf);
+                        let selected: bool8 = filter_text.length == 0u64 || |byte_buffer|::bytes_contains(rel_path, filter_text);
+                        match selected {
+                            false -> {},
+                            true -> blocks? verify_one_module(omega_bin, root_native, rel_path, check_at_root, failed_list)
+                        };
+                        |byte_buffer|::buffer_release(move rel_path_buf);
+                    }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? step_module(omega_bin, root_native, json_text, array_span, module_index +| 1u64, total_modules, filter_text, failed_list)
+        }
+    }
+
+    machine verify_one_module(
+        omega_bin: @[u8],
+        root_native: @[u8],
+        rel_path: @[u8],
+        check_at_root: bool8,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+        crashes? Trap
+        crashes? Abort
+    {
+        let source_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(root_native, rel_path);
+        let source_path: @[u8] = |byte_buffer|::buffer_as_bytes(@source_path_buf);
+        match check_at_root {
+            false -> {
+                let capture: |process|::ProcessCapture = blocks? run_omega_verify(omega_bin, rel_path, root_native);
+                report_positive_capture(rel_path, @capture, failed_list);
+                |process|::process_capture_release(move capture);
+            },
+            true ->
+                match blocks? |host_io|::read_whole_file(source_path) {
+                    |host_io|::FileReadOutcome::Missing -> {
+                        |console|::Console::write("[FAIL] ");
+                        |console|::Console::write(rel_path);
+                        |console|::Console::write_line(" (missing source file)");
+                        |text_list|::text_list_append(failed_list, rel_path);
+                    },
+                    |host_io|::FileReadOutcome::Failed { kind as _ } -> {
+                        |console|::Console::write("[FAIL] ");
+                        |console|::Console::write(rel_path);
+                        |console|::Console::write_line(" (failed to read source file)");
+                        |text_list|::text_list_append(failed_list, rel_path);
+                    },
+                    |host_io|::FileReadOutcome::Ok { contents } -> {
+                        let scratch_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(root_native, "_check_native_scratch.omg");
+                        let scratch_path: @[u8] = |byte_buffer|::buffer_as_bytes(@scratch_path_buf);
+                        let wrote: |host_io|::FileWriteOutcome = blocks? |host_io|::write_whole_file(scratch_path, |byte_buffer|::buffer_as_bytes(@contents));
+                        |byte_buffer|::buffer_release(move contents);
+                        match wrote {
+                            |host_io|::FileWriteOutcome::Failed { kind as _ } -> {
+                                |console|::Console::write("[FAIL] ");
+                                |console|::Console::write(rel_path);
+                                |console|::Console::write_line(" (failed to write scratch file)");
+                                |text_list|::text_list_append(failed_list, rel_path);
+                            },
+                            |host_io|::FileWriteOutcome::Ok -> {
+                                let capture: |process|::ProcessCapture = blocks? run_omega_verify(omega_bin, "_check_native_scratch.omg", root_native);
+                                blocks? remove_file_quiet(scratch_path);
+                                report_positive_capture(rel_path, @capture, failed_list);
+                                |process|::process_capture_release(move capture);
+                            }
+                        };
+                        |byte_buffer|::buffer_release(move scratch_path_buf);
+                    }
+                }
+        };
+        |byte_buffer|::buffer_release(move source_path_buf);
+    }
+
+    machine report_positive_capture(
+        rel_path: @[u8],
+        capture: @|process|::ProcessCapture,
+        failed_list: @mutable |text_list|::TextList
+    )
+        reaches |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        match |process|::process_capture_succeeded(capture) {
+            true -> {
+                |console|::Console::write("[PASS] ");
+                |console|::Console::write_line(rel_path);
+            },
+            false -> {
+                |console|::Console::write("[FAIL] ");
+                |console|::Console::write_line(rel_path);
+                let out_bytes: @[u8] = |process|::process_capture_stdout(capture);
+                let err_bytes: @[u8] = |process|::process_capture_stderr(capture);
+                match out_bytes.length > 0u64 {
+                    true -> |console|::Console::write_line(out_bytes),
+                    false -> {}
+                };
+                match err_bytes.length > 0u64 {
+                    true -> |console|::Console::write_line(err_bytes),
+                    false -> {}
+                };
+                |text_list|::text_list_append(failed_list, rel_path);
+            }
+        };
+    }
+}
+
+machine check_negative_controls(
+    omega_path: @[u8],
+    native_dir: @[u8],
+    corpus_bytes: @[u8],
+    corpus_root: |json_codec|::JsonSpan,
+    only_filter: @[u8],
+    failures: @mutable |text_list|::TextList
+)
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+    crashes? Trap
+    crashes? Abort
+{
+    let controls_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(corpus_bytes, corpus_root, "negative_controls");
+    let control_count: u64 = |json_codec|::json_array_length(corpus_bytes, controls_span);
+    blocks? step_control(omega_path, native_dir, corpus_bytes, controls_span, 0u64, control_count, only_filter, failures);
+
+    machine step_control(
+        omega_bin: @[u8],
+        root_native: @[u8],
+        json_text: @[u8],
+        array_span: |json_codec|::JsonSpan,
+        control_index: u64,
+        total_controls: u64,
+        filter_text: @[u8],
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+        crashes? Trap
+        crashes? Abort
+    {
+        let done: bool8 = control_index >= total_controls;
+        match done {
+            true -> {},
+            false -> {
+                let entry_span: |json_codec|::JsonSpan = |json_codec|::json_array_element_at(json_text, array_span, control_index);
+                let name_res: |json_codec|::JsonStringOutcome = |json_codec|::json_decode_string(
+                    json_text,
+                    |json_codec|::json_find_object_field(json_text, entry_span, "name")
+                );
+                let source_res: |json_codec|::JsonStringOutcome = |json_codec|::json_decode_string(
+                    json_text,
+                    |json_codec|::json_find_object_field(json_text, entry_span, "source")
+                );
+                let old_res: |json_codec|::JsonStringOutcome = |json_codec|::json_decode_string(
+                    json_text,
+                    |json_codec|::json_find_object_field(json_text, entry_span, "old")
+                );
+                let new_res: |json_codec|::JsonStringOutcome = |json_codec|::json_decode_string(
+                    json_text,
+                    |json_codec|::json_find_object_field(json_text, entry_span, "new")
+                );
+                let expect_res: |json_codec|::JsonStringOutcome = |json_codec|::json_decode_string(
+                    json_text,
+                    |json_codec|::json_find_object_field(json_text, entry_span, "expect")
+                );
+                blocks? dispatch_decoded_control(
+                    omega_bin,
+                    root_native,
+                    filter_text,
+                    move name_res,
+                    move source_res,
+                    move old_res,
+                    move new_res,
+                    move expect_res,
+                    failed_list
+                );
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? step_control(omega_bin, root_native, json_text, array_span, control_index +| 1u64, total_controls, filter_text, failed_list)
+        }
+    }
+
+    machine release_string_outcome(
+        outcome: |json_codec|::JsonStringOutcome
+    )
+        reaches |virtual_memory|::OsPageMemory
+    {
+        match move outcome {
+            |json_codec|::JsonStringOutcome::Invalid -> {},
+            |json_codec|::JsonStringOutcome::Ok { decoded } -> |byte_buffer|::buffer_release(move decoded)
+        };
+    }
+
+    machine dispatch_decoded_control(
+        omega_bin: @[u8],
+        root_native: @[u8],
+        filter_text: @[u8],
+        name_res: |json_codec|::JsonStringOutcome,
+        source_res: |json_codec|::JsonStringOutcome,
+        old_res: |json_codec|::JsonStringOutcome,
+        new_res: |json_codec|::JsonStringOutcome,
+        expect_res: |json_codec|::JsonStringOutcome,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+        crashes? Trap
+        crashes? Abort
+    {
+        match move name_res {
+            |json_codec|::JsonStringOutcome::Invalid -> {
+                release_string_outcome(move source_res);
+                release_string_outcome(move old_res);
+                release_string_outcome(move new_res);
+                release_string_outcome(move expect_res);
+                |console|::Console::write_line("[FAIL] invalid negative control name in native/corpus.json");
+                |text_list|::text_list_append(failed_list, "invalid_negative_control");
+            },
+            |json_codec|::JsonStringOutcome::Ok { decoded as name_buf } -> {
+                match move source_res {
+                    |json_codec|::JsonStringOutcome::Invalid -> {
+                        release_string_outcome(move old_res);
+                        release_string_outcome(move new_res);
+                        release_string_outcome(move expect_res);
+                        |text_list|::text_list_append(failed_list, |byte_buffer|::buffer_as_bytes(@name_buf));
+                    },
+                    |json_codec|::JsonStringOutcome::Ok { decoded as source_buf } -> {
+                        match move old_res {
+                            |json_codec|::JsonStringOutcome::Invalid -> {
+                                release_string_outcome(move new_res);
+                                release_string_outcome(move expect_res);
+                                |text_list|::text_list_append(failed_list, |byte_buffer|::buffer_as_bytes(@name_buf));
+                            },
+                            |json_codec|::JsonStringOutcome::Ok { decoded as old_buf } -> {
+                                match move new_res {
+                                    |json_codec|::JsonStringOutcome::Invalid -> {
+                                        release_string_outcome(move expect_res);
+                                        |text_list|::text_list_append(failed_list, |byte_buffer|::buffer_as_bytes(@name_buf));
+                                    },
+                                    |json_codec|::JsonStringOutcome::Ok { decoded as new_buf } -> {
+                                        match move expect_res {
+                                            |json_codec|::JsonStringOutcome::Invalid -> {
+                                                |text_list|::text_list_append(failed_list, |byte_buffer|::buffer_as_bytes(@name_buf));
+                                            },
+                                            |json_codec|::JsonStringOutcome::Ok { decoded as expect_buf } -> {
+                                                let ctrl_name: @[u8] = |byte_buffer|::buffer_as_bytes(@name_buf);
+                                                let ctrl_source: @[u8] = |byte_buffer|::buffer_as_bytes(@source_buf);
+                                                let selected: bool8 = filter_text.length == 0u64 || |byte_buffer|::bytes_contains(ctrl_name, filter_text)
+                                                    || |byte_buffer|::bytes_contains(ctrl_source, filter_text);
+                                                match selected {
+                                                    false -> {},
+                                                    true ->
+                                                        blocks? run_one_negative_control(
+                                                            omega_bin,
+                                                            root_native,
+                                                            ctrl_name,
+                                                            ctrl_source,
+                                                            |byte_buffer|::buffer_as_bytes(@old_buf),
+                                                            |byte_buffer|::buffer_as_bytes(@new_buf),
+                                                            |byte_buffer|::buffer_as_bytes(@expect_buf),
+                                                            failed_list
+                                                        )
+                                                };
+                                                |byte_buffer|::buffer_release(move expect_buf);
+                                            }
+                                        };
+                                        |byte_buffer|::buffer_release(move new_buf);
+                                    }
+                                };
+                                |byte_buffer|::buffer_release(move old_buf);
+                            }
+                        };
+                        |byte_buffer|::buffer_release(move source_buf);
+                    }
+                };
+                |byte_buffer|::buffer_release(move name_buf);
+            }
+        };
+    }
+
+    machine run_one_negative_control(
+        omega_bin: @[u8],
+        root_native: @[u8],
+        ctrl_name: @[u8],
+        ctrl_source: @[u8],
+        old_text: @[u8],
+        new_text: @[u8],
+        expect_text: @[u8],
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+        crashes? Trap
+        crashes? Abort
+    {
+        let source_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(root_native, ctrl_source);
+        let source_path: @[u8] = |byte_buffer|::buffer_as_bytes(@source_path_buf);
+        match blocks? |host_io|::read_whole_file(source_path) {
+            |host_io|::FileReadOutcome::Missing -> {
+                |console|::Console::write("[FAIL] negative control ");
+                |console|::Console::write(ctrl_name);
+                |console|::Console::write_line(": source file missing");
+                |text_list|::text_list_append(failed_list, ctrl_name);
+            },
+            |host_io|::FileReadOutcome::Failed { kind as _ } -> {
+                |console|::Console::write("[FAIL] negative control ");
+                |console|::Console::write(ctrl_name);
+                |console|::Console::write_line(": failed to read source file");
+                |text_list|::text_list_append(failed_list, ctrl_name);
+            },
+            |host_io|::FileReadOutcome::Ok { contents } -> {
+                let mutated_outcome: ReplaceOutcome = replace_first_occurrence(|byte_buffer|::buffer_as_bytes(@contents), old_text, new_text);
+                |byte_buffer|::buffer_release(move contents);
+                match move mutated_outcome {
+                    ReplaceOutcome::Missing -> {
+                        |console|::Console::write("[FAIL] negative control ");
+                        |console|::Console::write(ctrl_name);
+                        |console|::Console::write_line(": mutation target missing");
+                        |text_list|::text_list_append(failed_list, ctrl_name);
+                    },
+                    ReplaceOutcome::Ok { replaced } -> {
+                        let scratch_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(root_native, "_neg_native_scratch.omg");
+                        let scratch_path: @[u8] = |byte_buffer|::buffer_as_bytes(@scratch_path_buf);
+                        let wrote: |host_io|::FileWriteOutcome = blocks? |host_io|::write_whole_file(scratch_path, |byte_buffer|::buffer_as_bytes(@replaced));
+                        |byte_buffer|::buffer_release(move replaced);
+                        match wrote {
+                            |host_io|::FileWriteOutcome::Failed { kind as _ } -> {
+                                |console|::Console::write("[FAIL] negative control ");
+                                |console|::Console::write(ctrl_name);
+                                |console|::Console::write_line(": failed to write scratch file");
+                                |text_list|::text_list_append(failed_list, ctrl_name);
+                            },
+                            |host_io|::FileWriteOutcome::Ok -> {
+                                let capture: |process|::ProcessCapture = blocks? run_omega_verify(omega_bin, "_neg_native_scratch.omg", root_native);
+                                blocks? remove_file_quiet(scratch_path);
+                                let stdout_bytes: @[u8] = |process|::process_capture_stdout(@capture);
+                                let stderr_bytes: @[u8] = |process|::process_capture_stderr(@capture);
+                                let refused: bool8 = capture.spawned && !|process|::process_capture_succeeded(@capture);
+                                let matched_diag: bool8 = |byte_buffer|::bytes_contains(stdout_bytes, expect_text) || |byte_buffer|::bytes_contains(
+                                    stderr_bytes,
+                                    expect_text
+                                );
+                                match refused && matched_diag {
+                                    true -> {
+                                        |console|::Console::write("[PASS] negative control ");
+                                        |console|::Console::write(ctrl_name);
+                                        |console|::Console::write_line(" (refused as expected)");
+                                    },
+                                    false -> {
+                                        |console|::Console::write("[FAIL] negative control ");
+                                        |console|::Console::write(ctrl_name);
+                                        |console|::Console::write(": expected `");
+                                        |console|::Console::write(expect_text);
+                                        |console|::Console::write_line("`");
+                                        match stdout_bytes.length > 0u64 {
+                                            true -> |console|::Console::write_line(stdout_bytes),
+                                            false -> {}
+                                        };
+                                        match stderr_bytes.length > 0u64 {
+                                            true -> |console|::Console::write_line(stderr_bytes),
+                                            false -> {}
+                                        };
+                                        |text_list|::text_list_append(failed_list, ctrl_name);
+                                    }
+                                };
+                                |process|::process_capture_release(move capture);
+                            }
+                        };
+                        |byte_buffer|::buffer_release(move scratch_path_buf);
+                    }
+                };
+            }
+        };
+        |byte_buffer|::buffer_release(move source_path_buf);
+    }
+}
+
+machine check_ledger(
+    native_dir: @[u8],
+    failures: @mutable |text_list|::TextList
+)
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let ledger_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(native_dir, "ledger.json");
+    let ledger_path: @[u8] = |byte_buffer|::buffer_as_bytes(@ledger_path_buf);
+    let initial_fail_count: u64 = |text_list|::text_list_count(failures);
+    match blocks? |host_io|::read_whole_file(ledger_path) {
+        |host_io|::FileReadOutcome::Missing -> {
+            |console|::Console::write_line("[FAIL] missing native/ledger.json");
+            |text_list|::text_list_append(failures, "missing native/ledger.json");
+        },
+        |host_io|::FileReadOutcome::Failed { kind as _ } -> {
+            |console|::Console::write_line("[FAIL] unreadable native/ledger.json");
+            |text_list|::text_list_append(failures, "unreadable native/ledger.json");
+        },
+        |host_io|::FileReadOutcome::Ok { contents } -> {
+            let bytes: @[u8] = |byte_buffer|::buffer_as_bytes(@contents);
+            let root: |json_codec|::JsonSpan = |json_codec|::json_value_span(bytes, 0u64);
+            let landmarks_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(bytes, root, "landmarks");
+            let landmark_count: u64 = |json_codec|::json_object_length(bytes, landmarks_span);
+            blocks? check_landmarks_loop(native_dir, bytes, landmarks_span, 0u64, landmark_count, failures);
+            match |text_list|::text_list_count(failures) == initial_fail_count {
+                false -> {},
+                true -> {
+                    let riemann_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(bytes, landmarks_span, "riemann");
+                    let poincare_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(bytes, landmarks_span, "poincare");
+                    let r_open: u64 = |json_codec|::json_array_length(bytes, |json_codec|::json_find_object_field(bytes, riemann_span, "open_assumptions"));
+                    let r_disc: u64 = |json_codec|::json_object_length(
+                        bytes,
+                        |json_codec|::json_find_object_field(bytes, riemann_span, "discharged_in_reduction")
+                    );
+                    let r_front: u64 = |json_codec|::json_object_length(bytes, |json_codec|::json_find_object_field(bytes, riemann_span, "frontier_pillars"));
+                    let p_open: u64 = |json_codec|::json_array_length(bytes, |json_codec|::json_find_object_field(bytes, poincare_span, "open_assumptions"));
+                    let p_disc: u64 = |json_codec|::json_object_length(
+                        bytes,
+                        |json_codec|::json_find_object_field(bytes, poincare_span, "discharged_in_reduction")
+                    );
+                    let p_front: u64 = |json_codec|::json_object_length(bytes, |json_codec|::json_find_object_field(bytes, poincare_span, "frontier_pillars"));
+                    |console|::Console::write("[PASS] native/ledger.json (spine open: riemann=");
+                    print_u64(r_open);
+                    |console|::Console::write(" [");
+                    print_u64(r_disc);
+                    |console|::Console::write(" discharged, ");
+                    print_u64(r_front);
+                    |console|::Console::write(" frontier pillars], poincare=");
+                    print_u64(p_open);
+                    |console|::Console::write(" [");
+                    print_u64(p_disc);
+                    |console|::Console::write(" discharged, ");
+                    print_u64(p_front);
+                    |console|::Console::write_line(" frontier pillars])");
+                }
+            };
+            |byte_buffer|::buffer_release(move contents);
+        }
+    };
+    |byte_buffer|::buffer_release(move ledger_path_buf);
+
+    machine check_landmarks_loop(
+        root_native: @[u8],
+        json_text: @[u8],
+        landmarks_obj: |json_codec|::JsonSpan,
+        landmark_index: u64,
+        total_landmarks: u64,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = landmark_index >= total_landmarks;
+        match done {
+            true -> {},
+            false -> {
+                let entry: |json_codec|::JsonObjectEntry = |json_codec|::json_object_entry_at(json_text, landmarks_obj, landmark_index);
+                match entry.found {
+                    false -> {},
+                    true ->
+                        match |json_codec|::json_decode_string(json_text, entry.key_span) {
+                            |json_codec|::JsonStringOutcome::Invalid -> {},
+                            |json_codec|::JsonStringOutcome::Ok { decoded as landmark_name_buf } -> {
+                                blocks? check_one_landmark(
+                                    root_native,
+                                    json_text,
+                                    |byte_buffer|::buffer_as_bytes(@landmark_name_buf),
+                                    entry.value_span,
+                                    failed_list
+                                );
+                                |byte_buffer|::buffer_release(move landmark_name_buf);
+                            }
+                        }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? check_landmarks_loop(root_native, json_text, landmarks_obj, landmark_index +| 1u64, total_landmarks, failed_list)
+        }
+    }
+
+    machine check_one_landmark(
+        root_native: @[u8],
+        json_text: @[u8],
+        landmark_name: @[u8],
+        entry_span: |json_codec|::JsonSpan,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let module_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "module");
+        match |json_codec|::json_decode_string(json_text, module_span) {
+            |json_codec|::JsonStringOutcome::Invalid -> {
+                |console|::Console::write("[FAIL] ledger landmark missing `module`: ");
+                |console|::Console::write_line(landmark_name);
+                |text_list|::text_list_append(failed_list, landmark_name);
+            },
+            |json_codec|::JsonStringOutcome::Ok { decoded as mod_rel_buf } -> {
+                let mod_rel: @[u8] = |byte_buffer|::buffer_as_bytes(@mod_rel_buf);
+                let mod_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(root_native, mod_rel);
+                match blocks? |host_io|::read_whole_file(|byte_buffer|::buffer_as_bytes(@mod_path_buf)) {
+                    |host_io|::FileReadOutcome::Missing -> {
+                        |console|::Console::write("[FAIL] ledger landmark references missing module: ");
+                        |console|::Console::write_line(mod_rel);
+                        |text_list|::text_list_append(failed_list, mod_rel);
+                    },
+                    |host_io|::FileReadOutcome::Failed { kind as _ } -> {
+                        |console|::Console::write("[FAIL] ledger landmark failed to read module: ");
+                        |console|::Console::write_line(mod_rel);
+                        |text_list|::text_list_append(failed_list, mod_rel);
+                    },
+                    |host_io|::FileReadOutcome::Ok { contents as mod_text_buf } -> {
+                        let mod_text: @[u8] = |byte_buffer|::buffer_as_bytes(@mod_text_buf);
+                        mutable open_set: |text_list|::StringSet = |text_list|::string_set_create();
+                        let open_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "open_assumptions");
+                        let open_count: u64 = |json_codec|::json_array_length(json_text, open_span);
+                        check_open_loop(json_text, open_span, 0u64, open_count, mod_text, mod_rel, @mutable open_set, failed_list);
+
+                        let red_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "proved_reductions");
+                        let red_count: u64 = |json_codec|::json_array_length(json_text, red_span);
+                        check_reductions_loop(json_text, red_span, 0u64, red_count, mod_text, mod_rel, failed_list);
+
+                        let disc_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "discharged_in_reduction");
+                        let disc_count: u64 = |json_codec|::json_object_length(json_text, disc_span);
+                        blocks? check_witness_map_loop(root_native, json_text, disc_span, 0u64, disc_count, @open_set, true, failed_list);
+
+                        let front_span: |json_codec|::JsonSpan = |json_codec|::json_find_object_field(json_text, entry_span, "frontier_pillars");
+                        let front_count: u64 = |json_codec|::json_object_length(json_text, front_span);
+                        blocks? check_witness_map_loop(root_native, json_text, front_span, 0u64, front_count, @open_set, false, failed_list);
+
+                        |text_list|::string_set_release(move open_set);
+                        |byte_buffer|::buffer_release(move mod_text_buf);
+                    }
+                };
+                |byte_buffer|::buffer_release(move mod_path_buf);
+                |byte_buffer|::buffer_release(move mod_rel_buf);
+            }
+        };
+    }
+
+    machine check_open_loop(
+        json_text: @[u8],
+        array_span: |json_codec|::JsonSpan,
+        index: u64,
+        total: u64,
+        mod_text: @[u8],
+        mod_rel: @[u8],
+        open_set: @mutable |text_list|::StringSet,
+        failed_list: @mutable |text_list|::TextList
+    )
+        terminates?
+        reaches |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = index >= total;
+        match done {
+            true -> {},
+            false -> {
+                let item_span: |json_codec|::JsonSpan = |json_codec|::json_array_element_at(json_text, array_span, index);
+                match |json_codec|::json_decode_string(json_text, item_span) {
+                    |json_codec|::JsonStringOutcome::Invalid -> {},
+                    |json_codec|::JsonStringOutcome::Ok { decoded as assumption_buf } -> {
+                        let assumption: @[u8] = |byte_buffer|::buffer_as_bytes(@assumption_buf);
+                        _ = |text_list|::string_set_insert(open_set, assumption);
+                        match |byte_buffer|::bytes_contains(mod_text, assumption) {
+                            true -> {},
+                            false -> {
+                                |console|::Console::write("[FAIL] ledger assumption `");
+                                |console|::Console::write(assumption);
+                                |console|::Console::write("` not found in ");
+                                |console|::Console::write_line(mod_rel);
+                                |text_list|::text_list_append(failed_list, assumption);
+                            }
+                        };
+                        |byte_buffer|::buffer_release(move assumption_buf);
+                    }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> check_open_loop(json_text, array_span, index +| 1u64, total, mod_text, mod_rel, open_set, failed_list)
+        }
+    }
+
+    machine check_reductions_loop(
+        json_text: @[u8],
+        array_span: |json_codec|::JsonSpan,
+        index: u64,
+        total: u64,
+        mod_text: @[u8],
+        mod_rel: @[u8],
+        failed_list: @mutable |text_list|::TextList
+    )
+        terminates?
+        reaches |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = index >= total;
+        match done {
+            true -> {},
+            false -> {
+                let item_span: |json_codec|::JsonSpan = |json_codec|::json_array_element_at(json_text, array_span, index);
+                match |json_codec|::json_decode_string(json_text, item_span) {
+                    |json_codec|::JsonStringOutcome::Invalid -> {},
+                    |json_codec|::JsonStringOutcome::Ok { decoded as theorem_buf } -> {
+                        let theorem: @[u8] = |byte_buffer|::buffer_as_bytes(@theorem_buf);
+                        let decl_pat: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_join2("public let ", theorem);
+                        match |byte_buffer|::bytes_contains(mod_text, |byte_buffer|::buffer_as_bytes(@decl_pat)) {
+                            true -> {},
+                            false -> {
+                                |console|::Console::write("[FAIL] ledger reduction `");
+                                |console|::Console::write(theorem);
+                                |console|::Console::write("` not declared in ");
+                                |console|::Console::write_line(mod_rel);
+                                |text_list|::text_list_append(failed_list, theorem);
+                            }
+                        };
+                        |byte_buffer|::buffer_release(move decl_pat);
+                        |byte_buffer|::buffer_release(move theorem_buf);
+                    }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> check_reductions_loop(json_text, array_span, index +| 1u64, total, mod_text, mod_rel, failed_list)
+        }
+    }
+
+    machine check_witness_map_loop(
+        root_native: @[u8],
+        json_text: @[u8],
+        map_span: |json_codec|::JsonSpan,
+        index: u64,
+        total: u64,
+        open_set: @|text_list|::StringSet,
+        forbid_in_open: bool8,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = index >= total;
+        match done {
+            true -> {},
+            false -> {
+                let entry: |json_codec|::JsonObjectEntry = |json_codec|::json_object_entry_at(json_text, map_span, index);
+                match entry.found {
+                    false -> {},
+                    true ->
+                        match |json_codec|::json_decode_string(json_text, entry.key_span) {
+                            |json_codec|::JsonStringOutcome::Invalid -> {},
+                            |json_codec|::JsonStringOutcome::Ok { decoded as key_buf } -> {
+                                let key_text: @[u8] = |byte_buffer|::buffer_as_bytes(@key_buf);
+                                let duplicate_open: bool8 = forbid_in_open && |text_list|::string_set_contains(open_set, key_text);
+                                match duplicate_open {
+                                    true -> {
+                                        |console|::Console::write("[FAIL] ledger assumption appears in both open and discharged: ");
+                                        |console|::Console::write_line(key_text);
+                                        |text_list|::text_list_append(failed_list, key_text);
+                                    },
+                                    false -> blocks? verify_witness_pair(root_native, json_text, key_text, entry.value_span, failed_list)
+                                };
+                                |byte_buffer|::buffer_release(move key_buf);
+                            }
+                        }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? check_witness_map_loop(root_native, json_text, map_span, index +| 1u64, total, open_set, forbid_in_open, failed_list)
+        }
+    }
+
+    machine verify_witness_pair(
+        root_native: @[u8],
+        json_text: @[u8],
+        key_text: @[u8],
+        pair_span: |json_codec|::JsonSpan,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let mod_span: |json_codec|::JsonSpan = |json_codec|::json_array_element_at(json_text, pair_span, 0u64);
+        let thm_span: |json_codec|::JsonSpan = |json_codec|::json_array_element_at(json_text, pair_span, 1u64);
+        match |json_codec|::json_decode_string(json_text, mod_span) {
+            |json_codec|::JsonStringOutcome::Invalid -> {
+                |console|::Console::write("[FAIL] invalid ledger witness module for ");
+                |console|::Console::write_line(key_text);
+                |text_list|::text_list_append(failed_list, key_text);
+            },
+            |json_codec|::JsonStringOutcome::Ok { decoded as mod_rel_buf } -> {
+                match |json_codec|::json_decode_string(json_text, thm_span) {
+                    |json_codec|::JsonStringOutcome::Invalid -> {
+                        |console|::Console::write("[FAIL] invalid ledger witness theorem for ");
+                        |console|::Console::write_line(key_text);
+                        |text_list|::text_list_append(failed_list, key_text);
+                    },
+                    |json_codec|::JsonStringOutcome::Ok { decoded as thm_buf } -> {
+                        let mod_rel: @[u8] = |byte_buffer|::buffer_as_bytes(@mod_rel_buf);
+                        let thm_name: @[u8] = |byte_buffer|::buffer_as_bytes(@thm_buf);
+                        let mod_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(root_native, mod_rel);
+                        match blocks? |host_io|::read_whole_file(|byte_buffer|::buffer_as_bytes(@mod_path_buf)) {
+                            |host_io|::FileReadOutcome::Missing -> {
+                                |console|::Console::write("[FAIL] ledger witness missing module ");
+                                |console|::Console::write_line(mod_rel);
+                                |text_list|::text_list_append(failed_list, key_text);
+                            },
+                            |host_io|::FileReadOutcome::Failed { kind as _ } -> {
+                                |console|::Console::write("[FAIL] ledger witness unreadable module ");
+                                |console|::Console::write_line(mod_rel);
+                                |text_list|::text_list_append(failed_list, key_text);
+                            },
+                            |host_io|::FileReadOutcome::Ok { contents as witness_text_buf } -> {
+                                let witness_text: @[u8] = |byte_buffer|::buffer_as_bytes(@witness_text_buf);
+                                let let_pat: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_join2("public let ", thm_name);
+                                let mach_pat: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_join2("public machine ", thm_name);
+                                let declared: bool8 = |byte_buffer|::bytes_contains(witness_text, |byte_buffer|::buffer_as_bytes(@let_pat)) || |byte_buffer|::bytes_contains(
+                                    witness_text,
+                                    |byte_buffer|::buffer_as_bytes(@mach_pat)
+                                );
+                                match declared {
+                                    true -> {},
+                                    false -> {
+                                        |console|::Console::write("[FAIL] ledger witness `");
+                                        |console|::Console::write(key_text);
+                                        |console|::Console::write("` cites undeclared `");
+                                        |console|::Console::write(thm_name);
+                                        |console|::Console::write("` in ");
+                                        |console|::Console::write_line(mod_rel);
+                                        |text_list|::text_list_append(failed_list, key_text);
+                                    }
+                                };
+                                |byte_buffer|::buffer_release(move let_pat);
+                                |byte_buffer|::buffer_release(move mach_pat);
+                                |byte_buffer|::buffer_release(move witness_text_buf);
+                            }
+                        };
+                        |byte_buffer|::buffer_release(move mod_path_buf);
+                        |byte_buffer|::buffer_release(move thm_buf);
+                    }
+                };
+                |byte_buffer|::buffer_release(move mod_rel_buf);
+            }
+        };
+    }
+}
+
+machine is_banned_script_extension(
+    file_path: @[u8]
+) -> bool8
+    reaches none
+{
+    |byte_buffer|::bytes_ends_with(file_path, ".py") || |byte_buffer|::bytes_ends_with(file_path, ".sh") || |byte_buffer|::bytes_ends_with(file_path, ".bash")
+        || |byte_buffer|::bytes_ends_with(file_path, ".js") || |byte_buffer|::bytes_ends_with(file_path, ".mjs") || |byte_buffer|::bytes_ends_with(
+        file_path,
+        ".cjs"
+    ) || |byte_buffer|::bytes_ends_with(file_path, ".ts") || |byte_buffer|::bytes_ends_with(file_path, ".rb") || |byte_buffer|::bytes_ends_with(
+        file_path,
+        ".pl"
+    ) || |byte_buffer|::bytes_ends_with(file_path, ".lua") || |byte_buffer|::bytes_ends_with(file_path, ".awk") || |byte_buffer|::bytes_ends_with(
+        file_path,
+        ".ps1"
+    )
+}
+
+machine is_ignored_ban_directory(
+    dir_name: @[u8]
+) -> bool8
+    reaches none
+{
+    |byte_buffer|::bytes_equal(dir_name, ".git") || |byte_buffer|::bytes_equal(dir_name, "target") || |byte_buffer|::bytes_equal(dir_name, ".out")
+        || |byte_buffer|::bytes_equal(dir_name, ".omega") || |byte_buffer|::bytes_equal(dir_name, ".lake")
+}
+
+machine check_script_ban(
+    repo_root: @[u8],
+    failures: @mutable |text_list|::TextList
+)
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable pending: |text_list|::TextList = |text_list|::text_list_create();
+    |text_list|::text_list_append(@mutable pending, repo_root);
+    let initial_failures: u64 = |text_list|::text_list_count(failures);
+    blocks? walk_queue(@mutable pending, 0u64, failures);
+    |text_list|::text_list_release(move pending);
+    match |text_list|::text_list_count(failures) == initial_failures {
+        true -> |console|::Console::write_line("[PASS] script-ban audit (0 Python or scripting-language files)"),
+        false -> {}
+    };
+
+    machine walk_queue(
+        queue: @mutable |text_list|::TextList,
+        queue_index: u64,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = queue_index >= |text_list|::text_list_count(queue);
+        match done {
+            true -> {},
+            false -> {
+                let current_dir_buf: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_from_bytes(|text_list|::text_list_at(queue, queue_index));
+                let current_dir: @[u8] = |byte_buffer|::buffer_as_bytes(@current_dir_buf);
+                let entries: |text_list|::TextList = blocks? |host_io|::list_directory_sorted(current_dir);
+                let entry_count: u64 = |text_list|::text_list_count(@entries);
+                blocks? inspect_entries(current_dir, @entries, 0u64, entry_count, queue, failed_list);
+                |text_list|::text_list_release(move entries);
+                |byte_buffer|::buffer_release(move current_dir_buf);
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? walk_queue(queue, queue_index +| 1u64, failed_list)
+        }
+    }
+
+    machine inspect_entries(
+        parent_dir: @[u8],
+        entries: @|text_list|::TextList,
+        entry_index: u64,
+        entry_count: u64,
+        queue: @mutable |text_list|::TextList,
+        failed_list: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = entry_index >= entry_count;
+        match done {
+            true -> {},
+            false -> {
+                let name: @[u8] = |text_list|::text_list_at(entries, entry_index);
+                match is_ignored_ban_directory(name) {
+                    true -> {},
+                    false -> {
+                        let full_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(parent_dir, name);
+                        let full_path: @[u8] = |byte_buffer|::buffer_as_bytes(@full_path_buf);
+                        match blocks? |host_io|::path_is_directory(full_path) {
+                            true -> |text_list|::text_list_append(queue, full_path),
+                            false ->
+                                match is_banned_script_extension(name) {
+                                    false -> {},
+                                    true -> {
+                                        |console|::Console::write("[FAIL] banned scripting-language file: ");
+                                        |console|::Console::write_line(full_path);
+                                        |text_list|::text_list_append(failed_list, full_path);
+                                    }
+                                }
+                        };
+                        |byte_buffer|::buffer_release(move full_path_buf);
+                    }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? inspect_entries(parent_dir, entries, entry_index +| 1u64, entry_count, queue, failed_list)
+        }
+    }
+}
+
+machine line_is_public_declaration(
+    line: @[u8]
+) -> bool8
+    reaches none
+{
+    |byte_buffer|::bytes_starts_with(line, "public let ") || |byte_buffer|::bytes_starts_with(line, "public machine ") || |byte_buffer|::bytes_starts_with(
+        line,
+        "public data "
+    ) || |byte_buffer|::bytes_starts_with(line, "public trait ") || |byte_buffer|::bytes_starts_with(line, "public boundary let ") || |byte_buffer|::bytes_starts_with(
+        line,
+        "public quotient "
+    )
+}
+
+machine run_find_or_show(
+    native_dir: @[u8],
+    query: @[u8],
+    show_body: bool8
+) -> i32
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let files: |text_list|::TextList = blocks? |host_io|::collect_files_with_extension(native_dir, ".omg");
+    let file_count: u64 = |text_list|::text_list_count(@files);
+    mutable hit_count: [u64; 1] = [0u64];
+    blocks? scan_files(@files, 0u64, file_count, query, show_body, @mutable hit_count);
+    |text_list|::text_list_release(move files);
+    let outcome: i32 = match hit_count[0] > 0u64 {
+        true -> 0,
+        false -> {
+            |console|::Console::write("No native Omega declaration matched `");
+            |console|::Console::write(query);
+            |console|::Console::write_line("`.");
+            1
+        }
+    };
+    outcome
+
+    machine scan_files(
+        file_list: @|text_list|::TextList,
+        file_index: u64,
+        total_files: u64,
+        needle: @[u8],
+        print_block: bool8,
+        hits: @mutable [u64; 1]
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let done: bool8 = file_index >= total_files;
+        match done {
+            true -> {},
+            false -> {
+                let file_path: @[u8] = |text_list|::text_list_at(file_list, file_index);
+                match blocks? |host_io|::read_whole_file(file_path) {
+                    |host_io|::FileReadOutcome::Missing -> {},
+                    |host_io|::FileReadOutcome::Failed { kind as _ } -> {},
+                    |host_io|::FileReadOutcome::Ok { contents } -> {
+                        scan_file_lines(file_path, |byte_buffer|::buffer_as_bytes(@contents), 0u64, 1u64, needle, print_block, hits);
+                        |byte_buffer|::buffer_release(move contents);
+                    }
+                };
+            }
+        };
+        transition done {
+            true -> {},
+            false -> blocks? scan_files(file_list, file_index +| 1u64, total_files, needle, print_block, hits)
+        }
+    }
+
+    machine scan_file_lines(
+        file_path: @[u8],
+        text: @[u8],
+        offset: u64,
+        line_number: u64,
+        needle: @[u8],
+        print_block: bool8,
+        hits: @mutable [u64; 1]
+    )
+        requires offset <= text.length
+        terminates by text.length - offset
+        reaches |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let next_offset: u64 = match offset >= text.length {
+            true -> offset,
+            false -> {
+                let span: |byte_buffer|::ByteSpan = |byte_buffer|::next_line_span(text, offset);
+                let line: @[u8] = @text[span.start..span.end];
+                let matched: bool8 = line_is_public_declaration(line) && |byte_buffer|::bytes_contains(line, needle);
+                let after_line: u64 = next_offset_after_line(text, span.end);
+                match matched {
+                    false -> {},
+                    true -> {
+                        hits[0] = hits[0] +| 1u64;
+                        |console|::Console::write(file_path);
+                        |console|::Console::write(":");
+                        print_u64(line_number);
+                        |console|::Console::write(": ");
+                        |console|::Console::write_line(line);
+                        match print_block {
+                            false -> {},
+                            true -> print_following_lines(text, after_line, 0u64)
+                        };
+                    }
+                };
+                after_line
+            }
+        };
+        transition next_offset > offset && next_offset <= text.length {
+            true -> scan_file_lines(file_path, text, next_offset, line_number +| 1u64, needle, print_block, hits),
+            false -> {}
+        }
+    }
+
+    machine next_offset_after_line(
+        text: @[u8],
+        line_end: u64
+    ) -> u64
+        requires line_end <= text.length
+        ensures result <= text.length
+        reaches none
+    {
+        transition line_end < text.length && text[line_end] == 10u8 {
+            true -> line_end + 1u64,
+            false -> line_end
+        }
+    }
+
+    machine print_following_lines(
+        text: @[u8],
+        offset: u64,
+        printed: u64
+    )
+        requires offset <= text.length
+        terminates by text.length - offset
+        reaches |process_authority|::StandardOutput
+    {
+        let next_offset: u64 = match offset >= text.length || printed >= 40u64 {
+            true -> offset,
+            false -> {
+                let span: |byte_buffer|::ByteSpan = |byte_buffer|::next_line_span(text, offset);
+                let line: @[u8] = @text[span.start..span.end];
+                let stop: bool8 = line.length == 0u64 || line_is_public_declaration(line);
+                match stop {
+                    true -> {
+                        |console|::Console::write_line("");
+                        offset
+                    },
+                    false -> {
+                        |console|::Console::write_line(line);
+                        next_offset_after_line(text, span.end)
+                    }
+                }
+            }
+        };
+        transition next_offset > offset && next_offset <= text.length {
+            true -> print_following_lines(text, next_offset, printed +| 1u64),
+            false -> {}
+        }
+    }
+}
+
+public machine main()
+    blocks?
+    terminates?
+    crashes? Trap
+    crashes? Abort
+    reaches |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |process_authority|::StandardError + |process_exit|::ProcessExit + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+{
+    let collected: CollectArgsOutcome = collect_cli_arguments();
+    transition move collected {
+        CollectArgsOutcome::Failed -> fail_argument_read(),
+        CollectArgsOutcome::Ok { list as arguments } -> blocks? run_cli(move arguments)
+    }
+
+    machine fail_argument_read()
+        reaches |process_authority|::StandardError + |process_exit|::ProcessExit
+    {
+        |stderr|::ErrorConsole::write_line("native_check: failed to read command arguments");
+        |process_exit|::ProcessExit::exit_process(2);
+    }
+
+    machine run_cli(
+        arguments: |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        crashes? Trap
+        crashes? Abort
+        reaches |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |process_authority|::StandardError + |process_exit|::ProcessExit + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+    {
+        mutable mode_slot: [CliMode; 1] = [CliMode::RunAll];
+        mutable omega_buf: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(64u64);
+        mutable root_buf: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_from_bytes(".");
+        mutable filter_buf: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(64u64);
+        mutable query_buf: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(64u64);
+        let parse_ok: bool8 = parse_args(
+            @arguments,
+            0u64,
+            |text_list|::text_list_count(@arguments),
+            @mutable mode_slot,
+            @mutable omega_buf,
+            @mutable root_buf,
+            @mutable filter_buf,
+            @mutable query_buf
+        );
+        |text_list|::text_list_release(move arguments);
+
+        let exit_code: i32 = match parse_ok {
+            false -> 2,
+            true ->
+                blocks? execute_mode(
+                    mode_slot[0],
+                    |byte_buffer|::buffer_as_bytes(@omega_buf),
+                    |byte_buffer|::buffer_as_bytes(@root_buf),
+                    |byte_buffer|::buffer_as_bytes(@filter_buf),
+                    |byte_buffer|::buffer_as_bytes(@query_buf)
+                )
+        };
+        |byte_buffer|::buffer_release(move omega_buf);
+        |byte_buffer|::buffer_release(move root_buf);
+        |byte_buffer|::buffer_release(move filter_buf);
+        |byte_buffer|::buffer_release(move query_buf);
+        |process_exit|::ProcessExit::exit_process(exit_code);
+    }
+
+    machine parse_args(
+        args: @|text_list|::TextList,
+        index: u64,
+        total: u64,
+        mode_slot: @mutable [CliMode; 1],
+        omega_buf: @mutable |byte_buffer|::ByteBuffer,
+        root_buf: @mutable |byte_buffer|::ByteBuffer,
+        filter_buf: @mutable |byte_buffer|::ByteBuffer,
+        query_buf: @mutable |byte_buffer|::ByteBuffer
+    ) -> bool8
+        terminates?
+        reaches |process_authority|::StandardError + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let step: u64 = match index >= total {
+            true -> 3u64,
+            false -> {
+                let flag: @[u8] = |text_list|::text_list_at(args, index);
+                match |byte_buffer|::bytes_equal(flag, "--help") || |byte_buffer|::bytes_equal(flag, "-h") {
+                    true -> {
+                        mode_slot[0] = CliMode::Help;
+                        3u64
+                    },
+                    false ->
+                        match |byte_buffer|::bytes_equal(flag, "--positive-only") {
+                            true -> {
+                                mode_slot[0] = CliMode::PositiveOnly;
+                                1u64
+                            },
+                            false ->
+                                match |byte_buffer|::bytes_equal(flag, "--negative-only") {
+                                    true -> {
+                                        mode_slot[0] = CliMode::NegativeOnly;
+                                        1u64
+                                    },
+                                    false ->
+                                        match |byte_buffer|::bytes_equal(flag, "--ledger-only") {
+                                            true -> {
+                                                mode_slot[0] = CliMode::LedgerOnly;
+                                                1u64
+                                            },
+                                            false ->
+                                                match |byte_buffer|::bytes_equal(flag, "--ban-check") {
+                                                    true -> {
+                                                        mode_slot[0] = CliMode::BanCheckOnly;
+                                                        1u64
+                                                    },
+                                                    false ->
+                                                        match |byte_buffer|::bytes_equal(flag, "--omega") {
+                                                            true ->
+                                                                match index +| 1u64 < total {
+                                                                    false -> {
+                                                                        |stderr|::ErrorConsole::write_line("native_check: --omega requires a path");
+                                                                        0u64
+                                                                    },
+                                                                    true -> {
+                                                                        |byte_buffer|::buffer_clear(omega_buf);
+                                                                        |byte_buffer|::buffer_append_bytes(
+                                                                            omega_buf,
+                                                                            |text_list|::text_list_at(args, index +| 1u64)
+                                                                        );
+                                                                        2u64
+                                                                    }
+                                                                },
+                                                            false ->
+                                                                match |byte_buffer|::bytes_equal(flag, "--root") {
+                                                                    true ->
+                                                                        match index +| 1u64 < total {
+                                                                            false -> {
+                                                                                |stderr|::ErrorConsole::write_line("native_check: --root requires a directory");
+                                                                                0u64
+                                                                            },
+                                                                            true -> {
+                                                                                |byte_buffer|::buffer_clear(root_buf);
+                                                                                |byte_buffer|::buffer_append_bytes(
+                                                                                    root_buf,
+                                                                                    |text_list|::text_list_at(args, index +| 1u64)
+                                                                                );
+                                                                                2u64
+                                                                            }
+                                                                        },
+                                                                    false ->
+                                                                        match |byte_buffer|::bytes_equal(flag, "--only") {
+                                                                            true ->
+                                                                                match index +| 1u64 < total {
+                                                                                    false -> {
+                                                                                        |stderr|::ErrorConsole::write_line("native_check: --only requires a filter");
+                                                                                        0u64
+                                                                                    },
+                                                                                    true -> {
+                                                                                        |byte_buffer|::buffer_clear(filter_buf);
+                                                                                        |byte_buffer|::buffer_append_bytes(
+                                                                                            filter_buf,
+                                                                                            |text_list|::text_list_at(args, index +| 1u64)
+                                                                                        );
+                                                                                        2u64
+                                                                                    }
+                                                                                },
+                                                                            false ->
+                                                                                match |byte_buffer|::bytes_equal(flag, "--find") {
+                                                                                    true ->
+                                                                                        match index +| 1u64 < total {
+                                                                                            false -> {
+                                                                                                |stderr|::ErrorConsole::write_line("native_check: --find requires text");
+                                                                                                0u64
+                                                                                            },
+                                                                                            true -> {
+                                                                                                mode_slot[0] = CliMode::Find;
+                                                                                                |byte_buffer|::buffer_clear(query_buf);
+                                                                                                |byte_buffer|::buffer_append_bytes(
+                                                                                                    query_buf,
+                                                                                                    |text_list|::text_list_at(args, index +| 1u64)
+                                                                                                );
+                                                                                                2u64
+                                                                                            }
+                                                                                        },
+                                                                                    false ->
+                                                                                        match |byte_buffer|::bytes_equal(flag, "--show") {
+                                                                                            true ->
+                                                                                                match index +| 1u64 < total {
+                                                                                                    false -> {
+                                                                                                        |stderr|::ErrorConsole::write_line("native_check: --show requires a declaration name");
+                                                                                                        0u64
+                                                                                                    },
+                                                                                                    true -> {
+                                                                                                        mode_slot[0] = CliMode::Show;
+                                                                                                        |byte_buffer|::buffer_clear(query_buf);
+                                                                                                        |byte_buffer|::buffer_append_bytes(
+                                                                                                            query_buf,
+                                                                                                            |text_list|::text_list_at(args, index +| 1u64)
+                                                                                                        );
+                                                                                                        2u64
+                                                                                                    }
+                                                                                                },
+                                                                                            false -> {
+                                                                                                |stderr|::ErrorConsole::write("native_check: unknown argument `");
+                                                                                                |stderr|::ErrorConsole::write(flag);
+                                                                                                |stderr|::ErrorConsole::write_line("`");
+                                                                                                0u64
+                                                                                            }
+                                                                                        }
+                                                                                }
+                                                                        }
+                                                                }
+                                                        }
+                                                }
+                                        }
+                                }
+                        }
+                }
+            }
+        };
+        transition step {
+            0u64 -> false,
+            3u64 -> true,
+            1u64 -> parse_args(args, index +| 1u64, total, mode_slot, omega_buf, root_buf, filter_buf, query_buf),
+            _ -> parse_args(args, index +| 2u64, total, mode_slot, omega_buf, root_buf, filter_buf, query_buf)
+        }
+    }
+
+    machine execute_mode(
+        mode: CliMode,
+        explicit_omega: @[u8],
+        repo_root: @[u8],
+        only_filter: @[u8],
+        query_text: @[u8]
+    ) -> i32
+        blocks?
+        terminates?
+        crashes? Trap
+        crashes? Abort
+        reaches |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |process_authority|::StandardError + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let native_dir_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(repo_root, "native");
+        let native_dir: @[u8] = |byte_buffer|::buffer_as_bytes(@native_dir_buf);
+        let exit_code: i32 = match mode {
+            CliMode::Help -> {
+                |console|::Console::write_line(usage_text());
+                0
+            },
+            CliMode::Find -> blocks? run_find_or_show(native_dir, query_text, false),
+            CliMode::Show -> blocks? run_find_or_show(native_dir, query_text, true),
+            CliMode::BanCheckOnly -> {
+                mutable failures: |text_list|::TextList = |text_list|::text_list_create();
+                blocks? check_script_ban(repo_root, @mutable failures);
+                let code: i32 = finalize_failures(@failures);
+                |text_list|::text_list_release(move failures);
+                code
+            },
+            CliMode::LedgerOnly -> {
+                mutable failures: |text_list|::TextList = |text_list|::text_list_create();
+                blocks? check_ledger(native_dir, @mutable failures);
+                let code: i32 = finalize_failures(@failures);
+                |text_list|::text_list_release(move failures);
+                code
+            },
+            _ -> blocks? run_verification_suite(mode, explicit_omega, repo_root, native_dir, only_filter)
+        };
+        |byte_buffer|::buffer_release(move native_dir_buf);
+        exit_code
+    }
+
+    machine run_verification_suite(
+        mode: CliMode,
+        explicit_omega: @[u8],
+        repo_root: @[u8],
+        native_dir: @[u8],
+        only_filter: @[u8]
+    ) -> i32
+        blocks?
+        terminates?
+        crashes? Trap
+        crashes? Abort
+        reaches |process_authority|::ProcessArguments + |process_authority|::StandardOutput + |process_authority|::StandardError + |program_launch|::ProgramLaunch + |time_host|::TimeHost + |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let exit_code: i32 = match blocks? resolve_omega_binary(explicit_omega) {
+            |host_io|::BufferLookup::Missing -> {
+                |stderr|::ErrorConsole::write_line("unable to locate release `omega` binary; pass --omega /path/to/omega or set OMEGA_BIN");
+                1
+            },
+            |host_io|::BufferLookup::Found { value as omega_buf } -> {
+                let omega_path: @[u8] = |byte_buffer|::buffer_as_bytes(@omega_buf);
+                let corpus_path_buf: |byte_buffer|::ByteBuffer = |host_io|::path_join(native_dir, "corpus.json");
+                let code: i32 = match blocks? |host_io|::read_whole_file(|byte_buffer|::buffer_as_bytes(@corpus_path_buf)) {
+                    |host_io|::FileReadOutcome::Missing -> {
+                        |stderr|::ErrorConsole::write_line("missing native/corpus.json");
+                        1
+                    },
+                    |host_io|::FileReadOutcome::Failed { kind as _ } -> {
+                        |stderr|::ErrorConsole::write_line("failed to read native/corpus.json");
+                        1
+                    },
+                    |host_io|::FileReadOutcome::Ok { contents as corpus_buf } -> {
+                        let corpus_bytes: @[u8] = |byte_buffer|::buffer_as_bytes(@corpus_buf);
+                        let corpus_root: |json_codec|::JsonSpan = |json_codec|::json_value_span(corpus_bytes, 0u64);
+                        |console|::Console::write("Checking native Omega corpus with ");
+                        |console|::Console::write_line(omega_path);
+                        mutable failures: |text_list|::TextList = |text_list|::text_list_create();
+                        let run_pos: bool8 = match mode {
+                            CliMode::NegativeOnly -> false,
+                            _ -> true
+                        };
+                        let run_neg: bool8 = match mode {
+                            CliMode::PositiveOnly -> false,
+                            _ -> true
+                        };
+                        let run_full: bool8 = only_filter.length == 0u64 && match mode {
+                            CliMode::RunAll -> true,
+                            _ -> false
+                        };
+                        match run_pos {
+                            true -> blocks? check_positive_modules(omega_path, native_dir, corpus_bytes, corpus_root, only_filter, @mutable failures),
+                            false -> {}
+                        };
+                        match run_neg {
+                            true -> blocks? check_negative_controls(omega_path, native_dir, corpus_bytes, corpus_root, only_filter, @mutable failures),
+                            false -> {}
+                        };
+                        match run_full {
+                            true -> {
+                                blocks? check_ledger(native_dir, @mutable failures);
+                                blocks? check_script_ban(repo_root, @mutable failures);
+                            },
+                            false -> {}
+                        };
+                        let final_code: i32 = finalize_failures(@failures);
+                        |text_list|::text_list_release(move failures);
+                        |byte_buffer|::buffer_release(move corpus_buf);
+                        final_code
+                    }
+                };
+                |byte_buffer|::buffer_release(move corpus_path_buf);
+                |byte_buffer|::buffer_release(move omega_buf);
+                code
+            }
+        };
+        exit_code
+    }
+
+    machine finalize_failures(
+        failures: @|text_list|::TextList
+    ) -> i32
+        reaches |process_authority|::StandardOutput + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let count: u64 = |text_list|::text_list_count(failures);
+        let code: i32 = match count == 0u64 {
+            true -> {
+                |console|::Console::write_line("\nALL NATIVE OMEGA CHECKS PASSED");
+                0
+            },
+            false -> {
+                |console|::Console::write("\nFAILED (");
+                print_u64(count);
+                |console|::Console::write("): ");
+                print_failure_names(failures, 0u64, count);
+                |console|::Console::write_line("");
+                1
+            }
+        };
+        code
+    }
+
+    machine print_failure_names(
+        failures: @|text_list|::TextList,
+        index: u64,
+        total: u64
+    )
+        requires index <= total
+        terminates by total - index
+        reaches |process_authority|::StandardOutput
+    {
+        let done: bool8 = index >= total;
+        match done {
+            true -> {},
+            false -> {
+                match index > 0u64 {
+                    true -> |console|::Console::write(", "),
+                    false -> {}
+                };
+                |console|::Console::write(|text_list|::text_list_at(failures, index));
+            }
+        };
+        transition done {
+            true -> {},
+            false -> print_failure_names(failures, index + 1u64, total)
+        }
+    }
+}
