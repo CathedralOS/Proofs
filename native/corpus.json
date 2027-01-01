@@ -13,6 +13,7 @@
     {"path": "mathematics/numbers/quotient_reals.omg", "check_at_root": true},
     {"path": "mathematics/numbers/real_ring.omg", "check_at_root": false},
     {"path": "mathematics/numbers/real_order.omg", "check_at_root": false},
+    {"path": "mathematics/numbers/real_field.omg", "check_at_root": false},
     {"path": "mathematics/numbers/quotient_rationals.omg", "check_at_root": true},
     {"path": "mathematics/numbers/integers.omg", "check_at_root": true},
     {"path": "mathematics/numbers/nat_int_order.omg", "check_at_root": true},
@@ -21,6 +22,7 @@
     {"path": "mathematics/numbers/complex.omg", "check_at_root": true},
     {"path": "mathematics/numbers/complex_norm.omg", "check_at_root": true},
     {"path": "mathematics/numbers/complex_order.omg", "check_at_root": true},
+    {"path": "mathematics/numbers/complex_field.omg", "check_at_root": true},
     {"path": "mathematics/numbers/complex_ring.omg", "check_at_root": true},
     {"path": "mathematics/number_theory/divisibility.omg", "check_at_root": true},
     {"path": "mathematics/number_theory/euclidean.omg", "check_at_root": false},
@@ -774,6 +776,34 @@
       "source": "mathematics/numbers/complex_order.omg",
       "old": "    |real|::nonneg_sq(value.im);\n",
       "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_field_inv_half_false_eq_one",
+      "source": "mathematics/numbers/real_field.omg",
+      "old": "    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(|real|::half(), |nat|::Nat::Succ { prev: |nat|::Nat::Zero }), |real|::add(|real|::one(), |real|::one()))",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(|real|::half(), |nat|::Nat::Succ { prev: |nat|::Nat::Zero }), |real|::one())",
+      "expect": "cannot prove ensures contract for `real_inv_half`"
+    },
+    {
+      "name": "real_field_cancel_missing_bound",
+      "source": "mathematics/numbers/real_field.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(factor)), |proof|::Identity::<|real|::Real>(|real|::multiply(factor, left), |real|::multiply(factor, right))",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|real|::multiply(factor, left), |real|::multiply(factor, right))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "complex_field_inv_i_false_eq_i",
+      "source": "mathematics/numbers/complex_field.omg",
+      "old": "    ensures |proof|::Identity::<|real|::Real>(inv(|complex|::imaginary_unit(), |nat|::Nat::Zero).im, |real|::negate(|real|::one()))",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(inv(|complex|::imaginary_unit(), |nat|::Nat::Zero).im, |real|::one())",
+      "expect": "cannot prove ensures contract for `inv_i_im`"
+    },
+    {
+      "name": "complex_field_mul_inv_missing_bound",
+      "source": "mathematics/numbers/complex_field.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))\n    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, inv(value, bound)).re, |real|::one())",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, inv(value, bound)).re, |real|::one())",
       "expect": "cannot prove"
     }
   ]

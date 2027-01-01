@@ -1,0 +1,241 @@
+// Concrete zero-axiom Cauchy `Real` multiplicative inverses, division,
+// cancellation, zero-divisor freedom, order-reversing reciprocals, and
+// positive order cancellation directly over `{omega}/language/core/math/real.omg`
+// (`Omega #31164`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public machine divide_clamped(
+    numerator: |real|::Real,
+    denominator: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    |real|::multiply(numerator, |real|::inv_clamped(denominator, bound))
+}
+
+public machine divide_nonzero(
+    numerator: |real|::Real,
+    denominator: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    |real|::multiply(numerator, |real|::inv_nonzero(denominator, bound))
+}
+
+public machine real_inv_one()
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(|real|::one(), |nat|::Nat::Zero), |real|::one())
+{
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    |real|::mul_inv_clamped_right(|real|::one(), |nat|::Nat::Zero);
+    |real|::mul_one_left(|real|::inv_clamped(|real|::one(), |nat|::Nat::Zero));
+}
+
+public machine real_inv_half()
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(|real|::half(), |nat|::Nat::Succ { prev: |nat|::Nat::Zero }), |real|::add(|real|::one(), |real|::one()))
+{
+    let bound_one: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Zero };
+    let two_real: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    |real|::inv_nat_one();
+    |real|::le_refl(|real|::half());
+    |real|::mul_inv_clamped_right(|real|::half(), bound_one);
+    |real|::mul_add_left(|real|::half(), |real|::one(), |real|::one());
+    |real|::mul_one_right(|real|::half());
+    |real|::half_add_half();
+    |real|::inv_unique(|real|::half(), |real|::inv_clamped(|real|::half(), bound_one), two_real);
+}
+
+public machine real_mul_cancel_left(
+    factor: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(factor)), |proof|::Identity::<|real|::Real>(|real|::multiply(factor, left), |real|::multiply(factor, right))
+    ensures |proof|::Identity::<|real|::Real>(left, right)
+{
+    let inverse: |real|::Real = |real|::inv_nonzero(factor, bound);
+    |real|::mul_inv_nonzero_left(factor, bound);
+    |real|::mul_assoc(inverse, factor, left);
+    |real|::mul_assoc(inverse, factor, right);
+    |real|::mul_one_left(left);
+    |real|::mul_one_left(right);
+}
+
+public machine real_mul_cancel_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    factor: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(factor)), |proof|::Identity::<|real|::Real>(|real|::multiply(left, factor), |real|::multiply(right, factor))
+    ensures |proof|::Identity::<|real|::Real>(left, right)
+{
+    |real|::mul_comm(left, factor);
+    |real|::mul_comm(right, factor);
+    real_mul_cancel_left(factor, left, right, bound);
+}
+
+public machine real_eq_zero_of_mul_eq_zero_left(
+    left: |real|::Real,
+    right: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(left)), |proof|::Identity::<|real|::Real>(|real|::multiply(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::mul_zero_right(left);
+    real_mul_cancel_left(left, right, |real|::zero(), bound);
+}
+
+public machine real_eq_zero_of_mul_eq_zero_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(right)), |proof|::Identity::<|real|::Real>(|real|::multiply(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::mul_comm(left, right);
+    real_eq_zero_of_mul_eq_zero_left(right, left, bound);
+}
+
+public machine real_div_mul_cancel_clamped(
+    numerator: |real|::Real,
+    denominator: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), denominator)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(divide_clamped(numerator, denominator, bound), denominator), numerator)
+{
+    |real|::mul_assoc(numerator, |real|::inv_clamped(denominator, bound), denominator);
+    |real|::mul_inv_clamped_left(denominator, bound);
+    |real|::mul_one_right(numerator);
+}
+
+public machine real_div_mul_cancel_nonzero(
+    numerator: |real|::Real,
+    denominator: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(denominator))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(divide_nonzero(numerator, denominator, bound), denominator), numerator)
+{
+    |real|::mul_assoc(numerator, |real|::inv_nonzero(denominator, bound), denominator);
+    |real|::mul_inv_nonzero_left(denominator, bound);
+    |real|::mul_one_right(numerator);
+}
+
+public machine real_le_of_mul_le_mul_pos_left(
+    factor: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), factor), |real|::Le(|real|::multiply(factor, left), |real|::multiply(factor, right))
+    ensures |real|::Le(left, right)
+{
+    let inverse: |real|::Real = |real|::inv_clamped(factor, bound);
+    |real|::inv_clamped_nonneg(factor, bound);
+    |real|::mul_le_mul_of_nonneg_left(inverse, |real|::multiply(factor, left), |real|::multiply(factor, right));
+    |real|::mul_assoc(inverse, factor, left);
+    |real|::mul_assoc(inverse, factor, right);
+    |real|::mul_inv_clamped_left(factor, bound);
+    |real|::mul_one_left(left);
+    |real|::mul_one_left(right);
+}
+
+public machine real_le_of_mul_le_mul_pos_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    factor: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), factor), |real|::Le(|real|::multiply(left, factor), |real|::multiply(right, factor))
+    ensures |real|::Le(left, right)
+{
+    |real|::mul_comm(left, factor);
+    |real|::mul_comm(right, factor);
+    real_le_of_mul_le_mul_pos_left(factor, left, right, bound);
+}
+
+public machine real_inv_clamped_antitone(
+    low: |real|::Real,
+    high: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), low), |real|::Le(low, high)
+    ensures |real|::Le(|real|::inv_clamped(high, bound), |real|::inv_clamped(low, bound))
+{
+    let inv_high: |real|::Real = |real|::inv_clamped(high, bound);
+    |real|::le_trans(|real|::inv_nat(bound), low, high);
+    |real|::inv_clamped_nonneg(high, bound);
+    |real|::mul_le_mul_of_nonneg_right(low, high, inv_high);
+    |real|::mul_inv_clamped_right(high, bound);
+    |real|::mul_inv_clamped_right(low, bound);
+    real_le_of_mul_le_mul_pos_left(low, inv_high, |real|::inv_clamped(low, bound), bound);
+}
+
+public machine real_inv_nonzero_neg(
+    value: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(value))
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_nonzero(|real|::negate(value), bound), |real|::negate(|real|::inv_nonzero(value, bound)))
+{
+    |real|::abs_neg(value);
+    |real|::mul_inv_nonzero_right(|real|::negate(value), bound);
+    |real|::negate_mul_negate(value, |real|::inv_nonzero(value, bound));
+    |real|::mul_inv_nonzero_right(value, bound);
+    |real|::inv_unique(|real|::negate(value), |real|::inv_nonzero(|real|::negate(value), bound), |real|::negate(|real|::inv_nonzero(value, bound)));
+}
+
+public machine real_inv_nonzero_mul(
+    first: |real|::Real,
+    second: |real|::Real,
+    first_bound: |nat|::Nat,
+    second_bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(first_bound), |real|::abs(first)), |real|::Le(|real|::inv_nat(second_bound), |real|::abs(second))
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_nonzero(|real|::multiply(first, second), |real|::prod_bound(first_bound, second_bound)), |real|::multiply(|real|::inv_nonzero(first, first_bound), |real|::inv_nonzero(second, second_bound)))
+{
+    let inv_first: |real|::Real = |real|::inv_nonzero(first, first_bound);
+    let inv_second: |real|::Real = |real|::inv_nonzero(second, second_bound);
+    let combined_bound: |nat|::Nat = |real|::prod_bound(first_bound, second_bound);
+    |real|::inv_nat_nonneg(first_bound);
+    |real|::nonneg_abs(second);
+    |real|::mul_le_mul_of_nonneg_left(|real|::inv_nat(first_bound), |real|::inv_nat(second_bound), |real|::abs(second));
+    |real|::mul_le_mul_of_nonneg_right(|real|::inv_nat(first_bound), |real|::abs(first), |real|::abs(second));
+    |real|::le_trans(
+        |real|::multiply(|real|::inv_nat(first_bound), |real|::inv_nat(second_bound)),
+        |real|::multiply(|real|::inv_nat(first_bound), |real|::abs(second)),
+        |real|::multiply(|real|::abs(first), |real|::abs(second))
+    );
+    |real|::inv_nat_mul(first_bound, second_bound);
+    |real|::abs_mul(first, second);
+    |real|::mul_inv_nonzero_right(|real|::multiply(first, second), combined_bound);
+    |real|::mul_assoc(|real|::multiply(first, second), inv_first, inv_second);
+    |real|::mul_assoc(first, second, inv_first);
+    |real|::mul_comm(second, inv_first);
+    |real|::mul_assoc(first, inv_first, second);
+    |real|::mul_inv_nonzero_right(first, first_bound);
+    |real|::mul_one_left(second);
+    |real|::mul_inv_nonzero_right(second, second_bound);
+    |real|::inv_unique(
+        |real|::multiply(first, second),
+        |real|::inv_nonzero(|real|::multiply(first, second), combined_bound),
+        |real|::multiply(inv_first, inv_second)
+    );
+}
+
+public machine real_abs_inv_nonzero_mul(
+    value: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(value))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::abs(value), |real|::abs(|real|::inv_nonzero(value, bound))), |real|::one())
+{
+    |real|::abs_mul(value, |real|::inv_nonzero(value, bound));
+    |real|::mul_inv_nonzero_right(value, bound);
+    |real|::abs_one();
+}

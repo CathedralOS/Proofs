@@ -1,0 +1,332 @@
+// Concrete zero-axiom Cauchy `Complex` field structure: multiplicative inverse
+// `z^{-1} = conjugate(z) / |z|^2`, division, `1^{-1} = 1`, `i^{-1} = -i`,
+// `|z|^2 * |z^{-1}|^2 = 1`, left cancellation, zero-divisor freedom, and
+// inverse uniqueness directly over `{omega}/language/core/math/real.omg`
+// (`Omega #31164`) and `mathematics/numbers/complex.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+
+public machine scale(
+    factor: |real|::Real,
+    value: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::Complex {
+        re: |real|::multiply(factor, value.re),
+        im: |real|::multiply(factor, value.im)
+    }
+}
+
+public machine inv(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+) -> |complex|::Complex {
+    scale(|real|::inv_clamped(|complex|::norm_sq(value), bound), |complex|::conjugate(value))
+}
+
+public machine divide(
+    numerator: |complex|::Complex,
+    denominator: |complex|::Complex,
+    bound: |nat|::Nat
+) -> |complex|::Complex {
+    |complex|::multiply(numerator, inv(denominator, bound))
+}
+
+public machine mul_inv_right_re(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, inv(value, bound)).re, |real|::one())
+{
+    let scalar: |real|::Real = |real|::inv_clamped(|complex|::norm_sq(value), bound);
+    let re_sq: |real|::Real = |real|::multiply(value.re, value.re);
+    let im_sq: |real|::Real = |real|::multiply(value.im, value.im);
+    |real|::mul_comm(scalar, value.re);
+    |real|::mul_assoc(value.re, value.re, scalar);
+    |real|::negate_mul_right(scalar, value.im);
+    |real|::negate_mul_right(value.im, |real|::multiply(scalar, value.im));
+    |real|::negate_involutive(|real|::multiply(value.im, |real|::multiply(scalar, value.im)));
+    |real|::mul_comm(scalar, value.im);
+    |real|::mul_assoc(value.im, value.im, scalar);
+    |real|::mul_add_right(re_sq, im_sq, scalar);
+    |real|::mul_inv_clamped_right(|complex|::norm_sq(value), bound);
+}
+
+public machine mul_inv_right_im(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, inv(value, bound)).im, |real|::zero())
+{
+    let scalar: |real|::Real = |real|::inv_clamped(|complex|::norm_sq(value), bound);
+    let term: |real|::Real = |real|::multiply(|real|::multiply(value.re, value.im), scalar);
+    |real|::negate_mul_right(scalar, value.im);
+    |real|::negate_mul_right(value.re, |real|::multiply(scalar, value.im));
+    |real|::mul_comm(scalar, value.im);
+    |real|::mul_assoc(value.re, value.im, scalar);
+    |real|::mul_comm(scalar, value.re);
+    |real|::mul_assoc(value.im, value.re, scalar);
+    |real|::mul_comm(value.im, value.re);
+    |real|::add_neg_left(term);
+}
+
+public machine mul_inv_left_re(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(inv(value, bound), value).re, |real|::one())
+{
+    |complex|::mul_comm_re(inv(value, bound), value);
+    mul_inv_right_re(value, bound);
+}
+
+public machine mul_inv_left_im(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(inv(value, bound), value).im, |real|::zero())
+{
+    |complex|::mul_comm_im(inv(value, bound), value);
+    mul_inv_right_im(value, bound);
+}
+
+public machine norm_sq_inv_mul(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|complex|::norm_sq(value), |complex|::norm_sq(inv(value, bound))), |real|::one())
+{
+    let scalar: |real|::Real = |real|::inv_clamped(|complex|::norm_sq(value), bound);
+    let norm: |real|::Real = |complex|::norm_sq(value);
+    let re_sq: |real|::Real = |real|::multiply(value.re, value.re);
+    let im_sq: |real|::Real = |real|::multiply(value.im, value.im);
+    let scalar_sq: |real|::Real = |real|::multiply(scalar, scalar);
+    |real|::mul_assoc(scalar, value.re, |real|::multiply(scalar, value.re));
+    |real|::mul_assoc(value.re, scalar, value.re);
+    |real|::mul_comm(value.re, scalar);
+    |real|::mul_assoc(scalar, value.re, value.re);
+    |real|::mul_assoc(scalar, scalar, re_sq);
+    |real|::negate_mul_right(scalar, value.im);
+    |real|::negate_mul_negate(|real|::multiply(scalar, value.im), |real|::multiply(scalar, value.im));
+    |real|::mul_assoc(scalar, value.im, |real|::multiply(scalar, value.im));
+    |real|::mul_assoc(value.im, scalar, value.im);
+    |real|::mul_comm(value.im, scalar);
+    |real|::mul_assoc(scalar, value.im, value.im);
+    |real|::mul_assoc(scalar, scalar, im_sq);
+    |real|::mul_add_left(scalar_sq, re_sq, im_sq);
+    |real|::mul_assoc(norm, scalar_sq, norm);
+    |real|::mul_assoc(norm, scalar, scalar);
+    |real|::mul_inv_clamped_right(norm, bound);
+    |real|::mul_one_left(scalar);
+    |real|::mul_inv_clamped_left(norm, bound);
+}
+
+public machine inv_one_re()
+    ensures |proof|::Identity::<|real|::Real>(inv(|complex|::one(), |nat|::Nat::Zero).re, |real|::one())
+{
+    |complex|::norm_sq_one();
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    |real|::mul_inv_clamped_right(|real|::one(), |nat|::Nat::Zero);
+    |real|::mul_one_left(|real|::inv_clamped(|real|::one(), |nat|::Nat::Zero));
+    |real|::mul_one_right(|real|::one());
+}
+
+public machine inv_one_im()
+    ensures |proof|::Identity::<|real|::Real>(inv(|complex|::one(), |nat|::Nat::Zero).im, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::mul_zero_right(|real|::inv_clamped(|complex|::norm_sq(|complex|::one()), |nat|::Nat::Zero));
+}
+
+public machine inv_i_re()
+    ensures |proof|::Identity::<|real|::Real>(inv(|complex|::imaginary_unit(), |nat|::Nat::Zero).re, |real|::zero())
+{
+    |real|::mul_zero_right(|real|::inv_clamped(|complex|::norm_sq(|complex|::imaginary_unit()), |nat|::Nat::Zero));
+}
+
+public machine inv_i_im()
+    ensures |proof|::Identity::<|real|::Real>(inv(|complex|::imaginary_unit(), |nat|::Nat::Zero).im, |real|::negate(|real|::one()))
+{
+    |complex|::norm_sq_i();
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    |real|::mul_inv_clamped_right(|real|::one(), |nat|::Nat::Zero);
+    |real|::mul_one_left(|real|::inv_clamped(|real|::one(), |nat|::Nat::Zero));
+    |real|::mul_one_left(|real|::negate(|real|::one()));
+}
+
+// Projection identities:
+// `left_re * (left*right).re + left_im * (left*right).im == norm_sq(left) * right_re`
+// `left_re * (left*right).im - left_im * (left*right).re == norm_sq(left) * right_im`
+machine norm_sq_mul_re_projection(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(left.re, |complex|::multiply(left, right).re), |real|::multiply(left.im, |complex|::multiply(left, right).im)), |real|::multiply(|complex|::norm_sq(left), right.re))
+{
+    let left_re: |real|::Real = left.re;
+    let left_im: |real|::Real = left.im;
+    let right_re: |real|::Real = right.re;
+    let right_im: |real|::Real = right.im;
+    let re_re: |real|::Real = |real|::multiply(left_re, right_re);
+    let im_im: |real|::Real = |real|::multiply(left_im, right_im);
+    let re_im: |real|::Real = |real|::multiply(left_re, right_im);
+    let im_re: |real|::Real = |real|::multiply(left_im, right_re);
+    let cross: |real|::Real = |real|::multiply(left_re, im_im);
+    |real|::mul_add_left(left_re, re_re, |real|::negate(im_im));
+    |real|::negate_mul_right(left_re, im_im);
+    |real|::mul_add_left(left_im, re_im, im_re);
+    |real|::mul_assoc(left_re, left_im, right_im);
+    |real|::mul_assoc(left_im, left_re, right_im);
+    |real|::mul_comm(left_im, left_re);
+    |real|::add_assoc(|real|::multiply(left_re, re_re), |real|::negate(cross), |real|::add(cross, |real|::multiply(left_im, im_re)));
+    |real|::add_assoc(|real|::negate(cross), cross, |real|::multiply(left_im, im_re));
+    |real|::add_neg_left(cross);
+    |real|::add_zero_left(|real|::multiply(left_im, im_re));
+    |real|::mul_assoc(left_re, left_re, right_re);
+    |real|::mul_assoc(left_im, left_im, right_re);
+    |real|::mul_add_right(|real|::multiply(left_re, left_re), |real|::multiply(left_im, left_im), right_re);
+}
+
+machine norm_sq_mul_im_projection(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(left.re, |complex|::multiply(left, right).im), |real|::multiply(left.im, |complex|::multiply(left, right).re)), |real|::multiply(|complex|::norm_sq(left), right.im))
+{
+    let left_re: |real|::Real = left.re;
+    let left_im: |real|::Real = left.im;
+    let right_re: |real|::Real = right.re;
+    let right_im: |real|::Real = right.im;
+    let re_re: |real|::Real = |real|::multiply(left_re, right_re);
+    let im_im: |real|::Real = |real|::multiply(left_im, right_im);
+    let re_im: |real|::Real = |real|::multiply(left_re, right_im);
+    let im_re: |real|::Real = |real|::multiply(left_im, right_re);
+    let cross: |real|::Real = |real|::multiply(left_re, im_re);
+    |real|::mul_add_left(left_re, re_im, im_re);
+    |real|::mul_add_left(left_im, re_re, |real|::negate(im_im));
+    |real|::negate_mul_right(left_im, im_im);
+    |real|::negate_add(|real|::multiply(left_im, re_re), |real|::negate(|real|::multiply(left_im, im_im)));
+    |real|::negate_involutive(|real|::multiply(left_im, im_im));
+    |real|::mul_assoc(left_re, left_im, right_re);
+    |real|::mul_assoc(left_im, left_re, right_re);
+    |real|::mul_comm(left_im, left_re);
+    |real|::add_assoc(|real|::multiply(left_re, re_im), cross, |real|::add(|real|::negate(cross), |real|::multiply(left_im, im_im)));
+    |real|::add_assoc(cross, |real|::negate(cross), |real|::multiply(left_im, im_im));
+    |real|::add_neg_right(cross);
+    |real|::add_zero_left(|real|::multiply(left_im, im_im));
+    |real|::mul_assoc(left_re, left_re, right_im);
+    |real|::mul_assoc(left_im, left_im, right_im);
+    |real|::mul_add_right(|real|::multiply(left_re, left_re), |real|::multiply(left_im, left_im), right_im);
+}
+
+public machine eq_zero_of_mul_eq_zero_left_re(
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(left)), |proof|::Identity::<|real|::Real>(|complex|::multiply(left, right).re, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::multiply(left, right).im, |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right.re, |real|::zero())
+{
+    let norm: |real|::Real = |complex|::norm_sq(left);
+    let scalar: |real|::Real = |real|::inv_clamped(norm, bound);
+    norm_sq_mul_re_projection(left, right);
+    |real|::mul_zero_right(left.re);
+    |real|::mul_zero_right(left.im);
+    |real|::add_zero_right(|real|::zero());
+    |real|::mul_assoc(scalar, norm, right.re);
+    |real|::mul_inv_clamped_left(norm, bound);
+    |real|::mul_one_left(right.re);
+    |real|::mul_zero_right(scalar);
+}
+
+public machine eq_zero_of_mul_eq_zero_left_im(
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(left)), |proof|::Identity::<|real|::Real>(|complex|::multiply(left, right).re, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::multiply(left, right).im, |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right.im, |real|::zero())
+{
+    let norm: |real|::Real = |complex|::norm_sq(left);
+    let scalar: |real|::Real = |real|::inv_clamped(norm, bound);
+    norm_sq_mul_im_projection(left, right);
+    |real|::mul_zero_right(left.re);
+    |real|::mul_zero_right(left.im);
+    |real|::sub_self(|real|::zero());
+    |real|::mul_assoc(scalar, norm, right.im);
+    |real|::mul_inv_clamped_left(norm, bound);
+    |real|::mul_one_left(right.im);
+    |real|::mul_zero_right(scalar);
+}
+
+public machine mul_cancel_left_re(
+    factor: |complex|::Complex,
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(factor)), |proof|::Identity::<|real|::Real>(|complex|::multiply(factor, left).re, |complex|::multiply(factor, right).re), |proof|::Identity::<|real|::Real>(|complex|::multiply(factor, left).im, |complex|::multiply(factor, right).im)
+    ensures |proof|::Identity::<|real|::Real>(left.re, right.re)
+{
+    let norm: |real|::Real = |complex|::norm_sq(factor);
+    let scalar: |real|::Real = |real|::inv_clamped(norm, bound);
+    norm_sq_mul_re_projection(factor, left);
+    norm_sq_mul_re_projection(factor, right);
+    |real|::mul_assoc(scalar, norm, left.re);
+    |real|::mul_assoc(scalar, norm, right.re);
+    |real|::mul_inv_clamped_left(norm, bound);
+    |real|::mul_one_left(left.re);
+    |real|::mul_one_left(right.re);
+}
+
+public machine mul_cancel_left_im(
+    factor: |complex|::Complex,
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(factor)), |proof|::Identity::<|real|::Real>(|complex|::multiply(factor, left).re, |complex|::multiply(factor, right).re), |proof|::Identity::<|real|::Real>(|complex|::multiply(factor, left).im, |complex|::multiply(factor, right).im)
+    ensures |proof|::Identity::<|real|::Real>(left.im, right.im)
+{
+    let norm: |real|::Real = |complex|::norm_sq(factor);
+    let scalar: |real|::Real = |real|::inv_clamped(norm, bound);
+    norm_sq_mul_im_projection(factor, left);
+    norm_sq_mul_im_projection(factor, right);
+    |real|::mul_assoc(scalar, norm, left.im);
+    |real|::mul_assoc(scalar, norm, right.im);
+    |real|::mul_inv_clamped_left(norm, bound);
+    |real|::mul_one_left(left.im);
+    |real|::mul_one_left(right.im);
+}
+
+public machine inv_unique_re(
+    value: |complex|::Complex,
+    first_inv: |complex|::Complex,
+    second_inv: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value)), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, first_inv).re, |real|::one()), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, first_inv).im, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, second_inv).re, |real|::one()), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, second_inv).im, |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(first_inv.re, second_inv.re)
+{
+    mul_cancel_left_re(value, first_inv, second_inv, bound);
+}
+
+public machine inv_unique_im(
+    value: |complex|::Complex,
+    first_inv: |complex|::Complex,
+    second_inv: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value)), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, first_inv).re, |real|::one()), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, first_inv).im, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, second_inv).re, |real|::one()), |proof|::Identity::<|real|::Real>(|complex|::multiply(value, second_inv).im, |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(first_inv.im, second_inv.im)
+{
+    mul_cancel_left_im(value, first_inv, second_inv, bound);
+}

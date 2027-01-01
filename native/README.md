@@ -95,6 +95,15 @@ without legacy baggage.
   `real_add_le_add_left/right`, `real_le_add_nonneg_left/right`,
   `real_mul_le_mul_of_nonneg_left/right`, `real_le_abs_self`,
   `real_neg_le_abs_self`, `real_abs_add_le`, unlocked by `Omega #31117`).
+- `mathematics/numbers/real_field.omg`: 16 concrete zero-axiom Cauchy `Real`
+  multiplicative inverse, division, cancellation, zero-divisor freedom,
+  order-reversing reciprocal, and positive order-cancellation laws
+  (`divide_clamped`, `divide_nonzero`, `real_inv_one`, `real_inv_half`,
+  `real_mul_cancel_left/right`, `real_eq_zero_of_mul_eq_zero_left/right`,
+  `real_div_mul_cancel_clamped/nonzero`,
+  `real_le_of_mul_le_mul_pos_left/right`, `real_inv_clamped_antitone`,
+  `real_inv_nonzero_neg`, `real_inv_nonzero_mul`, `real_abs_inv_nonzero_mul`,
+  unlocked by `Omega #31164` and `Omega #31173`).
 - `mathematics/numbers/quotient_rationals.omg`: Concrete zero-axiom set-quotient
   rational field `QuotientRat = PosRat % SameRat` where `PosRat` stores
   `(pos, neg, den_prev)` encoding `(pos - neg) / Succ(den_prev)` (strictly
@@ -155,6 +164,11 @@ without legacy baggage.
   (`re(z)^2 <= |z|^2`), `im_sq_le_norm_sq` (`im(z)^2 <= |z|^2`),
   `critical_line_reflect_re`, and `critical_line_reflect_eq_conj_re/im`
   (`1 - (1/2 + it) == conjugate(1/2 + it)`)).
+- `mathematics/numbers/complex_field.omg`: 15 concrete zero-axiom Cauchy
+  `Complex` field theorems (`scale`, `inv`, `divide`, `mul_inv_right_re/im`,
+  `mul_inv_left_re/im`, `norm_sq_inv_mul`, `inv_one_re/im`, `inv_i_re/im`,
+  `eq_zero_of_mul_eq_zero_left_re/im`, `mul_cancel_left_re/im`,
+  `inv_unique_re/im`, unlocked by `Omega #31164` and `Omega #31173`).
 - `mathematics/numbers/complex_ring.omg`: Kernel-checked algebraic proofs over
   any `CommutativeRing<R>` (`ring_neg_zero`, `ring_neg_add`,
   `ring_sub_zero_right`, `ring_one_sub_half`, `complex_reflect_re_involutive`,
