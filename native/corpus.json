@@ -11,12 +11,14 @@
     {"path": "mathematics/combinatorics/finite_lists.omg", "check_at_root": false},
     {"path": "mathematics/numbers/real_embed.omg", "check_at_root": false},
     {"path": "mathematics/numbers/quotient_reals.omg", "check_at_root": true},
+    {"path": "mathematics/numbers/real_ring.omg", "check_at_root": false},
     {"path": "mathematics/numbers/quotient_rationals.omg", "check_at_root": true},
     {"path": "mathematics/numbers/integers.omg", "check_at_root": true},
     {"path": "mathematics/numbers/nat_int_order.omg", "check_at_root": true},
     {"path": "mathematics/numbers/rationals.omg", "check_at_root": true},
     {"path": "mathematics/numbers/rat_field_order.omg", "check_at_root": true},
     {"path": "mathematics/numbers/complex.omg", "check_at_root": true},
+    {"path": "mathematics/numbers/complex_norm.omg", "check_at_root": true},
     {"path": "mathematics/numbers/complex_ring.omg", "check_at_root": true},
     {"path": "mathematics/number_theory/divisibility.omg", "check_at_root": true},
     {"path": "mathematics/number_theory/euclidean.omg", "check_at_root": false},
@@ -715,6 +717,34 @@
       "old": "    |real|::add_assoc(first, second, third);\n",
       "new": "",
       "expect": "cannot prove ensures contract for `real_add_assoc`"
+    },
+    {
+      "name": "real_ring_mul_assoc_missing_citation",
+      "source": "mathematics/numbers/real_ring.omg",
+      "old": "    |real|::mul_assoc(first, second, third);\n",
+      "new": "",
+      "expect": "cannot prove ensures contract for `real_mul_assoc`"
+    },
+    {
+      "name": "complex_norm_reflect_involutive_re_missing_cancel",
+      "source": "mathematics/numbers/complex_norm.omg",
+      "old": "    |real_ring|::real_sub_sub_cancel_left(|real|::one(), value.re);\n",
+      "new": "",
+      "expect": "cannot prove ensures contract for `reflect_involutive_re`"
+    },
+    {
+      "name": "complex_norm_norm_sq_mul_false_eq_add",
+      "source": "mathematics/numbers/complex_norm.omg",
+      "old": "    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::multiply(left, right)), |real|::multiply(|complex|::norm_sq(left), |complex|::norm_sq(right)))",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::multiply(left, right)), |real|::add(|complex|::norm_sq(left), |complex|::norm_sq(right)))",
+      "expect": "cannot prove ensures contract for `norm_sq_mul`"
+    },
+    {
+      "name": "complex_norm_conjugate_mul_im_missing_negate_add",
+      "source": "mathematics/numbers/complex_norm.omg",
+      "old": "    |real|::negate_add(|real|::multiply(left.re, right.im), |real|::multiply(left.im, right.re));\n",
+      "new": "",
+      "expect": "cannot prove ensures contract for `conjugate_mul_im`"
     }
   ]
 }

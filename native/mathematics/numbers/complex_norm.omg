@@ -1,0 +1,258 @@
+// Concrete zero-axiom Cauchy `Complex` commutative-ring, conjugation,
+// norm-square multiplicativity (`|z * w|^2 == |z|^2 * |w|^2`), and
+// critical-strip reflection involution (`1 - (1 - s) == s`) laws over
+// `mathematics/numbers/complex.omg` and `mathematics/numbers/real_ring.omg`.
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/real_ring.omg;
+
+public machine reflect_involutive_re(
+    value: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::reflect(|complex|::reflect(value)).re, value.re)
+{
+    |real_ring|::real_sub_sub_cancel_left(|real|::one(), value.re);
+}
+
+public machine reflect_involutive_im(
+    value: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::reflect(|complex|::reflect(value)).im, value.im)
+{
+    |real_ring|::real_sub_sub_cancel_left(|real|::zero(), value.im);
+}
+
+public machine conjugate_mul_re(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::conjugate(|complex|::multiply(left, right)).re, |complex|::multiply(|complex|::conjugate(left), |complex|::conjugate(right)).re)
+{
+    |real|::negate_mul_negate(left.im, right.im);
+}
+
+public machine conjugate_mul_im(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::conjugate(|complex|::multiply(left, right)).im, |complex|::multiply(|complex|::conjugate(left), |complex|::conjugate(right)).im)
+{
+    |real|::negate_add(|real|::multiply(left.re, right.im), |real|::multiply(left.im, right.re));
+    |real|::negate_mul_right(left.re, right.im);
+    |real|::negate_mul_left(left.im, right.re);
+}
+
+public machine mul_conjugate_re(
+    value: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, |complex|::conjugate(value)).re, |complex|::norm_sq(value))
+{
+    |real|::negate_mul_right(value.im, value.im);
+    |real|::negate_involutive(|real|::multiply(value.im, value.im));
+}
+
+public machine mul_conjugate_im(
+    value: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, |complex|::conjugate(value)).im, |real|::zero())
+{
+    |real|::negate_mul_right(value.re, value.im);
+    |real|::mul_comm(value.im, value.re);
+    |real|::add_neg_left(|real|::multiply(value.re, value.im));
+}
+
+public machine negate_mul_left_re(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::negate(left), right).re, |complex|::negate(|complex|::multiply(left, right)).re)
+{
+    |real|::negate_mul_left(left.re, right.re);
+    |real|::negate_mul_left(left.im, right.im);
+    |real|::negate_add(|real|::multiply(left.re, right.re), |real|::negate(|real|::multiply(left.im, right.im)));
+}
+
+public machine negate_mul_left_im(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::negate(left), right).im, |complex|::negate(|complex|::multiply(left, right)).im)
+{
+    |real|::negate_mul_left(left.re, right.im);
+    |real|::negate_mul_left(left.im, right.re);
+    |real|::negate_add(|real|::multiply(left.re, right.im), |real|::multiply(left.im, right.re));
+}
+
+public machine negate_mul_right_re(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(left, |complex|::negate(right)).re, |complex|::negate(|complex|::multiply(left, right)).re)
+{
+    |real|::negate_mul_right(left.re, right.re);
+    |real|::negate_mul_right(left.im, right.im);
+    |real|::negate_add(|real|::multiply(left.re, right.re), |real|::negate(|real|::multiply(left.im, right.im)));
+}
+
+public machine negate_mul_right_im(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(left, |complex|::negate(right)).im, |complex|::negate(|complex|::multiply(left, right)).im)
+{
+    |real|::negate_mul_right(left.re, right.im);
+    |real|::negate_mul_right(left.im, right.re);
+    |real|::negate_add(|real|::multiply(left.re, right.im), |real|::multiply(left.im, right.re));
+}
+
+public machine mul_add_left_re(
+    left: |complex|::Complex,
+    middle: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(left, |complex|::add(middle, right)).re, |complex|::add(|complex|::multiply(left, middle), |complex|::multiply(left, right)).re)
+{
+    |real|::mul_add_left(left.re, middle.re, right.re);
+    |real|::mul_add_left(left.im, middle.im, right.im);
+    |real_ring|::real_sub_add_sub(
+        |real|::multiply(left.re, middle.re),
+        |real|::multiply(left.im, middle.im),
+        |real|::multiply(left.re, right.re),
+        |real|::multiply(left.im, right.im)
+    );
+}
+
+public machine mul_add_left_im(
+    left: |complex|::Complex,
+    middle: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(left, |complex|::add(middle, right)).im, |complex|::add(|complex|::multiply(left, middle), |complex|::multiply(left, right)).im)
+{
+    |real|::mul_add_left(left.re, middle.im, right.im);
+    |real|::mul_add_left(left.im, middle.re, right.re);
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(left.re, middle.im),
+        |real|::multiply(left.re, right.im),
+        |real|::multiply(left.im, middle.re),
+        |real|::multiply(left.im, right.re)
+    );
+}
+
+public machine mul_add_right_re(
+    left: |complex|::Complex,
+    middle: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::add(left, middle), right).re, |complex|::add(|complex|::multiply(left, right), |complex|::multiply(middle, right)).re)
+{
+    |real|::mul_add_right(left.re, middle.re, right.re);
+    |real|::mul_add_right(left.im, middle.im, right.im);
+    |real_ring|::real_sub_add_sub(
+        |real|::multiply(left.re, right.re),
+        |real|::multiply(left.im, right.im),
+        |real|::multiply(middle.re, right.re),
+        |real|::multiply(middle.im, right.im)
+    );
+}
+
+public machine mul_add_right_im(
+    left: |complex|::Complex,
+    middle: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::add(left, middle), right).im, |complex|::add(|complex|::multiply(left, right), |complex|::multiply(middle, right)).im)
+{
+    |real|::mul_add_right(left.re, middle.re, right.im);
+    |real|::mul_add_right(left.im, middle.im, right.re);
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(left.re, right.im),
+        |real|::multiply(middle.re, right.im),
+        |real|::multiply(left.im, right.re),
+        |real|::multiply(middle.im, right.re)
+    );
+}
+
+public machine mul_assoc_re(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::multiply(first, second), third).re, |complex|::multiply(first, |complex|::multiply(second, third)).re)
+{
+    let ace: |real|::Real = |real|::multiply(first.re, |real|::multiply(second.re, third.re));
+    let adf: |real|::Real = |real|::multiply(first.re, |real|::multiply(second.im, third.im));
+    let bcf: |real|::Real = |real|::multiply(first.im, |real|::multiply(second.re, third.im));
+    let bde: |real|::Real = |real|::multiply(first.im, |real|::multiply(second.im, third.re));
+    |real_ring|::real_mul_sub_right(|real|::multiply(first.re, second.re), |real|::multiply(first.im, second.im), third.re);
+    |real|::mul_add_right(|real|::multiply(first.re, second.im), |real|::multiply(first.im, second.re), third.im);
+    |real_ring|::real_mul_sub_left(first.re, |real|::multiply(second.re, third.re), |real|::multiply(second.im, third.im));
+    |real|::mul_add_left(first.im, |real|::multiply(second.re, third.im), |real|::multiply(second.im, third.re));
+    |real|::mul_assoc(first.re, second.re, third.re);
+    |real|::mul_assoc(first.im, second.im, third.re);
+    |real|::mul_assoc(first.re, second.im, third.im);
+    |real|::mul_assoc(first.im, second.re, third.im);
+    |real|::negate_add(adf, bcf);
+    |real|::negate_add(bcf, bde);
+    |real_ring|::real_add_four_swap(ace, |real|::negate(bde), |real|::negate(adf), |real|::negate(bcf));
+    |real|::add_comm(|real|::negate(bde), |real|::negate(bcf));
+}
+
+public machine mul_assoc_im(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::multiply(first, second), third).im, |complex|::multiply(first, |complex|::multiply(second, third)).im)
+{
+    let acf: |real|::Real = |real|::multiply(first.re, |real|::multiply(second.re, third.im));
+    let ade: |real|::Real = |real|::multiply(first.re, |real|::multiply(second.im, third.re));
+    let bce: |real|::Real = |real|::multiply(first.im, |real|::multiply(second.re, third.re));
+    let bdf: |real|::Real = |real|::multiply(first.im, |real|::multiply(second.im, third.im));
+    |real_ring|::real_mul_sub_right(|real|::multiply(first.re, second.re), |real|::multiply(first.im, second.im), third.im);
+    |real|::mul_add_right(|real|::multiply(first.re, second.im), |real|::multiply(first.im, second.re), third.re);
+    |real|::mul_add_left(first.re, |real|::multiply(second.re, third.im), |real|::multiply(second.im, third.re));
+    |real_ring|::real_mul_sub_left(first.im, |real|::multiply(second.re, third.re), |real|::multiply(second.im, third.im));
+    |real|::mul_assoc(first.re, second.re, third.im);
+    |real|::mul_assoc(first.im, second.im, third.im);
+    |real|::mul_assoc(first.re, second.im, third.re);
+    |real|::mul_assoc(first.im, second.re, third.re);
+    |real_ring|::real_add_four_swap(acf, |real|::negate(bdf), ade, bce);
+    |real|::add_comm(|real|::negate(bdf), bce);
+}
+
+public machine norm_sq_mul(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::multiply(left, right)), |real|::multiply(|complex|::norm_sq(left), |complex|::norm_sq(right)))
+{
+    let ac: |real|::Real = |real|::multiply(left.re, right.re);
+    let bd: |real|::Real = |real|::multiply(left.im, right.im);
+    let ad: |real|::Real = |real|::multiply(left.re, right.im);
+    let bc: |real|::Real = |real|::multiply(left.im, right.re);
+    let a2: |real|::Real = |real|::multiply(left.re, left.re);
+    let b2: |real|::Real = |real|::multiply(left.im, left.im);
+    let c2: |real|::Real = |real|::multiply(right.re, right.re);
+    let d2: |real|::Real = |real|::multiply(right.im, right.im);
+    |real_ring|::real_square_sub(ac, bd);
+    |real_ring|::real_square_add(ad, bc);
+    |real_ring|::real_mul_four_swap(left.re, right.re, left.im, right.im);
+    |real_ring|::real_mul_four_swap(left.re, right.im, left.im, right.re);
+    |real|::mul_comm(right.re, right.im);
+    |real_ring|::real_sub_add_cancel_middle(
+        |real|::add(|real|::multiply(ac, ac), |real|::multiply(bd, bd)),
+        |real|::add(|real|::multiply(ad, ad), |real|::multiply(bc, bc)),
+        |real|::add(|real|::multiply(ac, bd), |real|::multiply(ac, bd))
+    );
+    |real_ring|::real_mul_four_swap(left.re, right.re, left.re, right.re);
+    |real_ring|::real_mul_four_swap(left.im, right.im, left.im, right.im);
+    |real_ring|::real_mul_four_swap(left.re, right.im, left.re, right.im);
+    |real_ring|::real_mul_four_swap(left.im, right.re, left.im, right.re);
+    |real_ring|::real_add_four_swap(|real|::multiply(a2, c2), |real|::multiply(b2, d2), |real|::multiply(a2, d2), |real|::multiply(b2, c2));
+    |real|::add_comm(|real|::multiply(b2, d2), |real|::multiply(b2, c2));
+    |real|::mul_add_left(a2, c2, d2);
+    |real|::mul_add_left(b2, c2, d2);
+    |real|::mul_add_right(a2, b2, |real|::add(c2, d2));
+}

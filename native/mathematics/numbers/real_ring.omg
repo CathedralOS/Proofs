@@ -1,0 +1,182 @@
+// Zero-axiom Cauchy `Real` commutative-ring completion and algebraic
+// rearrangement laws directly over `{omega}/language/core/math/real.omg`
+// (`Omega #31026`), without pulling in `QuotientInt` or `ZMod2`.
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public machine real_mul_assoc(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(first, second), third), |real|::multiply(first, |real|::multiply(second, third)))
+{
+    |real|::mul_assoc(first, second, third);
+}
+
+public machine real_mul_add_left(
+    left: |real|::Real,
+    middle: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(left, |real|::add(middle, right)), |real|::add(|real|::multiply(left, middle), |real|::multiply(left, right)))
+{
+    |real|::mul_add_left(left, middle, right);
+}
+
+public machine real_mul_add_right(
+    left: |real|::Real,
+    middle: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(left, middle), right), |real|::add(|real|::multiply(left, right), |real|::multiply(middle, right)))
+{
+    |real|::mul_add_right(left, middle, right);
+}
+
+public machine real_mul_sub_left(
+    left: |real|::Real,
+    middle: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(left, |real|::subtract(middle, right)), |real|::subtract(|real|::multiply(left, middle), |real|::multiply(left, right)))
+{
+    |real|::mul_add_left(left, middle, |real|::negate(right));
+    |real|::negate_mul_right(left, right);
+}
+
+public machine real_mul_sub_right(
+    left: |real|::Real,
+    middle: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(left, middle), right), |real|::subtract(|real|::multiply(left, right), |real|::multiply(middle, right)))
+{
+    |real|::mul_add_right(left, |real|::negate(middle), right);
+    |real|::negate_mul_left(middle, right);
+}
+
+public machine real_add_four_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), |real|::add(third, fourth)), |real|::add(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    |real|::add_assoc(first, second, |real|::add(third, fourth));
+    |real|::add_assoc(second, third, fourth);
+    |real|::add_comm(second, third);
+    |real|::add_assoc(third, second, fourth);
+    |real|::add_assoc(first, third, |real|::add(second, fourth));
+}
+
+public machine real_mul_four_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(first, second), |real|::multiply(third, fourth)), |real|::multiply(|real|::multiply(first, third), |real|::multiply(second, fourth)))
+{
+    |real|::mul_assoc(first, second, |real|::multiply(third, fourth));
+    |real|::mul_assoc(second, third, fourth);
+    |real|::mul_comm(second, third);
+    |real|::mul_assoc(third, second, fourth);
+    |real|::mul_assoc(first, third, |real|::multiply(second, fourth));
+}
+
+public machine real_sub_add_sub(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(first, second), |real|::subtract(third, fourth)), |real|::subtract(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    real_add_four_swap(first, |real|::negate(second), third, |real|::negate(fourth));
+    |real|::negate_add(second, fourth);
+}
+
+public machine real_sub_sub_right(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(first, |real|::add(second, third)), |real|::subtract(|real|::subtract(first, second), third))
+{
+    |real|::negate_add(second, third);
+    |real|::add_assoc(first, |real|::negate(second), |real|::negate(third));
+}
+
+public machine real_sub_sub_cancel_left(
+    first: |real|::Real,
+    second: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(first, |real|::subtract(first, second)), second)
+{
+    |real|::negate_add(first, |real|::negate(second));
+    |real|::negate_involutive(second);
+    |real|::add_assoc(first, |real|::negate(first), second);
+    |real|::add_neg_right(first);
+    |real|::add_zero_left(second);
+}
+
+public machine real_sub_add_cancel_middle(
+    left: |real|::Real,
+    right: |real|::Real,
+    shared: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(left, shared), |real|::add(right, shared)), |real|::add(left, right))
+{
+    real_add_four_swap(left, |real|::negate(shared), right, shared);
+    |real|::add_neg_left(shared);
+    |real|::add_zero_right(|real|::add(left, right));
+}
+
+public machine real_square_sub(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right)), |real|::subtract(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))))
+{
+    real_mul_sub_right(left, right, |real|::subtract(left, right));
+    real_mul_sub_left(left, left, right);
+    real_mul_sub_left(right, left, right);
+    |real|::negate_add(|real|::multiply(right, left), |real|::negate(|real|::multiply(right, right)));
+    |real|::negate_involutive(|real|::multiply(right, right));
+    |real|::mul_comm(right, left);
+    real_add_four_swap(
+        |real|::multiply(left, left),
+        |real|::negate(|real|::multiply(left, right)),
+        |real|::negate(|real|::multiply(left, right)),
+        |real|::multiply(right, right)
+    );
+    |real|::add_comm(|real|::negate(|real|::multiply(left, right)), |real|::multiply(right, right));
+    real_add_four_swap(
+        |real|::multiply(left, left),
+        |real|::negate(|real|::multiply(left, right)),
+        |real|::multiply(right, right),
+        |real|::negate(|real|::multiply(left, right))
+    );
+    |real|::negate_add(|real|::multiply(left, right), |real|::multiply(left, right));
+}
+
+public machine real_square_add(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(left, right), |real|::add(left, right)), |real|::add(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))))
+{
+    real_mul_add_right(left, right, |real|::add(left, right));
+    real_mul_add_left(left, left, right);
+    real_mul_add_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::add_comm(|real|::multiply(left, right), |real|::multiply(right, right));
+    real_add_four_swap(
+        |real|::multiply(left, left),
+        |real|::multiply(left, right),
+        |real|::multiply(right, right),
+        |real|::multiply(left, right)
+    );
+}
