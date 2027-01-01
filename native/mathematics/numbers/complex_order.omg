@@ -1,0 +1,87 @@
+// Concrete zero-axiom Cauchy `Complex` norm-square nonnegativity, component
+// bounds (`re(z)^2 <= |z|^2`, `im(z)^2 <= |z|^2`), and critical-line reflection
+// symmetry (`1 - (1/2 + it) == conjugate(1/2 + it)`) directly over
+// `{omega}/language/core/math/real.omg` (`Omega #31117`, `#31124`) and
+// `mathematics/numbers/complex.omg`.
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+
+public machine critical_line_point(
+    imaginary: |real|::Real
+) -> |complex|::Complex {
+    |complex|::Complex { re: |real|::half(), im: imaginary }
+}
+
+public machine norm_sq_nonneg(
+    value: |complex|::Complex
+)
+    ensures |real|::Nonneg(|complex|::norm_sq(value))
+{
+    |real|::nonneg_sq(value.re);
+    |real|::nonneg_sq(value.im);
+    |real|::nonneg_add(|real|::multiply(value.re, value.re), |real|::multiply(value.im, value.im));
+}
+
+public machine zero_le_norm_sq(
+    value: |complex|::Complex
+)
+    ensures |real|::Le(|real|::zero(), |complex|::norm_sq(value))
+{
+    norm_sq_nonneg(value);
+    |real|::sub_zero_right(|complex|::norm_sq(value));
+}
+
+public machine re_sq_le_norm_sq(
+    value: |complex|::Complex
+)
+    ensures |real|::Le(|real|::multiply(value.re, value.re), |complex|::norm_sq(value))
+{
+    let re_sq: |real|::Real = |real|::multiply(value.re, value.re);
+    let im_sq: |real|::Real = |real|::multiply(value.im, value.im);
+    |real|::nonneg_sq(value.im);
+    |real|::sub_zero_right(im_sq);
+    |real|::add_le_add_left(|real|::zero(), im_sq, re_sq);
+    |real|::add_zero_right(re_sq);
+}
+
+public machine im_sq_le_norm_sq(
+    value: |complex|::Complex
+)
+    ensures |real|::Le(|real|::multiply(value.im, value.im), |complex|::norm_sq(value))
+{
+    let re_sq: |real|::Real = |real|::multiply(value.re, value.re);
+    let im_sq: |real|::Real = |real|::multiply(value.im, value.im);
+    |real|::nonneg_sq(value.re);
+    |real|::sub_zero_right(re_sq);
+    |real|::add_le_add_left(|real|::zero(), re_sq, im_sq);
+    |real|::add_zero_right(im_sq);
+    |real|::add_comm(im_sq, re_sq);
+}
+
+public machine critical_line_reflect_re(
+    imaginary: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::reflect(critical_line_point(imaginary)).re, |real|::half())
+{
+    |real|::half_add_half();
+    |real|::add_assoc(|real|::half(), |real|::half(), |real|::negate(|real|::half()));
+    |real|::add_neg_right(|real|::half());
+    |real|::add_zero_right(|real|::half());
+}
+
+public machine critical_line_reflect_eq_conj_re(
+    imaginary: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::reflect(critical_line_point(imaginary)).re, |complex|::conjugate(critical_line_point(imaginary)).re)
+{
+    critical_line_reflect_re(imaginary);
+}
+
+public machine critical_line_reflect_eq_conj_im(
+    imaginary: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::reflect(critical_line_point(imaginary)).im, |complex|::conjugate(critical_line_point(imaginary)).im)
+{
+    |real|::zero_sub(imaginary);
+}

@@ -1,0 +1,282 @@
+// Concrete zero-axiom Cauchy `Real` absolute value, half, and constructive
+// `OrderedRing` laws over `{omega}/language/core/math/real.omg` (`Omega #31117`).
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public machine real_half_add_half()
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::half(), |real|::half()), |real|::one())
+{
+    |real|::half_add_half();
+}
+
+public machine real_one_sub_half()
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::one(), |real|::half()), |real|::half())
+{
+    |real|::half_add_half();
+    |real|::add_assoc(|real|::half(), |real|::half(), |real|::negate(|real|::half()));
+    |real|::add_neg_right(|real|::half());
+    |real|::add_zero_right(|real|::half());
+}
+
+public machine real_abs_zero()
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(|real|::zero()), |real|::zero())
+{
+    |real|::abs_zero();
+}
+
+public machine real_abs_one()
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(|real|::one()), |real|::one())
+{
+    |real|::abs_one();
+}
+
+public machine real_abs_neg(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(|real|::negate(value)), |real|::abs(value))
+{
+    |real|::abs_neg(value);
+}
+
+public machine real_abs_idem(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(|real|::abs(value)), |real|::abs(value))
+{
+    |real|::abs_idem(value);
+}
+
+public machine real_abs_mul(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(|real|::multiply(left, right)), |real|::multiply(|real|::abs(left), |real|::abs(right)))
+{
+    |real|::abs_mul(left, right);
+}
+
+public machine real_abs_sub_comm(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(|real|::subtract(left, right)), |real|::abs(|real|::subtract(right, left)))
+{
+    |real|::abs_neg(|real|::subtract(left, right));
+    |real|::negate_add(left, |real|::negate(right));
+    |real|::negate_involutive(right);
+    |real|::add_comm(|real|::negate(left), right);
+}
+
+public machine real_nonneg_zero()
+    ensures |real|::Nonneg(|real|::zero())
+{
+    |real|::nonneg_zero();
+}
+
+public machine real_nonneg_one()
+    ensures |real|::Nonneg(|real|::one())
+{
+    |real|::nonneg_one();
+}
+
+public machine real_nonneg_abs(
+    value: |real|::Real
+)
+    ensures |real|::Nonneg(|real|::abs(value))
+{
+    |real|::nonneg_abs(value);
+}
+
+public machine real_nonneg_sq(
+    value: |real|::Real
+)
+    ensures |real|::Nonneg(|real|::multiply(value, value))
+{
+    |real|::nonneg_sq(value);
+}
+
+public machine real_nonneg_add(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right)
+    ensures |real|::Nonneg(|real|::add(left, right))
+{
+    |real|::nonneg_add(left, right);
+}
+
+public machine real_nonneg_mul(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right)
+    ensures |real|::Nonneg(|real|::multiply(left, right))
+{
+    |real|::nonneg_mul(left, right);
+}
+
+public machine real_nonneg_antisymm(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value), |real|::Nonneg(|real|::negate(value))
+    ensures |proof|::Identity::<|real|::Real>(value, |real|::zero())
+{
+    |real|::nonneg_antisymm(value);
+}
+
+public machine real_nonneg_sum_of_sq(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |real|::Nonneg(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)))
+{
+    |real|::nonneg_sq(left);
+    |real|::nonneg_sq(right);
+    |real|::nonneg_add(|real|::multiply(left, left), |real|::multiply(right, right));
+}
+
+public machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+public machine real_zero_le_one()
+    ensures |real|::Le(|real|::zero(), |real|::one())
+{
+    |real|::nonneg_one();
+    real_zero_le_of_nonneg(|real|::one());
+}
+
+public machine real_zero_le_sq(
+    value: |real|::Real
+)
+    ensures |real|::Le(|real|::zero(), |real|::multiply(value, value))
+{
+    |real|::nonneg_sq(value);
+    real_zero_le_of_nonneg(|real|::multiply(value, value));
+}
+
+public machine real_le_refl(
+    value: |real|::Real
+)
+    ensures |real|::Le(value, value)
+{
+    |real|::le_refl(value);
+}
+
+public machine real_le_trans(
+    first: |real|::Real,
+    middle: |real|::Real,
+    last: |real|::Real
+)
+    requires |real|::Le(first, middle), |real|::Le(middle, last)
+    ensures |real|::Le(first, last)
+{
+    |real|::le_trans(first, middle, last);
+}
+
+public machine real_le_antisymm(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Le(left, right), |real|::Le(right, left)
+    ensures |proof|::Identity::<|real|::Real>(left, right)
+{
+    |real|::le_antisymm(left, right);
+}
+
+public machine real_add_le_add_left(
+    left: |real|::Real,
+    right: |real|::Real,
+    offset: |real|::Real
+)
+    requires |real|::Le(left, right)
+    ensures |real|::Le(|real|::add(offset, left), |real|::add(offset, right))
+{
+    |real|::add_le_add_left(left, right, offset);
+}
+
+public machine real_add_le_add_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    offset: |real|::Real
+)
+    requires |real|::Le(left, right)
+    ensures |real|::Le(|real|::add(left, offset), |real|::add(right, offset))
+{
+    |real|::add_le_add_right(left, right, offset);
+}
+
+public machine real_le_add_nonneg_right(
+    base: |real|::Real,
+    delta: |real|::Real
+)
+    requires |real|::Nonneg(delta)
+    ensures |real|::Le(base, |real|::add(base, delta))
+{
+    real_zero_le_of_nonneg(delta);
+    |real|::add_le_add_left(|real|::zero(), delta, base);
+    |real|::add_zero_right(base);
+}
+
+public machine real_le_add_nonneg_left(
+    delta: |real|::Real,
+    base: |real|::Real
+)
+    requires |real|::Nonneg(delta)
+    ensures |real|::Le(base, |real|::add(delta, base))
+{
+    real_le_add_nonneg_right(base, delta);
+    |real|::add_comm(base, delta);
+}
+
+public machine real_mul_le_mul_of_nonneg_left(
+    factor: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(factor), |real|::Le(left, right)
+    ensures |real|::Le(|real|::multiply(factor, left), |real|::multiply(factor, right))
+{
+    |real|::mul_le_mul_of_nonneg_left(factor, left, right);
+}
+
+public machine real_mul_le_mul_of_nonneg_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    factor: |real|::Real
+)
+    requires |real|::Le(left, right), |real|::Nonneg(factor)
+    ensures |real|::Le(|real|::multiply(left, factor), |real|::multiply(right, factor))
+{
+    |real|::mul_le_mul_of_nonneg_right(left, right, factor);
+}
+
+public machine real_le_abs_self(
+    value: |real|::Real
+)
+    ensures |real|::Le(value, |real|::abs(value))
+{
+    |real|::le_abs_self(value);
+}
+
+public machine real_neg_le_abs_self(
+    value: |real|::Real
+)
+    ensures |real|::Le(|real|::negate(value), |real|::abs(value))
+{
+    |real|::neg_le_abs_self(value);
+}
+
+public machine real_abs_add_le(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |real|::Le(|real|::abs(|real|::add(left, right)), |real|::add(|real|::abs(left), |real|::abs(right)))
+{
+    |real|::abs_add_le(left, right);
+}

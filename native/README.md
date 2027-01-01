@@ -87,6 +87,14 @@ without legacy baggage.
   `real_sub_add_sub`, `real_sub_sub_right`, `real_sub_sub_cancel_left`,
   `real_sub_add_cancel_middle`, `real_square_sub`, `real_square_add`, unlocked
   by `Omega #31026`).
+- `mathematics/numbers/real_order.omg`: 29 zero-axiom Cauchy `Real` absolute
+  value, half, and constructive `OrderedRing` laws (`real_half_add_half`,
+  `real_one_sub_half`, `real_abs_zero/one/neg/idem/mul/sub_comm`,
+  `real_nonneg_zero/one/abs/sq/add/mul/antisymm/sum_of_sq`,
+  `real_zero_le_of_nonneg/one/sq`, `real_le_refl/trans/antisymm`,
+  `real_add_le_add_left/right`, `real_le_add_nonneg_left/right`,
+  `real_mul_le_mul_of_nonneg_left/right`, `real_le_abs_self`,
+  `real_neg_le_abs_self`, `real_abs_add_le`, unlocked by `Omega #31117`).
 - `mathematics/numbers/quotient_rationals.omg`: Concrete zero-axiom set-quotient
   rational field `QuotientRat = PosRat % SameRat` where `PosRat` stores
   `(pos, neg, den_prev)` encoding `(pos - neg) / Succ(den_prev)` (strictly
@@ -141,6 +149,12 @@ without legacy baggage.
   `conjugate_mul_re/im`, `mul_conjugate_re/im`, `norm_sq_mul`
   (`|z * w|^2 == |z|^2 * |w|^2`), and `reflect_involutive_re/im`
   (`1 - (1 - s) == s`)).
+- `mathematics/numbers/complex_order.omg`: 6 concrete zero-axiom Cauchy
+  `Complex` norm-square order and critical-line reflection symmetry theorems
+  (`norm_sq_nonneg`, `zero_le_norm_sq` (`0 <= |z|^2`), `re_sq_le_norm_sq`
+  (`re(z)^2 <= |z|^2`), `im_sq_le_norm_sq` (`im(z)^2 <= |z|^2`),
+  `critical_line_reflect_re`, and `critical_line_reflect_eq_conj_re/im`
+  (`1 - (1/2 + it) == conjugate(1/2 + it)`)).
 - `mathematics/numbers/complex_ring.omg`: Kernel-checked algebraic proofs over
   any `CommutativeRing<R>` (`ring_neg_zero`, `ring_neg_add`,
   `ring_sub_zero_right`, `ring_one_sub_half`, `complex_reflect_re_involutive`,
