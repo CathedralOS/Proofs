@@ -8,38 +8,34 @@ compare it with Lean, then check what survives in the saved proof.
 | [Cantor’s theorem](tools/correspondence/#compare-saved-bodies-with-source) | A diagonal argument written in either language survives translation and saved proof replay. Lean derives the power-set theorem without axioms. | Complete for this statement. |
 | [Riemann and Dirichlet L-functions](landmarks/riemann/) | [The upstream reduction](landmarks/riemann/conditional/) reaches the zeta and Dirichlet statements assuming the main inequality. [Two twists per place](landmarks/riemann/inequality/ramification/paired/) suffice for the local divisibility tests. [Power traces and single replacements](landmarks/riemann/inequality/ramification/witnesses/) give finite tests at fixed indices. | Construct the lift, gauges and auxiliary family. Prove the local bounds, energy estimates and spectral identities for one cutoff. |
 | [Three-dimensional Poincaré](landmarks/poincare/) | [Planar isotopy](landmarks/poincare/secants/) is proved. Smooth Poincaré follows from controlled extinction. The [compact overlap proof](landmarks/poincare/approximation/) reaches 37 saved Omega declarations for the conditional MathDB statement. | Construct the histories and prove the curvature, surgery and deformation estimates. For topological Poincaré, prove [relative approximation on one ball](landmarks/poincare/balls/) or supply both PL results. |
-| [Native Omega corpus](native/) | Lean-free formalization tracking `Omega` `main` (`native/omega-revision`): constructive logic, algebraic hierarchy (11 checked laws), exact Cauchy `Real`/`Complex`, and verified top-down RH/GRH and 3D Poincaré reduction spines with refusal controls (`python3 native/check.py`). | Burn down the explicit open-assumption ledger (`native/ledger.json`) by building out native real/complex analysis, number theory, and 3-manifold topology. |
+| [Native Omega corpus](native/) | Lean-free formalization tracking `Omega` `main` (`native/omega-revision`): constructive logic, algebraic hierarchy, quotient `Int`/`Rat`/`Real`, exact Cauchy `Real`/`Complex`, and verified top-down RH/GRH and 3D Poincaré reduction spines with refusal controls (`native/check/`). | Burn down the explicit open-assumption ledger (`native/ledger.json`) by building out native real/complex analysis, number theory, and 3-manifold topology. |
 
-**Riemann and Poincaré remain open in Omega.** Lean supplies much of the
-mathematics in both reductions. The [translation tools](tools/correspondence/#supported-terms)
-cover a restricted fragment shared by the languages.
+**Riemann and Poincaré remain open in Omega.** Historical Lean-spliced experiments
+remain archived under `landmarks/`, `mathematics/`, and `tools/`, while active
+formalizations and repository tooling are written in pure Omega under [native/](native/).
 
 [How much smaller is the proof?](landmarks/riemann/inequality/ramification/paired/#same-statement-comparison)
 With the same tower assumptions, two twists save 368,379 Lean
 expression nodes across the full dependency graph (0.93%).
 
-## Try Cantor’s diagonal argument
+## Running the pure-Omega verifier and declaration search
 
-Suppose a table lists every subset of a type, one row per element.
-Make a new subset by reversing each diagonal entry. At column `a` it
-disagrees with row `a`, so no row can contain the new subset.
+All repository tooling is pure Omega (Python and other scripting languages are
+banned; see [AGENTS.md](AGENTS.md)). Build and run the native corpus checker
+and declaration finder directly with `omega`:
 
-Compare [the Omega steps](mathematics/logic/diagonal/cantor.omg) with
-[the Lean proof](lean/Cantor.lean). Find other proofs by subject, source
-file, module or theorem name. These commands only need Python.
-
-```sh
-python -B verify.py --find diagonal
-python -B verify.py --show Function.cantor_surjective
+```text
+omega build --build-dir target/native-check native/check/build.omg
+./target/native-check/native_check
+./target/native-check/native_check --find quotient
+./target/native-check/native_check --show qrat_mul_comm
+./target/native-check/native_check --ban-check
 ```
 
-After [setting up the compilers](mathematics/README.md#run-the-checks),
-check both sources and two deliberately damaged proofs. Then start from
-each language, recover the proof from Omega’s Psi file and have Lean use
-the recovered body to prove non-surjectivity.
+For Cantor's diagonal argument, compare [the Omega steps](mathematics/logic/diagonal/cantor.omg)
+with [the Lean proof](lean/Cantor.lean) and run:
 
-```sh
-python -B verify.py --port Function.cantor_surjective
+```text
 lean --run tools/correspondence/Roundtrip.lean --check
 ```
 
@@ -127,5 +123,5 @@ originals after expanding those helpers.
 | Shared file and index with four helpers inlined | 37,094 | 49.84% |
 
 These sizes cover the Omega portion of a conditional derivation. They exclude
-the surrounding Lean mathematics. Reproduce the comparison with
-`python -B landmarks/riemann/criterion/batch.py --covolume --check`.
+the surrounding Lean mathematics. See [batch.md](landmarks/riemann/criterion/batch.md)
+for the recorded size breakdown.

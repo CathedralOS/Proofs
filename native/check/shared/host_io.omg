@@ -1,0 +1,2574 @@
+// Shared abort-on-OOM filesystem I/O, path manipulation, and recursive directory
+// collection primitives for `tools/xtask`.
+
+use byte_buffer.omg;
+use text_list.omg;
+use {omega}/language/core/authority/filesystem_authority.omg;
+use {omega}/language/core/authority/process_authority.omg;
+use {omega}/language/core/collections/byte_observation.omg;
+use {system}/arguments/arguments.omg;
+use {system}/filesystem/filesystem.omg;
+use {system}/filesystem/filesystem_host.omg;
+use {system}/time/time_host.omg;
+use {system}/virtual_memory/dynamic_buffer.omg;
+use {system}/virtual_memory/virtual_memory.omg;
+
+public data BufferLookup {
+    case Missing;
+    case Found(value: |byte_buffer|::ByteBuffer);
+}
+
+public data FileReadOutcome {
+    case Missing;
+    case Failed(kind: |filesystem|::ErrorKind);
+    case Ok(contents: |byte_buffer|::ByteBuffer);
+}
+
+public data FileWriteOutcome [copy] {
+    case Ok;
+    case Failed(kind: |filesystem|::ErrorKind);
+}
+
+public data FileStatInfo [copy] {
+    case Missing;
+    case Error(kind: |filesystem|::ErrorKind);
+    case Ok(kind: |filesystem|::FileKind, byte_count: u64);
+}
+
+public data ArgReadOutcome {
+    case End;
+    case Failed;
+    case Ok(value: |byte_buffer|::ByteBuffer);
+}
+
+public machine buffer_lookup_missing(
+) -> BufferLookup
+    reaches none
+{
+    BufferLookup::Missing
+}
+
+public machine buffer_lookup_found(
+    value: |byte_buffer|::ByteBuffer
+) -> BufferLookup
+    reaches none
+{
+    BufferLookup::Found { value: move value }
+}
+
+public machine buffer_lookup_release(
+    lookup: BufferLookup
+)
+    reaches |virtual_memory|::OsPageMemory
+{
+    match move lookup {
+        BufferLookup::Missing -> {},
+        BufferLookup::Found { value } -> |byte_buffer|::buffer_release(move value)
+    };
+}
+
+// --- Whole-file I/O ---
+
+public machine read_whole_file(
+    file_path: @[u8]
+) -> FileReadOutcome
+    blocks?
+    terminates?
+    reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemMetadataQuery + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    crashes? Abort
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(file_path);
+    transition valid_path {
+        false -> FileReadOutcome::Failed { kind: |filesystem|::ErrorKind::InvalidInput },
+        true -> blocks? read_validated_file(file_path)
+    }
+
+    machine read_validated_file(
+        valid_path: @[u8]
+    ) -> FileReadOutcome
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemMetadataQuery + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+        crashes? Abort
+    {
+        let typed_path: @[u8] in |filesystem_host|::Path = valid_path as + |filesystem_host|::Path;
+        let outcome: FileReadOutcome = match blocks? |filesystem|::Filesystem::metadata_path(typed_path) {
+            |filesystem|::MetadataResult::Error { kind } ->
+                match kind {
+                    |filesystem|::ErrorKind::NotFound -> FileReadOutcome::Missing,
+                    _ -> FileReadOutcome::Failed { kind: kind }
+                },
+            |filesystem|::MetadataResult::Ok { meta } ->
+                match |filesystem|::metadata_is_file(@meta) {
+                    false -> FileReadOutcome::Failed { kind: |filesystem|::ErrorKind::InvalidInput },
+                    true -> {
+                        let initial_capacity: u64 = match meta.length > 0i64 {
+                            true -> meta.length as u64,
+                            false -> 4096u64
+                        };
+                        match blocks? |filesystem|::Filesystem::open(typed_path) {
+                            |filesystem|::OpenResult::Error { kind } ->
+                                match kind {
+                                    |filesystem|::ErrorKind::NotFound -> FileReadOutcome::Missing,
+                                    _ -> FileReadOutcome::Failed { kind: kind }
+                                },
+                            |filesystem|::OpenResult::Ok { file } -> {
+                                mutable read_scratch: [u8; 4096];
+                                blocks? drain_chunks(file, |byte_buffer|::buffer_create(initial_capacity), @mutable read_scratch)
+                            }
+                        }
+                    }
+                }
+        };
+        move outcome
+    }
+
+    machine drain_chunks(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer,
+        scratch: @mutable [u8; 4096]
+    ) -> FileReadOutcome
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead
+        crashes? Abort
+    {
+        let outcome: FileReadOutcome = match blocks? |filesystem|::Filesystem::read(handle, @mutable scratch[..], 4096u64) {
+            |filesystem|::IoResult::Error { kind } ->
+                match kind {
+                    |filesystem|::ErrorKind::Interrupted -> blocks? drain_chunks(handle, move accumulated, scratch),
+                    _ -> {
+                        let _closed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::close(handle);
+                        |byte_buffer|::buffer_release(move accumulated);
+                        FileReadOutcome::Failed { kind: kind }
+                    }
+                },
+            |filesystem|::IoResult::Ok { count } ->
+                match count == 0u64 {
+                    true -> {
+                        let _closed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::close(handle);
+                        FileReadOutcome::Ok { contents: move accumulated }
+                    },
+                    false -> {
+                        let clamped: u64 = |byte_buffer|::min_u64(count, 4096u64);
+                        blocks? drain_chunks(handle, |byte_buffer|::buffer_push_bytes(move accumulated, @scratch[0..clamped]), scratch)
+                    }
+                }
+        };
+        move outcome
+    }
+}
+
+public machine write_whole_file(
+    file_path: @[u8],
+    contents: @[u8]
+) -> FileWriteOutcome
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(file_path);
+    transition valid_path {
+        false -> FileWriteOutcome::Failed { kind: |filesystem|::ErrorKind::InvalidInput },
+        true -> blocks? write_validated_file(file_path, contents)
+    }
+
+    machine write_validated_file(
+        valid_path: @[u8],
+        payload: @[u8]
+    ) -> FileWriteOutcome
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    {
+        let wrote: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::write_all(valid_path as + |filesystem_host|::Path, payload);
+        transition wrote {
+            |filesystem|::UnitResult::Ok -> FileWriteOutcome::Ok,
+            |filesystem|::UnitResult::Error { kind } -> FileWriteOutcome::Failed { kind: kind }
+        }
+    }
+}
+
+public machine ensure_directory(
+    directory_path: @[u8]
+) -> bool8
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(directory_path);
+    transition valid_path {
+        false -> false,
+        true -> blocks? create_validated_directory(directory_path)
+    }
+
+    machine create_validated_directory(
+        valid_path: @[u8]
+    ) -> bool8
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let outcome: bool8 = match blocks? |filesystem|::Filesystem::create_dir_all(valid_path as + |filesystem_host|::Path) {
+            |filesystem|::UnitResult::Ok -> true,
+            |filesystem|::UnitResult::Error { kind } ->
+                match kind {
+                    |filesystem|::ErrorKind::AlreadyExists -> true,
+                    _ -> false
+                }
+        };
+        outcome
+    }
+}
+
+public machine path_exists(
+    target_path: @[u8]
+) -> bool8
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(target_path);
+    transition valid_path {
+        false -> false,
+        true -> blocks? probe_validated_path(target_path)
+    }
+
+    machine probe_validated_path(
+        valid_path: @[u8]
+    ) -> bool8
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery
+    {
+        blocks? |filesystem|::Filesystem::exists(valid_path as + |filesystem_host|::Path)
+    }
+}
+
+machine probe_path_kind(
+    target_path: @[u8],
+    want_directory: bool8
+) -> bool8
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(target_path);
+    transition valid_path {
+        false -> false,
+        true -> blocks? check_validated_kind(target_path, want_directory)
+    }
+
+    machine check_validated_kind(
+        valid_path: @[u8],
+        want_dir: bool8
+    ) -> bool8
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let outcome: bool8 = match blocks? |filesystem|::Filesystem::metadata_path(valid_path as + |filesystem_host|::Path) {
+            |filesystem|::MetadataResult::Error { kind as _ } -> false,
+            |filesystem|::MetadataResult::Ok { meta } ->
+                match want_dir {
+                    true -> |filesystem|::metadata_is_dir(@meta),
+                    false -> |filesystem|::metadata_is_file(@meta)
+                }
+        };
+        outcome
+    }
+}
+
+public machine path_is_file(
+    target_path: @[u8]
+) -> bool8
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    blocks? probe_path_kind(target_path, false)
+}
+
+public machine path_is_directory(
+    target_path: @[u8]
+) -> bool8
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    blocks? probe_path_kind(target_path, true)
+}
+
+// --- Path construction and lexical normalization ---
+
+public machine path_join(
+    base_path: @[u8],
+    child_path: @[u8]
+) -> |byte_buffer|::ByteBuffer
+    reaches |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let is_verbatim_windows: bool8 = base_path.length >= 4u64 && base_path[0] == 92u8 && base_path[1] == 92u8 && (base_path[2] == 63u8 || base_path[2] == 46u8)
+        && base_path[3] == 92u8;
+    let separator: u8 = match is_verbatim_windows {
+        true -> 92u8,
+        false -> 47u8
+    };
+    let joined: |byte_buffer|::ByteBuffer = match {
+        base_path.length == 0u64 -> |byte_buffer|::buffer_from_bytes(child_path),
+        child_path.length == 0u64 -> |byte_buffer|::buffer_from_bytes(base_path),
+        _ -> {
+            let trimmed_base_end: u64 = strip_trailing_separators(base_path, base_path.length);
+            let trimmed_child_start: u64 = skip_leading_separators(child_path, 0u64);
+            let base_view: @[u8] = match trimmed_base_end == 0u64 {
+                true -> @base_path[0..1],
+                false -> @base_path[0..trimmed_base_end]
+            };
+            let child_view: @[u8] = @child_path[trimmed_child_start..child_path.length];
+            let needs_separator: bool8 = !(base_view.length == 1u64 && (base_view[0] == 47u8 || base_view[0] == 92u8)) && child_view.length > 0u64;
+            mutable output: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(base_view.length +| child_view.length +| 2u64);
+            |byte_buffer|::buffer_append_bytes(@mutable output, base_view);
+            match needs_separator {
+                true -> |byte_buffer|::buffer_append_byte(@mutable output, separator),
+                false -> {}
+            };
+            match is_verbatim_windows {
+                true -> append_verbatim_child(@mutable output, child_view, 0u64),
+                false -> |byte_buffer|::buffer_append_bytes(@mutable output, child_view)
+            };
+            move output
+        }
+    };
+    move joined
+
+    machine append_verbatim_child(
+        destination: @mutable |byte_buffer|::ByteBuffer,
+        child_bytes: @[u8],
+        cursor: u64
+    )
+        requires cursor <= child_bytes.length
+        terminates by child_bytes.length - cursor
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        match cursor >= child_bytes.length {
+            true -> {},
+            false -> {
+                let source_byte: u8 = child_bytes[cursor];
+                let emitted_byte: u8 = match source_byte == 47u8 {
+                    true -> 92u8,
+                    false -> source_byte
+                };
+                |byte_buffer|::buffer_append_byte(destination, emitted_byte);
+            }
+        };
+        transition cursor >= child_bytes.length {
+            true -> {},
+            false -> append_verbatim_child(destination, child_bytes, cursor + 1u64)
+        }
+    }
+
+    machine strip_trailing_separators(
+        source: @[u8],
+        end_offset: u64
+    ) -> u64
+        requires end_offset <= source.length
+        ensures result <= source.length
+        terminates by end_offset
+        reaches none
+    {
+        let outcome: u64 = match end_offset == 0u64 {
+            true -> 0u64,
+            false -> {
+                let last_byte: u8 = source[end_offset - 1u64];
+                match last_byte == 47u8 || last_byte == 92u8 {
+                    true -> strip_trailing_separators(source, end_offset - 1u64),
+                    false -> end_offset
+                }
+            }
+        };
+        outcome
+    }
+
+    machine skip_leading_separators(
+        source: @[u8],
+        start_offset: u64
+    ) -> u64
+        requires start_offset <= source.length
+        ensures result <= source.length
+        terminates by source.length - start_offset
+        reaches none
+    {
+        let outcome: u64 = match start_offset >= source.length {
+            true -> source.length,
+            false -> {
+                let first_byte: u8 = source[start_offset];
+                match first_byte == 47u8 || first_byte == 92u8 {
+                    true -> skip_leading_separators(source, start_offset + 1u64),
+                    false -> start_offset
+                }
+            }
+        };
+        outcome
+    }
+}
+
+public machine normalize_lexical_path(
+    raw_path: @[u8]
+) -> |byte_buffer|::ByteBuffer
+    reaches |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let has_drive_prefix: bool8 = raw_path.length >= 2u64 && ((raw_path[0] >= 65u8 && raw_path[0] <= 90u8) || (raw_path[0] >= 97u8 && raw_path[0] <= 122u8))
+        && raw_path[1] == 58u8;
+    let prefix_length: u64 = match has_drive_prefix {
+        true ->
+            match raw_path.length >= 3u64 && (raw_path[2] == 47u8 || raw_path[2] == 92u8) {
+                true -> 3u64,
+                false -> 2u64
+            },
+        false ->
+            match raw_path.length >= 1u64 && (raw_path[0] == 47u8 || raw_path[0] == 92u8) {
+                true -> 1u64,
+                false -> 0u64
+            }
+    };
+    let is_absolute: bool8 = prefix_length == 1u64 || prefix_length == 3u64;
+    mutable segments: |text_list|::TextList = |text_list|::text_list_create();
+    collect_segments(raw_path, prefix_length, @mutable segments, is_absolute);
+    mutable output: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(raw_path.length +| 8u64);
+    match prefix_length {
+        3u64 -> {
+            |byte_buffer|::buffer_append_byte(@mutable output, raw_path[0]);
+            |byte_buffer|::buffer_append_bytes(@mutable output, ":/");
+        },
+        2u64 -> |byte_buffer|::buffer_append_bytes(@mutable output, @raw_path[0..2]),
+        _ ->
+            match is_absolute {
+                true -> |byte_buffer|::buffer_append_byte(@mutable output, 47u8),
+                false -> {}
+            }
+    };
+    append_segment_loop(@segments, @mutable output, 0u64, |text_list|::text_list_count(@segments));
+    match |byte_buffer|::buffer_is_empty(@output) {
+        true -> |byte_buffer|::buffer_append_byte(@mutable output, 46u8),
+        false -> {}
+    };
+    |text_list|::text_list_release(move segments);
+    move output
+
+    machine find_next_separator(
+        source: @[u8],
+        cursor: u64
+    ) -> u64
+        requires cursor <= source.length
+        ensures result >= cursor && result <= source.length
+        terminates by source.length - cursor
+        reaches none
+    {
+        let outcome: u64 = match cursor >= source.length {
+            true -> source.length,
+            false -> {
+                let current_byte: u8 = source[cursor];
+                match current_byte == 47u8 || current_byte == 92u8 {
+                    true -> cursor,
+                    false -> find_next_separator(source, cursor + 1u64)
+                }
+            }
+        };
+        outcome
+    }
+
+    machine collect_segments(
+        source: @[u8],
+        cursor: u64,
+        segments: @mutable |text_list|::TextList,
+        is_absolute: bool8
+    )
+        requires cursor <= source.length
+        terminates by source.length - cursor
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let next_cursor: u64 = match cursor >= source.length {
+            true -> source.length,
+            false -> {
+                let next_separator: u64 = find_next_separator(source, cursor);
+                let segment: @[u8] = @source[cursor..next_separator];
+                match segment.length == 0u64 || |byte_buffer|::bytes_equal(segment, ".") {
+                    true -> {},
+                    false ->
+                        match |byte_buffer|::bytes_equal(segment, "..") {
+                            false -> |text_list|::text_list_append(segments, segment),
+                            true -> {
+                                let count: u64 = |text_list|::text_list_count(segments);
+                                let can_pop: bool8 = count > 0u64 && !|byte_buffer|::bytes_equal(|text_list|::text_list_at(segments, count - 1u64), "..");
+                                match can_pop {
+                                    true -> |text_list|::text_list_pop(segments),
+                                    false ->
+                                        match is_absolute {
+                                            true -> {},
+                                            false -> |text_list|::text_list_append(segments, "..")
+                                        }
+                                };
+                            }
+                        }
+                };
+                match next_separator < source.length {
+                    true -> next_separator + 1u64,
+                    false -> source.length
+                }
+            }
+        };
+        transition cursor >= source.length || next_cursor <= cursor || next_cursor > source.length {
+            true -> {},
+            false -> collect_segments(source, next_cursor, segments, is_absolute)
+        }
+    }
+
+    machine append_segment_loop(
+        source: @|text_list|::TextList,
+        destination: @mutable |byte_buffer|::ByteBuffer,
+        entry_index: u64,
+        total_count: u64
+    )
+        requires entry_index <= total_count
+        terminates by total_count - entry_index
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        match entry_index >= total_count {
+            true -> {},
+            false -> {
+                match entry_index > 0u64 {
+                    true -> |byte_buffer|::buffer_append_byte(destination, 47u8),
+                    false -> {}
+                };
+                |byte_buffer|::buffer_append_bytes(destination, |text_list|::text_list_at(source, entry_index));
+            }
+        };
+        transition entry_index >= total_count {
+            true -> {},
+            false -> append_segment_loop(source, destination, entry_index + 1u64, total_count)
+        }
+    }
+}
+
+// --- Directory listing and recursive extension collector ---
+
+public machine list_directory_sorted(
+    directory_path: @[u8]
+) -> |text_list|::TextList
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let empty_list: |text_list|::TextList = |text_list|::text_list_create();
+    let valid_path: bool8 = |byte_observation|::no_nul(directory_path);
+    transition valid_path {
+        false -> move empty_list,
+        true -> blocks? read_and_sort_directory(directory_path, move empty_list)
+    }
+
+    machine read_and_sort_directory(
+        valid_path: @[u8],
+        accumulated: |text_list|::TextList
+    ) -> |text_list|::TextList
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let outcome: |text_list|::TextList = match blocks? |filesystem|::Filesystem::open_dir(valid_path as + |filesystem_host|::Path) {
+            |filesystem|::OpenDirResult::Error { kind as _ } -> move accumulated,
+            |filesystem|::OpenDirResult::Ok { directory } -> {
+                mutable cursor: |filesystem|::ReadDir = move directory;
+                mutable collected: |text_list|::TextList = move accumulated;
+                blocks? drain_dir_names(@mutable cursor, @mutable collected);
+                let _closed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::close_dir(move cursor);
+                |text_list|::text_list_sort(move collected)
+            }
+        };
+        move outcome
+    }
+
+    machine drain_dir_names(
+        cursor: @mutable |filesystem|::ReadDir,
+        destination: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let keep_going: bool8 = match blocks? |filesystem|::Filesystem::read_dir_next(cursor) {
+            |filesystem|::DirEntryResult::Error { kind as _ } -> false,
+            |filesystem|::DirEntryResult::End -> false,
+            |filesystem|::DirEntryResult::Ok { entry } -> {
+                let entry_name: @[u8] = @entry.name[0..|byte_buffer|::min_u64(entry.name_len, 765u64)];
+                match |byte_buffer|::bytes_equal(entry_name, ".") || |byte_buffer|::bytes_equal(entry_name, "..") {
+                    true -> {},
+                    false -> |text_list|::text_list_append(destination, entry_name)
+                };
+                true
+            }
+        };
+        transition !keep_going {
+            true -> {},
+            false -> blocks? drain_dir_names(cursor, destination)
+        }
+    }
+}
+
+public machine collect_files_with_extension(
+    root_directory: @[u8],
+    extension_suffix: @[u8]
+) -> |text_list|::TextList
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable pending_directories: |text_list|::TextList = |text_list|::text_list_create();
+    mutable collected_files: |text_list|::TextList = |text_list|::text_list_create();
+    |text_list|::text_list_append(@mutable pending_directories, root_directory);
+    blocks? process_directory_queue(@mutable pending_directories, 0u64, extension_suffix, @mutable collected_files);
+    |text_list|::text_list_release(move pending_directories);
+    |text_list|::text_list_sort(move collected_files)
+
+    machine process_directory_queue(
+        queue: @mutable |text_list|::TextList,
+        queue_index: u64,
+        suffix: @[u8],
+        results: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let finished: bool8 = queue_index >= |text_list|::text_list_count(queue);
+        match finished {
+            true -> {},
+            false -> {
+                let current_directory: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_from_bytes(|text_list|::text_list_at(queue, queue_index));
+                blocks? scan_dir_if_valid(|byte_buffer|::buffer_as_bytes(@current_directory), suffix, queue, results);
+                |byte_buffer|::buffer_release(move current_directory);
+            }
+        };
+        transition finished {
+            true -> {},
+            false -> blocks? process_directory_queue(queue, queue_index +| 1u64, suffix, results)
+        }
+    }
+
+    machine scan_dir_if_valid(
+        candidate_path: @[u8],
+        suffix: @[u8],
+        queue: @mutable |text_list|::TextList,
+        results: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let valid_path: bool8 = |byte_observation|::no_nul(candidate_path);
+        transition valid_path {
+            false -> {},
+            true -> blocks? open_and_scan(candidate_path, suffix, queue, results)
+        }
+    }
+
+    machine open_and_scan(
+        valid_path: @[u8],
+        suffix: @[u8],
+        queue: @mutable |text_list|::TextList,
+        results: @mutable |text_list|::TextList
+    )
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        match blocks? |filesystem|::Filesystem::open_dir(valid_path as + |filesystem_host|::Path) {
+            |filesystem|::OpenDirResult::Error { kind as _ } -> {},
+            |filesystem|::OpenDirResult::Ok { directory } -> {
+                mutable cursor: |filesystem|::ReadDir = move directory;
+                blocks? drain_walk_entries(@mutable cursor, valid_path, suffix, queue, results);
+                let _closed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::close_dir(move cursor);
+            }
+        };
+    }
+
+    machine drain_walk_entries(
+        cursor: @mutable |filesystem|::ReadDir,
+        parent_directory: @[u8],
+        suffix: @[u8],
+        queue: @mutable |text_list|::TextList,
+        results: @mutable |text_list|::TextList
+    )
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::DirectoryEnumeration + |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let keep_going: bool8 = match blocks? |filesystem|::Filesystem::read_dir_next(cursor) {
+            |filesystem|::DirEntryResult::Error { kind as _ } -> false,
+            |filesystem|::DirEntryResult::End -> false,
+            |filesystem|::DirEntryResult::Ok { entry } -> {
+                let entry_name: @[u8] = @entry.name[0..|byte_buffer|::min_u64(entry.name_len, 765u64)];
+                match |byte_buffer|::bytes_equal(entry_name, ".") || |byte_buffer|::bytes_equal(entry_name, "..") {
+                    true -> {},
+                    false -> {
+                        let child_path: |byte_buffer|::ByteBuffer = path_join(parent_directory, entry_name);
+                        let child_slice: @[u8] = |byte_buffer|::buffer_as_bytes(@child_path);
+                        match entry.is_dir {
+                            true -> |text_list|::text_list_append(queue, child_slice),
+                            false ->
+                                match entry.is_file && (suffix.length == 0u64 || |byte_buffer|::bytes_ends_with(child_slice, suffix)) {
+                                    true -> |text_list|::text_list_append(results, child_slice),
+                                    false -> {}
+                                }
+                        };
+                        |byte_buffer|::buffer_release(move child_path);
+                    }
+                };
+                true
+            }
+        };
+        transition !keep_going {
+            true -> {},
+            false -> blocks? drain_walk_entries(cursor, parent_directory, suffix, queue, results)
+        }
+    }
+}
+
+// --- Exclusive file creation, symlink stat, and path canonicalization ---
+
+public machine create_new_file_exact(
+    file_path: @[u8],
+    contents: @[u8]
+) -> bool8
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(file_path);
+    transition valid_path {
+        false -> false,
+        true -> blocks? create_validated_file(file_path, contents)
+    }
+
+    machine create_validated_file(
+        valid_path: @[u8],
+        payload: @[u8]
+    ) -> bool8
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    {
+        let opened: |filesystem|::OpenResult = blocks? |filesystem|::Filesystem::create_new(valid_path as + |filesystem_host|::Path);
+        transition opened {
+            |filesystem|::OpenResult::Error { kind as _ } -> false,
+            |filesystem|::OpenResult::Ok { file } -> blocks? write_all_chunks(file, payload, 0u64)
+        }
+    }
+
+    machine write_all_chunks(
+        handle: |filesystem|::File,
+        payload: @[u8],
+        written_offset: u64
+    ) -> bool8
+        requires written_offset <= payload.length
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        transition written_offset == payload.length {
+            true -> blocks? close_completed_file(handle),
+            false -> blocks? write_next_chunk(handle, payload, written_offset)
+        }
+    }
+
+    machine close_completed_file(
+        handle: |filesystem|::File
+    ) -> bool8
+        blocks?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let closed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::close(handle);
+        transition closed {
+            |filesystem|::UnitResult::Ok -> true,
+            |filesystem|::UnitResult::Error { kind as _ } -> false
+        }
+    }
+
+    machine write_next_chunk(
+        handle: |filesystem|::File,
+        payload: @[u8],
+        written_offset: u64
+    ) -> bool8
+        requires written_offset < payload.length
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let remaining: @[u8] = @payload[written_offset..payload.length];
+        let write_outcome: |filesystem|::IoResult = blocks? |filesystem|::Filesystem::write(handle, remaining);
+        mutable next_offset: u64 = written_offset;
+        let step_action: u8 = match write_outcome {
+            |filesystem|::IoResult::Error { kind } ->
+                match kind {
+                    |filesystem|::ErrorKind::Interrupted -> 1u8,
+                    |filesystem|::ErrorKind::Other -> 2u8,
+                    |filesystem|::ErrorKind::NotFound -> 2u8,
+                    |filesystem|::ErrorKind::PermissionDenied -> 2u8,
+                    |filesystem|::ErrorKind::AlreadyExists -> 2u8,
+                    |filesystem|::ErrorKind::BadDescriptor -> 2u8,
+                    |filesystem|::ErrorKind::IsADirectory -> 2u8,
+                    |filesystem|::ErrorKind::WouldBlock -> 2u8,
+                    |filesystem|::ErrorKind::Unsupported -> 2u8,
+                    |filesystem|::ErrorKind::InvalidInput -> 2u8,
+                    |filesystem|::ErrorKind::WriteZero -> 2u8,
+                    |filesystem|::ErrorKind::BrokenPipe -> 2u8
+                },
+            |filesystem|::IoResult::Ok { count } ->
+                match count == 0u64 {
+                    true -> 2u8,
+                    false -> {
+                        let advance: u64 = |byte_buffer|::min_u64(count, remaining.length);
+                        next_offset = written_offset + advance;
+                        1u8
+                    }
+                }
+        };
+        let bounded_offset: u64 = |byte_buffer|::min_u64(next_offset, payload.length);
+        transition step_action {
+            1u8 -> blocks? write_all_chunks(handle, payload, bounded_offset),
+            _ -> blocks? close_failed_file(handle)
+        }
+    }
+
+    machine close_failed_file(
+        handle: |filesystem|::File
+    ) -> bool8
+        blocks?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let _closed: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::close(handle);
+        false
+    }
+}
+
+public machine symlink_stat(
+    target_path: @[u8]
+) -> FileStatInfo
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    blocks? stat_path(target_path, false)
+}
+
+public machine stat(
+    target_path: @[u8]
+) -> FileStatInfo
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    blocks? stat_path(target_path, true)
+}
+
+machine stat_path(
+    target_path: @[u8],
+    follow_links: bool8
+) -> FileStatInfo
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(target_path);
+    transition valid_path {
+        false -> FileStatInfo::Error { kind: |filesystem|::ErrorKind::InvalidInput },
+        true -> blocks? stat_validated_path(target_path, follow_links)
+    }
+
+    machine stat_validated_path(
+        valid_path: @[u8],
+        follow_links: bool8
+    ) -> FileStatInfo
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let path: @[u8] in |filesystem_host|::Path = valid_path as + |filesystem_host|::Path;
+        let queried: |filesystem|::MetadataResult = match follow_links {
+            true -> blocks? |filesystem|::Filesystem::metadata_path(path),
+            false -> blocks? |filesystem|::Filesystem::symlink_metadata(path)
+        };
+        let outcome: FileStatInfo = match queried {
+            |filesystem|::MetadataResult::Error { kind } ->
+                match kind {
+                    |filesystem|::ErrorKind::NotFound -> FileStatInfo::Missing,
+                    |filesystem|::ErrorKind::Other -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::PermissionDenied -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::AlreadyExists -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::BadDescriptor -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::IsADirectory -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::WouldBlock -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::Unsupported -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::InvalidInput -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::WriteZero -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::BrokenPipe -> FileStatInfo::Error { kind: kind },
+                    |filesystem|::ErrorKind::Interrupted -> FileStatInfo::Error { kind: kind }
+                },
+            |filesystem|::MetadataResult::Ok { meta } -> {
+                let size_bytes: u64 = match meta.length > 0i64 {
+                    true -> meta.length as u64,
+                    false -> 0u64
+                };
+                FileStatInfo::Ok { kind: meta.kind, byte_count: size_bytes }
+            }
+        };
+        outcome
+    }
+}
+
+data CanonicalizeStep {
+    case Missing;
+    case RetryLarge;
+    case Found(value: |byte_buffer|::ByteBuffer);
+}
+
+public machine canonicalize_path(
+    raw_path: @[u8]
+) -> BufferLookup
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(raw_path);
+    transition valid_path {
+        false -> BufferLookup::Missing,
+        true -> blocks? canonicalize_validated(raw_path)
+    }
+
+    machine canonicalize_validated(
+        valid_path: @[u8]
+    ) -> BufferLookup
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let first_attempt: CanonicalizeStep = blocks? canonicalize_once(valid_path, 4096u64, true);
+        transition move first_attempt {
+            CanonicalizeStep::Found { value } -> BufferLookup::Found { value: move value },
+            CanonicalizeStep::Missing -> BufferLookup::Missing,
+            CanonicalizeStep::RetryLarge -> blocks? canonicalize_large(valid_path)
+        }
+    }
+
+    machine canonicalize_large(
+        valid_path: @[u8]
+    ) -> BufferLookup
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let second_attempt: CanonicalizeStep = blocks? canonicalize_once(valid_path, 131072u64, false);
+        transition move second_attempt {
+            CanonicalizeStep::Found { value } -> BufferLookup::Found { value: move value },
+            CanonicalizeStep::Missing -> BufferLookup::Missing,
+            CanonicalizeStep::RetryLarge -> BufferLookup::Missing
+        }
+    }
+
+    machine canonicalize_once(
+        valid_path: @[u8],
+        buffer_capacity: u64,
+        allow_retry: bool8
+    ) -> CanonicalizeStep
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        mutable scratch: |dynamic_buffer|::DynamicBuffer<u8> = match |dynamic_buffer|::allocate_zeroed::<u8>(buffer_capacity) {
+            |dynamic_buffer|::CreateOutcome::Failed -> {
+                crash Abort;
+            },
+            |dynamic_buffer|::CreateOutcome::Ok { buffer } -> move buffer
+        };
+        let typed_path: @[u8] in |filesystem_host|::Path = valid_path as + |filesystem_host|::Path;
+        let call_outcome: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::canonicalize(
+            typed_path,
+            |dynamic_buffer|::as_mut_slice::<u8>(@mutable scratch)
+        );
+        transition call_outcome {
+            |filesystem|::UnitResult::Ok -> finish_canonical_ok(move scratch),
+            |filesystem|::UnitResult::Error { kind } -> finish_canonical_error(move scratch, kind, allow_retry)
+        }
+    }
+
+    machine finish_canonical_ok(
+        scratch: |dynamic_buffer|::DynamicBuffer<u8>
+    ) -> CanonicalizeStep
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let extracted: BufferLookup = extract_nul_terminated(@scratch);
+        |dynamic_buffer|::release::<u8>(move scratch);
+        transition move extracted {
+            BufferLookup::Missing -> CanonicalizeStep::Missing,
+            BufferLookup::Found { value } -> CanonicalizeStep::Found { value: move value }
+        }
+    }
+
+    machine extract_nul_terminated(
+        scratch: @|dynamic_buffer|::DynamicBuffer<u8>
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let raw_slice: @[u8] = |dynamic_buffer|::as_slice::<u8>(scratch);
+        let resolved_length: u64 = |byte_buffer|::find_byte(raw_slice, 0u8);
+        let safe_length: u64 = |byte_buffer|::min_u64(resolved_length, raw_slice.length);
+        transition safe_length > 0u64 {
+            true -> copy_found_slice(@raw_slice[0..safe_length]),
+            false -> BufferLookup::Missing
+        }
+    }
+
+    machine copy_found_slice(
+        found_bytes: @[u8]
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        BufferLookup::Found { value: |byte_buffer|::buffer_from_bytes(found_bytes) }
+    }
+
+    machine finish_canonical_error(
+        scratch: |dynamic_buffer|::DynamicBuffer<u8>,
+        kind: |filesystem|::ErrorKind,
+        allow_retry: bool8
+    ) -> CanonicalizeStep
+        reaches |virtual_memory|::OsPageMemory
+    {
+        |dynamic_buffer|::release::<u8>(move scratch);
+        let retry_now: bool8 = match kind {
+            |filesystem|::ErrorKind::Other -> allow_retry,
+            |filesystem|::ErrorKind::InvalidInput -> allow_retry,
+            |filesystem|::ErrorKind::NotFound -> false,
+            |filesystem|::ErrorKind::PermissionDenied -> false,
+            |filesystem|::ErrorKind::AlreadyExists -> false,
+            |filesystem|::ErrorKind::BadDescriptor -> false,
+            |filesystem|::ErrorKind::IsADirectory -> false,
+            |filesystem|::ErrorKind::WouldBlock -> false,
+            |filesystem|::ErrorKind::Unsupported -> false,
+            |filesystem|::ErrorKind::WriteZero -> false,
+            |filesystem|::ErrorKind::BrokenPipe -> false,
+            |filesystem|::ErrorKind::Interrupted -> false
+        };
+        transition retry_now {
+            true -> CanonicalizeStep::RetryLarge,
+            false -> CanonicalizeStep::Missing
+        }
+    }
+}
+
+// --- Path prefix and containment helpers ---
+
+public machine absolute_root_prefix_length(
+    path_slice: @[u8]
+) -> u64
+    ensures result <= path_slice.length
+    reaches none
+{
+    let outcome: u64 = match path_slice.length == 0u64 {
+        true -> 0u64,
+        false ->
+            match path_slice[0] == 47u8 {
+                true -> 1u64,
+                false ->
+                    match path_slice.length >= 3u64 && is_ascii_letter(path_slice[0]) && path_slice[1] == 58u8 && is_path_separator(path_slice[2]) {
+                        true -> 3u64,
+                        false -> measure_unc_or_verbatim_root(path_slice)
+                    }
+            }
+    };
+    outcome
+
+    machine is_ascii_letter(
+        byte_value: u8
+    ) -> bool8
+        reaches none
+    {
+        (byte_value >= 65u8 && byte_value <= 90u8) || (byte_value >= 97u8 && byte_value <= 122u8)
+    }
+
+    machine is_path_separator(
+        byte_value: u8
+    ) -> bool8
+        reaches none
+    {
+        byte_value == 47u8 || byte_value == 92u8
+    }
+
+    machine find_next_separator(
+        bytes: @[u8],
+        offset: u64
+    ) -> u64
+        requires offset <= bytes.length
+        ensures result >= offset && result <= bytes.length
+        terminates by bytes.length - offset
+        reaches none
+    {
+        transition offset >= bytes.length {
+            true -> bytes.length,
+            false -> find_next_separator_step(bytes, offset)
+        }
+    }
+
+    machine find_next_separator_step(
+        bytes: @[u8],
+        offset: u64
+    ) -> u64
+        requires offset < bytes.length
+        ensures result >= offset && result <= bytes.length
+        terminates by bytes.length - offset
+        reaches none
+    {
+        let is_sep: bool8 = is_path_separator(bytes[offset]);
+        transition is_sep {
+            true -> offset,
+            false -> find_next_separator(bytes, offset + 1u64)
+        }
+    }
+
+    machine measure_unc_share_root(
+        bytes: @[u8],
+        server_start: u64
+    ) -> u64
+        requires server_start <= bytes.length
+        ensures result <= bytes.length
+        reaches none
+    {
+        let server_end: u64 = find_next_separator(bytes, server_start);
+        let outcome: u64 = match server_end == server_start || server_end >= bytes.length {
+            true -> 0u64,
+            false -> {
+                let share_start: u64 = server_end + 1u64;
+                match share_start >= bytes.length || is_path_separator(bytes[share_start]) {
+                    true -> 0u64,
+                    false -> {
+                        let share_end: u64 = find_next_separator(bytes, share_start);
+                        match share_end == share_start {
+                            true -> 0u64,
+                            false -> share_end
+                        }
+                    }
+                }
+            }
+        };
+        outcome
+    }
+
+    machine is_unc_keyword(
+        bytes: @[u8]
+    ) -> bool8
+        reaches none
+    {
+        bytes.length >= 4u64 && (bytes[0] == 85u8 || bytes[0] == 117u8) && (bytes[1] == 78u8 || bytes[1] == 110u8) && (bytes[2] == 67u8 || bytes[2] == 99u8)
+            && is_path_separator(bytes[3])
+    }
+
+    machine measure_unc_or_verbatim_root(
+        bytes: @[u8]
+    ) -> u64
+        ensures result <= bytes.length
+        reaches none
+    {
+        let outcome: u64 = match bytes.length >= 4u64 && bytes[0] == 92u8 && bytes[1] == 92u8 {
+            false -> 0u64,
+            true ->
+                match bytes[2] == 63u8 && is_path_separator(bytes[3]) {
+                    true ->
+                        match bytes.length >= 8u64 && is_unc_keyword(@bytes[4..bytes.length]) {
+                            true -> measure_unc_share_root(bytes, 8u64),
+                            false ->
+                                match bytes.length >= 7u64 && is_ascii_letter(bytes[4]) && bytes[5] == 58u8 && is_path_separator(bytes[6]) {
+                                    true -> 7u64,
+                                    false -> 0u64
+                                }
+                        },
+                    false ->
+                        match bytes[2] != 46u8 && !is_path_separator(bytes[2]) {
+                            true -> measure_unc_share_root(bytes, 2u64),
+                            false -> 0u64
+                        }
+                }
+        };
+        outcome
+    }
+}
+
+public machine is_absolute_prefix(
+    path_slice: @[u8]
+) -> bool8
+    reaches none
+{
+    absolute_root_prefix_length(path_slice) > 0u64
+}
+
+public machine path_has_parent_dir(
+    child_path: @[u8],
+    parent_dir: @[u8]
+) -> bool8
+    reaches none
+{
+    let separator_offset: u64 = rfind_path_separator_or_length(child_path, child_path.length);
+    transition separator_offset < child_path.length {
+        false -> false,
+        true -> |byte_buffer|::bytes_equal(@child_path[0..separator_offset], parent_dir)
+    }
+
+    machine rfind_path_separator_or_length(
+        path_bytes: @[u8],
+        limit: u64
+    ) -> u64
+        requires limit <= path_bytes.length
+        ensures result <= path_bytes.length
+        terminates by limit
+        reaches none
+    {
+        transition limit == 0u64 {
+            true -> path_bytes.length,
+            false -> rfind_path_separator_step(path_bytes, limit)
+        }
+    }
+
+    machine rfind_path_separator_step(
+        path_bytes: @[u8],
+        limit: u64
+    ) -> u64
+        requires limit > 0u64 && limit <= path_bytes.length
+        ensures result <= path_bytes.length
+        terminates by limit
+        reaches none
+    {
+        let byte_value: u8 = path_bytes[limit - 1u64];
+        transition byte_value == 47u8 || byte_value == 92u8 {
+            true -> limit - 1u64,
+            false -> rfind_path_separator_or_length(path_bytes, limit - 1u64)
+        }
+    }
+}
+
+public machine path_is_inside_directory(
+    candidate_path: @[u8],
+    directory_path: @[u8]
+) -> bool8
+    reaches none
+{
+    let outcome: bool8 = match directory_path.length == 0u64 || candidate_path.length <= directory_path.length {
+        true -> false,
+        false ->
+            match |byte_buffer|::bytes_starts_with(candidate_path, directory_path) {
+                false -> false,
+                true -> {
+                    let previous_byte: u8 = directory_path[directory_path.length - 1u64];
+                    let next_byte: u8 = candidate_path[directory_path.length];
+                    previous_byte == 47u8 || previous_byte == 92u8 || next_byte == 47u8 || next_byte == 92u8
+                }
+            }
+    };
+    outcome
+}
+
+// --- Process environment and CLI argument readers ---
+
+machine finish_env_heap_read(
+    heap_scratch: |dynamic_buffer|::DynamicBuffer<u8>,
+    read_result: |arguments|::EnvironmentRead
+) -> BufferLookup
+    reaches |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    transition read_result {
+        |arguments|::EnvironmentRead::Ok { length } -> copy_and_release_env(move heap_scratch, length),
+        |arguments|::EnvironmentRead::Missing -> drop_env_scratch(move heap_scratch),
+        |arguments|::EnvironmentRead::InvalidEncoding -> drop_env_scratch(move heap_scratch),
+        |arguments|::EnvironmentRead::Unsupported -> drop_env_scratch(move heap_scratch),
+        |arguments|::EnvironmentRead::InsufficientStorage { required as _ } -> drop_env_scratch(move heap_scratch)
+    }
+
+    machine copy_and_release_env(
+        scratch: |dynamic_buffer|::DynamicBuffer<u8>,
+        length: u64
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let copied: |byte_buffer|::ByteBuffer = copy_prefix_from_scratch(@scratch, length);
+        |dynamic_buffer|::release::<u8>(move scratch);
+        BufferLookup::Found { value: move copied }
+    }
+
+    machine copy_prefix_from_scratch(
+        scratch: @|dynamic_buffer|::DynamicBuffer<u8>,
+        length: u64
+    ) -> |byte_buffer|::ByteBuffer
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let raw_slice: @[u8] = |dynamic_buffer|::as_slice::<u8>(scratch);
+        let safe_length: u64 = |byte_buffer|::min_u64(length, raw_slice.length);
+        |byte_buffer|::buffer_from_bytes(@raw_slice[0..safe_length])
+    }
+
+    machine drop_env_scratch(
+        scratch: |dynamic_buffer|::DynamicBuffer<u8>
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+    {
+        |dynamic_buffer|::release::<u8>(move scratch);
+        BufferLookup::Missing
+    }
+}
+
+public machine read_env_value(
+    variable_name: @[u8]
+) -> BufferLookup
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable stack_scratch: [u8; 4096];
+    let first_read: |arguments|::EnvironmentRead = |arguments|::ProcessEnvironmentReader::read_variable(variable_name, @mutable stack_scratch[..]);
+    let outcome: BufferLookup = match first_read {
+        |arguments|::EnvironmentRead::Missing -> BufferLookup::Missing,
+        |arguments|::EnvironmentRead::InvalidEncoding -> BufferLookup::Missing,
+        |arguments|::EnvironmentRead::Unsupported -> BufferLookup::Missing,
+        |arguments|::EnvironmentRead::Ok { length } -> {
+            let safe_length: u64 = |byte_buffer|::min_u64(length, 4096u64);
+            BufferLookup::Found {
+                value: |byte_buffer|::buffer_from_bytes(@stack_scratch[0..safe_length])
+            }
+        },
+        |arguments|::EnvironmentRead::InsufficientStorage { required } -> read_large_env(variable_name, required)
+    };
+    move outcome
+
+    machine read_large_env(
+        name: @[u8],
+        required_bytes: u64
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let capacity: u64 = |byte_buffer|::max_u64(required_bytes +| 1u64, 4096u64);
+        mutable heap_scratch: |dynamic_buffer|::DynamicBuffer<u8> = match |dynamic_buffer|::allocate_zeroed::<u8>(capacity) {
+            |dynamic_buffer|::CreateOutcome::Failed -> {
+                crash Abort;
+            },
+            |dynamic_buffer|::CreateOutcome::Ok { buffer } -> move buffer
+        };
+        let second_read: |arguments|::EnvironmentRead = |arguments|::ProcessEnvironmentReader::read_variable(
+            name,
+            |dynamic_buffer|::as_mut_slice::<u8>(@mutable heap_scratch)
+        );
+        finish_env_heap_read(move heap_scratch, second_read)
+    }
+}
+
+public machine read_executable_path(
+) -> BufferLookup
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable stack_scratch: [u8; 4096];
+    let first_read: |arguments|::EnvironmentRead = |arguments|::ProcessEnvironmentReader::read_executable_path(@mutable stack_scratch[..]);
+    let outcome: BufferLookup = match first_read {
+        |arguments|::EnvironmentRead::Missing -> BufferLookup::Missing,
+        |arguments|::EnvironmentRead::InvalidEncoding -> BufferLookup::Missing,
+        |arguments|::EnvironmentRead::Unsupported -> BufferLookup::Missing,
+        |arguments|::EnvironmentRead::Ok { length } -> {
+            let safe_length: u64 = |byte_buffer|::min_u64(length, 4096u64);
+            BufferLookup::Found {
+                value: |byte_buffer|::buffer_from_bytes(@stack_scratch[0..safe_length])
+            }
+        },
+        |arguments|::EnvironmentRead::InsufficientStorage { required } -> read_large_executable_path(required)
+    };
+    move outcome
+
+    machine read_large_executable_path(
+        required_bytes: u64
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let capacity: u64 = |byte_buffer|::max_u64(required_bytes +| 1u64, 4096u64);
+        mutable heap_scratch: |dynamic_buffer|::DynamicBuffer<u8> = match |dynamic_buffer|::allocate_zeroed::<u8>(capacity) {
+            |dynamic_buffer|::CreateOutcome::Failed -> {
+                crash Abort;
+            },
+            |dynamic_buffer|::CreateOutcome::Ok { buffer } -> move buffer
+        };
+        let second_read: |arguments|::EnvironmentRead = |arguments|::ProcessEnvironmentReader::read_executable_path(|dynamic_buffer|::as_mut_slice::<u8>(@mutable heap_scratch));
+        finish_env_heap_read(move heap_scratch, second_read)
+    }
+}
+
+public machine read_process_argument(
+    argument_index: u64
+) -> ArgReadOutcome
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    mutable stack_scratch: [u8; 4096];
+    let first_read: |arguments|::ArgumentRead = |arguments|::ProcessArgumentReader::read_argument(argument_index, @mutable stack_scratch[..]);
+    let outcome: ArgReadOutcome = match first_read {
+        |arguments|::ArgumentRead::End -> ArgReadOutcome::End,
+        |arguments|::ArgumentRead::InvalidEncoding { index as _ } -> ArgReadOutcome::Failed,
+        |arguments|::ArgumentRead::Error -> ArgReadOutcome::Failed,
+        |arguments|::ArgumentRead::Ok { length } -> {
+            let safe_length: u64 = |byte_buffer|::min_u64(length, 4096u64);
+            ArgReadOutcome::Ok {
+                value: |byte_buffer|::buffer_from_bytes(@stack_scratch[0..safe_length])
+            }
+        },
+        |arguments|::ArgumentRead::InsufficientStorage { required } -> read_large_argument(argument_index, required)
+    };
+    move outcome
+
+    machine read_large_argument(
+        index: u64,
+        required_bytes: u64
+    ) -> ArgReadOutcome
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let capacity: u64 = |byte_buffer|::max_u64(required_bytes +| 1u64, 4096u64);
+        mutable heap_scratch: |dynamic_buffer|::DynamicBuffer<u8> = match |dynamic_buffer|::allocate_zeroed::<u8>(capacity) {
+            |dynamic_buffer|::CreateOutcome::Failed -> {
+                crash Abort;
+            },
+            |dynamic_buffer|::CreateOutcome::Ok { buffer } -> move buffer
+        };
+        let second_read: |arguments|::ArgumentRead = |arguments|::ProcessArgumentReader::read_argument(
+            index,
+            |dynamic_buffer|::as_mut_slice::<u8>(@mutable heap_scratch)
+        );
+        transition second_read {
+            |arguments|::ArgumentRead::Ok { length } -> copy_and_release_arg(move heap_scratch, length),
+            |arguments|::ArgumentRead::End -> drop_arg_scratch(move heap_scratch, true),
+            |arguments|::ArgumentRead::InvalidEncoding { index as _ } -> drop_arg_scratch(move heap_scratch, false),
+            |arguments|::ArgumentRead::Error -> drop_arg_scratch(move heap_scratch, false),
+            |arguments|::ArgumentRead::InsufficientStorage { required as _ } -> drop_arg_scratch(move heap_scratch, false)
+        }
+    }
+
+    machine copy_and_release_arg(
+        scratch: |dynamic_buffer|::DynamicBuffer<u8>,
+        length: u64
+    ) -> ArgReadOutcome
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let copied: |byte_buffer|::ByteBuffer = copy_arg_prefix(@scratch, length);
+        |dynamic_buffer|::release::<u8>(move scratch);
+        ArgReadOutcome::Ok { value: move copied }
+    }
+
+    machine copy_arg_prefix(
+        scratch: @|dynamic_buffer|::DynamicBuffer<u8>,
+        length: u64
+    ) -> |byte_buffer|::ByteBuffer
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let raw_slice: @[u8] = |dynamic_buffer|::as_slice::<u8>(scratch);
+        let safe_length: u64 = |byte_buffer|::min_u64(length, raw_slice.length);
+        |byte_buffer|::buffer_from_bytes(@raw_slice[0..safe_length])
+    }
+
+    machine drop_arg_scratch(
+        scratch: |dynamic_buffer|::DynamicBuffer<u8>,
+        at_end: bool8
+    ) -> ArgReadOutcome
+        reaches |virtual_memory|::OsPageMemory
+    {
+        |dynamic_buffer|::release::<u8>(move scratch);
+        transition at_end {
+            true -> ArgReadOutcome::End,
+            false -> ArgReadOutcome::Failed
+        }
+    }
+}
+
+machine standard_inherited_env_names(
+) -> [@[u8]; 41]
+    reaches none
+{
+    [
+        "OS",
+        "PROCESSOR_ARCHITECTURE",
+        "PATH",
+        "Path",
+        "SystemRoot",
+        "SYSTEMROOT",
+        "COMSPEC",
+        "ComSpec",
+        "PATHEXT",
+        "WINDIR",
+        "windir",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "NUMBER_OF_PROCESSORS",
+        "RAYON_NUM_THREADS",
+        "CARGO",
+        "RUSTC",
+        "RUSTUP_HOME",
+        "CARGO_HOME",
+        "MBX_CACHE_DIR",
+        "CC",
+        "CXX",
+        "AR",
+        "LD",
+        "SDKROOT",
+        "DEVELOPER_DIR",
+        "MACOSX_DEPLOYMENT_TARGET",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_RUNTIME_DIR",
+        "PIPEWIRE_RUNTIME_DIR",
+        "PULSE_SERVER",
+        "LC_ALL",
+        "LANG",
+        "TERM"
+    ]
+}
+
+public machine is_standard_inherited_env_name(
+    variable_name: @[u8]
+) -> bool8
+    reaches none
+{
+    let standard_names: [@[u8]; 41] = standard_inherited_env_names();
+    contains_name(@standard_names[..], variable_name, 0u64)
+
+    machine contains_name(
+        names: @[@[u8]],
+        target: @[u8],
+        position: u64
+    ) -> bool8
+        requires position <= names.length
+        terminates by names.length - position
+        reaches none
+    {
+        transition position >= names.length {
+            true -> false,
+            false -> check_entry(names, target, position)
+        }
+    }
+
+    machine check_entry(
+        names: @[@[u8]],
+        target: @[u8],
+        position: u64
+    ) -> bool8
+        requires position < names.length
+        terminates by names.length - position
+        reaches none
+    {
+        let matched: bool8 = |byte_buffer|::bytes_equal(names[position], target);
+        transition matched {
+            true -> true,
+            false -> contains_name(names, target, position + 1u64)
+        }
+    }
+}
+
+public machine append_standard_inherited_env(
+    environment: @mutable |text_list|::TextList,
+    exclude_first: @[u8],
+    exclude_second: @[u8],
+    exclude_third: @[u8]
+)
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let standard_names: [@[u8]; 41] = standard_inherited_env_names();
+    append_vars_loop(environment, @standard_names[..], 0u64, exclude_first, exclude_second, exclude_third);
+
+    machine append_vars_loop(
+        target_list: @mutable |text_list|::TextList,
+        names: @[@[u8]],
+        position: u64,
+        first_excluded: @[u8],
+        second_excluded: @[u8],
+        third_excluded: @[u8]
+    )
+        requires position <= names.length
+        terminates by names.length - position
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        match position >= names.length {
+            true -> {},
+            false -> {
+                let variable_name: @[u8] = names[position];
+                let excluded: bool8 = (first_excluded.length > 0u64 && |byte_buffer|::bytes_equal(variable_name, first_excluded)) || (second_excluded.length > 0u64
+                    && |byte_buffer|::bytes_equal(variable_name, second_excluded)) || (third_excluded.length > 0u64 && |byte_buffer|::bytes_equal(
+                    variable_name,
+                    third_excluded
+                ));
+                match excluded {
+                    true -> {},
+                    false ->
+                        match read_env_value(variable_name) {
+                            BufferLookup::Missing -> {},
+                            BufferLookup::Found { value } -> {
+                                mutable entry: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(variable_name.length +| |byte_buffer|::buffer_length(@value) +| 2u64);
+                                |byte_buffer|::buffer_append_bytes(@mutable entry, variable_name);
+                                |byte_buffer|::buffer_append_byte(@mutable entry, 61u8);
+                                |byte_buffer|::buffer_append_bytes(@mutable entry, |byte_buffer|::buffer_as_bytes(@value));
+                                |text_list|::text_list_append(target_list, |byte_buffer|::buffer_as_bytes(@entry));
+                                |byte_buffer|::buffer_release(move entry);
+                                |byte_buffer|::buffer_release(move value);
+                            }
+                        }
+                };
+            }
+        };
+        transition position >= names.length {
+            true -> {},
+            false -> append_vars_loop(target_list, names, position + 1u64, first_excluded, second_excluded, third_excluded)
+        }
+    }
+}
+
+// --- Wall clock, metadata queries, file locks, first-line reads, and temp/home/unique dirs ---
+
+public data UnixTimeResult [copy] {
+    valid: bool8;
+    seconds: i64;
+    nanoseconds: u32;
+}
+
+public data LockOpenOutcome [copy] {
+    case Ok(file: |filesystem|::File);
+    case Busy;
+    case Failed;
+}
+
+public data MetadataQueryResult {
+    case Ok(metadata: |filesystem|::Metadata);
+    case NotFound;
+    case Failed;
+}
+
+public machine unix_now(
+) -> UnixTimeResult
+    reaches |time_host|::TimeHost
+{
+    let raw_units: u64 = |time_host|::TimeHost::wall_clock_raw();
+    let units_per_second: u64 = |time_host|::TimeHost::wall_clock_units_per_second();
+    let epoch_offset: u64 = |time_host|::TimeHost::wall_clock_epoch_offset_seconds();
+    let outcome: UnixTimeResult = match units_per_second == 0u64 {
+        true -> UnixTimeResult { valid: false, seconds: 0i64, nanoseconds: 0u32 },
+        false -> {
+            let total_seconds: u64 = raw_units / units_per_second;
+            match total_seconds < epoch_offset {
+                true -> UnixTimeResult { valid: false, seconds: 0i64, nanoseconds: 0u32 },
+                false -> {
+                    let unix_seconds_u64: u64 = total_seconds - epoch_offset;
+                    match unix_seconds_u64 > 9223372036854775807u64 {
+                        true -> UnixTimeResult { valid: false, seconds: 0i64, nanoseconds: 0u32 },
+                        false -> {
+                            let remainder: u64 = raw_units % units_per_second;
+                            let nanos_u64: u64 = (remainder *| 1000000000u64) / units_per_second;
+                            let safe_nanos: u32 = match nanos_u64 <= 999999999u64 {
+                                true -> nanos_u64 as u32,
+                                false -> 999999999u32
+                            };
+                            UnixTimeResult {
+                                valid: true,
+                                seconds: unix_seconds_u64 as i64,
+                                nanoseconds: safe_nanos
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+    outcome
+}
+
+public machine unix_now_seconds(
+) -> i64
+    reaches |time_host|::TimeHost
+{
+    let current: UnixTimeResult = unix_now();
+    transition current.valid {
+        true -> current.seconds,
+        false -> 0i64
+    }
+}
+
+public machine query_metadata_path(
+    target_path: @[u8]
+) -> MetadataQueryResult
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(target_path);
+    transition valid_path {
+        false -> MetadataQueryResult::Failed,
+        true -> blocks? query_valid_metadata(target_path)
+    }
+
+    machine query_valid_metadata(
+        valid_path: @[u8]
+    ) -> MetadataQueryResult
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let queried: |filesystem|::MetadataResult = blocks? |filesystem|::Filesystem::metadata_path(valid_path as + |filesystem_host|::Path);
+        transition queried {
+            |filesystem|::MetadataResult::Ok { meta } -> MetadataQueryResult::Ok { metadata: meta },
+            |filesystem|::MetadataResult::Error { kind } -> map_metadata_error(kind)
+        }
+    }
+
+    machine map_metadata_error(
+        kind: |filesystem|::ErrorKind
+    ) -> MetadataQueryResult
+        reaches none
+    {
+        transition kind {
+            |filesystem|::ErrorKind::NotFound -> MetadataQueryResult::NotFound,
+            _ -> MetadataQueryResult::Failed
+        }
+    }
+}
+
+public machine query_symlink_metadata(
+    target_path: @[u8]
+) -> MetadataQueryResult
+    blocks?
+    reaches |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(target_path);
+    transition valid_path {
+        false -> MetadataQueryResult::Failed,
+        true -> blocks? query_valid_symlink(target_path)
+    }
+
+    machine query_valid_symlink(
+        valid_path: @[u8]
+    ) -> MetadataQueryResult
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let queried: |filesystem|::MetadataResult = blocks? |filesystem|::Filesystem::symlink_metadata(valid_path as + |filesystem_host|::Path);
+        transition queried {
+            |filesystem|::MetadataResult::Ok { meta } -> MetadataQueryResult::Ok { metadata: meta },
+            |filesystem|::MetadataResult::Error { kind } -> map_symlink_error(kind)
+        }
+    }
+
+    machine map_symlink_error(
+        kind: |filesystem|::ErrorKind
+    ) -> MetadataQueryResult
+        reaches none
+    {
+        transition kind {
+            |filesystem|::ErrorKind::NotFound -> MetadataQueryResult::NotFound,
+            _ -> MetadataQueryResult::Failed
+        }
+    }
+}
+
+public machine try_lock_exclusive_file(
+    file_path: @[u8]
+) -> LockOpenOutcome
+    blocks?
+    reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(file_path);
+    transition valid_path {
+        false -> LockOpenOutcome::Failed,
+        true -> blocks? open_and_try_lock(file_path)
+    }
+
+    machine open_and_try_lock(
+        valid_path: @[u8]
+    ) -> LockOpenOutcome
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    {
+        let options: |filesystem|::OpenOptions = |filesystem|::OpenOptions {
+            read: true,
+            write: true,
+            append: false,
+            truncate: false,
+            create: true,
+            create_new: false
+        };
+        let opened: |filesystem|::OpenResult = blocks? |filesystem|::Filesystem::open_with(valid_path as + |filesystem_host|::Path, options);
+        transition opened {
+            |filesystem|::OpenResult::Error { kind as _ } -> LockOpenOutcome::Failed,
+            |filesystem|::OpenResult::Ok { file } -> blocks? lock_opened_file(file)
+        }
+    }
+
+    machine lock_opened_file(
+        file: |filesystem|::File
+    ) -> LockOpenOutcome
+        blocks?
+        reaches |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation
+    {
+        let locked: |filesystem|::TryLockResult = blocks? |filesystem|::Filesystem::try_lock(file);
+        transition locked {
+            |filesystem|::TryLockResult::Acquired -> LockOpenOutcome::Ok { file: file },
+            |filesystem|::TryLockResult::WouldBlock -> blocks? close_and_return_lock_outcome(file, true),
+            |filesystem|::TryLockResult::Error { kind as _ } -> blocks? close_and_return_lock_outcome(file, false),
+            |filesystem|::TryLockResult::Unsupported -> blocks? close_and_return_lock_outcome(file, false),
+            |filesystem|::TryLockResult::InvalidInput -> blocks? close_and_return_lock_outcome(file, false),
+            |filesystem|::TryLockResult::WriteZero -> blocks? close_and_return_lock_outcome(file, false)
+        }
+    }
+
+    machine close_and_return_lock_outcome(
+        file: |filesystem|::File,
+        was_busy: bool8
+    ) -> LockOpenOutcome
+        blocks?
+        reaches none
+    {
+        _ = blocks? |filesystem|::Filesystem::close(file);
+        transition was_busy {
+            true -> LockOpenOutcome::Busy,
+            false -> LockOpenOutcome::Failed
+        }
+    }
+}
+
+public machine write_all_to_open_file(
+    handle: |filesystem|::File,
+    payload: @[u8]
+) -> bool8
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemContentWrite
+{
+    blocks? write_offset(handle, payload, 0u64)
+
+    machine write_offset(
+        file: |filesystem|::File,
+        bytes: @[u8],
+        offset: u64
+    ) -> bool8
+        requires offset <= bytes.length
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        transition offset >= bytes.length {
+            true -> true,
+            false -> blocks? write_chunk(file, bytes, offset)
+        }
+    }
+
+    machine write_chunk(
+        file: |filesystem|::File,
+        bytes: @[u8],
+        offset: u64
+    ) -> bool8
+        requires offset < bytes.length
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let wrote: |filesystem|::IoResult = blocks? |filesystem|::Filesystem::write(file, @bytes[offset..bytes.length]);
+        transition wrote {
+            |filesystem|::IoResult::Error { kind } -> blocks? retry_on_interrupt(file, bytes, offset, kind),
+            |filesystem|::IoResult::Ok { count } -> blocks? advance_written(file, bytes, offset, count)
+        }
+    }
+
+    machine retry_on_interrupt(
+        file: |filesystem|::File,
+        bytes: @[u8],
+        offset: u64,
+        kind: |filesystem|::ErrorKind
+    ) -> bool8
+        requires offset < bytes.length
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        transition kind {
+            |filesystem|::ErrorKind::Interrupted -> blocks? write_offset(file, bytes, offset),
+            _ -> false
+        }
+    }
+
+    machine advance_written(
+        file: |filesystem|::File,
+        bytes: @[u8],
+        offset: u64,
+        count: u64
+    ) -> bool8
+        requires offset < bytes.length
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let invalid_progress: bool8 = count == 0u64 || count >(bytes.length - offset);
+        transition invalid_progress {
+            true -> false,
+            false -> blocks? write_offset(file, bytes, offset + count)
+        }
+    }
+}
+
+public machine write_truncated_locked_file(
+    handle: |filesystem|::File,
+    contents: @[u8]
+) -> bool8
+    blocks?
+    reaches |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation
+{
+    let truncated: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::set_len(handle, 0i64);
+    transition truncated {
+        |filesystem|::UnitResult::Error { kind as _ } -> false,
+        |filesystem|::UnitResult::Ok -> blocks? write_and_sync(handle, contents)
+    }
+
+    machine write_and_sync(
+        file: |filesystem|::File,
+        payload: @[u8]
+    ) -> bool8
+        blocks?
+        reaches |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation
+    {
+        let wrote_ok: bool8 = blocks? write_at_loop(file, payload, 0u64, payload.length);
+        transition wrote_ok {
+            false -> false,
+            true -> blocks? sync_locked_file(file)
+        }
+    }
+
+    machine sync_locked_file(
+        file: |filesystem|::File
+    ) -> bool8
+        blocks?
+        reaches |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation
+    {
+        let synced: |filesystem|::UnitResult = blocks? |filesystem|::Filesystem::sync_data(file);
+        transition synced {
+            |filesystem|::UnitResult::Ok -> true,
+            |filesystem|::UnitResult::Error { kind as _ } -> false
+        }
+    }
+
+    machine write_at_loop(
+        file: |filesystem|::File,
+        payload: @[u8],
+        offset: u64,
+        remaining: u64
+    ) -> bool8
+        requires remaining <= payload.length && offset == payload.length - remaining
+        blocks?
+        terminates by remaining
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        transition remaining == 0u64 {
+            true -> true,
+            false -> blocks? write_at_step(file, payload, offset, remaining)
+        }
+    }
+
+    machine write_at_step(
+        file: |filesystem|::File,
+        payload: @[u8],
+        offset: u64,
+        remaining: u64
+    ) -> bool8
+        requires remaining > 0u64 && remaining <= payload.length && offset == payload.length - remaining
+        blocks?
+        terminates by remaining
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let too_large: bool8 = offset > 9223372036854775807u64;
+        transition too_large {
+            true -> false,
+            false -> blocks? write_at_chunk(file, payload, offset, remaining)
+        }
+    }
+
+    machine write_at_chunk(
+        file: |filesystem|::File,
+        payload: @[u8],
+        offset: u64,
+        remaining: u64
+    ) -> bool8
+        requires remaining > 0u64 && remaining <= payload.length && offset == payload.length - remaining && offset <= 9223372036854775807u64
+        blocks?
+        terminates by remaining
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let wrote: |filesystem|::IoResult = blocks? |filesystem|::Filesystem::write_at(file, @payload[offset..payload.length], offset as i64);
+        transition wrote {
+            |filesystem|::IoResult::Error { kind as _ } -> false,
+            |filesystem|::IoResult::Ok { count } -> blocks? advance_write_at(file, payload, offset, remaining, count)
+        }
+    }
+
+    machine advance_write_at(
+        file: |filesystem|::File,
+        payload: @[u8],
+        offset: u64,
+        remaining: u64,
+        count: u64
+    ) -> bool8
+        requires remaining > 0u64 && remaining <= payload.length && offset == payload.length - remaining
+        blocks?
+        terminates by remaining
+        reaches |filesystem_authority|::FilesystemContentWrite
+    {
+        let zero_written: bool8 = count == 0u64;
+        let partial: bool8 = count > 0u64 && count <= remaining && offset <= payload.length - count;
+        transition {
+            zero_written -> false,
+            partial -> blocks? write_at_loop(file, payload, offset + count, remaining - count),
+            _ -> blocks? write_at_loop(file, payload, payload.length, 0u64)
+        }
+    }
+}
+
+public machine unlock_and_close_file(
+    handle: |filesystem|::File
+)
+    blocks?
+    reaches none
+{
+    _ = blocks? |filesystem|::Filesystem::unlock(handle);
+    _ = blocks? |filesystem|::Filesystem::close(handle);
+}
+
+public machine ensure_parent_directory(
+    file_path: @[u8]
+) -> bool8
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(file_path);
+    transition valid_path {
+        false -> false,
+        true -> blocks? create_parent_if_needed(file_path)
+    }
+
+    machine create_parent_if_needed(
+        valid_path: @[u8]
+    ) -> bool8
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let separator_index: u64 = |byte_buffer|::last_path_separator(valid_path);
+        let needs_parent: bool8 = separator_index > 0u64 && separator_index < valid_path.length;
+        transition needs_parent {
+            false -> true,
+            true -> blocks? ensure_non_dot_parent(@valid_path[0..separator_index])
+        }
+    }
+
+    machine ensure_non_dot_parent(
+        parent_slice: @[u8]
+    ) -> bool8
+        blocks?
+        terminates?
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery
+    {
+        let is_current_dir: bool8 = |byte_buffer|::bytes_equal(parent_slice, ".");
+        transition is_current_dir {
+            true -> true,
+            false -> blocks? ensure_directory(parent_slice)
+        }
+    }
+}
+
+public machine read_first_line(
+    file_path: @[u8]
+) -> FileReadOutcome
+    blocks?
+    terminates?
+    reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    crashes? Abort
+{
+    let valid_path: bool8 = |byte_observation|::no_nul(file_path);
+    transition valid_path {
+        false -> FileReadOutcome::Failed { kind: |filesystem|::ErrorKind::InvalidInput },
+        true -> blocks? open_first_line(file_path)
+    }
+
+    machine open_first_line(
+        valid_path: @[u8]
+    ) -> FileReadOutcome
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead + |filesystem_authority|::FilesystemContentWrite + |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+        crashes? Abort
+    {
+        let opened: |filesystem|::OpenResult = blocks? |filesystem|::Filesystem::open(valid_path as + |filesystem_host|::Path);
+        transition opened {
+            |filesystem|::OpenResult::Error { kind } -> map_open_error(kind),
+            |filesystem|::OpenResult::Ok { file } -> blocks? pump_opened_line(file)
+        }
+    }
+
+    machine map_open_error(
+        kind: |filesystem|::ErrorKind
+    ) -> FileReadOutcome
+        reaches none
+    {
+        transition kind {
+            |filesystem|::ErrorKind::NotFound -> FileReadOutcome::Missing,
+            _ -> FileReadOutcome::Failed { kind: kind }
+        }
+    }
+
+    machine pump_opened_line(
+        handle: |filesystem|::File
+    ) -> FileReadOutcome
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead
+        crashes? Abort
+    {
+        mutable scratch: [u8; 4096];
+        let buffer: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(256u64);
+        blocks? pump_line_chunks(handle, move buffer, @mutable scratch)
+    }
+
+    machine pump_line_chunks(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer,
+        scratch: @mutable [u8; 4096]
+    ) -> FileReadOutcome
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead
+        crashes? Abort
+    {
+        let read_outcome: |filesystem|::IoResult = blocks? |filesystem|::Filesystem::read(handle, @mutable scratch[..], 4096u64);
+        transition read_outcome {
+            |filesystem|::IoResult::Error { kind } -> blocks? handle_line_read_error(handle, move accumulated, scratch, kind),
+            |filesystem|::IoResult::Ok { count } -> blocks? handle_line_read_count(handle, move accumulated, scratch, count)
+        }
+    }
+
+    machine handle_line_read_error(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer,
+        scratch: @mutable [u8; 4096],
+        kind: |filesystem|::ErrorKind
+    ) -> FileReadOutcome
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead
+        crashes? Abort
+    {
+        transition kind {
+            |filesystem|::ErrorKind::Interrupted -> blocks? pump_line_chunks(handle, move accumulated, scratch),
+            _ -> blocks? close_and_fail_line(handle, move accumulated, kind)
+        }
+    }
+
+    machine close_and_fail_line(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer,
+        kind: |filesystem|::ErrorKind
+    ) -> FileReadOutcome
+        blocks?
+        reaches |virtual_memory|::OsPageMemory
+    {
+        _ = blocks? |filesystem|::Filesystem::close(handle);
+        |byte_buffer|::buffer_release(move accumulated);
+        FileReadOutcome::Failed { kind: kind }
+    }
+
+    machine handle_line_read_count(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer,
+        scratch: @mutable [u8; 4096],
+        count: u64
+    ) -> FileReadOutcome
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead
+        crashes? Abort
+    {
+        transition count == 0u64 {
+            true -> blocks? close_and_finish_line(handle, move accumulated),
+            false -> blocks? append_line_chunk(handle, move accumulated, scratch, count)
+        }
+    }
+
+    machine close_and_finish_line(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer
+    ) -> FileReadOutcome
+        blocks?
+        reaches none
+    {
+        _ = blocks? |filesystem|::Filesystem::close(handle);
+        FileReadOutcome::Ok { contents: move accumulated }
+    }
+
+    machine append_line_chunk(
+        handle: |filesystem|::File,
+        accumulated: |byte_buffer|::ByteBuffer,
+        scratch: @mutable [u8; 4096],
+        count: u64
+    ) -> FileReadOutcome
+        blocks?
+        terminates?
+        reaches |virtual_memory|::OsPageMemory + |filesystem_authority|::FilesystemContentRead
+        crashes? Abort
+    {
+        let clamped: u64 = |byte_buffer|::min_u64(count, 4096u64);
+        let chunk_slice: @[u8] = @scratch[0..clamped];
+        let newline_position: u64 = |byte_buffer|::find_byte(chunk_slice, 10u8);
+        let found_newline: bool8 = newline_position < chunk_slice.length;
+        let updated: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_push_bytes(move accumulated, @chunk_slice[0..newline_position]);
+        transition found_newline {
+            true -> blocks? close_and_finish_line(handle, move updated),
+            false -> blocks? pump_line_chunks(handle, move updated, scratch)
+        }
+    }
+}
+
+public machine read_home_dir(
+    is_windows: bool8
+) -> BufferLookup
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    transition is_windows {
+        false -> read_non_empty_env("HOME"),
+        true -> read_windows_home()
+    }
+
+    machine read_non_empty_env(
+        variable_name: @[u8]
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let lookup: BufferLookup = read_env_value(variable_name);
+        transition move lookup {
+            BufferLookup::Missing -> BufferLookup::Missing,
+            BufferLookup::Found { value } -> keep_if_non_empty(move value)
+        }
+    }
+
+    machine keep_if_non_empty(
+        candidate: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+    {
+        let non_empty: bool8 = !|byte_buffer|::buffer_is_empty(@candidate);
+        transition non_empty {
+            true -> BufferLookup::Found { value: move candidate },
+            false -> drop_empty_buffer(move candidate)
+        }
+    }
+
+    machine drop_empty_buffer(
+        empty_buffer: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+    {
+        |byte_buffer|::buffer_release(move empty_buffer);
+        BufferLookup::Missing
+    }
+
+    machine read_windows_home(
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let profile_lookup: BufferLookup = read_non_empty_env("USERPROFILE");
+        transition move profile_lookup {
+            BufferLookup::Found { value } -> BufferLookup::Found { value: move value },
+            BufferLookup::Missing -> read_homedrive_then_home()
+        }
+    }
+
+    machine read_homedrive_then_home(
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let drive_lookup: BufferLookup = read_non_empty_env("HOMEDRIVE");
+        transition move drive_lookup {
+            BufferLookup::Missing -> read_non_empty_env("HOME"),
+            BufferLookup::Found { value as drive_buffer } -> combine_homedrive_path(move drive_buffer)
+        }
+    }
+
+    machine combine_homedrive_path(
+        drive_buffer: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let path_lookup: BufferLookup = read_env_value("HOMEPATH");
+        transition move path_lookup {
+            BufferLookup::Missing -> drop_drive_fallback_home(move drive_buffer),
+            BufferLookup::Found { value as path_buffer } -> join_drive_and_path(move drive_buffer, move path_buffer)
+        }
+    }
+
+    machine drop_drive_fallback_home(
+        drive_buffer: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        |byte_buffer|::buffer_release(move drive_buffer);
+        read_non_empty_env("HOME")
+    }
+
+    machine join_drive_and_path(
+        drive_buffer: |byte_buffer|::ByteBuffer,
+        path_buffer: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let combined: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_join2(
+            |byte_buffer|::buffer_as_bytes(@drive_buffer),
+            |byte_buffer|::buffer_as_bytes(@path_buffer)
+        );
+        |byte_buffer|::buffer_release(move drive_buffer);
+        |byte_buffer|::buffer_release(move path_buffer);
+        BufferLookup::Found { value: move combined }
+    }
+}
+
+public machine read_temp_dir(
+    is_windows: bool8
+) -> BufferLookup
+    reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    transition is_windows {
+        false -> read_posix_temp(),
+        true -> read_windows_temp()
+    }
+
+    machine read_non_empty_env(
+        variable_name: @[u8]
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let lookup: BufferLookup = read_env_value(variable_name);
+        transition move lookup {
+            BufferLookup::Missing -> BufferLookup::Missing,
+            BufferLookup::Found { value } -> keep_if_non_empty(move value)
+        }
+    }
+
+    machine keep_if_non_empty(
+        candidate: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+    {
+        let non_empty: bool8 = !|byte_buffer|::buffer_is_empty(@candidate);
+        transition non_empty {
+            true -> BufferLookup::Found { value: move candidate },
+            false -> drop_empty_buffer(move candidate)
+        }
+    }
+
+    machine drop_empty_buffer(
+        empty_buffer: |byte_buffer|::ByteBuffer
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+    {
+        |byte_buffer|::buffer_release(move empty_buffer);
+        BufferLookup::Missing
+    }
+
+    machine read_posix_temp(
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let tmpdir: BufferLookup = read_non_empty_env("TMPDIR");
+        transition move tmpdir {
+            BufferLookup::Found { value } -> BufferLookup::Found { value: move value },
+            BufferLookup::Missing -> make_tmp_fallback()
+        }
+    }
+
+    machine make_tmp_fallback(
+    ) -> BufferLookup
+        reaches |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        BufferLookup::Found { value: |byte_buffer|::buffer_from_bytes("/tmp") }
+    }
+
+    machine read_windows_temp(
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let tmp_lookup: BufferLookup = read_non_empty_env("TMP");
+        transition move tmp_lookup {
+            BufferLookup::Found { value } -> BufferLookup::Found { value: move value },
+            BufferLookup::Missing -> read_windows_temp_fallback()
+        }
+    }
+
+    machine read_windows_temp_fallback(
+    ) -> BufferLookup
+        reaches |process_authority|::ProcessArguments + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        let temp_lookup: BufferLookup = read_non_empty_env("TEMP");
+        transition move temp_lookup {
+            BufferLookup::Found { value } -> BufferLookup::Found { value: move value },
+            BufferLookup::Missing -> read_non_empty_env("USERPROFILE")
+        }
+    }
+}
+
+public machine reserve_unique_directory(
+    parent_directory: @[u8],
+    process_id: u64
+) -> BufferLookup
+    blocks?
+    terminates?
+    reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |filesystem_authority|::FilesystemMetadataQuery + |time_host|::TimeHost + |virtual_memory|::OsPageMemory
+    crashes? Abort
+{
+    let parent_ready: bool8 = blocks? ensure_directory(parent_directory);
+    let initial_nonce: u64 = |time_host|::TimeHost::monotonic_ticks();
+    transition parent_ready {
+        false -> BufferLookup::Missing,
+        true -> blocks? try_reserve_attempt(parent_directory, process_id, initial_nonce, 0u64)
+    }
+
+    machine try_reserve_attempt(
+        parent_dir: @[u8],
+        pid: u64,
+        nonce: u64,
+        attempt: u64
+    ) -> BufferLookup
+        requires attempt <= 1024u64
+        blocks?
+        terminates by 1024u64 - attempt
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        transition attempt >= 1024u64 {
+            true -> BufferLookup::Missing,
+            false -> blocks? create_unique_candidate(parent_dir, pid, nonce, attempt)
+        }
+    }
+
+    machine create_unique_candidate(
+        parent_dir: @[u8],
+        pid: u64,
+        nonce: u64,
+        attempt: u64
+    ) -> BufferLookup
+        requires attempt < 1024u64
+        blocks?
+        terminates by 1024u64 - attempt
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        mutable child_name: |byte_buffer|::ByteBuffer = |byte_buffer|::buffer_create(48u64);
+        |byte_buffer|::buffer_append_u64(@mutable child_name, pid);
+        |byte_buffer|::buffer_append_byte(@mutable child_name, 45u8);
+        |byte_buffer|::buffer_append_u64(@mutable child_name, nonce);
+        let candidate_path: |byte_buffer|::ByteBuffer = path_join(parent_dir, |byte_buffer|::buffer_as_bytes(@child_name));
+        |byte_buffer|::buffer_release(move child_name);
+        let create_result: |filesystem|::UnitResult = blocks? create_single_dir(|byte_buffer|::buffer_as_bytes(@candidate_path));
+        transition create_result {
+            |filesystem|::UnitResult::Ok -> BufferLookup::Found { value: move candidate_path },
+            |filesystem|::UnitResult::Error { kind } -> blocks? handle_reserve_error(move candidate_path, parent_dir, pid, nonce, attempt, kind)
+        }
+    }
+
+    machine create_single_dir(
+        candidate_slice: @[u8]
+    ) -> |filesystem|::UnitResult
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    {
+        let valid: bool8 = |byte_observation|::no_nul(candidate_slice);
+        transition valid {
+            false -> |filesystem|::UnitResult::Error { kind: |filesystem|::ErrorKind::InvalidInput },
+            true -> blocks? create_valid_dir(candidate_slice)
+        }
+    }
+
+    machine create_valid_dir(
+        valid_path: @[u8]
+    ) -> |filesystem|::UnitResult
+        requires |byte_observation|::no_nul(valid_path)
+        blocks?
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation
+    {
+        blocks? |filesystem|::Filesystem::create_dir(valid_path as + |filesystem_host|::Path)
+    }
+
+    machine handle_reserve_error(
+        failed_candidate: |byte_buffer|::ByteBuffer,
+        parent_dir: @[u8],
+        pid: u64,
+        nonce: u64,
+        attempt: u64,
+        kind: |filesystem|::ErrorKind
+    ) -> BufferLookup
+        requires attempt < 1024u64
+        blocks?
+        terminates by 1024u64 - attempt
+        reaches |filesystem_authority|::FilesystemMetadataMutation + |filesystem_authority|::FilesystemNamespaceMutation + |virtual_memory|::OsPageMemory
+        crashes? Abort
+    {
+        |byte_buffer|::buffer_release(move failed_candidate);
+        transition kind {
+            |filesystem|::ErrorKind::AlreadyExists -> blocks? try_reserve_attempt(parent_dir, pid, nonce +| 1u64, attempt + 1u64),
+            _ -> BufferLookup::Missing
+        }
+    }
+}

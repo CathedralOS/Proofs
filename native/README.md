@@ -329,11 +329,27 @@ without legacy baggage.
   `ledger.json`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.
-- `check.py`: Runs `omega --check --verify` on every module, runs refusal
-  (negative) controls across every layer, and audits `ledger.json`.
+- `corpus.json`: Declarative list of all checked positive modules and negative
+  (refusal) mutation controls.
+- `check/`: Pure-Omega verifier (`build.omg`, `main.omg`, `shared/`) built
+  solely on `{omega}` and `{system}`. Runs `omega --check --verify` on every
+  module, runs all refusal controls, audits `ledger.json`, enforces the
+  repository ban on Python and other scripting languages (`--ban-check`), and
+  provides declaration discovery (`--find`, `--show`).
 
 ## Running Checks
 
-```bash
-python3 native/check.py --omega /path/to/omega
+```text
+omega build --build-dir target/native-check native/check/build.omg
+./target/native-check/native_check --omega /path/to/omega
+```
+
+Focused runs and discovery:
+
+```text
+./target/native-check/native_check --only quotient_rationals
+./target/native-check/native_check --ledger-only
+./target/native-check/native_check --ban-check
+./target/native-check/native_check --find qrat_mul_comm
+./target/native-check/native_check --show qrat_mul_comm
 ```
