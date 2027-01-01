@@ -21,7 +21,7 @@ use {omega}/language/core/proof/foundation.omg as proof;
 use {omega}/language/core/proof/quotient.omg as quot;
 use {omega}/language/core/proof/relation.omg;
 use mathematics/foundation/logic.omg;
-use mathematics/number_theory/congruences.omg as congruences;
+use mathematics/number_theory/congruences.omg;
 use mathematics/number_theory/zmod_and_characters.omg as zmod;
 use mathematics/numbers/integers.omg;
 
@@ -44,6 +44,154 @@ public machine real_mul_comm(
     ensures |proof|::Identity::<|real|::Real>(|real|::multiply(left, right), |real|::multiply(right, left))
 {
     Quotient::induct::<|real|::product_classes>(left, right);
+}
+
+public machine real_add_assoc(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), third), |real|::add(first, |real|::add(second, third)))
+{
+    |real|::add_assoc(first, second, third);
+}
+
+public machine real_add_zero_right(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(value, |real|::zero()), value)
+{
+    |real|::add_zero_right(value);
+}
+
+public machine real_add_zero_left(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::zero(), value), value)
+{
+    |real|::add_zero_left(value);
+}
+
+public machine real_add_neg_right(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(value, |real|::negate(value)), |real|::zero())
+{
+    |real|::add_neg_right(value);
+}
+
+public machine real_add_neg_left(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::negate(value), value), |real|::zero())
+{
+    |real|::add_neg_left(value);
+}
+
+public machine real_sub_self(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(value, value), |real|::zero())
+{
+    |real|::sub_self(value);
+}
+
+public machine real_sub_zero_right(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(value, |real|::zero()), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+public machine real_zero_sub(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::zero(), value), |real|::negate(value))
+{
+    |real|::zero_sub(value);
+}
+
+public machine real_negate_involutive(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::negate(|real|::negate(value)), value)
+{
+    |real|::negate_involutive(value);
+}
+
+public machine real_negate_zero()
+    ensures |proof|::Identity::<|real|::Real>(|real|::negate(|real|::zero()), |real|::zero())
+{
+    |real|::negate_zero();
+}
+
+public machine real_negate_add(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::negate(|real|::add(left, right)), |real|::add(|real|::negate(left), |real|::negate(right)))
+{
+    |real|::negate_add(left, right);
+}
+
+public machine real_negate_mul_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::negate(left), right), |real|::negate(|real|::multiply(left, right)))
+{
+    |real|::negate_mul_left(left, right);
+}
+
+public machine real_negate_mul_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(left, |real|::negate(right)), |real|::negate(|real|::multiply(left, right)))
+{
+    |real|::negate_mul_right(left, right);
+}
+
+public machine real_negate_mul_negate(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::negate(left), |real|::negate(right)), |real|::multiply(left, right))
+{
+    |real|::negate_mul_negate(left, right);
+}
+
+public machine real_mul_zero_right(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(value, |real|::zero()), |real|::zero())
+{
+    |real|::mul_zero_right(value);
+}
+
+public machine real_mul_zero_left(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::zero(), value), |real|::zero())
+{
+    |real|::mul_zero_left(value);
+}
+
+public machine real_mul_one_right(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(value, |real|::one()), value)
+{
+    |real|::mul_one_right(value);
+}
+
+public machine real_mul_one_left(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::one(), value), value)
+{
+    |real|::mul_one_left(value);
 }
 
 // ---------------------------------------------------------------------------
@@ -408,7 +556,12 @@ machine int_mul_assoc(
     |zmod|::nat_mul_assoc(a.neg, b.neg, c.pos);
     |zmod|::nat_mul_assoc(a.pos, b.neg, c.neg);
     |zmod|::nat_mul_assoc(a.neg, b.pos, c.neg);
-    nat_four_swap(|nat|::mul(a.pos, |nat|::mul(b.pos, c.pos)), |nat|::mul(a.neg, |nat|::mul(b.neg, c.pos)), |nat|::mul(a.pos, |nat|::mul(b.neg, c.neg)), |nat|::mul(a.neg, |nat|::mul(b.pos, c.neg)));
+    nat_four_swap(
+        |nat|::mul(a.pos, |nat|::mul(b.pos, c.pos)),
+        |nat|::mul(a.neg, |nat|::mul(b.neg, c.pos)),
+        |nat|::mul(a.pos, |nat|::mul(b.neg, c.neg)),
+        |nat|::mul(a.neg, |nat|::mul(b.pos, c.neg))
+    );
     |congruences|::nat_mul_add_left(a.pos, |nat|::mul(b.pos, c.pos), |nat|::mul(b.neg, c.neg));
     |congruences|::nat_mul_add_left(a.neg, |nat|::mul(b.neg, c.pos), |nat|::mul(b.pos, c.neg));
     |nat|::add_comm(|nat|::mul(b.neg, c.pos), |nat|::mul(b.pos, c.neg));
@@ -418,7 +571,12 @@ machine int_mul_assoc(
     |zmod|::nat_mul_assoc(a.neg, b.neg, c.neg);
     |zmod|::nat_mul_assoc(a.pos, b.neg, c.pos);
     |zmod|::nat_mul_assoc(a.neg, b.pos, c.pos);
-    nat_four_swap(|nat|::mul(a.pos, |nat|::mul(b.pos, c.neg)), |nat|::mul(a.neg, |nat|::mul(b.neg, c.neg)), |nat|::mul(a.pos, |nat|::mul(b.neg, c.pos)), |nat|::mul(a.neg, |nat|::mul(b.pos, c.pos)));
+    nat_four_swap(
+        |nat|::mul(a.pos, |nat|::mul(b.pos, c.neg)),
+        |nat|::mul(a.neg, |nat|::mul(b.neg, c.neg)),
+        |nat|::mul(a.pos, |nat|::mul(b.neg, c.pos)),
+        |nat|::mul(a.neg, |nat|::mul(b.pos, c.pos))
+    );
     |congruences|::nat_mul_add_left(a.pos, |nat|::mul(b.pos, c.neg), |nat|::mul(b.neg, c.pos));
     |congruences|::nat_mul_add_left(a.neg, |nat|::mul(b.neg, c.neg), |nat|::mul(b.pos, c.pos));
     |nat|::add_comm(|nat|::mul(b.neg, c.neg), |nat|::mul(b.pos, c.pos));

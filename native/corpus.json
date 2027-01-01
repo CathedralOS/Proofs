@@ -694,6 +694,27 @@
       "old": "    qrat_mul_add_left_cross_eq(core_pos, core_neg, lhs_den, da);\n",
       "new": "",
       "expect": "cannot prove ensures contract for `qrat_mul_add_left_rep`"
+    },
+    {
+      "name": "complex_mul_i_i_false_eq_one",
+      "source": "mathematics/numbers/complex.omg",
+      "old": "    ensures |proof|::Identity::<|real|::Real>(multiply(imaginary_unit(), imaginary_unit()).re, |real|::negate(|real|::one()))",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(multiply(imaginary_unit(), imaginary_unit()).re, |real|::one())",
+      "expect": "cannot prove ensures contract for `mul_i_i_re`"
+    },
+    {
+      "name": "complex_norm_sq_conjugate_missing_neg_mul_neg",
+      "source": "mathematics/numbers/complex.omg",
+      "old": "    |real|::negate_mul_negate(value.im, value.im);\n",
+      "new": "",
+      "expect": "cannot prove ensures contract for `norm_sq_conjugate`"
+    },
+    {
+      "name": "quotient_reals_real_add_assoc_missing_citation",
+      "source": "mathematics/numbers/quotient_reals.omg",
+      "old": "    |real|::add_assoc(first, second, third);\n",
+      "new": "",
+      "expect": "cannot prove ensures contract for `real_add_assoc`"
     }
   ]
 }
