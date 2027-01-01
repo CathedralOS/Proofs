@@ -57,13 +57,20 @@ without legacy baggage.
   structural induction proofs (`fold_invariant`, `finite_product_nonzero`,
   `finite_sum_nonneg`, `finite_sum_mono`, `fold_homomorphism`).
 - `mathematics/numbers/real_embed.omg`: Exact real constants (`zero`, `one`,
-  `two`) and natural-number embedding (`of_nat`) over
-  `{omega}/language/core/math/real.omg`'s Cauchy set-quotient `Real`.
+  `two`) via `{omega}/language/core/math/real.omg`'s `|real|::zero()` and
+  `|real|::one()` plus natural-number embedding (`of_nat`) over the Cauchy
+  set-quotient `Real`.
 - `mathematics/numbers/quotient_reals.omg`: Concrete zero-axiom set-quotient
   algebra over `{omega}/language/core/math/real.omg` and
-  `{omega}/language/core/proof/quotient.omg`: `Real` commutativity
-  (`real_add_comm`, `real_mul_comm` via `Quotient::induct`); the Grothendieck
-  integer set-quotient `QuotientInt = SignedInt % SameDiff` with checked
+  `{omega}/language/core/proof/quotient.omg`: 20 zero-axiom Cauchy `Real` ring
+  and identity laws (`real_add_comm`, `real_add_assoc`, `real_add_zero_right`,
+  `real_add_zero_left`, `real_add_neg_right`, `real_add_neg_left`,
+  `real_sub_self`, `real_sub_zero_right`, `real_zero_sub`,
+  `real_negate_involutive`, `real_negate_zero`, `real_negate_add`,
+  `real_mul_comm`, `real_mul_one_right`, `real_mul_one_left`,
+  `real_mul_zero_right`, `real_mul_zero_left`, `real_negate_mul_left`,
+  `real_negate_mul_right`, `real_negate_mul_negate`); the Grothendieck integer
+  set-quotient `QuotientInt = SignedInt % SameDiff` with checked
   `MereEquivalence`, lifted `Quotient::define` operations (`qint_neg`,
   `qint_add`, `qint_mul`), and full commutative-ring laws on
   `Identity<QuotientInt>` via nested `Quotient::induct` (`qint_neg_involutive`,
@@ -112,8 +119,14 @@ without legacy baggage.
   `rat_one_sub_half_eq_half`, `rat_one_sub_zero_eq_one`, `rat_le_refl`,
   `rat_le_antisymm`, `rat_neg_le_neg`, `rat_zero_ne_one`).
 - `mathematics/numbers/complex.omg`: Exact `Complex { re: Real, im: Real }`
-  arithmetic (`add`, `negate`, `subtract`, `multiply`, `conjugate`, `norm_sq`)
-  and projection lemmas.
+  arithmetic (`zero`, `one`, `imaginary_unit`, `of_real`, `add`, `negate`,
+  `subtract`, `multiply`, `conjugate`, `norm_sq`) with 33 concrete zero-axiom
+  Cauchy `Complex` laws (`add_comm`, `add_assoc`, `add_zero_right/left`,
+  `add_neg_right/left`, `sub_self`, `sub_zero_right`, `zero_sub`,
+  `negate_involutive`, `negate_zero`, `negate_add`, `conjugate_involutive`,
+  `conjugate_zero/one/of_real/i/add/negate`, `mul_comm`, `mul_zero_right/left`,
+  `mul_one_right/left`, `mul_i_i`, `norm_sq_conjugate`, `norm_sq_of_real`,
+  `norm_sq_zero/one/i`).
 - `mathematics/numbers/complex_ring.omg`: Kernel-checked algebraic proofs over
   any `CommutativeRing<R>` (`ring_neg_zero`, `ring_neg_add`,
   `ring_sub_zero_right`, `ring_one_sub_half`, `complex_reflect_re_involutive`,

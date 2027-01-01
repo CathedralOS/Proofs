@@ -1,34 +1,46 @@
 // Exact real constants and natural-number embedding into
 // `{omega}/language/core/math/real.omg`'s Cauchy set-quotient `Real`.
 //
-// `one()` is realized directly via `{omega}/language/core/math/real_exponential.omg`'s
-// checked Cauchy projection `exponential(0, 1) = exp(0 / 1) = 1`; `zero()`, `two()`,
-// and `of_nat` are derived via exact `Real` arithmetic (`subtract`, `add`).
-use {omega}/language/core/math/nat.omg as nat;
-use {omega}/language/core/math/real.omg as real;
-use {omega}/language/core/math/real_exponential.omg as real_exp;
+// `zero()`, `one()`, and `of_rat(...)` delegate directly to the zero-axiom
+// Cauchy constants in `{omega}/language/core/math/real.omg` (`Omega #30870`);
+// `two()` and `of_nat(...)` are built on exact `Real` arithmetic.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/rat.omg;
+use {omega}/language/core/math/real.omg;
 
-public machine nat_zero() -> |nat|::Nat {
+public machine nat_zero(
+) -> |nat|::Nat {
     |nat|::Nat::Zero
 }
 
-public machine nat_one() -> |nat|::Nat {
+public machine nat_one(
+) -> |nat|::Nat {
     |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
 }
 
-public machine nat_two() -> |nat|::Nat {
+public machine nat_two(
+) -> |nat|::Nat {
     |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } }
 }
 
-public machine one() -> |real|::Real {
-    |real_exp|::exponential(|nat|::Nat::Zero, |nat|::Nat::Succ { prev: |nat|::Nat::Zero })
+public machine zero(
+) -> |real|::Real {
+    |real|::zero()
 }
 
-public machine zero() -> |real|::Real {
-    |real|::subtract(one(), one())
+public machine one(
+) -> |real|::Real {
+    |real|::one()
 }
 
-public machine two() -> |real|::Real {
+public machine of_rat(
+    value: |rat|::Rat
+) -> |real|::Real {
+    |real|::of_rat(value)
+}
+
+public machine two(
+) -> |real|::Real {
     |real|::add(one(), one())
 }
 

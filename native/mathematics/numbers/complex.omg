@@ -1,8 +1,11 @@
 // Exact mathematical complex numbers over `{omega}/language/core/math/real.omg`'s
-// Cauchy set-quotient `Real`.
-use {omega}/language/core/math/real.omg as real;
+// Cauchy set-quotient `Real`, with zero-axiom algebraic, conjugation, norm-square,
+// and critical-strip reflection laws proved directly from `Omega #30870`'s
+// checked Cauchy `Real` ring laws.
+use {omega}/language/core/math/real.omg;
 use {omega}/language/core/proof/foundation.omg as proof;
-use mathematics/numbers/real_embed.omg as real_embed;
+use mathematics/numbers/quotient_reals.omg as qreals;
+use mathematics/numbers/real_embed.omg;
 
 public data Complex {
     re: |real|::Real;
@@ -15,15 +18,18 @@ public machine of_real(
     Complex { re: value, im: |real_embed|::zero() }
 }
 
-public machine zero() -> Complex {
+public machine zero(
+) -> Complex {
     Complex { re: |real_embed|::zero(), im: |real_embed|::zero() }
 }
 
-public machine one() -> Complex {
+public machine one(
+) -> Complex {
     Complex { re: |real_embed|::one(), im: |real_embed|::zero() }
 }
 
-public machine imaginary_unit() -> Complex {
+public machine imaginary_unit(
+) -> Complex {
     Complex { re: |real_embed|::zero(), im: |real_embed|::one() }
 }
 
@@ -40,10 +46,7 @@ public machine add(
 public machine negate(
     value: Complex
 ) -> Complex {
-    Complex {
-        re: |real|::negate(value.re),
-        im: |real|::negate(value.im)
-    }
+    Complex { re: |real|::negate(value.re), im: |real|::negate(value.im) }
 }
 
 public machine subtract(
@@ -69,10 +72,13 @@ public machine multiply(
 public machine conjugate(
     value: Complex
 ) -> Complex {
-    Complex {
-        re: value.re,
-        im: |real|::negate(value.im)
-    }
+    Complex { re: value.re, im: |real|::negate(value.im) }
+}
+
+public machine reflect(
+    value: Complex
+) -> Complex {
+    subtract(one(), value)
 }
 
 public machine norm_sq(
@@ -80,6 +86,10 @@ public machine norm_sq(
 ) -> |real|::Real {
     |real|::add(|real|::multiply(value.re, value.re), |real|::multiply(value.im, value.im))
 }
+
+// ---------------------------------------------------------------------------
+// Basic projections
+// ---------------------------------------------------------------------------
 
 public machine of_real_re(
     value: |real|::Real
@@ -107,4 +117,323 @@ public machine conjugate_im(
 )
     ensures |proof|::Identity::<|real|::Real>(conjugate(value).im, |real|::negate(value.im))
 {
+}
+
+// ---------------------------------------------------------------------------
+// Additive Abelian group laws (concrete zero-axiom over Cauchy `Real`)
+// ---------------------------------------------------------------------------
+
+public machine add_comm_re(
+    left: Complex,
+    right: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(left, right).re, add(right, left).re)
+{
+    |qreals|::real_add_comm(left.re, right.re);
+}
+
+public machine add_comm_im(
+    left: Complex,
+    right: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(left, right).im, add(right, left).im)
+{
+    |qreals|::real_add_comm(left.im, right.im);
+}
+
+public machine add_assoc_re(
+    first: Complex,
+    second: Complex,
+    third: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(add(first, second), third).re, add(first, add(second, third)).re)
+{
+    |real|::add_assoc(first.re, second.re, third.re);
+}
+
+public machine add_assoc_im(
+    first: Complex,
+    second: Complex,
+    third: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(add(first, second), third).im, add(first, add(second, third)).im)
+{
+    |real|::add_assoc(first.im, second.im, third.im);
+}
+
+public machine add_zero_right_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(value, zero()).re, value.re)
+{
+    |real|::add_zero_right(value.re);
+}
+
+public machine add_zero_right_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(value, zero()).im, value.im)
+{
+    |real|::add_zero_right(value.im);
+}
+
+public machine add_zero_left_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(zero(), value).re, value.re)
+{
+    |real|::add_zero_left(value.re);
+}
+
+public machine add_zero_left_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(zero(), value).im, value.im)
+{
+    |real|::add_zero_left(value.im);
+}
+
+public machine add_neg_right_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(value, negate(value)).re, zero().re)
+{
+    |real|::add_neg_right(value.re);
+}
+
+public machine add_neg_right_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(add(value, negate(value)).im, zero().im)
+{
+    |real|::add_neg_right(value.im);
+}
+
+public machine sub_self_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(subtract(value, value).re, zero().re)
+{
+    |real|::sub_self(value.re);
+}
+
+public machine sub_self_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(subtract(value, value).im, zero().im)
+{
+    |real|::sub_self(value.im);
+}
+
+public machine negate_involutive_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(negate(negate(value)).re, value.re)
+{
+    |real|::negate_involutive(value.re);
+}
+
+public machine negate_involutive_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(negate(negate(value)).im, value.im)
+{
+    |real|::negate_involutive(value.im);
+}
+
+// ---------------------------------------------------------------------------
+// Conjugation, multiplication, i^2 = -1, norm-square, and reflection laws
+// ---------------------------------------------------------------------------
+
+public machine conjugate_involutive_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(conjugate(conjugate(value)).re, value.re)
+{
+}
+
+public machine conjugate_involutive_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(conjugate(conjugate(value)).im, value.im)
+{
+    |real|::negate_involutive(value.im);
+}
+
+public machine conjugate_add_re(
+    left: Complex,
+    right: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(conjugate(add(left, right)).re, add(conjugate(left), conjugate(right)).re)
+{
+}
+
+public machine conjugate_add_im(
+    left: Complex,
+    right: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(conjugate(add(left, right)).im, add(conjugate(left), conjugate(right)).im)
+{
+    |real|::negate_add(left.im, right.im);
+}
+
+public machine mul_comm_re(
+    left: Complex,
+    right: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(left, right).re, multiply(right, left).re)
+{
+    |qreals|::real_mul_comm(left.re, right.re);
+    |qreals|::real_mul_comm(left.im, right.im);
+}
+
+public machine mul_comm_im(
+    left: Complex,
+    right: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(left, right).im, multiply(right, left).im)
+{
+    |qreals|::real_mul_comm(left.re, right.im);
+    |qreals|::real_mul_comm(left.im, right.re);
+    |qreals|::real_add_comm(|real|::multiply(left.re, right.im), |real|::multiply(left.im, right.re));
+}
+
+public machine mul_one_right_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(value, one()).re, value.re)
+{
+    |real|::mul_one_right(value.re);
+    |real|::mul_zero_right(value.im);
+    |real|::sub_zero_right(value.re);
+}
+
+public machine mul_one_right_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(value, one()).im, value.im)
+{
+    |real|::mul_zero_right(value.re);
+    |real|::mul_one_right(value.im);
+    |real|::add_zero_left(value.im);
+}
+
+public machine mul_one_left_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(one(), value).re, value.re)
+{
+    |real|::mul_one_left(value.re);
+    |real|::mul_zero_left(value.im);
+    |real|::sub_zero_right(value.re);
+}
+
+public machine mul_one_left_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(one(), value).im, value.im)
+{
+    |real|::mul_one_left(value.im);
+    |real|::mul_zero_left(value.re);
+    |real|::add_zero_right(value.im);
+}
+
+public machine mul_zero_right_re(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(value, zero()).re, zero().re)
+{
+    |real|::mul_zero_right(value.re);
+    |real|::mul_zero_right(value.im);
+    |real|::sub_self(|real|::zero());
+}
+
+public machine mul_zero_right_im(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(multiply(value, zero()).im, zero().im)
+{
+    |real|::mul_zero_right(value.re);
+    |real|::mul_zero_right(value.im);
+    |real|::add_zero_right(|real|::zero());
+}
+
+public machine mul_i_i_re()
+    ensures |proof|::Identity::<|real|::Real>(multiply(imaginary_unit(), imaginary_unit()).re, |real|::negate(|real|::one()))
+{
+    |real|::mul_zero_right(|real|::zero());
+    |real|::mul_one_right(|real|::one());
+    |real|::zero_sub(|real|::one());
+}
+
+public machine mul_i_i_im()
+    ensures |proof|::Identity::<|real|::Real>(multiply(imaginary_unit(), imaginary_unit()).im, |real|::zero())
+{
+    |real|::mul_zero_left(|real|::one());
+    |real|::mul_zero_right(|real|::one());
+    |real|::add_zero_right(|real|::zero());
+}
+
+public machine norm_sq_conjugate(
+    value: Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(norm_sq(conjugate(value)), norm_sq(value))
+{
+    |real|::negate_mul_negate(value.im, value.im);
+}
+
+public machine norm_sq_of_real(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(norm_sq(of_real(value)), |real|::multiply(value, value))
+{
+    |real|::mul_zero_right(|real|::zero());
+    |real|::add_zero_right(|real|::multiply(value, value));
+}
+
+public machine norm_sq_zero()
+    ensures |proof|::Identity::<|real|::Real>(norm_sq(zero()), |real|::zero())
+{
+    |real|::mul_zero_right(|real|::zero());
+    |real|::add_zero_right(|real|::zero());
+}
+
+public machine norm_sq_one()
+    ensures |proof|::Identity::<|real|::Real>(norm_sq(one()), |real|::one())
+{
+    |real|::mul_one_right(|real|::one());
+    |real|::mul_zero_right(|real|::zero());
+    |real|::add_zero_right(|real|::one());
+}
+
+public machine norm_sq_i()
+    ensures |proof|::Identity::<|real|::Real>(norm_sq(imaginary_unit()), |real|::one())
+{
+    |real|::mul_zero_right(|real|::zero());
+    |real|::mul_one_right(|real|::one());
+    |real|::add_zero_left(|real|::one());
+}
+
+public machine reflect_zero_re()
+    ensures |proof|::Identity::<|real|::Real>(reflect(zero()).re, one().re)
+{
+    |real|::sub_zero_right(|real|::one());
+}
+
+public machine reflect_zero_im()
+    ensures |proof|::Identity::<|real|::Real>(reflect(zero()).im, zero().im)
+{
+    |real|::sub_self(|real|::zero());
+}
+
+public machine reflect_one_re()
+    ensures |proof|::Identity::<|real|::Real>(reflect(one()).re, zero().re)
+{
+    |real|::sub_self(|real|::one());
+}
+
+public machine reflect_one_im()
+    ensures |proof|::Identity::<|real|::Real>(reflect(one()).im, zero().im)
+{
+    |real|::sub_self(|real|::zero());
 }
