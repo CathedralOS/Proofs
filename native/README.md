@@ -778,6 +778,18 @@ without legacy baggage.
   (`bombieri_vinogradov_level_of_distribution_half`), and
   Barban–Davenport–Halberstam inductive variance sum bound
   (`bdh_slack_eq_cap_sub_var`, `barban_davenport_halberstam_variance_bound`).
+- `riemann/concrete_dirichlet_class_number_and_regulator.omg`: 7 concrete
+  zero-axiom Cauchy `Real` algebraic-number-theory & analytic class-number
+  theorems: imaginary quadratic class-number formula inversion and Dirichlet
+  nonvanishing (`imaginary_quadratic_class_number_inversion`,
+  `imaginary_quadratic_l1_nonvanishing_from_class_number`: `L(1, chi_D) >=
+  2*pi / (w*sqrt(|D|))`), real quadratic class-number/regulator bridge
+  (`real_quadratic_class_number_regulator_bridge`), Dedekind zeta residue
+  factorization (`dedekind_residue_dirichlet_l1_bridge`), Siegel–Brauer
+  class-number lower bridge (`siegel_brauer_class_number_lower_bound`), and
+  twisted unit-group lattice Minkowski log-trace additivity and finite-index
+  sublattice regulator scaling (`archimedean_log_norm_sum_append`,
+  `unit_lattice_sublattice_regulator_lower_bound`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1201,6 +1213,17 @@ without legacy baggage.
   `surgery_accelerated_extinction_time_bound`), and isoperimetric
   width-to-volume extinction bridge
   (`isoperimetric_width_volume_extinction_bridge`).
+- `poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg`: 5 concrete
+  zero-axiom Cauchy `Real` Hamilton 1982 3D positive Ricci pinching & sphere
+  theorems: exact 3D trace-free Ricci squared-norm identity
+  (`trace_free_ricci_norm_exact_identity`: `sum (3*lam_i - R)^2 == 3 * sum
+  (lam_i - lam_j)^2`), trace-free vanishing implies zero eigenvalue gaps
+  (`trace_free_ricci_zero_forces_zero_eigenvalue_gaps`), Hamilton pinching
+  ratio lower/upper bounds (`hamilton_pinching_preserves_positive_ricci_and_upper_bound`:
+  `eps*R <= lam_i <= (1 - 2*eps)*R`), inductive pinching contraction chain
+  (`hamilton_pinching_contraction_chain`), and Einstein positive-scalar
+  constant-curvature `S^3` identification
+  (`einstein_3manifold_positive_constant_curvature`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

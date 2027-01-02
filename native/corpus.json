@@ -101,6 +101,7 @@
     {"path": "riemann/concrete_quotient_zmod4_and_chi4.omg", "check_at_root": true},
     {"path": "riemann/concrete_crt_and_dirichlet_conductor_mod6.omg", "check_at_root": true},
     {"path": "riemann/concrete_large_sieve_bilinear_and_bombieri_vinogradov.omg", "check_at_root": true},
+    {"path": "riemann/concrete_dirichlet_class_number_and_regulator.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -152,6 +153,7 @@
     {"path": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg", "check_at_root": true},
     {"path": "poincare/concrete_poincare_alexander_duality_and_betti.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_extinction_width_minmax.omg", "check_at_root": true},
+    {"path": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1966,6 +1968,34 @@
       "name": "concrete_extinction_isoperimetric_missing_nonneg",
       "source": "poincare/concrete_perelman_extinction_width_minmax.omg",
       "old": "|real|::Le(|real|::zero(), vol_scale), ",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_class_number_siegel_missing_inversion",
+      "source": "riemann/concrete_dirichlet_class_number_and_regulator.omg",
+      "old": "    imaginary_quadratic_class_number_inversion(l1_val, h_class, two_pi, w_sqrt_d, b_pi, b_den);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_class_number_log_append_missing_ih",
+      "source": "riemann/concrete_dirichlet_class_number_and_regulator.omg",
+      "old": "        archimedean_log_norm_sum_append(tail, right);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hamilton_3d_trace_free_missing_cyclic",
+      "source": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg",
+      "old": "    cyclic_diff_sum_zero(e.lam1, e.lam2, e.lam3);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hamilton_3d_contraction_missing_ih",
+      "source": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg",
+      "old": "        hamilton_pinching_contraction_chain(theta, phi0, prev);\n",
       "new": "",
       "expect": "cannot prove"
     }
