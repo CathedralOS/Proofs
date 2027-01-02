@@ -76,6 +76,7 @@
     {"path": "riemann/concrete_seesaw_and_isometry.omg", "check_at_root": true},
     {"path": "riemann/concrete_functional_eq_and_strip.omg", "check_at_root": true},
     {"path": "riemann/concrete_complex_zeros_and_twists.omg", "check_at_root": true},
+    {"path": "riemann/concrete_thresholds_and_heights.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -102,6 +103,7 @@
     {"path": "poincare/concrete_connected_sum_and_collar.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_and_surgery_end_to_end.omg", "check_at_root": true},
     {"path": "poincare/concrete_metric_tensor_and_volume.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_entropy_and_gluing.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1217,6 +1219,34 @@
       "source": "poincare/concrete_metric_tensor_and_volume.omg",
       "old": "    requires |real|::Nonneg(factor), |proof|::Identity::<|real|::Real>(metric_lower_defect_sum(g_seq, factor, steps), |real|::zero())",
       "new": "    requires |proof|::Identity::<|real|::Real>(metric_lower_defect_sum(g_seq, factor, steps), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_thresholds_weil_height_missing_defect_zero",
+      "source": "riemann/concrete_thresholds_and_heights.omg",
+      "old": "public machine weil_height_submultiplicative(\n    places: HeightTriples\n)\n    terminates by places\n    requires |proof|::Identity::<|real|::Real>(weil_places_defect(places), |real|::zero())",
+      "new": "public machine weil_height_submultiplicative(\n    places: HeightTriples\n)\n    terminates by places",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_thresholds_liouville_missing_product_one",
+      "source": "riemann/concrete_thresholds_and_heights.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|real|::multiply(place_val, other_places), |real|::one()), |real|::Le(|real|::inv_nat(bound), other_places), |real|::Le(other_places, height_cap)",
+      "new": "    requires |real|::Le(|real|::inv_nat(bound), other_places), |real|::Le(other_places, height_cap)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_extinction_missing_k0_floor",
+      "source": "poincare/concrete_perelman_entropy_and_gluing.omg",
+      "old": "public machine shrinking_s3_extinction_time_vanishes(\n    curv_k0: |real|::Real,\n    bound: |nat|::Nat\n)\n    requires |real|::Le(|real|::inv_nat(bound), curv_k0)",
+      "new": "public machine shrinking_s3_extinction_time_vanishes(\n    curv_k0: |real|::Real,\n    bound: |nat|::Nat\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_pinching_missing_eig3_upper",
+      "source": "poincare/concrete_perelman_entropy_and_gluing.omg",
+      "old": "    requires |real|::Le(l_min, eig1), |real|::Le(eig1, l_max), |real|::Le(l_min, eig2), |real|::Le(eig2, l_max), |real|::Le(l_min, eig3), |real|::Le(eig3, l_max)",
+      "new": "    requires |real|::Le(l_min, eig1), |real|::Le(eig1, l_max), |real|::Le(l_min, eig2), |real|::Le(eig2, l_max), |real|::Le(l_min, eig3)",
       "expect": "cannot prove"
     }
   ]
