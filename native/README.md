@@ -880,6 +880,16 @@ without legacy baggage.
   `sixty_five_two_distinct_sum_of_two_squares`: `4^2 + 7^2 == 5*13 == 8^2 + 1^2`),
   and concrete Gauss Quadratic Reciprocity Law for `(3, 5)`, `(3, 7)`, `(5, 7)`
   (`gauss_quadratic_reciprocity_pairs_3_5_7`).
+- `riemann/concrete_hilbert_matrices_and_montgomery_pair_correlation.omg`:
+  Concrete zero-axiom Cauchy `Real` 2x2 symmetric Cauchy/Hilbert kernel
+  determinant identity & positive semidefiniteness
+  (`am_gm_lagrange_diff_identity`, `hilbert_2x2_positive_semidefinite`),
+  inductive Montgomery pair-correlation form-factor double-sum positivity
+  (`montgomery_pair_correlation_form_factor_identity`,
+  `montgomery_fejer_pair_correlation_nonneg`), Riemann–von Mangoldt
+  short-interval zero-counting sandwich (`riemann_von_mangoldt_counting_sandwich`),
+  and Weil explicit-formula quadratic positivity criterion
+  (`weil_explicit_formula_rh_positivity_step`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1399,6 +1409,15 @@ without legacy baggage.
   (`ricci_3d_half_pinching_implies_positive_sectional`), and 3D Yamabe
   conformal scalar positivity & inductive `u^6` volume homogeneity
   (`yamabe_3d_conformal_scalar_positivity`, `conformal_3d_volume_scale_chain`).
+- `poincare/concrete_3d_hamilton_ivey_pinching_and_volume_collapsing.omg`:
+  Concrete zero-axiom Cauchy `Real` 3D Hamilton–Ivey curvature pinching cone
+  sandwiches (`hamilton_ivey_3d_pinching_cone_bound`: `R <= 6*mu` and
+  `mu <= (1/2)*R + 2*eps*R`), Perelman `kappa`-noncollapsing to
+  Cheeger–Gromov–Taylor injectivity-radius floor
+  (`perelman_kappa_to_injectivity_radius_floor`), Cheeger–Gromov blowup-scale
+  curvature normalization (`cheeger_gromov_normalized_curvature_bound`), and
+  connected-sum prime-piece surgery volume conservation
+  (`connected_sum_piece_volume_conservation`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

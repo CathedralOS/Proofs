@@ -1,0 +1,299 @@
+// Concrete zero-axiom 3D Hamilton-Ivey Curvature Pinching Cone Sandwiches,
+// Perelman Kappa-Noncollapsing to Cheeger-Gromov-Taylor Injectivity Radius Floor,
+// Cheeger-Gromov Blowup-Scale Curvature Normalization (`|Rm_tilde(x_0)| == 1`),
+// and Connected-Sum Prime-Piece Surgery Volume Conservation over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `hamilton_ivey_3d_pinching_cone_bound`:
+//    For ordered 3D sectional curvatures `nu <= lam <= mu` with `R == 2*(nu + lam + mu)`:
+//    proves `R <= 6 * mu` (upper sectional curvature controls scalar curvature), and
+//    under Hamilton-Ivey lower pinching `-eps * R <= nu`, proves the sharp upper bound
+//      `mu <= (1/2)*R + 2*eps*R`.
+// 2. `perelman_kappa_to_injectivity_radius_floor`:
+//    From `kappa * r^3 <= vol_ball` (`inv_nat(b_r) <= r`, `Nonneg(c_cgt)`) and
+//    Cheeger-Gromov-Taylor bound `c_cgt * (vol_ball * inv(r^3)) * r <= inj_x`, proves
+//      `c_cgt * kappa * r <= inj_x`.
+// 3. `cheeger_gromov_normalized_curvature_bound`:
+//    At a parabolic blowup scale `Q >= inv_nat(b_q)` (`Q = |Rm(x_0)|`), proves exact
+//    normalization `inv(Q) * Q == 1` and bounded ancient-limit curvature
+//      `|Rm(x)| <= C * Q`  ==>  `inv(Q) * |Rm(x)| <= C`.
+// 4. `connected_sum_piece_volume_conservation`:
+//    Over an arbitrary finite `PieceVolumeList` of post-surgery components `(v_k)` and
+//    nonnegative excised collar volumes `delta_k = c_k^2`, proves inductively that
+//    `sum v_k + sum delta_k == V_0` implies `sum v_k <= V_0` and `lead_vol <= V_0`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_nonneg_of_zero_le(
+    value: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), value)
+    ensures |real|::Nonneg(value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_add_le_add(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::add(a, c), |real|::add(b, d))
+{
+    |real|::add_le_add_right(a, b, c);
+    |real|::add_le_add_left(c, d, b);
+    |real|::le_trans(|real|::add(a, c), |real|::add(b, c), |real|::add(b, d));
+}
+
+machine real_half_double_cancel(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::half(), |real|::add(x, x)), x)
+{
+    |real|::mul_add_left(|real|::half(), x, x);
+    |real|::mul_add_right(|real|::half(), |real|::half(), x);
+    |real|::half_add_half();
+    |real|::mul_one_left(x);
+}
+
+public machine real_double(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::add(x, x)
+}
+
+public machine real_triple(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::add(x, x), x)
+}
+
+// ---------------------------------------------------------------------------
+// 1. 3D Hamilton-Ivey Curvature Pinching Cone Sandwiches
+// ---------------------------------------------------------------------------
+
+// For `nu <= lam <= mu` and `R == 2*(nu + lam + mu)`:
+// 1a. `R <= 6 * mu` (i.e. `real_double(real_triple(mu))`)
+// 1b. If `-eps * R <= nu`, then `mu <= half * R + 2 * (eps * R)`!
+public machine hamilton_ivey_3d_pinching_cone_bound(
+    nu: |real|::Real,
+    lam: |real|::Real,
+    mu: |real|::Real,
+    scalar_r: |real|::Real,
+    eps: |real|::Real
+)
+    requires |real|::Le(nu, lam), |real|::Le(lam, mu), |proof|::Identity::<|real|::Real>(scalar_r, real_double(|real|::add(|real|::add(nu, lam), mu))), |real|::Le(|real|::negate(|real|::multiply(eps, scalar_r)), nu)
+    ensures |real|::Le(scalar_r, real_double(real_triple(mu))), |real|::Le(mu, |real|::add(|real|::multiply(|real|::half(), scalar_r), real_double(|real|::multiply(eps, scalar_r))))
+{
+    let s: |real|::Real = |real|::add(|real|::add(nu, lam), mu);
+    let er: |real|::Real = |real|::multiply(eps, scalar_r);
+    let ner: |real|::Real = |real|::negate(er);
+    // 1a. `nu <= mu` and `lam <= mu` ==> `nu + lam + mu <= 3*mu` ==> `2*(nu + lam + mu) <= 6*mu`:
+    |real|::le_trans(nu, lam, mu);
+    real_add_le_add(nu, mu, lam, mu);
+    |real|::add_le_add_right(|real|::add(nu, lam), |real|::add(mu, mu), mu);
+    real_add_le_add(s, real_triple(mu), s, real_triple(mu));
+    // 1b. `half * R == nu + lam + mu >= 2*nu + mu >= -2*er + mu`:
+    real_half_double_cancel(s);
+    |real|::le_trans(ner, nu, lam);
+    real_add_le_add(ner, nu, ner, lam);
+    |real|::add_le_add_right(|real|::add(ner, ner), |real|::add(nu, lam), mu);
+    // Add `2*er` to both sides of `(-er + -er) + mu <= half * R`:
+    |real|::add_le_add_right(|real|::add(|real|::add(ner, ner), mu), |real|::multiply(|real|::half(), scalar_r), real_double(er));
+    // Simplify LHS `((-er + -er) + mu) + (er + er) == mu`:
+    |real|::negate_add(er, er);
+    |real|::add_comm(|real|::negate(real_double(er)), mu);
+    |real|::add_assoc(mu, |real|::negate(real_double(er)), real_double(er));
+    |real|::add_comm(|real|::negate(real_double(er)), real_double(er));
+    |real|::add_neg_right(real_double(er));
+    |real|::add_zero_right(mu);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Perelman Kappa-Noncollapsing to Cheeger-Gromov-Taylor Injectivity Floor
+// ---------------------------------------------------------------------------
+
+public machine real_cube(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(|real|::multiply(x, x), x)
+}
+
+public machine perelman_kappa_to_injectivity_radius_floor(
+    kappa: |real|::Real,
+    r_scale: |real|::Real,
+    vol_ball: |real|::Real,
+    c_cgt: |real|::Real,
+    inj_x: |real|::Real,
+    b_r3: |nat|::Nat
+)
+    requires |real|::Nonneg(c_cgt), |real|::Nonneg(r_scale), |real|::Le(|real|::inv_nat(b_r3), real_cube(r_scale)), |real|::Le(|real|::multiply(kappa, real_cube(r_scale)), vol_ball), |real|::Le(|real|::multiply(|real|::multiply(c_cgt, |real|::multiply(vol_ball, |real|::inv_clamped(real_cube(r_scale), b_r3))), r_scale), inj_x)
+    ensures |real|::Le(|real|::multiply(|real|::multiply(c_cgt, kappa), r_scale), inj_x)
+{
+    let r3: |real|::Real = real_cube(r_scale);
+    let inv_r3: |real|::Real = |real|::inv_clamped(r3, b_r3);
+    // `kappa <= vol_ball * inv_r3`:
+    |real|::inv_clamped_nonneg(r3, b_r3);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(kappa, r3), vol_ball, inv_r3);
+    |real|::mul_assoc(kappa, r3, inv_r3);
+    |real|::mul_inv_clamped_right(r3, b_r3);
+    |real|::mul_one_right(kappa);
+    // Multiply left by `c_cgt >= 0` and right by `r_scale >= 0`:
+    |real|::mul_le_mul_of_nonneg_left(c_cgt, kappa, |real|::multiply(vol_ball, inv_r3));
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(c_cgt, kappa), |real|::multiply(c_cgt, |real|::multiply(vol_ball, inv_r3)), r_scale);
+    |real|::le_trans(
+        |real|::multiply(|real|::multiply(c_cgt, kappa), r_scale),
+        |real|::multiply(|real|::multiply(c_cgt, |real|::multiply(vol_ball, inv_r3)), r_scale),
+        inj_x
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Cheeger-Gromov Blowup-Scale Curvature Normalization (`|Rm_tilde(x_0)| == 1`)
+// ---------------------------------------------------------------------------
+
+public machine cheeger_gromov_normalized_curvature_bound(
+    q_scale: |real|::Real,
+    rm_x: |real|::Real,
+    c_bound: |real|::Real,
+    b_q: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_q), q_scale), |real|::Le(rm_x, |real|::multiply(c_bound, q_scale))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::inv_clamped(q_scale, b_q), q_scale), |real|::one()), |real|::Le(|real|::multiply(|real|::inv_clamped(q_scale, b_q), rm_x), c_bound)
+{
+    let inv_q: |real|::Real = |real|::inv_clamped(q_scale, b_q);
+    |real|::mul_comm(inv_q, q_scale);
+    |real|::mul_inv_clamped_right(q_scale, b_q);
+    |real|::inv_clamped_nonneg(q_scale, b_q);
+    |real|::mul_le_mul_of_nonneg_left(inv_q, rm_x, |real|::multiply(c_bound, q_scale));
+    |real|::mul_comm(inv_q, |real|::multiply(c_bound, q_scale));
+    |real|::mul_assoc(c_bound, q_scale, inv_q);
+    |real|::mul_one_right(c_bound);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Connected-Sum Prime-Piece Surgery Volume Conservation
+// ---------------------------------------------------------------------------
+
+public data PieceVolumeList {
+    case EmptyPieces;
+    case ConsPiece(vol_root: |real|::Real, collar_root: |real|::Real, tail: PieceVolumeList);
+}
+
+public machine surviving_pieces_vol(
+    ps: PieceVolumeList
+) -> |real|::Real
+    terminates by ps
+{
+    let out: |real|::Real = match ps {
+        PieceVolumeList::EmptyPieces -> |real|::zero(),
+        PieceVolumeList::ConsPiece { vol_root, collar_root, tail } -> |real|::add(|real|::multiply(vol_root, vol_root), surviving_pieces_vol(tail))
+    };
+    out
+}
+
+public machine excised_collars_vol(
+    ps: PieceVolumeList
+) -> |real|::Real
+    terminates by ps
+{
+    let out: |real|::Real = match ps {
+        PieceVolumeList::EmptyPieces -> |real|::zero(),
+        PieceVolumeList::ConsPiece { vol_root, collar_root, tail } -> |real|::add(|real|::multiply(collar_root, collar_root), excised_collars_vol(tail))
+    };
+    out
+}
+
+machine surviving_pieces_vol_nonneg(
+    ps: PieceVolumeList
+)
+    terminates by ps
+    ensures |real|::Nonneg(surviving_pieces_vol(ps))
+{
+    transition ps {
+        PieceVolumeList::EmptyPieces -> base(),
+        PieceVolumeList::ConsPiece { vol_root, collar_root, tail } -> step(vol_root, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        vol_root: |real|::Real,
+        tail: PieceVolumeList
+    ) {
+        |real_order|::real_nonneg_sq(vol_root);
+        surviving_pieces_vol_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(vol_root, vol_root), surviving_pieces_vol(tail));
+    }
+}
+
+machine excised_collars_vol_nonneg(
+    ps: PieceVolumeList
+)
+    terminates by ps
+    ensures |real|::Nonneg(excised_collars_vol(ps))
+{
+    transition ps {
+        PieceVolumeList::EmptyPieces -> base(),
+        PieceVolumeList::ConsPiece { vol_root, collar_root, tail } -> step(collar_root, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        collar_root: |real|::Real,
+        tail: PieceVolumeList
+    ) {
+        |real_order|::real_nonneg_sq(collar_root);
+        excised_collars_vol_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(collar_root, collar_root), excised_collars_vol(tail));
+    }
+}
+
+public machine connected_sum_piece_volume_conservation(
+    lead_root: |real|::Real,
+    lead_collar: |real|::Real,
+    rest: PieceVolumeList,
+    vol_init: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(surviving_pieces_vol(PieceVolumeList::ConsPiece { vol_root: lead_root, collar_root: lead_collar, tail: rest }), excised_collars_vol(PieceVolumeList::ConsPiece { vol_root: lead_root, collar_root: lead_collar, tail: rest })), vol_init)
+    ensures |real|::Le(surviving_pieces_vol(PieceVolumeList::ConsPiece { vol_root: lead_root, collar_root: lead_collar, tail: rest }), vol_init), |real|::Le(|real|::multiply(lead_root, lead_root), vol_init)
+{
+    let all_ps: PieceVolumeList = PieceVolumeList::ConsPiece { vol_root: lead_root, collar_root: lead_collar, tail: rest };
+    let surv: |real|::Real = surviving_pieces_vol(all_ps);
+    let exc: |real|::Real = excised_collars_vol(all_ps);
+    let lead_v: |real|::Real = |real|::multiply(lead_root, lead_root);
+    excised_collars_vol_nonneg(all_ps);
+    real_zero_le_of_nonneg(exc);
+    |real|::add_le_add_left(|real|::zero(), exc, surv);
+    |real|::add_zero_right(surv);
+    // Individual leading piece `lead_v <= surv <= vol_init`:
+    surviving_pieces_vol_nonneg(rest);
+    real_zero_le_of_nonneg(surviving_pieces_vol(rest));
+    |real|::add_le_add_left(|real|::zero(), surviving_pieces_vol(rest), lead_v);
+    |real|::add_zero_right(lead_v);
+    |real|::le_trans(lead_v, surv, vol_init);
+}

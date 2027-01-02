@@ -111,6 +111,7 @@
     {"path": "riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg", "check_at_root": true},
     {"path": "riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg", "check_at_root": true},
     {"path": "riemann/concrete_gaussian_integers_and_quadratic_reciprocity.omg", "check_at_root": true},
+    {"path": "riemann/concrete_hilbert_matrices_and_montgomery_pair_correlation.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -171,6 +172,7 @@
     {"path": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg", "check_at_root": true},
     {"path": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg", "check_at_root": true},
     {"path": "poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg", "check_at_root": true},
+    {"path": "poincare/concrete_3d_hamilton_ivey_pinching_and_volume_collapsing.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2251,6 +2253,34 @@
       "name": "concrete_3d_yamabe_vol_missing_ih",
       "source": "poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg",
       "old": "        conformal_3d_volume_scale_chain(u_conf, tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hilbert_2x2_missing_am_gm",
+      "source": "riemann/concrete_hilbert_matrices_and_montgomery_pair_correlation.omg",
+      "old": "    am_gm_lagrange_diff_identity(x1, x2);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_montgomery_pair_corr_missing_ih",
+      "source": "riemann/concrete_hilbert_matrices_and_montgomery_pair_correlation.omg",
+      "old": "        montgomery_pair_correlation_form_factor_identity(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hamilton_ivey_cone_missing_pinch",
+      "source": "poincare/concrete_3d_hamilton_ivey_pinching_and_volume_collapsing.omg",
+      "old": "    real_half_double_cancel(s);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_piece_vol_missing_ih",
+      "source": "poincare/concrete_3d_hamilton_ivey_pinching_and_volume_collapsing.omg",
+      "old": "        excised_collars_vol_nonneg(tail);\n",
       "new": "",
       "expect": "cannot prove"
     }
