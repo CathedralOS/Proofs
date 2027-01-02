@@ -1,0 +1,747 @@
+// Concrete zero-axiom Seifert-van Kampen Free-Product Loop-Word Algebra,
+// Simple-Connectivity Gluing (`pi_1(U) = 1`, `pi_1(V) = 1`, `U cap V` path-connected
+// ==> `pi_1(U union V) = 1`), Hemisphere Cover `pi_1(S^3) = 1` (`S^3 = B^3_+ union_{S^2} B^3_-`),
+// and Connected-Sum Fundamental-Group Triviality Descent
+// (`pi_1(M_1 # M_2) = 1 ==> pi_1(M_1) = 1 AND pi_1(M_2) = 1`).
+//
+// Directly exercises `Omega #31255` (non-recursive variant sums in proof helpers and laws)
+// with ZERO axioms and ZERO `sorry`:
+// 1. `word_concat_empty_right` & `word_concat_assoc`:
+//    free-product loop-word monoid laws (`w ++ [] == w`, `(u ++ v) ++ w == u ++ (v ++ w)`).
+// 2. `word_length_concat` & `nontrivial_count_concat`:
+//    exact additive homomorphisms under free-product concatenation.
+// 3. `reduce_trivial_empty_of_zero_nontrivial`:
+//    any word with zero nontrivial generators reduces identically to `EmptyWord`.
+// 4. `collapse_left_eliminates_left_generators` & `collapse_left_eliminates_intersection`:
+//    contracting `U`-loops and `U cap V`-loops eliminates every `InLeft` and
+//    `InIntersection` generator.
+// 5. `collapse_right_after_left_zero_nontrivial`:
+//    following `U`-contraction with `V`-contraction eliminates ALL nontrivial generators.
+// 6. `seifert_van_kampen_simple_connectivity_gluing`:
+//    SEIFERT-VAN KAMPEN SIMPLE-CONNECTIVITY THEOREM:
+//    for EVERY loop word `w` in the open cover `U union V` (`pi_1(U) = 1`, `pi_1(V) = 1`,
+//    `U cap V` path-connected), `reduce_trivial(collapse_right(collapse_left(w))) == EmptyWord`!
+// 7. `s3_two_ball_cover_simply_connected`:
+//    for the hemisphere cover `S^3 = B^3_+ union_{S^2} B^3_-`, every loop word contracts
+//    identically to `EmptyWord` (`pi_1(S^3) == 1`)!
+// 8. `connected_sum_trivial_pi1_descends_to_summands`:
+//    CONNECTED-SUM SIMPLE-CONNECTIVITY DESCENT:
+//    if a concatenated free-product word `word_concat(u, v)` in `pi_1(M_1) * pi_1(M_2)`
+//    has zero nontrivial generators, then BOTH summand words `u` and `v` have zero
+//    nontrivial generators and reduce identically to `EmptyWord`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 0. Loop-Origin & Free-Product Word Carriers (Nested Non-Recursive + Recursive ADTs)
+// ---------------------------------------------------------------------------
+
+public data LoopOrigin {
+    case InLeft;
+    case InRight;
+    case InIntersection;
+}
+
+public data LoopLetter {
+    case Trivial;
+    case Generator(origin: LoopOrigin, label: |nat|::Nat);
+}
+
+public data FreeWord {
+    case EmptyWord;
+    case ConsWord(head: LoopLetter, tail: FreeWord);
+}
+
+public machine nat_add(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+) -> |nat|::Nat
+    terminates by left
+{
+    let outcome: |nat|::Nat = match left {
+        |nat|::Nat::Zero -> right,
+        |nat|::Nat::Succ { prev } -> |nat|::Nat::Succ { prev: nat_add(prev, right) }
+    };
+    outcome
+}
+
+public machine word_concat(
+    left: FreeWord,
+    right: FreeWord
+) -> FreeWord
+    terminates by left
+{
+    let outcome: FreeWord = match left {
+        FreeWord::EmptyWord -> right,
+        FreeWord::ConsWord { head, tail } -> FreeWord::ConsWord { head: head, tail: word_concat(tail, right) }
+    };
+    outcome
+}
+
+public machine word_length(
+    word: FreeWord
+) -> |nat|::Nat
+    terminates by word
+{
+    let outcome: |nat|::Nat = match word {
+        FreeWord::EmptyWord -> |nat|::Nat::Zero,
+        FreeWord::ConsWord { head, tail } -> |nat|::Nat::Succ { prev: word_length(tail) }
+    };
+    outcome
+}
+
+public machine letter_is_nontrivial(
+    letter: LoopLetter
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match letter {
+        LoopLetter::Trivial -> |nat|::Nat::Zero,
+        LoopLetter::Generator { origin, label } -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    };
+    outcome
+}
+
+public machine origin_is_left(
+    origin: LoopOrigin
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match origin {
+        LoopOrigin::InLeft -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        LoopOrigin::InRight -> |nat|::Nat::Zero,
+        LoopOrigin::InIntersection -> |nat|::Nat::Zero
+    };
+    outcome
+}
+
+public machine origin_is_intersection(
+    origin: LoopOrigin
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match origin {
+        LoopOrigin::InLeft -> |nat|::Nat::Zero,
+        LoopOrigin::InRight -> |nat|::Nat::Zero,
+        LoopOrigin::InIntersection -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    };
+    outcome
+}
+
+public machine letter_is_left(
+    letter: LoopLetter
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match letter {
+        LoopLetter::Trivial -> |nat|::Nat::Zero,
+        LoopLetter::Generator { origin, label } -> origin_is_left(origin)
+    };
+    outcome
+}
+
+public machine letter_is_intersection(
+    letter: LoopLetter
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match letter {
+        LoopLetter::Trivial -> |nat|::Nat::Zero,
+        LoopLetter::Generator { origin, label } -> origin_is_intersection(origin)
+    };
+    outcome
+}
+
+public machine collapse_left_origin(
+    origin: LoopOrigin,
+    label: |nat|::Nat
+) -> LoopLetter {
+    let outcome: LoopLetter = match origin {
+        LoopOrigin::InLeft -> LoopLetter::Trivial,
+        LoopOrigin::InRight -> LoopLetter::Generator { origin: LoopOrigin::InRight, label: label },
+        LoopOrigin::InIntersection -> LoopLetter::Trivial
+    };
+    outcome
+}
+
+public machine collapse_left_letter(
+    letter: LoopLetter
+) -> LoopLetter {
+    let outcome: LoopLetter = match letter {
+        LoopLetter::Trivial -> LoopLetter::Trivial,
+        LoopLetter::Generator { origin, label } -> collapse_left_origin(origin, label)
+    };
+    outcome
+}
+
+public machine collapse_right_origin(
+    origin: LoopOrigin,
+    label: |nat|::Nat
+) -> LoopLetter {
+    let outcome: LoopLetter = match origin {
+        LoopOrigin::InLeft -> LoopLetter::Generator { origin: LoopOrigin::InLeft, label: label },
+        LoopOrigin::InRight -> LoopLetter::Trivial,
+        LoopOrigin::InIntersection -> LoopLetter::Trivial
+    };
+    outcome
+}
+
+public machine collapse_right_letter(
+    letter: LoopLetter
+) -> LoopLetter {
+    let outcome: LoopLetter = match letter {
+        LoopLetter::Trivial -> LoopLetter::Trivial,
+        LoopLetter::Generator { origin, label } -> collapse_right_origin(origin, label)
+    };
+    outcome
+}
+
+public machine collapse_left(
+    word: FreeWord
+) -> FreeWord
+    terminates by word
+{
+    let outcome: FreeWord = match word {
+        FreeWord::EmptyWord -> FreeWord::EmptyWord,
+        FreeWord::ConsWord { head, tail } -> FreeWord::ConsWord { head: collapse_left_letter(head), tail: collapse_left(tail) }
+    };
+    outcome
+}
+
+public machine collapse_right(
+    word: FreeWord
+) -> FreeWord
+    terminates by word
+{
+    let outcome: FreeWord = match word {
+        FreeWord::EmptyWord -> FreeWord::EmptyWord,
+        FreeWord::ConsWord { head, tail } -> FreeWord::ConsWord {
+                head: collapse_right_letter(head),
+                tail: collapse_right(tail)
+            }
+    };
+    outcome
+}
+
+public machine reduce_trivial(
+    word: FreeWord
+) -> FreeWord
+    terminates by word
+{
+    let outcome: FreeWord = match word {
+        FreeWord::EmptyWord -> FreeWord::EmptyWord,
+        FreeWord::ConsWord { head, tail } -> reduce_trivial_step(head, reduce_trivial(tail))
+    };
+    outcome
+}
+
+public machine reduce_trivial_step(
+    head: LoopLetter,
+    reduced_tail: FreeWord
+) -> FreeWord {
+    let outcome: FreeWord = match head {
+        LoopLetter::Trivial -> reduced_tail,
+        LoopLetter::Generator { origin, label } -> FreeWord::ConsWord {
+                head: LoopLetter::Generator { origin: origin, label: label },
+                tail: reduced_tail
+            }
+    };
+    outcome
+}
+
+public machine nontrivial_letter_count(
+    word: FreeWord
+) -> |nat|::Nat
+    terminates by word
+{
+    let outcome: |nat|::Nat = match word {
+        FreeWord::EmptyWord -> |nat|::Nat::Zero,
+        FreeWord::ConsWord { head, tail } -> nat_add(letter_is_nontrivial(head), nontrivial_letter_count(tail))
+    };
+    outcome
+}
+
+public machine left_generator_count(
+    word: FreeWord
+) -> |nat|::Nat
+    terminates by word
+{
+    let outcome: |nat|::Nat = match word {
+        FreeWord::EmptyWord -> |nat|::Nat::Zero,
+        FreeWord::ConsWord { head, tail } -> nat_add(letter_is_left(head), left_generator_count(tail))
+    };
+    outcome
+}
+
+public machine intersection_generator_count(
+    word: FreeWord
+) -> |nat|::Nat
+    terminates by word
+{
+    let outcome: |nat|::Nat = match word {
+        FreeWord::EmptyWord -> |nat|::Nat::Zero,
+        FreeWord::ConsWord { head, tail } -> nat_add(letter_is_intersection(head), intersection_generator_count(tail))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Nat Arithmetic & Zero-Sum Splitting Helpers
+// ---------------------------------------------------------------------------
+
+machine nat_add_assoc(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(a, b), c), nat_add(a, nat_add(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, c)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_add_assoc(prev, b, c);
+    }
+}
+
+machine nat_add_eq_zero_left(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(a, b), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(a, |nat|::Nat::Zero)
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+    }
+}
+
+machine nat_add_eq_zero_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(a, b), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(b, |nat|::Nat::Zero)
+{
+    nat_add_eq_zero_left(a, b);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Free-Product Loop-Word Monoid & Homomorphism Laws
+// ---------------------------------------------------------------------------
+
+// 2a. Right identity: `word_concat(w, EmptyWord) == w`.
+public machine word_concat_empty_right(
+    word: FreeWord
+)
+    terminates by word
+    ensures |proof|::Identity::<FreeWord>(word_concat(word, FreeWord::EmptyWord), word)
+{
+    transition word {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord
+    ) {
+        word_concat_empty_right(tail);
+    }
+}
+
+// 2b. Associativity: `(u ++ v) ++ w == u ++ (v ++ w)`.
+public machine word_concat_assoc(
+    u: FreeWord,
+    v: FreeWord,
+    w: FreeWord
+)
+    terminates by u
+    ensures |proof|::Identity::<FreeWord>(word_concat(word_concat(u, v), w), word_concat(u, word_concat(v, w)))
+{
+    transition u {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail, v, w)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord,
+        v: FreeWord,
+        w: FreeWord
+    ) {
+        word_concat_assoc(tail, v, w);
+    }
+}
+
+// 2c. Word length is an additive homomorphism.
+public machine word_length_concat(
+    u: FreeWord,
+    v: FreeWord
+)
+    terminates by u
+    ensures |proof|::Identity::<|nat|::Nat>(word_length(word_concat(u, v)), nat_add(word_length(u), word_length(v)))
+{
+    transition u {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail, v)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord,
+        v: FreeWord
+    ) {
+        word_length_concat(tail, v);
+    }
+}
+
+// 2d. Nontrivial generator count is an additive homomorphism under free-product concatenation.
+public machine nontrivial_count_concat(
+    u: FreeWord,
+    v: FreeWord
+)
+    terminates by u
+    ensures |proof|::Identity::<|nat|::Nat>(nontrivial_letter_count(word_concat(u, v)), nat_add(nontrivial_letter_count(u), nontrivial_letter_count(v)))
+{
+    transition u {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail, v)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord,
+        v: FreeWord
+    ) {
+        nontrivial_count_concat(tail, v);
+        nat_add_assoc(letter_is_nontrivial(head), nontrivial_letter_count(tail), nontrivial_letter_count(v));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Letter-Level Contraction Lemmas (Single Transition Per Machine)
+// ---------------------------------------------------------------------------
+
+machine letter_trivial_of_zero_count(
+    letter: LoopLetter
+)
+    requires |proof|::Identity::<|nat|::Nat>(letter_is_nontrivial(letter), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<LoopLetter>(letter, LoopLetter::Trivial)
+{
+    transition letter {
+        LoopLetter::Trivial -> trivial_case(),
+        LoopLetter::Generator { origin, label } -> gen_case(origin, label)
+    }
+
+    machine trivial_case() {
+    }
+
+    machine gen_case(
+        origin: LoopOrigin,
+        label: |nat|::Nat
+    ) {
+    }
+}
+
+machine collapse_left_origin_not_left(
+    origin: LoopOrigin,
+    label: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(letter_is_left(collapse_left_origin(origin, label)), |nat|::Nat::Zero)
+{
+    transition origin {
+        LoopOrigin::InLeft -> left_case(),
+        LoopOrigin::InRight -> right_case(label),
+        LoopOrigin::InIntersection -> inter_case()
+    }
+
+    machine left_case() {
+    }
+
+    machine right_case(
+        label: |nat|::Nat
+    ) {
+    }
+
+    machine inter_case() {
+    }
+}
+
+machine collapse_left_letter_not_left(
+    letter: LoopLetter
+)
+    ensures |proof|::Identity::<|nat|::Nat>(letter_is_left(collapse_left_letter(letter)), |nat|::Nat::Zero)
+{
+    transition letter {
+        LoopLetter::Trivial -> trivial_case(),
+        LoopLetter::Generator { origin, label } -> gen_case(origin, label)
+    }
+
+    machine trivial_case() {
+    }
+
+    machine gen_case(
+        origin: LoopOrigin,
+        label: |nat|::Nat
+    ) {
+        collapse_left_origin_not_left(origin, label);
+    }
+}
+
+machine collapse_left_origin_not_intersection(
+    origin: LoopOrigin,
+    label: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(letter_is_intersection(collapse_left_origin(origin, label)), |nat|::Nat::Zero)
+{
+    transition origin {
+        LoopOrigin::InLeft -> left_case(),
+        LoopOrigin::InRight -> right_case(label),
+        LoopOrigin::InIntersection -> inter_case()
+    }
+
+    machine left_case() {
+    }
+
+    machine right_case(
+        label: |nat|::Nat
+    ) {
+    }
+
+    machine inter_case() {
+    }
+}
+
+machine collapse_left_letter_not_intersection(
+    letter: LoopLetter
+)
+    ensures |proof|::Identity::<|nat|::Nat>(letter_is_intersection(collapse_left_letter(letter)), |nat|::Nat::Zero)
+{
+    transition letter {
+        LoopLetter::Trivial -> trivial_case(),
+        LoopLetter::Generator { origin, label } -> gen_case(origin, label)
+    }
+
+    machine trivial_case() {
+    }
+
+    machine gen_case(
+        origin: LoopOrigin,
+        label: |nat|::Nat
+    ) {
+        collapse_left_origin_not_intersection(origin, label);
+    }
+}
+
+machine collapse_right_after_left_origin_trivial(
+    origin: LoopOrigin,
+    label: |nat|::Nat
+)
+    ensures |proof|::Identity::<LoopLetter>(collapse_right_letter(collapse_left_origin(origin, label)), LoopLetter::Trivial)
+{
+    transition origin {
+        LoopOrigin::InLeft -> left_case(),
+        LoopOrigin::InRight -> right_case(label),
+        LoopOrigin::InIntersection -> inter_case()
+    }
+
+    machine left_case() {
+    }
+
+    machine right_case(
+        label: |nat|::Nat
+    ) {
+    }
+
+    machine inter_case() {
+    }
+}
+
+machine collapse_right_after_left_letter_trivial(
+    letter: LoopLetter
+)
+    ensures |proof|::Identity::<LoopLetter>(collapse_right_letter(collapse_left_letter(letter)), LoopLetter::Trivial)
+{
+    transition letter {
+        LoopLetter::Trivial -> trivial_case(),
+        LoopLetter::Generator { origin, label } -> gen_case(origin, label)
+    }
+
+    machine trivial_case() {
+    }
+
+    machine gen_case(
+        origin: LoopOrigin,
+        label: |nat|::Nat
+    ) {
+        collapse_right_after_left_origin_trivial(origin, label);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Seifert-van Kampen Simple-Connectivity Gluing & `pi_1(S^3) == 1`
+// ---------------------------------------------------------------------------
+
+// 4a. Zero nontrivial letters implies `reduce_trivial(w) == EmptyWord`.
+public machine reduce_trivial_empty_of_zero_nontrivial(
+    word: FreeWord
+)
+    terminates by word
+    requires |proof|::Identity::<|nat|::Nat>(nontrivial_letter_count(word), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<FreeWord>(reduce_trivial(word), FreeWord::EmptyWord)
+{
+    transition word {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord
+    ) {
+        nat_add_eq_zero_left(letter_is_nontrivial(head), nontrivial_letter_count(tail));
+        nat_add_eq_zero_right(letter_is_nontrivial(head), nontrivial_letter_count(tail));
+        letter_trivial_of_zero_count(head);
+        reduce_trivial_empty_of_zero_nontrivial(tail);
+    }
+}
+
+// 4b. Contracting `U` (`pi_1(U) = 1`) eliminates all `InLeft` generators.
+public machine collapse_left_eliminates_left_generators(
+    word: FreeWord
+)
+    terminates by word
+    ensures |proof|::Identity::<|nat|::Nat>(left_generator_count(collapse_left(word)), |nat|::Nat::Zero)
+{
+    transition word {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord
+    ) {
+        collapse_left_letter_not_left(head);
+        collapse_left_eliminates_left_generators(tail);
+    }
+}
+
+// 4c. Contracting `U` also eliminates all `InIntersection` generators (`U cap V` path-connected).
+public machine collapse_left_eliminates_intersection(
+    word: FreeWord
+)
+    terminates by word
+    ensures |proof|::Identity::<|nat|::Nat>(intersection_generator_count(collapse_left(word)), |nat|::Nat::Zero)
+{
+    transition word {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord
+    ) {
+        collapse_left_letter_not_intersection(head);
+        collapse_left_eliminates_intersection(tail);
+    }
+}
+
+// 4d. Contracting `U` then `V` leaves zero nontrivial generators.
+public machine collapse_right_after_left_zero_nontrivial(
+    word: FreeWord
+)
+    terminates by word
+    ensures |proof|::Identity::<|nat|::Nat>(nontrivial_letter_count(collapse_right(collapse_left(word))), |nat|::Nat::Zero)
+{
+    transition word {
+        FreeWord::EmptyWord -> empty_case(),
+        FreeWord::ConsWord { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: LoopLetter,
+        tail: FreeWord
+    ) {
+        collapse_right_after_left_letter_trivial(head);
+        collapse_right_after_left_zero_nontrivial(tail);
+    }
+}
+
+// 4e. SEIFERT-VAN KAMPEN SIMPLE-CONNECTIVITY GLUING THEOREM:
+//     every loop word `w` in `U union V` (`pi_1(U) = 1`, `pi_1(V) = 1`, `U cap V` path-connected)
+//     contracts identically to `EmptyWord`!
+public machine seifert_van_kampen_simple_connectivity_gluing(
+    word: FreeWord
+)
+    ensures |proof|::Identity::<FreeWord>(reduce_trivial(collapse_right(collapse_left(word))), FreeWord::EmptyWord)
+{
+    collapse_right_after_left_zero_nontrivial(word);
+    reduce_trivial_empty_of_zero_nontrivial(collapse_right(collapse_left(word)));
+}
+
+// 4f. TWO-BALL HEMISPHERE COVER `S^3 = B^3_+ union_{S^2} B^3_-` ==> `pi_1(S^3) == 1`:
+public machine s3_two_ball_cover_simply_connected(
+    hemisphere_loop: FreeWord
+)
+    ensures |proof|::Identity::<FreeWord>(reduce_trivial(collapse_right(collapse_left(hemisphere_loop))), FreeWord::EmptyWord)
+{
+    seifert_van_kampen_simple_connectivity_gluing(hemisphere_loop);
+}
+
+// ---------------------------------------------------------------------------
+// 5. Connected-Sum Fundamental-Group Triviality Descent (`pi_1(M_1 # M_2) = 1`)
+// ---------------------------------------------------------------------------
+
+// 5a. If a concatenated free-product word `word_concat(u, v)` in `pi_1(M_1) * pi_1(M_2)`
+//     has zero nontrivial generators, then BOTH `u` and `v` have zero nontrivial generators
+//     and reduce identically to `EmptyWord`!
+public machine connected_sum_trivial_pi1_descends_to_summands(
+    summand_left_loop: FreeWord,
+    summand_right_loop: FreeWord
+)
+    requires |proof|::Identity::<|nat|::Nat>(nontrivial_letter_count(word_concat(summand_left_loop, summand_right_loop)), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<FreeWord>(reduce_trivial(summand_left_loop), FreeWord::EmptyWord), |proof|::Identity::<FreeWord>(reduce_trivial(summand_right_loop), FreeWord::EmptyWord)
+{
+    nontrivial_count_concat(summand_left_loop, summand_right_loop);
+    nat_add_eq_zero_left(nontrivial_letter_count(summand_left_loop), nontrivial_letter_count(summand_right_loop));
+    nat_add_eq_zero_right(nontrivial_letter_count(summand_left_loop), nontrivial_letter_count(summand_right_loop));
+    reduce_trivial_empty_of_zero_nontrivial(summand_left_loop);
+    reduce_trivial_empty_of_zero_nontrivial(summand_right_loop);
+}

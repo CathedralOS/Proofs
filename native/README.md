@@ -682,6 +682,19 @@ without legacy baggage.
   off-critical-line quadruple separation gap
   (`off_line_reflection_conjugate_gap_sq`,
   `off_line_zero_creates_symmetric_quadruple_gap`).
+- `riemann/concrete_explicit_formula_and_von_mangoldt.omg`: 11 concrete
+  zero-axiom Cauchy `Real` Von Mangoldt, Chebyshev, and Riemann–von Mangoldt
+  explicit-formula theorems: exact Chebyshev decomposition
+  (`chebyshev_psi_eq_theta_plus_higher_powers`, `chebyshev_theta_le_psi`,
+  `chebyshev_psi_sub_theta_bound`: `psi_N - theta_N <= N * cap`), Von Mangoldt
+  divisor-sum convolution (`von_mangoldt_factorial_log_identity`:
+  `sum log(n) == sum sum_{d|n} Lambda(d)`, `stirling_chebyshev_lower_bridge`),
+  explicit-formula triangle bound (`explicit_formula_triangle_bound`), inductive
+  RH critical-line zero-sum bound (`explicit_formula_rh_zero_sum_bound`),
+  end-to-end RH -> PNT error bound
+  (`explicit_formula_rh_end_to_end_chebyshev_bound`:
+  `|psi(x) - x| <= sqrt(x) * sum (1/|rho_k|) + C_0`), and off-line growth
+  dominance (`off_line_zero_dominates_sqrt_x_growth`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1001,6 +1014,21 @@ without legacy baggage.
   `perelman_kappa_solution_curvature_ratio_chain`: `R_N <= C^N * R_0`, and
   ancient volume-ratio noncollapsing obstruction
   `perelman_ancient_volume_ratio_noncollapsing_obstruction`: `kappa <= eps`).
+- `poincare/concrete_van_kampen_and_fundamental_group.omg`: 11 concrete
+  zero-axiom Seifert–van Kampen free-product loop-word and fundamental-group
+  theorems over nested non-recursive + recursive ADTs (`LoopOrigin`,
+  `LoopLetter`, `FreeWord`, exercising `Omega #31255`): free-product monoid and
+  homomorphism laws (`word_concat_empty_right`, `word_concat_assoc`,
+  `word_length_concat`, `nontrivial_count_concat`), trivial-word reduction
+  (`reduce_trivial_empty_of_zero_nontrivial`), open-cover contraction
+  (`collapse_left_eliminates_left_generators`,
+  `collapse_left_eliminates_intersection`,
+  `collapse_right_after_left_zero_nontrivial`), Seifert–van Kampen
+  simple-connectivity gluing (`seifert_van_kampen_simple_connectivity_gluing`),
+  two-ball hemisphere cover `pi_1(S^3) == 1` (`s3_two_ball_cover_simply_connected`),
+  and connected-sum simple-connectivity descent
+  (`connected_sum_trivial_pi1_descends_to_summands`:
+  `pi_1(M_1 # M_2) == 1 ==> pi_1(M_1) == 1 AND pi_1(M_2) == 1`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

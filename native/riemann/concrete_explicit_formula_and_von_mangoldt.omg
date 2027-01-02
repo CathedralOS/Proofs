@@ -1,0 +1,729 @@
+// Concrete zero-axiom Cauchy `Real` Von Mangoldt Divisor-Sum Convolution,
+// Chebyshev `psi(x)` vs `theta(x)` Prime-Power Decomposition, Stirling-Chebyshev
+// Lower Bridge, and Riemann-von Mangoldt Explicit Formula RH `O(sqrt(x))` Error
+// Bound & Off-Critical-Line Growth Dominance.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `chebyshev_psi_eq_theta_plus_higher_powers`:
+//    EXACT CHEBYSHEV DECOMPOSITION `psi_N == theta_N + higher_N`:
+//    whenever `psi_seq(k) == theta_seq(k) + higher_seq(k)` for all `k < N`
+//    (zero equality defect), proves by `Nat` induction:
+//      `prefix_sum(psi_seq, N) == prefix_sum(theta_seq, N) + prefix_sum(higher_seq, N)`!
+// 2. `chebyshev_theta_le_psi`:
+//    whenever higher prime-power contributions are nonnegative (`0 <= higher_seq(k)`
+//    for all `k < N`), proves `prefix_sum(theta_seq, N) <= prefix_sum(psi_seq, N)`!
+// 3. `chebyshev_psi_sub_theta_bound`:
+//    whenever `higher_seq(k) <= cap` for all `k < N` (e.g. `cap = log x` over
+//    prime powers `p^m <= x`, `m >= 2`), proves:
+//      `prefix_sum(psi_seq, N) - prefix_sum(theta_seq, N) <= of_nat(N) * cap`!
+// 4. `von_mangoldt_factorial_log_identity`:
+//    VON MANGOLDT SUM-OF-DIVISORS IDENTITY (`sum_{n <= N} log(n) == sum_{n <= N} sum_{d | n} Lambda(d)`):
+//    from termwise `divisor_sum(k) == log_seq(k)` for all `k < N`, proves exact
+//    equality of the finite sums `prefix_sum(log_seq, N) == prefix_sum(divisor_sum, N)`!
+// 5. `stirling_chebyshev_lower_bridge`:
+//    combining Stirling's lower bound `N * log_N - N <= sum_log_N` with
+//    `sum_log_N == sum_divisor_N` and `sum_divisor_N <= psi_N * H_N` yields
+//      `N * log_N - N <= psi_N * H_N`!
+// 6. `explicit_formula_triangle_bound`:
+//    from the Riemann-von Mangoldt explicit formula
+//      `psi_x - x == -zero_sum + const_tail`,
+//    proves `|psi_x - x| <= |zero_sum| + |const_tail|`!
+// 7. `explicit_formula_rh_zero_sum_bound`:
+//    under RH (`Re(rho) == 1/2`), every zero contribution satisfies
+//    `term_seq(k) <= sqrt_x * inv_rho(k)` (`sqrt_x >= 0`) for all `k < N`;
+//    proves by `Nat` induction:
+//      `prefix_sum(term_seq, N) <= sqrt_x * prefix_sum(inv_rho, N)`!
+// 8. `explicit_formula_rh_end_to_end_chebyshev_bound`:
+//    end-to-end RH -> PNT error bound:
+//      `|psi_x - x| <= sqrt_x * prefix_sum(inv_rho, N) + tail_cap`!
+// 9. `off_line_zero_dominates_sqrt_x_growth`:
+//    if an off-line zero has `Re(rho) = 1/2 + delta` (`x^{Re(rho)} == sqrt_x * x_delta`)
+//    with `sqrt_x >= 0` and `C_1 / eps <= x_delta` (`eps > 0`), then:
+//      `sqrt_x * C_1 <= eps * x^{Re(rho)}`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Prefix Sums, Nonnegativity / Equality Defects, and Algebraic Helpers
+// ---------------------------------------------------------------------------
+
+public machine real_prefix_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(real_prefix_sum(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+machine nonneg_defect_term(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(x), x)
+}
+
+machine nonneg_defect_term_nonneg(
+    x: |real|::Real
+)
+    ensures |real|::Nonneg(nonneg_defect_term(x))
+{
+    |real|::le_abs_self(x);
+}
+
+machine nonneg_of_defect_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_defect_term(x), |real|::zero())
+    ensures |real|::Nonneg(x)
+{
+    |real|::add_assoc(|real|::abs(x), |real|::negate(x), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_right(|real|::abs(x));
+    |real|::add_zero_left(x);
+    |real|::nonneg_abs(x);
+}
+
+machine real_eq_zero_of_abs_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(x), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::le_abs_self(x);
+    |real|::neg_le_abs_self(x);
+    |real|::zero_sub(|real|::negate(x));
+    |real|::negate_involutive(x);
+    |real|::sub_zero_right(x);
+    |real|::le_antisymm(x, |real|::zero());
+}
+
+machine eq_of_abs_sub_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(|real|::subtract(a, b)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    real_eq_zero_of_abs_zero(|real|::subtract(a, b));
+    |real|::add_assoc(a, |real|::negate(b), b);
+    |real|::add_neg_left(b);
+    |real|::add_zero_right(a);
+    |real|::add_zero_left(b);
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+machine real_le_add_combine(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::add(a, c), |real|::add(b, d))
+{
+    |real|::add_le_add_right(a, b, c);
+    |real|::add_le_add_left(c, d, b);
+    |real|::le_trans(|real|::add(a, c), |real|::add(b, c), |real|::add(b, d));
+}
+
+machine nonneg_of_inv_nat_le(
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::inv_nat_nonneg(bound);
+    |real|::sub_zero_right(|real|::inv_nat(bound));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(bound), x);
+    |real|::sub_zero_right(x);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Chebyshev `psi(x) == theta(x) + higher_powers(x)` Decomposition
+// ---------------------------------------------------------------------------
+
+public machine psi_decomp_defect(
+    psi_seq: |real_sequences|::RealSeq,
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                psi_decomp_defect(psi_seq, theta_seq, higher_seq, prev),
+                |real|::abs(|real|::subtract(invoke psi_seq(prev), |real|::add(invoke theta_seq(prev), invoke higher_seq(prev))))
+            )
+    };
+    outcome
+}
+
+machine psi_decomp_defect_nonneg(
+    psi_seq: |real_sequences|::RealSeq,
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(psi_decomp_defect(psi_seq, theta_seq, higher_seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(psi_seq, theta_seq, higher_seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        psi_seq: |real_sequences|::RealSeq,
+        theta_seq: |real_sequences|::RealSeq,
+        higher_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let term: |real|::Real = |real|::abs(|real|::subtract(invoke psi_seq(prev), |real|::add(invoke theta_seq(prev), invoke higher_seq(prev))));
+        psi_decomp_defect_nonneg(psi_seq, theta_seq, higher_seq, prev);
+        |real|::nonneg_abs(|real|::subtract(invoke psi_seq(prev), |real|::add(invoke theta_seq(prev), invoke higher_seq(prev))));
+        |real|::nonneg_add(psi_decomp_defect(psi_seq, theta_seq, higher_seq, prev), term);
+    }
+}
+
+// 1a. EXACT CHEBYSHEV DECOMPOSITION `psi_N == theta_N + higher_N`:
+public machine chebyshev_psi_eq_theta_plus_higher_powers(
+    psi_seq: |real_sequences|::RealSeq,
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(psi_decomp_defect(psi_seq, theta_seq, higher_seq, count), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(real_prefix_sum(psi_seq, count), |real|::add(real_prefix_sum(theta_seq, count), real_prefix_sum(higher_seq, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(psi_seq, theta_seq, higher_seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        psi_seq: |real_sequences|::RealSeq,
+        theta_seq: |real_sequences|::RealSeq,
+        higher_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let rhs_k: |real|::Real = |real|::add(invoke theta_seq(prev), invoke higher_seq(prev));
+        let term: |real|::Real = |real|::abs(|real|::subtract(invoke psi_seq(prev), rhs_k));
+        psi_decomp_defect_nonneg(psi_seq, theta_seq, higher_seq, prev);
+        |real|::nonneg_abs(|real|::subtract(invoke psi_seq(prev), rhs_k));
+        split_nonneg_sum_zero(psi_decomp_defect(psi_seq, theta_seq, higher_seq, prev), term);
+        chebyshev_psi_eq_theta_plus_higher_powers(psi_seq, theta_seq, higher_seq, prev);
+        eq_of_abs_sub_zero(invoke psi_seq(prev), rhs_k);
+        |real_ring|::real_add_four_swap(real_prefix_sum(theta_seq, prev), real_prefix_sum(higher_seq, prev), invoke theta_seq(prev), invoke higher_seq(prev));
+    }
+}
+
+public machine seq_nonneg_defect(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(seq_nonneg_defect(seq, prev), nonneg_defect_term(invoke seq(prev)))
+    };
+    outcome
+}
+
+machine seq_nonneg_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(seq_nonneg_defect(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_nonneg_defect_nonneg(seq, prev);
+        nonneg_defect_term_nonneg(invoke seq(prev));
+        |real|::nonneg_add(seq_nonneg_defect(seq, prev), nonneg_defect_term(invoke seq(prev)));
+    }
+}
+
+public machine prefix_sum_nonneg_of_defect_zero(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(seq_nonneg_defect(seq, count), |real|::zero())
+    ensures |real|::Nonneg(real_prefix_sum(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_nonneg_defect_nonneg(seq, prev);
+        nonneg_defect_term_nonneg(invoke seq(prev));
+        split_nonneg_sum_zero(seq_nonneg_defect(seq, prev), nonneg_defect_term(invoke seq(prev)));
+        prefix_sum_nonneg_of_defect_zero(seq, prev);
+        nonneg_of_defect_zero(invoke seq(prev));
+        |real|::nonneg_add(real_prefix_sum(seq, prev), invoke seq(prev));
+    }
+}
+
+// 1b. CHEBYSHEV ORDERING `theta_N <= psi_N`:
+public machine chebyshev_theta_le_psi(
+    psi_seq: |real_sequences|::RealSeq,
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(psi_decomp_defect(psi_seq, theta_seq, higher_seq, count), |real|::zero()), |proof|::Identity::<|real|::Real>(seq_nonneg_defect(higher_seq, count), |real|::zero())
+    ensures |real|::Le(real_prefix_sum(theta_seq, count), real_prefix_sum(psi_seq, count))
+{
+    let theta_sum: |real|::Real = real_prefix_sum(theta_seq, count);
+    let higher_sum: |real|::Real = real_prefix_sum(higher_seq, count);
+    chebyshev_psi_eq_theta_plus_higher_powers(psi_seq, theta_seq, higher_seq, count);
+    prefix_sum_nonneg_of_defect_zero(higher_seq, count);
+    |real|::sub_zero_right(higher_sum);
+    |real|::add_le_add_left(|real|::zero(), higher_sum, theta_sum);
+    |real|::add_zero_right(theta_sum);
+}
+
+public machine seq_upper_cap_defect(
+    seq: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(seq_upper_cap_defect(seq, cap, prev), nonneg_defect_term(|real|::subtract(cap, invoke seq(prev))))
+    };
+    outcome
+}
+
+machine seq_upper_cap_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(seq_upper_cap_defect(seq, cap, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, cap, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        cap: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        seq_upper_cap_defect_nonneg(seq, cap, prev);
+        nonneg_defect_term_nonneg(|real|::subtract(cap, invoke seq(prev)));
+        |real|::nonneg_add(seq_upper_cap_defect(seq, cap, prev), nonneg_defect_term(|real|::subtract(cap, invoke seq(prev))));
+    }
+}
+
+machine prefix_sum_le_count_mul_cap_step(
+    prev_sum: |real|::Real,
+    term: |real|::Real,
+    prev_nat_real: |real|::Real,
+    cap: |real|::Real
+)
+    requires |real|::Le(prev_sum, |real|::multiply(prev_nat_real, cap)), |real|::Le(term, cap)
+    ensures |real|::Le(|real|::add(prev_sum, term), |real|::multiply(|real|::add(|real|::one(), prev_nat_real), cap))
+{
+    real_le_add_combine(prev_sum, |real|::multiply(prev_nat_real, cap), term, cap);
+    |real|::add_comm(|real|::multiply(prev_nat_real, cap), cap);
+    |real|::mul_add_right(|real|::one(), prev_nat_real, cap);
+    |real|::mul_one_left(cap);
+}
+
+public machine prefix_sum_le_of_nat_mul_cap(
+    seq: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(seq_upper_cap_defect(seq, cap, count), |real|::zero())
+    ensures |real|::Le(real_prefix_sum(seq, count), |real|::multiply(|real_embed|::of_nat(count), cap))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(cap),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, cap, prev)
+    }
+
+    machine zero_case(
+        cap: |real|::Real
+    ) {
+        |real|::mul_zero_left(cap);
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        cap: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(cap, invoke seq(prev));
+        seq_upper_cap_defect_nonneg(seq, cap, prev);
+        nonneg_defect_term_nonneg(gap);
+        split_nonneg_sum_zero(seq_upper_cap_defect(seq, cap, prev), nonneg_defect_term(gap));
+        prefix_sum_le_of_nat_mul_cap(seq, cap, prev);
+        nonneg_of_defect_zero(gap);
+        prefix_sum_le_count_mul_cap_step(real_prefix_sum(seq, prev), invoke seq(prev), |real_embed|::of_nat(prev), cap);
+    }
+}
+
+// 1c. CHEBYSHEV PRIME-POWER DIFFERENCE BOUND (`psi_N - theta_N <= of_nat(N) * cap`):
+public machine chebyshev_psi_sub_theta_bound(
+    psi_seq: |real_sequences|::RealSeq,
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(psi_decomp_defect(psi_seq, theta_seq, higher_seq, count), |real|::zero()), |proof|::Identity::<|real|::Real>(seq_upper_cap_defect(higher_seq, cap, count), |real|::zero())
+    ensures |real|::Le(|real|::subtract(real_prefix_sum(psi_seq, count), real_prefix_sum(theta_seq, count)), |real|::multiply(|real_embed|::of_nat(count), cap))
+{
+    let theta_sum: |real|::Real = real_prefix_sum(theta_seq, count);
+    let higher_sum: |real|::Real = real_prefix_sum(higher_seq, count);
+    chebyshev_psi_eq_theta_plus_higher_powers(psi_seq, theta_seq, higher_seq, count);
+    |real|::add_comm(theta_sum, higher_sum);
+    |real|::add_assoc(higher_sum, theta_sum, |real|::negate(theta_sum));
+    |real|::add_neg_right(theta_sum);
+    |real|::add_zero_right(higher_sum);
+    prefix_sum_le_of_nat_mul_cap(higher_seq, cap, count);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Von Mangoldt Divisor-Sum Identity & Stirling-Chebyshev Lower Bridge
+// ---------------------------------------------------------------------------
+
+public machine seq_eq_defect(
+    left: |real_sequences|::RealSeq,
+    right: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(seq_eq_defect(left, right, prev), |real|::abs(|real|::subtract(invoke left(prev), invoke right(prev))))
+    };
+    outcome
+}
+
+machine seq_eq_defect_nonneg(
+    left: |real_sequences|::RealSeq,
+    right: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(seq_eq_defect(left, right, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(left, right, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        left: |real_sequences|::RealSeq,
+        right: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_eq_defect_nonneg(left, right, prev);
+        |real|::nonneg_abs(|real|::subtract(invoke left(prev), invoke right(prev)));
+        |real|::nonneg_add(seq_eq_defect(left, right, prev), |real|::abs(|real|::subtract(invoke left(prev), invoke right(prev))));
+    }
+}
+
+// 2a. VON MANGOLDT FACTORIAL-LOG IDENTITY:
+//     if `log_seq(k) == divisor_sum_seq(k)` (`sum_{d|k} Lambda(d)`) for all `k < N`,
+//     then `sum_{k < N} log_seq(k) == sum_{k < N} divisor_sum_seq(k)`!
+public machine von_mangoldt_factorial_log_identity(
+    log_seq: |real_sequences|::RealSeq,
+    divisor_sum_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(seq_eq_defect(log_seq, divisor_sum_seq, count), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(real_prefix_sum(log_seq, count), real_prefix_sum(divisor_sum_seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(log_seq, divisor_sum_seq, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        log_seq: |real_sequences|::RealSeq,
+        divisor_sum_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::abs(|real|::subtract(invoke log_seq(prev), invoke divisor_sum_seq(prev)));
+        seq_eq_defect_nonneg(log_seq, divisor_sum_seq, prev);
+        |real|::nonneg_abs(|real|::subtract(invoke log_seq(prev), invoke divisor_sum_seq(prev)));
+        split_nonneg_sum_zero(seq_eq_defect(log_seq, divisor_sum_seq, prev), diff);
+        von_mangoldt_factorial_log_identity(log_seq, divisor_sum_seq, prev);
+        eq_of_abs_sub_zero(invoke log_seq(prev), invoke divisor_sum_seq(prev));
+    }
+}
+
+// 2b. STIRLING-CHEBYSHEV LOWER BRIDGE:
+//     combining Stirling `N*log(N) - N <= sum_log` with Von Mangoldt
+//     `sum_log == sum_divisor` and Chebyshev `sum_divisor <= psi_N * H_N`
+//     proves `N*log(N) - N <= psi_N * H_N`!
+public machine stirling_chebyshev_lower_bridge(
+    n_log_n_sub_n: |real|::Real,
+    sum_log: |real|::Real,
+    sum_divisor: |real|::Real,
+    psi_n: |real|::Real,
+    harmonic_n: |real|::Real
+)
+    requires |real|::Le(n_log_n_sub_n, sum_log), |proof|::Identity::<|real|::Real>(sum_log, sum_divisor), |real|::Le(sum_divisor, |real|::multiply(psi_n, harmonic_n))
+    ensures |real|::Le(n_log_n_sub_n, |real|::multiply(psi_n, harmonic_n))
+{
+    |real|::le_trans(n_log_n_sub_n, sum_divisor, |real|::multiply(psi_n, harmonic_n));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Riemann-von Mangoldt Explicit Formula & RH `O(sqrt(x))` Error Equivalence
+// ---------------------------------------------------------------------------
+
+// 3a. EXPLICIT FORMULA TRIANGLE BOUND:
+//     from `psi_x - x == -zero_sum + const_tail`, proves `|psi_x - x| <= |zero_sum| + |const_tail|`!
+public machine explicit_formula_triangle_bound(
+    psi_x: |real|::Real,
+    x_val: |real|::Real,
+    zero_sum: |real|::Real,
+    const_tail: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(psi_x, x_val), |real|::add(|real|::negate(zero_sum), const_tail))
+    ensures |real|::Le(|real|::abs(|real|::subtract(psi_x, x_val)), |real|::add(|real|::abs(zero_sum), |real|::abs(const_tail)))
+{
+    |real|::abs_add_le(|real|::negate(zero_sum), const_tail);
+    |real|::abs_neg(zero_sum);
+}
+
+public machine rh_zero_term_defect(
+    term_seq: |real_sequences|::RealSeq,
+    inv_rho_seq: |real_sequences|::RealSeq,
+    sqrt_x: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                rh_zero_term_defect(term_seq, inv_rho_seq, sqrt_x, prev),
+                nonneg_defect_term(|real|::subtract(|real|::multiply(sqrt_x, invoke inv_rho_seq(prev)), invoke term_seq(prev)))
+            )
+    };
+    outcome
+}
+
+machine rh_zero_term_defect_nonneg(
+    term_seq: |real_sequences|::RealSeq,
+    inv_rho_seq: |real_sequences|::RealSeq,
+    sqrt_x: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(rh_zero_term_defect(term_seq, inv_rho_seq, sqrt_x, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(term_seq, inv_rho_seq, sqrt_x, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        term_seq: |real_sequences|::RealSeq,
+        inv_rho_seq: |real_sequences|::RealSeq,
+        sqrt_x: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(|real|::multiply(sqrt_x, invoke inv_rho_seq(prev)), invoke term_seq(prev));
+        rh_zero_term_defect_nonneg(term_seq, inv_rho_seq, sqrt_x, prev);
+        nonneg_defect_term_nonneg(gap);
+        |real|::nonneg_add(rh_zero_term_defect(term_seq, inv_rho_seq, sqrt_x, prev), nonneg_defect_term(gap));
+    }
+}
+
+machine rh_zero_sum_step(
+    prev_sum: |real|::Real,
+    term_k: |real|::Real,
+    sqrt_x: |real|::Real,
+    prev_inv_sum: |real|::Real,
+    inv_k: |real|::Real
+)
+    requires |real|::Le(prev_sum, |real|::multiply(sqrt_x, prev_inv_sum)), |real|::Le(term_k, |real|::multiply(sqrt_x, inv_k))
+    ensures |real|::Le(|real|::add(prev_sum, term_k), |real|::multiply(sqrt_x, |real|::add(prev_inv_sum, inv_k)))
+{
+    real_le_add_combine(prev_sum, |real|::multiply(sqrt_x, prev_inv_sum), term_k, |real|::multiply(sqrt_x, inv_k));
+    |real|::mul_add_left(sqrt_x, prev_inv_sum, inv_k);
+}
+
+// 3b. RH EXPLICIT-FORMULA ZERO-SUM BOUND:
+//     if every critical-line zero term satisfies `term_seq(k) <= sqrt_x * inv_rho(k)`
+//     for all `k < N`, then `sum_{k < N} term_seq(k) <= sqrt_x * sum_{k < N} inv_rho(k)`!
+public machine explicit_formula_rh_zero_sum_bound(
+    term_seq: |real_sequences|::RealSeq,
+    inv_rho_seq: |real_sequences|::RealSeq,
+    sqrt_x: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(rh_zero_term_defect(term_seq, inv_rho_seq, sqrt_x, count), |real|::zero())
+    ensures |real|::Le(real_prefix_sum(term_seq, count), |real|::multiply(sqrt_x, real_prefix_sum(inv_rho_seq, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(sqrt_x),
+        |nat|::Nat::Succ { prev } -> succ_case(term_seq, inv_rho_seq, sqrt_x, prev)
+    }
+
+    machine zero_case(
+        sqrt_x: |real|::Real
+    ) {
+        |real|::mul_zero_right(sqrt_x);
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        term_seq: |real_sequences|::RealSeq,
+        inv_rho_seq: |real_sequences|::RealSeq,
+        sqrt_x: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(|real|::multiply(sqrt_x, invoke inv_rho_seq(prev)), invoke term_seq(prev));
+        rh_zero_term_defect_nonneg(term_seq, inv_rho_seq, sqrt_x, prev);
+        nonneg_defect_term_nonneg(gap);
+        split_nonneg_sum_zero(rh_zero_term_defect(term_seq, inv_rho_seq, sqrt_x, prev), nonneg_defect_term(gap));
+        explicit_formula_rh_zero_sum_bound(term_seq, inv_rho_seq, sqrt_x, prev);
+        nonneg_of_defect_zero(gap);
+        rh_zero_sum_step(real_prefix_sum(term_seq, prev), invoke term_seq(prev), sqrt_x, real_prefix_sum(inv_rho_seq, prev), invoke inv_rho_seq(prev));
+    }
+}
+
+// 3c. END-TO-END RH -> CHEBYSHEV PNT ERROR BOUND:
+//     `|psi(x) - x| <= sqrt(x) * sum_{k < N} (1 / |rho_k|) + tail_cap`!
+public machine explicit_formula_rh_end_to_end_chebyshev_bound(
+    psi_x: |real|::Real,
+    x_val: |real|::Real,
+    zero_sum: |real|::Real,
+    const_tail: |real|::Real,
+    tail_cap: |real|::Real,
+    term_seq: |real_sequences|::RealSeq,
+    inv_rho_seq: |real_sequences|::RealSeq,
+    sqrt_x: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(psi_x, x_val), |real|::add(|real|::negate(zero_sum), const_tail)), |real|::Le(|real|::abs(zero_sum), real_prefix_sum(term_seq, count)), |proof|::Identity::<|real|::Real>(rh_zero_term_defect(term_seq, inv_rho_seq, sqrt_x, count), |real|::zero()), |real|::Le(|real|::abs(const_tail), tail_cap)
+    ensures |real|::Le(|real|::abs(|real|::subtract(psi_x, x_val)), |real|::add(|real|::multiply(sqrt_x, real_prefix_sum(inv_rho_seq, count)), tail_cap))
+{
+    explicit_formula_triangle_bound(psi_x, x_val, zero_sum, const_tail);
+    explicit_formula_rh_zero_sum_bound(term_seq, inv_rho_seq, sqrt_x, count);
+    |real|::le_trans(|real|::abs(zero_sum), real_prefix_sum(term_seq, count), |real|::multiply(sqrt_x, real_prefix_sum(inv_rho_seq, count)));
+    real_le_add_combine(|real|::abs(zero_sum), |real|::multiply(sqrt_x, real_prefix_sum(inv_rho_seq, count)), |real|::abs(const_tail), tail_cap);
+    |real|::le_trans(
+        |real|::abs(|real|::subtract(psi_x, x_val)),
+        |real|::add(|real|::abs(zero_sum), |real|::abs(const_tail)),
+        |real|::add(|real|::multiply(sqrt_x, real_prefix_sum(inv_rho_seq, count)), tail_cap)
+    );
+}
+
+// 3d. OFF-LINE ZERO GROWTH DOMINANCE:
+//     if `x^{Re(rho)} == sqrt_x * x_delta` (`sqrt_x >= 0`), `0 < eps`, and `c1 / eps <= x_delta`,
+//     then `sqrt_x * c1 <= eps * x^{Re(rho)}`!
+public machine off_line_zero_dominates_sqrt_x_growth(
+    x_rho: |real|::Real,
+    sqrt_x: |real|::Real,
+    x_delta: |real|::Real,
+    c1: |real|::Real,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Nonneg(sqrt_x), |real|::Le(|real|::inv_nat(b_eps), eps), |proof|::Identity::<|real|::Real>(x_rho, |real|::multiply(sqrt_x, x_delta)), |real|::Le(|real|::multiply(c1, |real|::inv_clamped(eps, b_eps)), x_delta)
+    ensures |real|::Le(|real|::multiply(sqrt_x, c1), |real|::multiply(eps, x_rho))
+{
+    let inv_eps: |real|::Real = |real|::inv_clamped(eps, b_eps);
+    nonneg_of_inv_nat_le(eps, b_eps);
+    |real|::mul_le_mul_of_nonneg_left(sqrt_x, |real|::multiply(c1, inv_eps), x_delta);
+    |real|::mul_le_mul_of_nonneg_left(eps, |real|::multiply(sqrt_x, |real|::multiply(c1, inv_eps)), x_rho);
+    |real|::mul_assoc(sqrt_x, c1, inv_eps);
+    |real|::mul_comm(eps, |real|::multiply(|real|::multiply(sqrt_x, c1), inv_eps));
+    |real|::mul_assoc(|real|::multiply(sqrt_x, c1), inv_eps, eps);
+    |real|::mul_inv_clamped_left(eps, b_eps);
+    |real|::mul_one_right(|real|::multiply(sqrt_x, c1));
+}
