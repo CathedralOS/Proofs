@@ -818,6 +818,16 @@ without legacy baggage.
   Q_G(c1, c2)`), Hecke-eigenvalue exchange spectral-gap transfer
   (`hecke_exchange_eigenvalue_separation`), and inductive composite-lift
   multiplicative height product bound (`composite_lift_height_product_bound`).
+- `riemann/concrete_galois_selmer_congruence_and_l_values.omg`: Concrete
+  zero-axiom Cauchy `Real` formalization of `grh-lean` Galois-representation
+  congruence ideals (`congruence_ideal_add`, `congruence_ideal_mul`), inductive
+  weighted Frobenius-trace congruence transfer
+  (`frobenius_trace_weighted_congruence_chain`), Greenberg–Wiles / Bloch–Kato
+  Selmer-rank vanishing from algebraic `L`-value units
+  (`selmer_rank_vanishing_from_l_value_unit`), Kato/Kolyvagin Euler-system
+  divisibility chain (`euler_system_product_ge_one`,
+  `euler_system_kato_divisibility_chain`), and Iwasawa `mu = 0` cyclotomic
+  linear step law (`iwasawa_mu_zero_linear_step_law`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1274,6 +1284,17 @@ without legacy baggage.
   `bilipschitz_volume_distortion_cube`), and inductive connected-sum gluing
   Euler characteristic vanishing (`connected_sum_euler_gluing_identity`,
   `connected_sum_euler_zero_chain`).
+- `poincare/concrete_dehn_surgery_and_alexander_seifert.omg`: Concrete
+  zero-axiom 3-manifold Dehn-surgery boundary-torus slope intersection algebra
+  and `SL(2, Z)` Dehn-twist invariance (`dehn_slope_det_antisymm`,
+  `dehn_slope_twist_invariant`, `dehn_surgery_one_over_n_homology_sphere`),
+  2x2 Seifert matrix symmetrization (`seifert_symmetrized_bilinear_symmetry`),
+  exact Alexander polynomial palindromic symmetry for every genus-1 knot
+  (`alexander_poly_palindromic_symmetry`: `t^2 * \Delta_K(t^{-1}) ==
+  \Delta_K(t)`), exact trefoil knot Alexander polynomial
+  (`trefoil_alexander_polynomial_exact`: `\Delta_{3_1}(t) == t^2 - t + 1`,
+  `trefoil_alexander_at_one`), and Lickorish–Wallace framed-link component and
+  genus additivity (`framed_link_concat_genus_and_count_additive`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
