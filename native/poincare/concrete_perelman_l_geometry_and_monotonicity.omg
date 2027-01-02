@@ -1,0 +1,542 @@
+// Concrete zero-axiom Cauchy `Real` Perelman `L`-Length Geometry, Exact Parabolic
+// Scaling Invariance of Reduced Distance `l(q, tau)` and Reduced Volume Density
+// `dV_tilde = (4*pi*tau)^(-3/2) * exp(-l) * dV`, Exact Euclidean Gaussian Reduced
+// Distance `l(q, tau) = |q|^2 / (4*tau)`, Reduced Volume Monotonicity Chain, and
+// Perelman's `kappa`-Noncollapsing Theorem from Reduced Volume.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `perelman_l_integrand_parabolic_scaling`:
+//    EXACT PARABOLIC SCALING OF PERELMAN `L`-INTEGRAND:
+//    under parabolic dilation `(g, tau) -> (s*g, s*tau)` (`s > 0`):
+//      `R_s = R / s`, `|v|_s^2 = |v|^2 / s`, `dt_s = s * dt`, `sqrt_t_s = sqrt_s * sqrt_t`,
+//    the `L`-integrand scales by exact factor `sqrt_s`:
+//      `sqrt_t_s * (R_s + v_sq_s) * dt_s == sqrt_s * (sqrt_t * (R + v_sq) * dt)`.
+// 2. `perelman_reduced_distance_scale_invariant`:
+//    EXACT PARABOLIC SCALE INVARIANCE OF PERELMAN REDUCED DISTANCE `l(q, tau) = L / (2*sqrt(tau))`:
+//      `(sqrt_s * L) / (sqrt_s * (2*sqrt(tau))) == L / (2*sqrt(tau))` (`Identity<Real>`)!
+// 3. `perelman_reduced_volume_density_scale_invariant`:
+//    EXACT 3D PARABOLIC SCALE INVARIANCE OF REDUCED VOLUME ELEMENT `(4*pi*tau)^(-3/2) * exp(-l) * dV`:
+//      `exp_neg_l * (s^(3/2) * vol) / (s^(3/2) * (4*pi*tau)^(3/2)) == exp_neg_l * vol / (4*pi*tau)^(3/2)`!
+// 4. `euclidean_reduced_distance_quadratic`:
+//    EXACT EUCLIDEAN SHRINKING-GAUSSIAN REDUCED DISTANCE:
+//    on flat `R^3` (`R = 0`), along the optimal `L`-geodesic with `L = |q|^2 / (2*sqrt(tau))`,
+//      `l(q, tau) = L / (2*sqrt(tau)) == |q|^2 / (4*tau)` (`Identity<Real>`)!
+// 5. `perelman_l_length_nonneg_of_nonneg_curv`:
+//    along ANY discrete curve with `R_k >= 0`, `sqrt_t_k >= 0`, `dt_k >= 0`, `|v_k|^2 >= 0`,
+//    the discrete `L`-length `L >= 0`!
+// 6. `reduced_volume_monotone_chain` & `reduced_volume_le_euclidean_unit`:
+//    PERELMAN REDUCED VOLUME MONOTONICITY:
+//    for ANY sequence of time slices `V_tilde(0), V_tilde(1), ..., V_tilde(N)` satisfying
+//    step monotonicity `V_tilde(k+1) <= V_tilde(k)`, `V_tilde(N) <= V_tilde(0)`;
+//    combined with Euclidean small-time normalization `V_tilde(0) == 1`, `V_tilde(N) <= 1`!
+// 7. `perelman_kappa_noncollapsing_from_reduced_volume`:
+//    CONSTRUCTIVE PERELMAN `kappa`-NONCOLLAPSING THEOREM FROM REDUCED VOLUME:
+//    since `0 <= l` implies `exp(-l) <= 1`, any local reduced-volume lower bound
+//    `v_min <= vol_ball / ((4*pi)^(3/2) * r^3)` directly implies
+//      `((4*pi)^(3/2) * v_min) * r^3 <= vol_ball`
+//    with explicit Perelman noncollapsing constant `kappa = (4*pi)^(3/2) * v_min`!
+// 8. `perelman_monotone_noncollapsing_budget`:
+//    combines reduced-volume monotonicity with `kappa`-noncollapsing across an entire
+//    discrete flow chain (`v_min <= V_tilde(N) <= V_tilde(0) <= vol_ball / (c_4pi_32 * r^3)`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Algebraic Helpers
+// ---------------------------------------------------------------------------
+
+machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+machine real_four(
+) -> |real|::Real {
+    |real|::multiply(real_two(), real_two())
+}
+
+machine real_eq_of_sub_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    |real|::add_assoc(a, |real|::negate(b), b);
+    |real|::add_neg_left(b);
+    |real|::add_zero_right(a);
+    |real|::add_zero_left(b);
+}
+
+machine inv_mul_cancel_left(
+    s: |real|::Real,
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), s)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::inv_clamped(s, bound), |real|::multiply(s, x)), x)
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(s, bound);
+    |real|::mul_inv_clamped_left(s, bound);
+    |real|::mul_assoc(inv_s, s, x);
+    |real|::mul_one_left(x);
+}
+
+machine inv_prod_eq_mul_inv(
+    a: |real|::Real,
+    b: |real|::Real,
+    b_a: |nat|::Nat,
+    b_b: |nat|::Nat,
+    b_ab: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_a), a), |real|::Le(|real|::inv_nat(b_b), b), |real|::Le(|real|::inv_nat(b_ab), |real|::multiply(a, b))
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(|real|::multiply(a, b), b_ab), |real|::multiply(|real|::inv_clamped(a, b_a), |real|::inv_clamped(b, b_b)))
+{
+    let inv_a: |real|::Real = |real|::inv_clamped(a, b_a);
+    let inv_b: |real|::Real = |real|::inv_clamped(b, b_b);
+    let inv_ab: |real|::Real = |real|::inv_clamped(|real|::multiply(a, b), b_ab);
+    |real|::mul_inv_clamped_right(a, b_a);
+    |real|::mul_inv_clamped_right(b, b_b);
+    |real|::mul_inv_clamped_left(|real|::multiply(a, b), b_ab);
+    |real|::mul_assoc(|real|::multiply(a, b), inv_a, inv_b);
+    |real|::mul_assoc(a, b, inv_a);
+    |real|::mul_comm(b, inv_a);
+    |real|::mul_assoc(a, inv_a, b);
+    |real|::mul_one_left(b);
+    |real|::mul_assoc(inv_ab, |real|::multiply(a, b), |real|::multiply(inv_a, inv_b));
+    |real|::mul_one_left(|real|::multiply(inv_a, inv_b));
+    |real|::mul_one_right(inv_ab);
+}
+
+machine scale_ratio_cancel(
+    scale: |real|::Real,
+    num: |real|::Real,
+    den: |real|::Real,
+    b_s: |nat|::Nat,
+    b_d: |nat|::Nat,
+    b_sd: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_s), scale), |real|::Le(|real|::inv_nat(b_d), den), |real|::Le(|real|::inv_nat(b_sd), |real|::multiply(scale, den))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(scale, num), |real|::inv_clamped(|real|::multiply(scale, den), b_sd)), |real|::multiply(num, |real|::inv_clamped(den, b_d)))
+{
+    inv_prod_eq_mul_inv(scale, den, b_s, b_d, b_sd);
+    let inv_s: |real|::Real = |real|::inv_clamped(scale, b_s);
+    let inv_d: |real|::Real = |real|::inv_clamped(den, b_d);
+    |real|::mul_assoc(|real|::multiply(scale, num), inv_s, inv_d);
+    |real|::mul_assoc(scale, num, inv_s);
+    |real|::mul_comm(num, inv_s);
+    |real|::mul_assoc(scale, inv_s, num);
+    |real|::mul_inv_clamped_right(scale, b_s);
+    |real|::mul_one_left(num);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Parabolic Scaling Invariance of Perelman `L`-Length & Reduced Distance
+// ---------------------------------------------------------------------------
+
+// 1. Exact Parabolic Scaling of Perelman's `L`-Length Integrand:
+//    under `(g, tau) -> (s*g, s*tau)`, `R_s = R/s`, `v_sq_s = v_sq/s`, `dt_s = s*dt`, `sqrt_t_s = sqrt_s * sqrt_t`,
+//    the discrete `L`-integrand scales by exact factor `sqrt_s`!
+public machine perelman_l_integrand_parabolic_scaling(
+    s: |real|::Real,
+    sqrt_s: |real|::Real,
+    sqrt_t: |real|::Real,
+    scalar_curv: |real|::Real,
+    speed_sq: |real|::Real,
+    dt: |real|::Real,
+    b_s: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_s), s)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(|real|::multiply(sqrt_s, sqrt_t), |real|::add(|real|::multiply(scalar_curv, |real|::inv_clamped(s, b_s)), |real|::multiply(speed_sq, |real|::inv_clamped(s, b_s)))), |real|::multiply(s, dt)), |real|::multiply(sqrt_s, |real|::multiply(|real|::multiply(sqrt_t, |real|::add(scalar_curv, speed_sq)), dt)))
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(s, b_s);
+    let rv: |real|::Real = |real|::add(scalar_curv, speed_sq);
+    |real|::mul_add_right(scalar_curv, speed_sq, inv_s);
+    |real|::mul_assoc(|real|::multiply(sqrt_s, sqrt_t), rv, inv_s);
+    let front: |real|::Real = |real|::multiply(|real|::multiply(sqrt_s, sqrt_t), rv);
+    |real|::mul_assoc(front, inv_s, |real|::multiply(s, dt));
+    inv_mul_cancel_left(s, dt, b_s);
+    |real|::mul_assoc(sqrt_s, sqrt_t, rv);
+    |real|::mul_assoc(sqrt_s, |real|::multiply(sqrt_t, rv), dt);
+}
+
+// 2. Exact Parabolic Scale Invariance of Perelman's Reduced Distance `l(q, tau) = L / (2 * sqrt(tau))`:
+//    under `L_s = sqrt_s * L` and `(2*sqrt(s*tau)) = sqrt_s * (2*sqrt(tau))`, `l_s == l`!
+public machine perelman_reduced_distance_scale_invariant(
+    sqrt_s: |real|::Real,
+    l_length: |real|::Real,
+    two_sqrt_tau: |real|::Real,
+    b_s: |nat|::Nat,
+    b_tau: |nat|::Nat,
+    b_prod: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_s), sqrt_s), |real|::Le(|real|::inv_nat(b_tau), two_sqrt_tau), |real|::Le(|real|::inv_nat(b_prod), |real|::multiply(sqrt_s, two_sqrt_tau))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(sqrt_s, l_length), |real|::inv_clamped(|real|::multiply(sqrt_s, two_sqrt_tau), b_prod)), |real|::multiply(l_length, |real|::inv_clamped(two_sqrt_tau, b_tau)))
+{
+    scale_ratio_cancel(sqrt_s, l_length, two_sqrt_tau, b_s, b_tau, b_prod);
+}
+
+// 3. Exact 3D Parabolic Scale Invariance of Perelman's Reduced Volume Element
+//    `dV_tilde = exp(-l) * dV / (4*pi*tau)^(3/2)`:
+//    under `g -> s*g`, `tau -> s*tau`, `dV_s = s^(3/2) * dV` and `(4*pi*s*tau)^(3/2) = s^(3/2) * (4*pi*tau)^(3/2)`.
+public machine perelman_reduced_volume_density_scale_invariant(
+    s_three_halves: |real|::Real,
+    exp_neg_l: |real|::Real,
+    vol_elem: |real|::Real,
+    heat_norm: |real|::Real,
+    b_s: |nat|::Nat,
+    b_h: |nat|::Nat,
+    b_sh: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_s), s_three_halves), |real|::Le(|real|::inv_nat(b_h), heat_norm), |real|::Le(|real|::inv_nat(b_sh), |real|::multiply(s_three_halves, heat_norm))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(exp_neg_l, |real|::multiply(|real|::multiply(s_three_halves, vol_elem), |real|::inv_clamped(|real|::multiply(s_three_halves, heat_norm), b_sh))), |real|::multiply(exp_neg_l, |real|::multiply(vol_elem, |real|::inv_clamped(heat_norm, b_h))))
+{
+    scale_ratio_cancel(s_three_halves, vol_elem, heat_norm, b_s, b_h, b_sh);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Exact Euclidean Shrinking-Gaussian Reduced Distance `l(q, tau) = |q|^2 / (4*tau)`
+// ---------------------------------------------------------------------------
+
+machine four_tau_eq_two_sqrt_sq(
+    sqrt_tau: |real|::Real,
+    tau: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_tau, sqrt_tau), tau)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(real_two(), sqrt_tau), |real|::multiply(real_two(), sqrt_tau)), |real|::multiply(real_four(), tau))
+{
+    let two: |real|::Real = real_two();
+    |real|::mul_assoc(|real|::multiply(two, sqrt_tau), two, sqrt_tau);
+    |real|::mul_assoc(two, sqrt_tau, two);
+    |real|::mul_comm(sqrt_tau, two);
+    |real|::mul_assoc(two, two, sqrt_tau);
+    |real|::mul_assoc(real_four(), sqrt_tau, sqrt_tau);
+}
+
+// 4. EXACT EUCLIDEAN SHRINKING-GAUSSIAN REDUCED DISTANCE:
+//    On flat `R^3` (`R = 0`), the optimal `L`-geodesic gives `L(q, tau) = |q|^2 / (2*sqrt(tau))`,
+//    so `l(q, tau) = L(q, tau) / (2*sqrt(tau)) == |q|^2 / (4*tau)` (`Identity<Real>`)!
+public machine euclidean_reduced_distance_quadratic(
+    q_norm_sq: |real|::Real,
+    sqrt_tau: |real|::Real,
+    tau: |real|::Real,
+    b_2st: |nat|::Nat,
+    b_4tau: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_tau, sqrt_tau), tau), |real|::Le(|real|::inv_nat(b_2st), |real|::multiply(real_two(), sqrt_tau)), |real|::Le(|real|::inv_nat(b_4tau), |real|::multiply(real_four(), tau))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(q_norm_sq, |real|::inv_clamped(|real|::multiply(real_two(), sqrt_tau), b_2st)), |real|::inv_clamped(|real|::multiply(real_two(), sqrt_tau), b_2st)), |real|::multiply(q_norm_sq, |real|::inv_clamped(|real|::multiply(real_four(), tau), b_4tau)))
+{
+    let denom: |real|::Real = |real|::multiply(real_two(), sqrt_tau);
+    four_tau_eq_two_sqrt_sq(sqrt_tau, tau);
+    inv_prod_eq_mul_inv(denom, denom, b_2st, b_2st, b_4tau);
+    |real|::mul_assoc(q_norm_sq, |real|::inv_clamped(denom, b_2st), |real|::inv_clamped(denom, b_2st));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Discrete `L`-Length Nonnegativity Under `R >= 0`
+// ---------------------------------------------------------------------------
+
+public machine discrete_l_length(
+    sqrt_t: |real_sequences|::RealSeq,
+    scalar_curv: |real_sequences|::RealSeq,
+    speed_sq: |real_sequences|::RealSeq,
+    dt: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                discrete_l_length(sqrt_t, scalar_curv, speed_sq, dt, prev),
+                |real|::multiply(|real|::multiply(invoke sqrt_t(prev), |real|::add(invoke scalar_curv(prev), invoke speed_sq(prev))), invoke dt(prev))
+            )
+    };
+    outcome
+}
+
+machine nonneg_defect_term(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(x), x)
+}
+
+machine nonneg_of_defect_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_defect_term(x), |real|::zero())
+    ensures |real|::Nonneg(x)
+{
+    real_eq_of_sub_zero(|real|::abs(x), x);
+    |real|::nonneg_abs(x);
+}
+
+machine nonneg_defect_term_nonneg(
+    x: |real|::Real
+)
+    ensures |real|::Nonneg(nonneg_defect_term(x))
+{
+    |real|::le_abs_self(x);
+}
+
+public machine seq_nonneg_defect(
+    seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(seq_nonneg_defect(seq, prev), nonneg_defect_term(invoke seq(prev)))
+    };
+    outcome
+}
+
+machine seq_nonneg_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(seq_nonneg_defect(seq, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_nonneg_defect_nonneg(seq, prev);
+        nonneg_defect_term_nonneg(invoke seq(prev));
+        |real|::nonneg_add(seq_nonneg_defect(seq, prev), nonneg_defect_term(invoke seq(prev)));
+    }
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+// 5. Whenever `R_k >= 0`, `|v_k|^2 >= 0`, `sqrt(t_k) >= 0`, `dt_k >= 0` for all `k < steps`,
+//    Perelman's discrete `L`-length is nonnegative (`0 <= L`)!
+public machine perelman_l_length_nonneg_of_nonneg_curv(
+    sqrt_t: |real_sequences|::RealSeq,
+    scalar_curv: |real_sequences|::RealSeq,
+    speed_sq: |real_sequences|::RealSeq,
+    dt: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |proof|::Identity::<|real|::Real>(seq_nonneg_defect(sqrt_t, steps), |real|::zero()), |proof|::Identity::<|real|::Real>(seq_nonneg_defect(scalar_curv, steps), |real|::zero()), |proof|::Identity::<|real|::Real>(seq_nonneg_defect(speed_sq, steps), |real|::zero()), |proof|::Identity::<|real|::Real>(seq_nonneg_defect(dt, steps), |real|::zero())
+    ensures |real|::Nonneg(discrete_l_length(sqrt_t, scalar_curv, speed_sq, dt, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(sqrt_t, scalar_curv, speed_sq, dt, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        sqrt_t: |real_sequences|::RealSeq,
+        scalar_curv: |real_sequences|::RealSeq,
+        speed_sq: |real_sequences|::RealSeq,
+        dt: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_nonneg_defect_nonneg(sqrt_t, prev);
+        nonneg_defect_term_nonneg(invoke sqrt_t(prev));
+        split_nonneg_sum_zero(seq_nonneg_defect(sqrt_t, prev), nonneg_defect_term(invoke sqrt_t(prev)));
+        nonneg_of_defect_zero(invoke sqrt_t(prev));
+
+        seq_nonneg_defect_nonneg(scalar_curv, prev);
+        nonneg_defect_term_nonneg(invoke scalar_curv(prev));
+        split_nonneg_sum_zero(seq_nonneg_defect(scalar_curv, prev), nonneg_defect_term(invoke scalar_curv(prev)));
+        nonneg_of_defect_zero(invoke scalar_curv(prev));
+
+        seq_nonneg_defect_nonneg(speed_sq, prev);
+        nonneg_defect_term_nonneg(invoke speed_sq(prev));
+        split_nonneg_sum_zero(seq_nonneg_defect(speed_sq, prev), nonneg_defect_term(invoke speed_sq(prev)));
+        nonneg_of_defect_zero(invoke speed_sq(prev));
+
+        seq_nonneg_defect_nonneg(dt, prev);
+        nonneg_defect_term_nonneg(invoke dt(prev));
+        split_nonneg_sum_zero(seq_nonneg_defect(dt, prev), nonneg_defect_term(invoke dt(prev)));
+        nonneg_of_defect_zero(invoke dt(prev));
+
+        perelman_l_length_nonneg_of_nonneg_curv(sqrt_t, scalar_curv, speed_sq, dt, prev);
+        let rv: |real|::Real = |real|::add(invoke scalar_curv(prev), invoke speed_sq(prev));
+        |real|::nonneg_add(invoke scalar_curv(prev), invoke speed_sq(prev));
+        let mid: |real|::Real = |real|::multiply(invoke sqrt_t(prev), rv);
+        |real|::nonneg_mul(invoke sqrt_t(prev), rv);
+        let step_val: |real|::Real = |real|::multiply(mid, invoke dt(prev));
+        |real|::nonneg_mul(mid, invoke dt(prev));
+        |real|::nonneg_add(discrete_l_length(sqrt_t, scalar_curv, speed_sq, dt, prev), step_val);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Perelman Reduced Volume Monotonicity & `kappa`-Noncollapsing Bridge
+// ---------------------------------------------------------------------------
+
+public machine nonincreasing_defect(
+    v_tilde: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                nonincreasing_defect(v_tilde, prev),
+                nonneg_defect_term(|real|::subtract(invoke v_tilde(prev), invoke v_tilde(|nat|::Nat::Succ { prev: prev })))
+            )
+    };
+    outcome
+}
+
+machine nonincreasing_defect_nonneg(
+    v_tilde: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(nonincreasing_defect(v_tilde, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(v_tilde, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        v_tilde: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        nonincreasing_defect_nonneg(v_tilde, prev);
+        let drop: |real|::Real = |real|::subtract(invoke v_tilde(prev), invoke v_tilde(|nat|::Nat::Succ { prev: prev }));
+        nonneg_defect_term_nonneg(drop);
+        |real|::nonneg_add(nonincreasing_defect(v_tilde, prev), nonneg_defect_term(drop));
+    }
+}
+
+// 6a. PERELMAN REDUCED VOLUME MONOTONICITY CHAIN:
+//     If `V_tilde(k+1) <= V_tilde(k)` for every `k < steps`, then `V_tilde(steps) <= V_tilde(0)`!
+public machine reduced_volume_monotone_chain(
+    v_tilde: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |proof|::Identity::<|real|::Real>(nonincreasing_defect(v_tilde, steps), |real|::zero())
+    ensures |real|::Le(invoke v_tilde(steps), invoke v_tilde(|nat|::Nat::Zero))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(v_tilde),
+        |nat|::Nat::Succ { prev } -> succ_case(v_tilde, prev)
+    }
+
+    machine zero_case(
+        v_tilde: |real_sequences|::RealSeq
+    ) {
+        |real|::le_refl(invoke v_tilde(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        v_tilde: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        nonincreasing_defect_nonneg(v_tilde, prev);
+        let drop: |real|::Real = |real|::subtract(invoke v_tilde(prev), invoke v_tilde(|nat|::Nat::Succ { prev: prev }));
+        nonneg_defect_term_nonneg(drop);
+        split_nonneg_sum_zero(nonincreasing_defect(v_tilde, prev), nonneg_defect_term(drop));
+        nonneg_of_defect_zero(drop);
+        reduced_volume_monotone_chain(v_tilde, prev);
+        |real|::le_trans(invoke v_tilde(|nat|::Nat::Succ { prev: prev }), invoke v_tilde(prev), invoke v_tilde(|nat|::Nat::Zero));
+    }
+}
+
+// 6b. Universal Euclidean Unit Ceiling:
+//     `V_tilde(0) == 1` + monotonicity forces `V_tilde(steps) <= 1` for EVERY scale!
+public machine reduced_volume_le_euclidean_unit(
+    v_tilde: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(nonincreasing_defect(v_tilde, steps), |real|::zero()), |proof|::Identity::<|real|::Real>(invoke v_tilde(|nat|::Nat::Zero), |real|::one())
+    ensures |real|::Le(invoke v_tilde(steps), |real|::one())
+{
+    reduced_volume_monotone_chain(v_tilde, steps);
+}
+
+// 7. CONSTRUCTIVE PERELMAN `kappa`-NONCOLLAPSING THEOREM FROM REDUCED VOLUME:
+//    If the ball's reduced volume satisfies `v_min <= vol_ball / (c_4pi_32 * r^3)`
+//    (where `c_4pi_32 = (4*pi)^(3/2) > 0` and `r^3 > 0`), then:
+//      `(c_4pi_32 * v_min) * r^3 <= vol_ball`
+//    with explicit noncollapsing constant `kappa = (4*pi)^(3/2) * v_min`!
+public machine perelman_kappa_noncollapsing_from_reduced_volume(
+    v_min: |real|::Real,
+    vol_ball: |real|::Real,
+    c_4pi_32: |real|::Real,
+    r_cube: |real|::Real,
+    b_norm: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_norm), |real|::multiply(c_4pi_32, r_cube)), |real|::Le(v_min, |real|::multiply(vol_ball, |real|::inv_clamped(|real|::multiply(c_4pi_32, r_cube), b_norm)))
+    ensures |real|::Le(|real|::multiply(|real|::multiply(c_4pi_32, v_min), r_cube), vol_ball)
+{
+    let heat_norm: |real|::Real = |real|::multiply(c_4pi_32, r_cube);
+    |real|::inv_nat_nonneg(b_norm);
+    |real|::sub_zero_right(|real|::inv_nat(b_norm));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(b_norm), heat_norm);
+    |real|::sub_zero_right(heat_norm);
+    |real|::mul_le_mul_of_nonneg_right(v_min, |real|::multiply(vol_ball, |real|::inv_clamped(heat_norm, b_norm)), heat_norm);
+    |real|::mul_assoc(vol_ball, |real|::inv_clamped(heat_norm, b_norm), heat_norm);
+    |real|::mul_inv_clamped_left(heat_norm, b_norm);
+    |real|::mul_one_right(vol_ball);
+    |real|::mul_assoc(v_min, c_4pi_32, r_cube);
+    |real|::mul_comm(v_min, c_4pi_32);
+}
+
+// 8. End-to-End Monotone Reduced-Volume Noncollapsing Chain:
+//    If `v_min <= V_tilde(steps)`, `V_tilde` is monotone non-increasing, and
+//    `V_tilde(0) <= vol_ball / (c_4pi_32 * r^3)`, then `(c_4pi_32 * v_min) * r^3 <= vol_ball`!
+public machine perelman_monotone_noncollapsing_budget(
+    v_tilde: |real_sequences|::RealSeq,
+    steps: |nat|::Nat,
+    v_min: |real|::Real,
+    vol_ball: |real|::Real,
+    c_4pi_32: |real|::Real,
+    r_cube: |real|::Real,
+    b_norm: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(nonincreasing_defect(v_tilde, steps), |real|::zero()), |real|::Le(v_min, invoke v_tilde(steps)), |real|::Le(invoke v_tilde(|nat|::Nat::Zero), |real|::multiply(vol_ball, |real|::inv_clamped(|real|::multiply(c_4pi_32, r_cube), b_norm))), |real|::Le(|real|::inv_nat(b_norm), |real|::multiply(c_4pi_32, r_cube))
+    ensures |real|::Le(|real|::multiply(|real|::multiply(c_4pi_32, v_min), r_cube), vol_ball)
+{
+    reduced_volume_monotone_chain(v_tilde, steps);
+    |real|::le_trans(v_min, invoke v_tilde(steps), invoke v_tilde(|nat|::Nat::Zero));
+    |real|::le_trans(v_min, invoke v_tilde(|nat|::Nat::Zero), |real|::multiply(vol_ball, |real|::inv_clamped(|real|::multiply(c_4pi_32, r_cube), b_norm)));
+    perelman_kappa_noncollapsing_from_reduced_volume(v_min, vol_ball, c_4pi_32, r_cube, b_norm);
+}

@@ -89,6 +89,7 @@
     {"path": "riemann/concrete_large_sieve_and_orthogonality.omg", "check_at_root": true},
     {"path": "riemann/concrete_zero_density_and_jensen.omg", "check_at_root": true},
     {"path": "riemann/concrete_euler_maclaurin_and_zeta_continuation.omg", "check_at_root": true},
+    {"path": "riemann/concrete_hilbert_polya_and_weil_positivity.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -128,6 +129,7 @@
     {"path": "poincare/concrete_neck_pinch_and_standard_solution.omg", "check_at_root": true},
     {"path": "poincare/concrete_sphere_recognition_and_gluing.omg", "check_at_root": true},
     {"path": "poincare/concrete_kneser_milnor_prime_decomp.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1607,6 +1609,34 @@
       "source": "poincare/concrete_kneser_milnor_prime_decomp.omg",
       "old": "    requires |proof|::Identity::<|nat|::Nat>(sum_aspherical_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<|nat|::Nat>(sum_betti1(decomp), |nat|::Nat::Zero), |proof|::Identity::<|nat|::Nat>(sum_finite_pi1_order(decomp), |nat|::Nat::Succ { prev: |nat|::Nat::Zero })\n    ensures |proof|::Identity::<|nat|::Nat>(sum_nontrivial_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<ConnectedSumList>(strip_spheres(decomp), ConnectedSumList::Empty)",
       "new": "    requires |proof|::Identity::<|nat|::Nat>(sum_aspherical_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<|nat|::Nat>(sum_betti1(decomp), |nat|::Nat::Zero)\n    ensures |proof|::Identity::<|nat|::Nat>(sum_nontrivial_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<ConnectedSumList>(strip_spheres(decomp), ConnectedSumList::Empty)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hilbert_polya_hermitian_missing_ih",
+      "source": "riemann/concrete_hilbert_polya_and_weil_positivity.omg",
+      "old": "        hermitian_inner_conj_symm(u, v, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hilbert_polya_eigenvalue_missing_nonzero",
+      "source": "riemann/concrete_hilbert_polya_and_weil_positivity.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(hermitian_inner(au, u, count), hermitian_inner(u, au, count)), |proof|::Identity::<|real|::Real>(complex_scale_defect(au, u, lambda, count), |real|::zero()), |real|::Le(|real|::inv_nat(bound), c_re(hermitian_inner(u, u, count)))",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(hermitian_inner(au, u, count), hermitian_inner(u, au, count)), |proof|::Identity::<|real|::Real>(complex_scale_defect(au, u, lambda, count), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_l_geometry_monotone_missing_ih",
+      "source": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg",
+      "old": "        reduced_volume_monotone_chain(v_tilde, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_l_geometry_kappa_missing_vol_bound",
+      "source": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(b_norm), |real|::multiply(c_4pi_32, r_cube)), |real|::Le(v_min, |real|::multiply(vol_ball, |real|::inv_clamped(|real|::multiply(c_4pi_32, r_cube), b_norm)))",
+      "new": "    requires |real|::Le(|real|::inv_nat(b_norm), |real|::multiply(c_4pi_32, r_cube))",
       "expect": "cannot prove"
     }
   ]
