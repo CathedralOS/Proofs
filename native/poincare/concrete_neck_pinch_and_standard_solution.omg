@@ -1,0 +1,585 @@
+// Concrete zero-axiom Cauchy `Real` Perelman 3D `epsilon`-Neck Cylindrical
+// Geometry, Exact Cylinder vs Round `S^3` Curvature Separation, Shrinking
+// Cylinder Evolution, Cross-Sectional Area-Curvature Invariant, and Perelman's
+// Surgery Volume-Drop Quantum -> Finite Surgery Count Bound (Non-Accumulation
+// of Surgery Times!).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `cylinder_s2xr_scalar_radius_scaling` & `cylinder_s2xr_ricci_norm_sq_eq`:
+//    on the 3D round cylinder `S^2(r) x R` (`1/(b+1) <= r^2`) with sectional
+//    curvatures `(K, 0, 0)` where `K = inv_clamped(r^2, b)`:
+//      `R_cyl * r^2 == 2`  and  `2 * |Ric_cyl|^2 == R_cyl^2` (`Identity<Real>`)!
+// 2. `cylinder_traceless_ricci_gap` & `epsilon_neck_separated_from_round_s3`:
+//    EXACT GEOMETRIC SEPARATION OF `S^2 x R` NECK FROM ROUND `S^3`:
+//      `6 * |Ric_cyl|^2 - 2 * R_cyl^2 == R_cyl^2` (`Identity<Real>`),
+//    and for ANY `epsilon`-neck satisfying `| |Ric|^2 - (1/2) R^2 | <= eps * R^2`
+//    with `12 * eps <= 1`, `5 * R^2 <= 12 * |Ric|^2` (strictly separated from
+//    Einstein/round `S^3` where `4 * R^2 == 12 * |Ric|^2`!)
+// 3. `shrinking_cylinder_radius_composition` & `shrinking_cylinder_extinction_time`:
+//    exact Ricci-flow evolution `r^2(t) = r_0^2 - 2*t` satisfies semigroup
+//    composition and exact finite extinction time `T_neck = (1/2) * r_0^2`!
+// 4. `cylinder_area_scalar_invariant`:
+//    exact cross-sectional `S^2` area-curvature invariant `(4 * pi_val * r^2) * R_cyl == 8 * pi_val`!
+// 5. `surgery_volume_trace_budget_bound` & `perelman_finite_surgery_count_bound`:
+//    PERELMAN FINITENESS OF SURGERY TIMES (NON-ACCUMULATION THEOREM):
+//    for ANY surgery history `SurgeryVolTrace` starting at volume `V_init` with
+//    per-interval smooth volume growth bounded by `rate * dt` (total time
+//    `total_time <= t_max`) and EVERY surgery removing at least a fixed volume
+//    quantum `delta_v` (`1/(b+1) <= delta_v`), while volume stays nonnegative:
+//      `V_final + of_nat(N_surg) * delta_v <= V_init + total_time * rate`,
+//    and therefore the total surgery count is constructively bounded:
+//      `of_nat(N_surg) <= (V_init + t_max * rate) * inv_clamped(delta_v, b)`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Round Cylinder `S^2(r) x R` Curvature & Neck-vs-Cap Separation
+// ---------------------------------------------------------------------------
+
+public machine real_double(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(val, val)
+}
+
+public machine real_triple(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(real_double(val), val)
+}
+
+public machine real_four(
+    val: |real|::Real
+) -> |real|::Real {
+    real_double(real_double(val))
+}
+
+public machine real_six(
+    val: |real|::Real
+) -> |real|::Real {
+    real_double(real_triple(val))
+}
+
+public machine real_eight(
+    val: |real|::Real
+) -> |real|::Real {
+    real_double(real_four(val))
+}
+
+public machine real_twelve(
+    val: |real|::Real
+) -> |real|::Real {
+    real_double(real_six(val))
+}
+
+public machine real_five(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(real_four(val), val)
+}
+
+public machine real_sq(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(val, val)
+}
+
+// Cylinder `S^2(r) x R` curvature invariants from sectional curvature `k = 1/r^2`:
+// Ricci eigenvalues `(0, k, k)`, scalar curvature `R_cyl = 2*k`, `|Ric_cyl|^2 = 2*k^2`.
+public machine cyl_k(
+    radius: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    |real|::inv_clamped(real_sq(radius), bound)
+}
+
+public machine cyl_scalar(
+    radius: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    real_double(cyl_k(radius, bound))
+}
+
+public machine cyl_ricci_norm_sq(
+    radius: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    let k: |real|::Real = cyl_k(radius, bound);
+    real_double(real_sq(k))
+}
+
+machine le_of_eq_left(
+    lo: |real|::Real,
+    lo_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lo, lo_eq), |real|::Le(lo_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_eq_right(
+    lo: |real|::Real,
+    hi_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi_eq), |proof|::Identity::<|real|::Real>(hi_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+// 1a. Exact Cylinder Scalar-Radius Scaling: `R_cyl * r^2 == 2`.
+public machine cylinder_s2xr_scalar_radius_scaling(
+    radius: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), real_sq(radius))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(cyl_scalar(radius, bound), real_sq(radius)), real_double(|real|::one()))
+{
+    let k: |real|::Real = cyl_k(radius, bound);
+    let r2: |real|::Real = real_sq(radius);
+    |real_ring|::real_mul_add_right(k, k, r2);
+    |real|::mul_inv_clamped_left(r2, bound);
+}
+
+// 1b. Exact Cylinder Ricci-Scalar Ratio: `2 * |Ric_cyl|^2 == R_cyl^2`.
+public machine cylinder_s2xr_ricci_norm_sq_eq(
+    radius: |real|::Real,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(real_double(cyl_ricci_norm_sq(radius, bound)), real_sq(cyl_scalar(radius, bound)))
+{
+    let k: |real|::Real = cyl_k(radius, bound);
+    let k2: |real|::Real = real_sq(k);
+    |real_ring|::real_mul_add_right(k, k, real_double(k));
+    |real_ring|::real_mul_add_left(k, k, k);
+}
+
+machine six_of_double_eq(
+    val: |real|::Real,
+    dbl: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(real_double(val), dbl)
+    ensures |proof|::Identity::<|real|::Real>(real_six(val), real_triple(dbl))
+{
+    |real_ring|::real_add_four_swap(real_double(val), val, real_double(val), val);
+}
+
+machine triple_sub_double_eq(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(real_triple(val), real_double(val)), val)
+{
+    |real|::add_comm(real_double(val), val);
+    |real|::add_assoc(val, real_double(val), |real|::negate(real_double(val)));
+    |real|::add_neg_right(real_double(val));
+    |real|::add_zero_right(val);
+}
+
+// 2a. Exact Traceless Ricci Gap on `S^2(r) x R`:
+//     `6 * |Ric_cyl|^2 - 2 * R_cyl^2 == R_cyl^2` (whereas on round `S^3`, `6 * |Ric|^2 - 2 * R^2 == 0`!).
+public machine cylinder_traceless_ricci_gap(
+    radius: |real|::Real,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(real_six(cyl_ricci_norm_sq(radius, bound)), real_double(real_sq(cyl_scalar(radius, bound)))), real_sq(cyl_scalar(radius, bound)))
+{
+    let ric2: |real|::Real = cyl_ricci_norm_sq(radius, bound);
+    let r_sq: |real|::Real = real_sq(cyl_scalar(radius, bound));
+    cylinder_s2xr_ricci_norm_sq_eq(radius, bound);
+    six_of_double_eq(ric2, r_sq);
+    triple_sub_double_eq(r_sq);
+}
+
+machine twelve_mul_eq(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_twelve(|real|::one()), val), real_twelve(val))
+{
+    let one: |real|::Real = |real|::one();
+    let two: |real|::Real = real_double(one);
+    let three: |real|::Real = real_triple(one);
+    let six: |real|::Real = real_six(one);
+    |real_ring|::real_mul_add_right(six, six, val);
+    |real_ring|::real_mul_add_right(three, three, val);
+    |real_ring|::real_mul_add_right(two, one, val);
+    |real_ring|::real_mul_add_right(one, one, val);
+    |real|::mul_one_left(val);
+}
+
+machine half_twelve_eq_six(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_twelve(|real|::one()), |real|::multiply(|real|::half(), val)), real_six(val))
+{
+    let hv: |real|::Real = |real|::multiply(|real|::half(), val);
+    twelve_mul_eq(hv);
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), val);
+    |real|::half_add_half();
+    |real|::mul_one_left(val);
+    six_of_double_eq(hv, val);
+}
+
+machine six_sub_one_eq_five(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(real_six(val), val), real_five(val))
+{
+    |real_ring|::real_add_four_swap(real_double(val), val, real_double(val), val);
+    |real|::add_assoc(real_four(val), val, val);
+    |real|::add_assoc(real_five(val), val, |real|::negate(val));
+    |real|::add_neg_right(val);
+    |real|::add_zero_right(real_five(val));
+}
+
+machine neg_antitone_local(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi)
+    ensures |real|::Le(|real|::negate(hi), |real|::negate(lo))
+{
+    |real|::negate_involutive(hi);
+    |real|::add_comm(|real|::negate(lo), hi);
+}
+
+machine nonneg_twelve_one()
+    ensures |real|::Nonneg(real_twelve(|real|::one()))
+{
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+    |real|::nonneg_add(real_double(|real|::one()), |real|::one());
+    |real|::nonneg_add(real_triple(|real|::one()), real_triple(|real|::one()));
+    |real|::nonneg_add(real_six(|real|::one()), real_six(|real|::one()));
+}
+
+machine twelve_mul_neck_lhs(
+    scalar_sq: |real|::Real,
+    eps: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_twelve(|real|::one()), |real|::subtract(|real|::multiply(|real|::half(), scalar_sq), |real|::multiply(eps, scalar_sq))), |real|::subtract(real_six(scalar_sq), |real|::multiply(real_twelve(eps), scalar_sq)))
+{
+    let twelve_one: |real|::Real = real_twelve(|real|::one());
+    let half_s: |real|::Real = |real|::multiply(|real|::half(), scalar_sq);
+    let eps_s: |real|::Real = |real|::multiply(eps, scalar_sq);
+    |real_ring|::real_mul_add_left(twelve_one, half_s, |real|::negate(eps_s));
+    |real|::negate_mul_right(twelve_one, eps_s);
+    half_twelve_eq_six(scalar_sq);
+    |real|::mul_assoc(twelve_one, eps, scalar_sq);
+    twelve_mul_eq(eps);
+}
+
+// 2b. STRICT `epsilon`-NECK SEPARATION FROM ROUND `S^3`:
+//     If an `epsilon`-neck satisfies `(1/2) * R^2 - eps * R^2 <= |Ric|^2` and
+//     `12 * eps <= 1` (i.e. `eps <= 1/12`), then:
+//       `5 * R^2 <= 12 * |Ric|^2`
+//     (strictly above the round `S^3` / Einstein identity `4 * R^2 == 12 * |Ric|^2` by a full `R^2`!).
+public machine epsilon_neck_separated_from_round_s3(
+    ric_norm_sq: |real|::Real,
+    scalar_sq: |real|::Real,
+    eps: |real|::Real
+)
+    requires |real|::Nonneg(scalar_sq), |real|::Le(real_twelve(eps), |real|::one()), |real|::Le(|real|::subtract(|real|::multiply(|real|::half(), scalar_sq), |real|::multiply(eps, scalar_sq)), ric_norm_sq)
+    ensures |real|::Le(real_five(scalar_sq), real_twelve(ric_norm_sq))
+{
+    let twelve_one: |real|::Real = real_twelve(|real|::one());
+    let lhs_orig: |real|::Real = |real|::subtract(|real|::multiply(|real|::half(), scalar_sq), |real|::multiply(eps, scalar_sq));
+    let six_s: |real|::Real = real_six(scalar_sq);
+    let tw_eps_s: |real|::Real = |real|::multiply(real_twelve(eps), scalar_sq);
+    // Step 1: `5*s == 6*s - s <= 6*s - (12*eps)*s`:
+    |real|::mul_le_mul_of_nonneg_right(real_twelve(eps), |real|::one(), scalar_sq);
+    |real|::mul_one_left(scalar_sq);
+    le_of_eq_right(tw_eps_s, |real|::multiply(|real|::one(), scalar_sq), scalar_sq);
+    neg_antitone_local(tw_eps_s, scalar_sq);
+    |real|::add_le_add_left(|real|::negate(scalar_sq), |real|::negate(tw_eps_s), six_s);
+    six_sub_one_eq_five(scalar_sq);
+    le_of_eq_left(real_five(scalar_sq), |real|::subtract(six_s, scalar_sq), |real|::subtract(six_s, tw_eps_s));
+    // Step 2: `6*s - (12*eps)*s == 12*(half*s - eps*s) <= 12*|Ric|^2`:
+    twelve_mul_neck_lhs(scalar_sq, eps);
+    le_of_eq_right(real_five(scalar_sq), |real|::subtract(six_s, tw_eps_s), |real|::multiply(twelve_one, lhs_orig));
+    nonneg_twelve_one();
+    |real|::mul_le_mul_of_nonneg_left(twelve_one, lhs_orig, ric_norm_sq);
+    |real|::le_trans(real_five(scalar_sq), |real|::multiply(twelve_one, lhs_orig), |real|::multiply(twelve_one, ric_norm_sq));
+    twelve_mul_eq(ric_norm_sq);
+    le_of_eq_right(real_five(scalar_sq), |real|::multiply(twelve_one, ric_norm_sq), real_twelve(ric_norm_sq));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Shrinking Cylinder Evolution & Cross-Sectional Area-Curvature Invariant
+// ---------------------------------------------------------------------------
+
+public machine shrinking_cyl_r2(
+    r0_sq: |real|::Real,
+    elapsed: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(r0_sq, real_double(elapsed))
+}
+
+// 3a. Exact Semigroup Composition of Shrinking Cylinder: `r^2(t1 + t2) == r^2(t1) - 2*t2`.
+public machine shrinking_cylinder_radius_composition(
+    r0_sq: |real|::Real,
+    t1: |real|::Real,
+    t2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(shrinking_cyl_r2(r0_sq, |real|::add(t1, t2)), shrinking_cyl_r2(shrinking_cyl_r2(r0_sq, t1), t2))
+{
+    |real_ring|::real_add_four_swap(t1, t2, t1, t2);
+    |real|::negate_add(real_double(t1), real_double(t2));
+    |real|::add_assoc(r0_sq, |real|::negate(real_double(t1)), |real|::negate(real_double(t2)));
+}
+
+// 3b. Exact Cylinder Pinch-Off Extinction Time: at `T = (1/2) * r_0^2`, `r^2(T) == 0`.
+public machine shrinking_cylinder_extinction_time(
+    r0_sq: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(shrinking_cyl_r2(r0_sq, |real|::multiply(|real|::half(), r0_sq)), |real|::zero())
+{
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), r0_sq);
+    |real|::half_add_half();
+    |real|::mul_one_left(r0_sq);
+    |real|::add_neg_right(r0_sq);
+}
+
+// 4. Exact Cross-Sectional `S^2` Area-Curvature Invariant:
+//    `(4 * pi_val * r^2) * R_cyl == 8 * pi_val`!
+public machine cylinder_area_scalar_invariant(
+    pi_val: |real|::Real,
+    radius: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), real_sq(radius))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(real_four(pi_val), real_sq(radius)), cyl_scalar(radius, bound)), real_eight(pi_val))
+{
+    let r2: |real|::Real = real_sq(radius);
+    let rc: |real|::Real = cyl_scalar(radius, bound);
+    let four_pi: |real|::Real = real_four(pi_val);
+    |real|::mul_assoc(four_pi, r2, rc);
+    |real|::mul_comm(r2, rc);
+    cylinder_s2xr_scalar_radius_scaling(radius, bound);
+    |real_ring|::real_mul_add_left(four_pi, |real|::one(), |real|::one());
+    |real|::mul_one_right(four_pi);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Perelman's Surgery Volume-Drop Quantum -> Finite Surgery Count Bound
+// ---------------------------------------------------------------------------
+
+// A finite surgery volume trace: starting at `Init`, each `SurgeryStep` runs a
+// smooth Ricci-flow interval of duration `dt` (allowing volume growth at most
+// `dt * rate`) followed by a surgery removing at least volume quantum `delta_v`!
+public data SurgeryVolTrace {
+    case Init;
+    case SurgeryStep(dt: |real|::Real, vol_after: |real|::Real, rest: SurgeryVolTrace);
+}
+
+public machine surgery_count(
+    trace: SurgeryVolTrace
+) -> |nat|::Nat
+    terminates by trace
+{
+    let outcome: |nat|::Nat = match trace {
+        SurgeryVolTrace::Init -> |nat|::Nat::Zero,
+        SurgeryVolTrace::SurgeryStep { dt, vol_after, rest } -> |nat|::Nat::Succ { prev: surgery_count(rest) }
+    };
+    outcome
+}
+
+public machine trace_total_time(
+    trace: SurgeryVolTrace
+) -> |real|::Real
+    terminates by trace
+{
+    let outcome: |real|::Real = match trace {
+        SurgeryVolTrace::Init -> |real|::zero(),
+        SurgeryVolTrace::SurgeryStep { dt, vol_after, rest } -> |real|::add(trace_total_time(rest), dt)
+    };
+    outcome
+}
+
+public machine trace_final_vol(
+    v_init: |real|::Real,
+    trace: SurgeryVolTrace
+) -> |real|::Real
+    terminates by trace
+{
+    let outcome: |real|::Real = match trace {
+        SurgeryVolTrace::Init -> v_init,
+        SurgeryVolTrace::SurgeryStep { dt, vol_after, rest } -> vol_after
+    };
+    outcome
+}
+
+// Accumulated surgery volume defect over the trace:
+//   sum_k ((vol_after_k + delta_v) - (vol_prev_k + dt_k * rate)).
+// Every valid surgery step removing at least volume quantum `delta_v` after a
+// smooth interval of growth at most `dt * rate` contributes `<= 0`.
+public machine trace_volume_defect(
+    v_init: |real|::Real,
+    delta_v: |real|::Real,
+    rate: |real|::Real,
+    trace: SurgeryVolTrace
+) -> |real|::Real
+    terminates by trace
+{
+    let outcome: |real|::Real = match trace {
+        SurgeryVolTrace::Init -> |real|::zero(),
+        SurgeryVolTrace::SurgeryStep { dt, vol_after, rest } ->
+            |real|::add(
+                trace_volume_defect(v_init, delta_v, rate, rest),
+                |real|::subtract(|real|::add(vol_after, delta_v), |real|::add(trace_final_vol(v_init, rest), |real|::multiply(dt, rate)))
+            )
+    };
+    outcome
+}
+
+// 5a. Exact Telescoping Volume-Quantum Identity Over Any Surgery History:
+//     `trace_volume_defect == (V_final + of_nat(N_surg) * delta_v) - (V_init + total_time * rate)`!
+public machine trace_volume_defect_telescopes(
+    v_init: |real|::Real,
+    delta_v: |real|::Real,
+    rate: |real|::Real,
+    trace: SurgeryVolTrace
+)
+    terminates by trace
+    ensures |proof|::Identity::<|real|::Real>(trace_volume_defect(v_init, delta_v, rate, trace), |real|::subtract(|real|::add(trace_final_vol(v_init, trace), |real|::multiply(|real_embed|::of_nat(surgery_count(trace)), delta_v)), |real|::add(v_init, |real|::multiply(trace_total_time(trace), rate))))
+{
+    transition trace {
+        SurgeryVolTrace::Init -> init_case(v_init, delta_v, rate),
+        SurgeryVolTrace::SurgeryStep { dt, vol_after, rest } -> step_case(v_init, delta_v, rate, dt, vol_after, rest)
+    }
+
+    machine init_case(
+        v_init: |real|::Real,
+        delta_v: |real|::Real,
+        rate: |real|::Real
+    ) {
+        |real|::mul_zero_left(delta_v);
+        |real|::mul_zero_left(rate);
+        |real|::add_zero_right(v_init);
+        |real|::add_neg_right(v_init);
+    }
+
+    machine step_case(
+        v_init: |real|::Real,
+        delta_v: |real|::Real,
+        rate: |real|::Real,
+        dt: |real|::Real,
+        vol_after: |real|::Real,
+        rest: SurgeryVolTrace
+    ) {
+        let n_prev: |real|::Real = |real_embed|::of_nat(surgery_count(rest));
+        let t_prev: |real|::Real = trace_total_time(rest);
+        let v_prev: |real|::Real = trace_final_vol(v_init, rest);
+        let prev_drop: |real|::Real = |real|::multiply(n_prev, delta_v);
+        let prev_cap: |real|::Real = |real|::add(v_init, |real|::multiply(t_prev, rate));
+        let dt_r: |real|::Real = |real|::multiply(dt, rate);
+        trace_volume_defect_telescopes(v_init, delta_v, rate, rest);
+        // Cancel `v_prev` between `((v_prev + prev_drop) - prev_cap) + ((vol_after + delta_v) - (v_prev + dt_r))`:
+        |real_ring|::real_add_four_swap(
+            |real|::add(v_prev, prev_drop),
+            |real|::negate(prev_cap),
+            |real|::add(vol_after, delta_v),
+            |real|::negate(|real|::add(v_prev, dt_r))
+        );
+        |real|::negate_add(v_prev, dt_r);
+        |real_ring|::real_add_four_swap(v_prev, prev_drop, |real|::add(vol_after, delta_v), |real|::zero());
+        |real|::add_zero_right(|real|::add(vol_after, delta_v));
+        |real|::add_zero_right(prev_drop);
+        |real|::add_assoc(
+            |real|::add(v_prev, |real|::add(vol_after, delta_v)),
+            prev_drop,
+            |real|::add(|real|::negate(prev_cap), |real|::add(|real|::negate(v_prev), |real|::negate(dt_r)))
+        );
+        // Cleaner direct cancellation:
+        |real|::add_comm(|real|::negate(v_prev), |real|::negate(dt_r));
+        |real|::add_assoc(|real|::negate(prev_cap), |real|::negate(dt_r), |real|::negate(v_prev));
+        |real|::add_comm(|real|::add(|real|::negate(prev_cap), |real|::negate(dt_r)), |real|::negate(v_prev));
+        |real_ring|::real_add_four_swap(
+            v_prev,
+            |real|::add(prev_drop, |real|::add(vol_after, delta_v)),
+            |real|::negate(v_prev),
+            |real|::add(|real|::negate(prev_cap), |real|::negate(dt_r))
+        );
+        |real|::add_assoc(v_prev, prev_drop, |real|::add(vol_after, delta_v));
+        |real|::add_neg_right(v_prev);
+        |real|::add_zero_left(|real|::add(|real|::add(prev_drop, |real|::add(vol_after, delta_v)), |real|::add(|real|::negate(prev_cap), |real|::negate(dt_r))));
+        // Match positive sum `prev_drop + (vol_after + delta_v) == vol_after + (1 + n_prev)*delta_v`:
+        |real|::add_comm(prev_drop, |real|::add(vol_after, delta_v));
+        |real|::add_assoc(vol_after, delta_v, prev_drop);
+        |real_ring|::real_mul_add_right(|real|::one(), n_prev, delta_v);
+        |real|::mul_one_left(delta_v);
+        // Match negative sum `(-prev_cap) + (-dt_r) == -(v_init + (t_prev + dt)*rate)`:
+        |real|::negate_add(prev_cap, dt_r);
+        |real_ring|::real_mul_add_right(t_prev, dt, rate);
+        |real|::add_assoc(v_init, |real|::multiply(t_prev, rate), dt_r);
+    }
+}
+
+public machine surgery_volume_trace_budget_bound(
+    v_init: |real|::Real,
+    delta_v: |real|::Real,
+    rate: |real|::Real,
+    trace: SurgeryVolTrace
+)
+    requires |real|::Le(trace_volume_defect(v_init, delta_v, rate, trace), |real|::zero())
+    ensures |real|::Le(|real|::add(trace_final_vol(v_init, trace), |real|::multiply(|real_embed|::of_nat(surgery_count(trace)), delta_v)), |real|::add(v_init, |real|::multiply(trace_total_time(trace), rate)))
+{
+    let lhs: |real|::Real = |real|::add(trace_final_vol(v_init, trace), |real|::multiply(|real_embed|::of_nat(surgery_count(trace)), delta_v));
+    let rhs: |real|::Real = |real|::add(v_init, |real|::multiply(trace_total_time(trace), rate));
+    trace_volume_defect_telescopes(v_init, delta_v, rate, trace);
+    |real|::add_zero_left(|real|::negate(|real|::subtract(lhs, rhs)));
+    |real|::negate_add(lhs, |real|::negate(rhs));
+    |real|::negate_involutive(rhs);
+    |real|::add_comm(|real|::negate(lhs), rhs);
+}
+
+machine le_of_nonneg_add_left(
+    extra: |real|::Real,
+    val: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(val, |real|::add(extra, val))
+{
+    |real|::add_assoc(extra, val, |real|::negate(val));
+    |real|::add_neg_right(val);
+    |real|::add_zero_right(extra);
+}
+
+// 5b. PERELMAN FINITENESS OF SURGERY TIMES (EXPLICIT SURGERY COUNT UPPER BOUND):
+//     If `0 <= V_final`, `0 <= rate`, `total_time <= t_max`, and every surgery
+//     removes at least `delta_v >= 1/(b + 1)`, then the total number of surgeries
+//     in the entire Ricci-flow-with-surgery history is bounded constructively by:
+//       `of_nat(N_surg) <= (V_init + t_max * rate) * inv_clamped(delta_v, b)`!
+public machine perelman_finite_surgery_count_bound(
+    v_init: |real|::Real,
+    delta_v: |real|::Real,
+    rate: |real|::Real,
+    t_max: |real|::Real,
+    bound: |nat|::Nat,
+    trace: SurgeryVolTrace
+)
+    requires |real|::Le(trace_volume_defect(v_init, delta_v, rate, trace), |real|::zero()), |real|::Nonneg(trace_final_vol(v_init, trace)), |real|::Nonneg(rate), |real|::Le(trace_total_time(trace), t_max), |real|::Le(|real|::inv_nat(bound), delta_v)
+    ensures |real|::Le(|real_embed|::of_nat(surgery_count(trace)), |real|::multiply(|real|::add(v_init, |real|::multiply(t_max, rate)), |real|::inv_clamped(delta_v, bound)))
+{
+    let n_r: |real|::Real = |real_embed|::of_nat(surgery_count(trace));
+    let v_fin: |real|::Real = trace_final_vol(v_init, trace);
+    let t_tot: |real|::Real = trace_total_time(trace);
+    let inv_dv: |real|::Real = |real|::inv_clamped(delta_v, bound);
+    let cap: |real|::Real = |real|::add(v_init, |real|::multiply(t_max, rate));
+    surgery_volume_trace_budget_bound(v_init, delta_v, rate, trace);
+    le_of_nonneg_add_left(v_fin, |real|::multiply(n_r, delta_v));
+    |real|::le_trans(|real|::multiply(n_r, delta_v), |real|::add(v_fin, |real|::multiply(n_r, delta_v)), |real|::add(v_init, |real|::multiply(t_tot, rate)));
+    |real|::mul_le_mul_of_nonneg_right(t_tot, t_max, rate);
+    |real|::add_le_add_left(|real|::multiply(t_tot, rate), |real|::multiply(t_max, rate), v_init);
+    |real|::le_trans(|real|::multiply(n_r, delta_v), |real|::add(v_init, |real|::multiply(t_tot, rate)), cap);
+    |real|::inv_clamped_nonneg(delta_v, bound);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(n_r, delta_v), cap, inv_dv);
+    |real|::mul_assoc(n_r, delta_v, inv_dv);
+    |real|::mul_inv_clamped_right(delta_v, bound);
+    |real|::mul_one_right(n_r);
+    le_of_eq_left(n_r, |real|::multiply(|real|::multiply(n_r, delta_v), inv_dv), |real|::multiply(cap, inv_dv));
+}

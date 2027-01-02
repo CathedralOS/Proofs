@@ -86,6 +86,7 @@
     {"path": "riemann/concrete_lattice_and_gram_determinant.omg", "check_at_root": true},
     {"path": "riemann/concrete_chebyshev_and_explicit_formula.omg", "check_at_root": true},
     {"path": "riemann/concrete_phragmen_lindeloef_and_convexity.omg", "check_at_root": true},
+    {"path": "riemann/concrete_large_sieve_and_orthogonality.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -122,6 +123,7 @@
     {"path": "poincare/concrete_sectional_curvature_and_bonnet.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_no_local_collapsing.omg", "check_at_root": true},
     {"path": "poincare/concrete_hamilton_maximum_principle_tensors.omg", "check_at_root": true},
+    {"path": "poincare/concrete_neck_pinch_and_standard_solution.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1517,6 +1519,34 @@
       "source": "poincare/concrete_hamilton_maximum_principle_tensors.omg",
       "old": "    requires |real|::Le(m1, m2), |real|::Le(m2, m3), |real|::Nonneg(|real|::add(m1, m2))\n    ensures |real|::Le(",
       "new": "    requires |real|::Le(m2, m3), |real|::Nonneg(|real|::add(m1, m2))\n    ensures |real|::Le(",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_large_sieve_bessel_missing_ih",
+      "source": "riemann/concrete_large_sieve_and_orthogonality.omg",
+      "old": "        sub_scale_norm_sq_expansion(vec, unit, coeff, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_large_sieve_chebyshev_missing_defect",
+      "source": "riemann/concrete_large_sieve_and_orthogonality.omg",
+      "old": "    requires |real|::Le(chebyshev_excess_defect(seq, indicator, mean, thresh, count), |real|::zero())",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_neck_pinch_missing_eps_bound",
+      "source": "poincare/concrete_neck_pinch_and_standard_solution.omg",
+      "old": "    requires |real|::Nonneg(scalar_sq), |real|::Le(real_twelve(eps), |real|::one()), |real|::Le(|real|::subtract(|real|::multiply(|real|::half(), scalar_sq), |real|::multiply(eps, scalar_sq)), ric_norm_sq)",
+      "new": "    requires |real|::Nonneg(scalar_sq), |real|::Le(|real|::subtract(|real|::multiply(|real|::half(), scalar_sq), |real|::multiply(eps, scalar_sq)), ric_norm_sq)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_neck_pinch_volume_telescope_missing_ih",
+      "source": "poincare/concrete_neck_pinch_and_standard_solution.omg",
+      "old": "        trace_volume_defect_telescopes(v_init, delta_v, rate, rest);\n",
+      "new": "",
       "expect": "cannot prove"
     }
   ]
