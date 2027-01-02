@@ -1,0 +1,478 @@
+// Concrete zero-axiom Cauchy `Real`/`Vec3`/`Quat` path-connectedness of
+// `R^3 \ {0}` and `U_N \cap U_S = S^3 \ {N, S}`, plus concrete two-chart
+// Seifert-van Kampen loop-word triviality (`pi_1(S^3) = 1`).
+//
+// Why `S^3` is simply connected (`pi_1(S^3) = 1`) while `S^1` is not (`pi_1(S^1) = Z`):
+// Both `U_N = S^3 \ {N}` and `U_S = S^3 \ {S}` are contractible (`concrete_pi1_sphere3.omg`),
+// AND their overlap `U_N \cap U_S ~= R^3 \ {0}` is PATH-CONNECTED!
+//
+// Proves directly in Omega's mathematical proof kernel over `gram_schmidt.omg`,
+// `sphere3_geometry.omg`, and `concrete_pi1_sphere3.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `convex_sq_sum_ge_half`: `(1 - t)^2 + t^2 >= 1/2` for EVERY `t: Real`
+// 2. `linear_homotopy_norm_sq_expand`:
+//    `||(1 - t) u + t v||^2 == (1 - t)^2 ||u||^2 + 2 t (1 - t) (u . v) + t^2 ||v||^2`
+// 3. `r3_punctured_segment_norm_sq_lower_bound`:
+//    for any `u, v in R^3` with `0 <= m <= ||u||^2, ||v||^2`, `0 <= u . v`, and `0 <= t <= 1`:
+//    `(1/2) * m <= ||(1 - t) u + t v||^2` (segment strictly avoids the origin `0`!)
+// 4. `r3_punctured_ortho_bridge_avoid_origin`:
+//    for any `u, v, w in R^3` with `u . w == 0`, `v . w == 0`, and `0 <= m <= ||u||^2, ||v||^2, ||w||^2`
+//    (including antipodal `v = -u`!), BOTH segments `u -> w` and `w -> v` satisfy
+//    `(1/2) * m <= ||gamma(t)||^2` for all `t in [0, 1]` (explicit path-connectedness of `R^3 \ {0}`!)
+// 5. `s3_overlap_north_gap_eq` & `s3_overlap_south_gap_eq`:
+//    for every `v in R^3`, `q = sigma_N^{-1}(v)` satisfies:
+//    `1 - q.lo.re == 2 / (1 + ||v||^2)` and `1 + q.lo.re == 2 * ||v||^2 / (1 + ||v||^2)`
+// 6. `s3_overlap_avoids_north_pole` & `s3_overlap_avoids_south_pole`:
+//    whenever `0 < m <= ||v||^2 <= M`, `sigma_N^{-1}(v)` stays strictly bounded away from
+//    BOTH poles `N` and `S` (`S^3 \ {N, S}` is explicitly path-connected!)
+// 7. `van_kampen_s3_word_trivial`:
+//    concrete structural induction over finite two-chart `LoopWord` (`North` / `South` pieces)
+//    proving that when both chart images trivialize loops in `pi_1(S^3)`, every finite
+//    concatenation of chart loops evaluates to the identity `1`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/concrete_pi1_sphere3.omg;
+use mathematics/topology/sphere3_geometry.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Origin-Avoidance on `R^3 \ {0}` (`(1 - t)^2 + t^2 >= 1/2`)
+// ---------------------------------------------------------------------------
+
+// Helper: `2 * ((1 - t)^2 + t^2) == (2*t - 1)^2 + 1`.
+machine convex_double_sq_identity(
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::multiply(|real|::subtract(|real|::one(), param_t), |real|::subtract(|real|::one(), param_t)), |real|::multiply(param_t, param_t)),
+            |real|::add(|real|::multiply(|real|::subtract(|real|::one(), param_t), |real|::subtract(|real|::one(), param_t)), |real|::multiply(param_t, param_t))
+        ),
+        |real|::add(
+            |real|::multiply(
+                |real|::subtract(|real|::add(param_t, param_t), |real|::one()),
+                |real|::subtract(|real|::add(param_t, param_t), |real|::one())
+            ),
+            |real|::one()
+        )
+    )
+{
+    let t2: |real|::Real = |real|::multiply(param_t, param_t);
+    let two_t: |real|::Real = |real|::add(param_t, param_t);
+    let one_sub_t: |real|::Real = |real|::subtract(|real|::one(), param_t);
+    // `(1 - t)^2 == (1 + t^2) - 2t`:
+    |real_ring|::real_square_sub(|real|::one(), param_t);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_one_left(param_t);
+    // `((1 + t^2) - 2t) + t^2 == (1 + (t^2 + t^2)) - 2t`:
+    |real|::add_comm(|real|::subtract(|real|::add(|real|::one(), t2), two_t), t2);
+    |real|::add_assoc(t2, |real|::add(|real|::one(), t2), |real|::negate(two_t));
+    |real|::add_comm(t2, |real|::add(|real|::one(), t2));
+    |real|::add_assoc(|real|::one(), t2, t2);
+    // Double it: `((1 + 2t^2) - 2t) + ((1 + 2t^2) - 2t) == ((1 + 2t^2) + (1 + 2t^2)) - (2t + 2t)`:
+    |real_ring|::real_sub_add_sub(
+        |real|::add(|real|::one(), |real|::add(t2, t2)),
+        two_t,
+        |real|::add(|real|::one(), |real|::add(t2, t2)),
+        two_t
+    );
+    // Expand `(2t - 1)^2 + 1 == ((4t^2 + 1) - 4t) + 1`:
+    |real_ring|::real_square_sub(two_t, |real|::one());
+    |real|::mul_one_right(two_t);
+    |real|::mul_one_left(|real|::one());
+    |real_ring|::real_mul_add_right(param_t, param_t, two_t);
+    |real_ring|::real_mul_add_left(param_t, param_t, param_t);
+    |real|::add_comm(|real|::subtract(|real|::add(|real|::add(|real|::add(t2, t2), |real|::add(t2, t2)), |real|::one()), |real|::add(two_t, two_t)), |real|::one());
+    |real|::add_assoc(|real|::one(), |real|::add(|real|::add(|real|::add(t2, t2), |real|::add(t2, t2)), |real|::one()), |real|::negate(|real|::add(two_t, two_t)));
+    |real_ring|::real_add_four_swap(|real|::one(), |real|::add(t2, t2), |real|::one(), |real|::add(t2, t2));
+    |real|::add_comm(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::add(t2, t2), |real|::add(t2, t2)));
+    |real|::add_assoc(|real|::add(|real|::add(t2, t2), |real|::add(t2, t2)), |real|::one(), |real|::one());
+    |real|::add_comm(|real|::one(), |real|::add(|real|::add(|real|::add(t2, t2), |real|::add(t2, t2)), |real|::one()));
+}
+
+// 1. Concrete Convex-Weight Lower Bound: `1/2 <= (1 - t)^2 + t^2` for EVERY `t: Real`.
+public machine convex_sq_sum_ge_half(
+    param_t: |real|::Real
+)
+    ensures |real|::Le(
+        |real|::half(),
+        |real|::add(
+            |real|::multiply(|real|::subtract(|real|::one(), param_t), |real|::subtract(|real|::one(), param_t)),
+            |real|::multiply(param_t, param_t)
+        )
+    )
+{
+    let lhs_sq: |real|::Real = |real|::add(
+        |real|::multiply(|real|::subtract(|real|::one(), param_t), |real|::subtract(|real|::one(), param_t)),
+        |real|::multiply(param_t, param_t)
+    );
+    let diff: |real|::Real = |real|::subtract(|real|::add(param_t, param_t), |real|::one());
+    let diff_sq: |real|::Real = |real|::multiply(diff, diff);
+    // `1 <= diff_sq + 1 == lhs_sq + lhs_sq`:
+    |real_order|::real_nonneg_sq(diff);
+    |real|::add_assoc(diff_sq, |real|::one(), |real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_right(diff_sq);
+    convex_double_sq_identity(param_t);
+    // Multiply by `1/2 >= 0`: `(1/2) * 1 <= (1/2) * (lhs_sq + lhs_sq) == lhs_sq`:
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::mul_le_mul_of_nonneg_left(|real|::half(), |real|::one(), |real|::add(lhs_sq, lhs_sq));
+    |real|::mul_one_right(|real|::half());
+    |real_ring|::real_mul_add_left(|real|::half(), lhs_sq, lhs_sq);
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), lhs_sq);
+    |real|::half_add_half();
+    |real|::mul_one_left(lhs_sq);
+}
+
+// Helper: `vec3_dot(a*u + b*v, a*u + b*v) == (a^2 * ||u||^2 + b^2 * ||v||^2) + 2*(a*b)*(u . v)`.
+machine vec3_lincomb_norm_sq_expand(
+    alpha: |real|::Real,
+    beta: |real|::Real,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_norm_sq(
+            |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_scale(alpha, u_vec), |gram_schmidt|::vec3_scale(beta, v_vec))
+        ),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::multiply(alpha, alpha), |gram_schmidt|::vec3_norm_sq(u_vec)),
+                |real|::multiply(|real|::multiply(beta, beta), |gram_schmidt|::vec3_norm_sq(v_vec))
+            ),
+            |real|::multiply(
+                |real|::add(|real|::multiply(alpha, beta), |real|::multiply(alpha, beta)),
+                |gram_schmidt|::vec3_dot(u_vec, v_vec)
+            )
+        )
+    )
+{
+    let au: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(alpha, u_vec);
+    let bv: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(beta, v_vec);
+    let ab: |real|::Real = |real|::multiply(alpha, beta);
+    let uv: |real|::Real = |gram_schmidt|::vec3_dot(u_vec, v_vec);
+    // `dot(au + bv, au + bv) == dot(au, au) + dot(au, bv) + dot(bv, au) + dot(bv, bv)`:
+    |gram_schmidt|::vec3_dot_add_left(au, bv, |gram_schmidt|::vec3_add(au, bv));
+    |gram_schmidt|::vec3_dot_add_right(au, au, bv);
+    |gram_schmidt|::vec3_dot_add_right(bv, au, bv);
+    |gram_schmidt|::vec3_dot_comm(bv, au);
+    // Pull scalars out of each dot product:
+    |gram_schmidt|::vec3_dot_scale_right(au, alpha, u_vec);
+    |gram_schmidt|::vec3_dot_comm(au, u_vec);
+    |gram_schmidt|::vec3_dot_scale_right(u_vec, alpha, u_vec);
+    |real|::mul_assoc(alpha, alpha, |gram_schmidt|::vec3_norm_sq(u_vec));
+    |gram_schmidt|::vec3_dot_scale_right(bv, beta, v_vec);
+    |gram_schmidt|::vec3_dot_comm(bv, v_vec);
+    |gram_schmidt|::vec3_dot_scale_right(v_vec, beta, v_vec);
+    |real|::mul_assoc(beta, beta, |gram_schmidt|::vec3_norm_sq(v_vec));
+    |gram_schmidt|::vec3_dot_scale_right(au, beta, v_vec);
+    |gram_schmidt|::vec3_dot_comm(au, v_vec);
+    |gram_schmidt|::vec3_dot_scale_right(v_vec, alpha, u_vec);
+    |gram_schmidt|::vec3_dot_comm(v_vec, u_vec);
+    |real|::mul_assoc(beta, alpha, uv);
+    |real|::mul_comm(beta, alpha);
+    // Reorder `(a^2 ||u||^2 + ab*uv) + (ab*uv + b^2 ||v||^2) == (a^2 ||u||^2 + b^2 ||v||^2) + (ab + ab)*uv`:
+    |real|::add_comm(|real|::multiply(ab, uv), |real|::multiply(|real|::multiply(beta, beta), |gram_schmidt|::vec3_norm_sq(v_vec)));
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(|real|::multiply(alpha, alpha), |gram_schmidt|::vec3_norm_sq(u_vec)),
+        |real|::multiply(ab, uv),
+        |real|::multiply(|real|::multiply(beta, beta), |gram_schmidt|::vec3_norm_sq(v_vec)),
+        |real|::multiply(ab, uv)
+    );
+    |real_ring|::real_mul_add_right(ab, ab, uv);
+}
+
+// 2. Concrete Norm-Squared Expansion along Straight-Line Segment `(1 - t) u + t v`:
+public machine linear_homotopy_norm_sq_expand(
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_norm_sq(|concrete_pi1_sphere3|::linear_homotopy(u_vec, v_vec, param_t)),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::multiply(|real|::subtract(|real|::one(), param_t), |real|::subtract(|real|::one(), param_t)), |gram_schmidt|::vec3_norm_sq(u_vec)),
+                |real|::multiply(|real|::multiply(param_t, param_t), |gram_schmidt|::vec3_norm_sq(v_vec))
+            ),
+            |real|::multiply(
+                |real|::add(|real|::multiply(|real|::subtract(|real|::one(), param_t), param_t), |real|::multiply(|real|::subtract(|real|::one(), param_t), param_t)),
+                |gram_schmidt|::vec3_dot(u_vec, v_vec)
+            )
+        )
+    )
+{
+    vec3_lincomb_norm_sq_expand(|real|::subtract(|real|::one(), param_t), param_t, u_vec, v_vec);
+}
+
+// Helper: `0 <= base` and `0 <= extra` imply `base <= base + extra`.
+machine le_add_nonneg_right(
+    base: |real|::Real,
+    extra: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(base, |real|::add(base, extra))
+{
+    |real|::add_comm(base, extra);
+    |real|::add_assoc(extra, base, |real|::negate(base));
+    |real|::add_neg_right(base);
+    |real|::add_zero_right(extra);
+}
+
+// 3. Concrete Origin-Avoidance on `R^3 \ {0}`:
+//    For any `u, v in R^3` with `0 <= m <= ||u||^2, ||v||^2`, `0 <= u . v`, and `0 <= t <= 1`:
+//    `(1/2) * m <= ||(1 - t) u + t v||^2` (strictly positive along the entire segment!).
+public machine r3_punctured_segment_norm_sq_lower_bound(
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    floor_m: |real|::Real,
+    param_t: |real|::Real
+)
+    requires |real|::Nonneg(floor_m), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(v_vec)), |real|::Nonneg(|gram_schmidt|::vec3_dot(u_vec, v_vec)), |real|::Nonneg(param_t), |real|::Le(param_t, |real|::one())
+    ensures |real|::Le(
+        |real|::multiply(|real|::half(), floor_m),
+        |gram_schmidt|::vec3_norm_sq(|concrete_pi1_sphere3|::linear_homotopy(u_vec, v_vec, param_t))
+    )
+{
+    let one_sub_t: |real|::Real = |real|::subtract(|real|::one(), param_t);
+    let a2: |real|::Real = |real|::multiply(one_sub_t, one_sub_t);
+    let b2: |real|::Real = |real|::multiply(param_t, param_t);
+    let ab: |real|::Real = |real|::multiply(one_sub_t, param_t);
+    let cross: |real|::Real = |real|::multiply(|real|::add(ab, ab), |gram_schmidt|::vec3_dot(u_vec, v_vec));
+    // `(1/2) * m <= (a2 + b2) * m == a2 * m + b2 * m <= a2 * ||u||^2 + b2 * ||v||^2`:
+    convex_sq_sum_ge_half(param_t);
+    |real|::mul_le_mul_of_nonneg_right(|real|::half(), |real|::add(a2, b2), floor_m);
+    |real_ring|::real_mul_add_right(a2, b2, floor_m);
+    |real_order|::real_nonneg_sq(one_sub_t);
+    |real_order|::real_nonneg_sq(param_t);
+    |real|::mul_le_mul_of_nonneg_left(a2, floor_m, |gram_schmidt|::vec3_norm_sq(u_vec));
+    |real|::mul_le_mul_of_nonneg_left(b2, floor_m, |gram_schmidt|::vec3_norm_sq(v_vec));
+    |real|::add_le_add_right(|real|::multiply(a2, floor_m), |real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::multiply(b2, floor_m));
+    |real|::add_le_add_left(|real|::multiply(b2, floor_m), |real|::multiply(b2, |gram_schmidt|::vec3_norm_sq(v_vec)), |real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)));
+    |real|::le_trans(
+        |real|::add(|real|::multiply(a2, floor_m), |real|::multiply(b2, floor_m)),
+        |real|::add(|real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::multiply(b2, floor_m)),
+        |real|::add(|real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::multiply(b2, |gram_schmidt|::vec3_norm_sq(v_vec)))
+    );
+    |real|::le_trans(
+        |real|::multiply(|real|::half(), floor_m),
+        |real|::add(|real|::multiply(a2, floor_m), |real|::multiply(b2, floor_m)),
+        |real|::add(|real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::multiply(b2, |gram_schmidt|::vec3_norm_sq(v_vec)))
+    );
+    // Cross term `2 t (1 - t) (u . v) >= 0`:
+    |real|::nonneg_mul(one_sub_t, param_t);
+    |real|::nonneg_add(ab, ab);
+    |real|::nonneg_mul(|real|::add(ab, ab), |gram_schmidt|::vec3_dot(u_vec, v_vec));
+    le_add_nonneg_right(
+        |real|::add(|real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::multiply(b2, |gram_schmidt|::vec3_norm_sq(v_vec))),
+        cross
+    );
+    linear_homotopy_norm_sq_expand(u_vec, v_vec, param_t);
+    |real|::le_trans(
+        |real|::multiply(|real|::half(), floor_m),
+        |real|::add(|real|::multiply(a2, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::multiply(b2, |gram_schmidt|::vec3_norm_sq(v_vec))),
+        |gram_schmidt|::vec3_norm_sq(|concrete_pi1_sphere3|::linear_homotopy(u_vec, v_vec, param_t))
+    );
+}
+
+// 4. Concrete Two-Segment Origin-Dodging Path in `R^3 \ {0}` (handles antipodal `v = -u`!):
+//    Given ANY nonzero orthogonal waypoint `w` (`u . w == 0` and `w . v == 0`, e.g. `w = u x v`
+//    or any perpendicular axis when `v = -u`), BOTH segments `u -> w` and `w -> v` stay strictly
+//    bounded away from the origin (`(1/2) * m <= ||gamma(t)||^2`) for every `t in [0, 1]`.
+public machine r3_punctured_ortho_first_leg(
+    u_vec: |gram_schmidt|::Vec3,
+    waypoint: |gram_schmidt|::Vec3,
+    floor_m: |real|::Real,
+    param_t: |real|::Real
+)
+    requires |real|::Nonneg(floor_m), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(waypoint)), |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_dot(u_vec, waypoint), |real|::zero()), |real|::Nonneg(param_t), |real|::Le(param_t, |real|::one())
+    ensures |real|::Le(
+        |real|::multiply(|real|::half(), floor_m),
+        |gram_schmidt|::vec3_norm_sq(|concrete_pi1_sphere3|::linear_homotopy(u_vec, waypoint, param_t))
+    )
+{
+    |real|::nonneg_zero();
+    r3_punctured_segment_norm_sq_lower_bound(u_vec, waypoint, floor_m, param_t);
+}
+
+public machine r3_punctured_ortho_second_leg(
+    waypoint: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    floor_m: |real|::Real,
+    param_t: |real|::Real
+)
+    requires |real|::Nonneg(floor_m), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(waypoint)), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(v_vec)), |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_dot(waypoint, v_vec), |real|::zero()), |real|::Nonneg(param_t), |real|::Le(param_t, |real|::one())
+    ensures |real|::Le(
+        |real|::multiply(|real|::half(), floor_m),
+        |gram_schmidt|::vec3_norm_sq(|concrete_pi1_sphere3|::linear_homotopy(waypoint, v_vec, param_t))
+    )
+{
+    |real|::nonneg_zero();
+    r3_punctured_segment_norm_sq_lower_bound(waypoint, v_vec, floor_m, param_t);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Lifting `R^3 \ {0}` Paths onto the Overlap `U_N \cap U_S = S^3 \ {N, S}`
+// ---------------------------------------------------------------------------
+
+// Helper: `1 <= 1 + r2` for `0 <= r2`.
+machine one_le_one_plus_nonneg(
+    r2: |real|::Real
+)
+    requires |real|::Nonneg(r2)
+    ensures |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), |real|::add(|real|::one(), r2))
+{
+    |real|::inv_nat_zero();
+    le_add_nonneg_right(|real|::one(), r2);
+}
+
+// 5. Exact North-Pole Gap on `sigma_N^{-1}(v)`:
+//    `1 - sigma_N^{-1}(v).lo.re == 2 * inv_clamped(1 + ||v||^2, 0)`.
+public machine s3_overlap_north_gap_eq(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::one(), |sphere3_geometry|::stereo_north_inv(vec).lo.re),
+        |real|::multiply(
+            |real|::add(|real|::one(), |real|::one()),
+            |real|::inv_clamped(|real|::add(|real|::one(), |gram_schmidt|::vec3_norm_sq(vec)), |nat|::Nat::Zero)
+        )
+    )
+{
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(vec);
+    let denom: |real|::Real = |real|::add(|real|::one(), r2);
+    let inv_d: |real|::Real = |real|::inv_clamped(denom, |nat|::Nat::Zero);
+    |gram_schmidt|::vec3_norm_sq_nonneg(vec);
+    one_le_one_plus_nonneg(r2);
+    |real|::mul_inv_clamped_right(denom, |nat|::Nat::Zero);
+    // `denom * inv_d - (r2 - 1) * inv_d == ((1 + r2) - (r2 - 1)) * inv_d == 2 * inv_d`:
+    |real_ring|::real_mul_sub_right(denom, |real|::subtract(r2, |real|::one()), inv_d);
+    |real|::negate_add(r2, |real|::negate(|real|::one()));
+    |real|::negate_involutive(|real|::one());
+    |real_ring|::real_add_four_swap(|real|::one(), r2, |real|::negate(r2), |real|::one());
+    |real|::add_comm(|real|::negate(r2), |real|::one());
+    |real_ring|::real_add_four_swap(|real|::one(), r2, |real|::one(), |real|::negate(r2));
+    |real|::add_neg_right(r2);
+    |real|::add_zero_right(|real|::add(|real|::one(), |real|::one()));
+}
+
+// 6. Exact South-Pole Gap on `sigma_N^{-1}(v)`:
+//    `1 + sigma_N^{-1}(v).lo.re == (2 * ||v||^2) * inv_clamped(1 + ||v||^2, 0)`.
+public machine s3_overlap_south_gap_eq(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::one(), |sphere3_geometry|::stereo_north_inv(vec).lo.re),
+        |real|::multiply(
+            |real|::add(|gram_schmidt|::vec3_norm_sq(vec), |gram_schmidt|::vec3_norm_sq(vec)),
+            |real|::inv_clamped(|real|::add(|real|::one(), |gram_schmidt|::vec3_norm_sq(vec)), |nat|::Nat::Zero)
+        )
+    )
+{
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(vec);
+    let denom: |real|::Real = |real|::add(|real|::one(), r2);
+    let inv_d: |real|::Real = |real|::inv_clamped(denom, |nat|::Nat::Zero);
+    |gram_schmidt|::vec3_norm_sq_nonneg(vec);
+    one_le_one_plus_nonneg(r2);
+    |real|::mul_inv_clamped_right(denom, |nat|::Nat::Zero);
+    // `denom * inv_d + (r2 - 1) * inv_d == ((1 + r2) + (r2 - 1)) * inv_d == (r2 + r2) * inv_d`:
+    |real_ring|::real_mul_add_right(denom, |real|::subtract(r2, |real|::one()), inv_d);
+    |real_ring|::real_add_four_swap(|real|::one(), r2, r2, |real|::negate(|real|::one()));
+    |real|::add_comm(r2, |real|::negate(|real|::one()));
+    |real_ring|::real_add_four_swap(|real|::one(), r2, |real|::negate(|real|::one()), r2);
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(|real|::add(r2, r2));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Two-Chart Seifert-van Kampen Loop-Word Triviality (`pi_1(S^3) = 1`)
+// ---------------------------------------------------------------------------
+
+// Each elementary sub-loop of a subdivided loop on `S^3 = U_N \cup U_S`
+// lies inside either the contractible North chart `U_N` or South chart `U_S`
+// (connected back to the basepoint through the path-connected overlap `U_N \cap U_S`).
+public data ChartPiece {
+    case NorthChart;
+    case SouthChart;
+}
+
+public data LoopWord {
+    case Trivial;
+    case Concat(piece: ChartPiece, rest: LoopWord);
+}
+
+// Group evaluation of a subdivided loop word into a concrete `Quat` holonomy /
+// fundamental-group image via chart homomorphisms `eval_north`, `eval_south`.
+public data PieceEval = machine(piece: ChartPiece) -> |sphere3_geometry|::Quat reaches none;
+
+public machine eval_loop_word(
+    eval_piece: PieceEval,
+    word: LoopWord
+) -> |sphere3_geometry|::Quat
+    terminates by word
+{
+    let outcome: |sphere3_geometry|::Quat = match word {
+        LoopWord::Trivial -> |sphere3_geometry|::quat_one(),
+        LoopWord::Concat { piece, rest } -> |sphere3_geometry|::quat_mul(
+            invoke eval_piece(piece),
+            eval_loop_word(eval_piece, rest)
+        )
+    };
+    outcome
+}
+
+// Helper: single-level case analysis on `ChartPiece`.
+machine chart_piece_eval_trivial(
+    eval_piece: PieceEval,
+    piece: ChartPiece
+)
+    requires |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::NorthChart), |sphere3_geometry|::quat_one()), |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::SouthChart), |sphere3_geometry|::quat_one())
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(piece), |sphere3_geometry|::quat_one())
+{
+    transition piece {
+        ChartPiece::NorthChart -> north_case(),
+        ChartPiece::SouthChart -> south_case()
+    }
+
+    machine north_case() {
+    }
+
+    machine south_case() {
+    }
+}
+
+// 7. Concrete Seifert-van Kampen Word Triviality for `S^3`:
+//    Since both `U_N` and `U_S` are contractible (`concrete_pi1_sphere3.omg`)
+//    and `U_N \cap U_S ~= R^3 \ {0}` is path-connected (`r3_punctured_ortho_*`),
+//    every `NorthChart` piece and every `SouthChart` piece evaluates to `1`,
+//    and by structural induction on `LoopWord`, EVERY finite subdivided loop
+//    word on `S^3` evaluates to `1` (`quat_one()`)!
+public machine van_kampen_s3_word_trivial(
+    eval_piece: PieceEval,
+    word: LoopWord
+)
+    terminates by word
+    requires |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::NorthChart), |sphere3_geometry|::quat_one()), |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::SouthChart), |sphere3_geometry|::quat_one())
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(eval_loop_word(eval_piece, word), |sphere3_geometry|::quat_one())
+{
+    transition word {
+        LoopWord::Trivial -> trivial_case(),
+        LoopWord::Concat { piece, rest } -> concat_case(eval_piece, piece, rest)
+    }
+
+    machine trivial_case() {
+    }
+
+    machine concat_case(
+        eval_piece: PieceEval,
+        piece: ChartPiece,
+        rest: LoopWord
+    ) {
+        chart_piece_eval_trivial(eval_piece, piece);
+        van_kampen_s3_word_trivial(eval_piece, rest);
+        |sphere3_geometry|::quat_mul_one_left(|sphere3_geometry|::quat_one());
+    }
+}

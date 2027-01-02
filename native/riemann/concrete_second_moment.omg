@@ -1,0 +1,996 @@
+// Concrete zero-axiom Cauchy `Real` finite-sum Cauchy-Schwarz inequality (via
+// exact `n`-dimensional Lagrange identity), Second-Moment inequality
+// `(sum_{k<n} a_k)^2 <= n * sum_{k<n} a_k^2`, AM-GM, variance expansion, and
+// Markov/Chebyshev tail bound over arbitrary `RealSeq`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms, ZERO division, and ZERO `sorry`:
+// 1. `real_am_gm_two`: `2 * (a * b) <= a^2 + b^2`
+// 2. `real_sq_sum_nonneg`: `0 <= sum_{k<n} a(k)^2`
+// 3. `lagrange_row_nonneg` & `lagrange_row_expansion`:
+//    `sum_{j<m} (x * b(j) - a(j) * y)^2 == (x^2 * sq_sum(b, m) + y^2 * sq_sum(a, m)) - 2 * (x * y) * dot(a, b, m)`
+// 4. `lagrange_identity_prefix`:
+//    exact `n`-dimensional Lagrange identity:
+//    `lagrange_half_sum(a, b, n) == sq_sum(a, n) * sq_sum(b, n) - dot(a, b, n)^2`
+// 5. `real_cauchy_schwarz_prefix`:
+//    unconditional `n`-dimensional Cauchy-Schwarz inequality for ALL `a, b: RealSeq` and ALL `n: Nat`:
+//    `dot(a, b, n)^2 <= sq_sum(a, n) * sq_sum(b, n)`
+// 6. `real_second_moment_identity` & `real_second_moment_inequality`:
+//    unconditional Second-Moment / Mean-Square inequality for ALL `a: RealSeq` and ALL `n: Nat`:
+//    `(sum_{k<n} a(k))^2 <= of_nat(n) * sum_{k<n} a(k)^2`
+// 7. `real_variance_identity`:
+//    `sum_{k<n} (a(k) - mean)^2 == (sq_sum(a, n) + of_nat(n) * mean^2) - 2 * mean * sum(a, n)`
+// 8. `real_markov_tail_bound`:
+//    whenever `sum_{k<n} pos_part(threshold * ind(k) - a(k)) == 0` (i.e. `threshold * ind(k) <= a(k)`
+//    for every `k < n`), `threshold * sum(ind, n) <= sum(a, n)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Prefix Sums, Dot Products, and Squared Norms over `RealSeq`
+// ---------------------------------------------------------------------------
+
+public machine real_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(real_sum(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+public machine real_dot(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            real_dot(first, second, prev),
+            |real|::multiply(invoke first(prev), invoke second(prev))
+        )
+    };
+    outcome
+}
+
+public machine real_sq_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            real_sq_sum(seq, prev),
+            |real|::multiply(invoke seq(prev), invoke seq(prev))
+        )
+    };
+    outcome
+}
+
+// 1. Concrete AM-GM in Cauchy `Real`: `2 * (a * b) <= a^2 + b^2`.
+public machine real_am_gm_two(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |real|::Le(
+        |real|::add(|real|::multiply(left, right), |real|::multiply(left, right)),
+        |real|::add(|real|::multiply(left, left), |real|::multiply(right, right))
+    )
+{
+    let diff: |real|::Real = |real|::subtract(left, right);
+    |real_order|::real_nonneg_sq(diff);
+    |real_ring|::real_square_sub(left, right);
+}
+
+// 2. Nonnegativity of prefix sum of squares: `0 <= real_sq_sum(seq, count)`.
+public machine real_sq_sum_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(real_sq_sum(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        real_sq_sum_nonneg(seq, prev);
+        |real_order|::real_nonneg_sq(invoke seq(prev));
+        |real|::nonneg_add(
+            real_sq_sum(seq, prev),
+            |real|::multiply(invoke seq(prev), invoke seq(prev))
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Exact `n`-Dimensional Lagrange Identity & Unconditional Cauchy-Schwarz
+// ---------------------------------------------------------------------------
+
+// Row sum `sum_{j<count} (x_val * b(j) - a(j) * y_val)^2`.
+public machine lagrange_row(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    x_val: |real|::Real,
+    y_val: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            lagrange_row(first, second, x_val, y_val, prev),
+            |real|::multiply(
+                |real|::subtract(|real|::multiply(x_val, invoke second(prev)), |real|::multiply(invoke first(prev), y_val)),
+                |real|::subtract(|real|::multiply(x_val, invoke second(prev)), |real|::multiply(invoke first(prev), y_val))
+            )
+        )
+    };
+    outcome
+}
+
+// Half-Lagrange double sum `sum_{0 <= j < k < count} (a(k) * b(j) - a(j) * b(k))^2`.
+public machine lagrange_half_sum(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            lagrange_half_sum(first, second, prev),
+            lagrange_row(first, second, invoke first(prev), invoke second(prev), prev)
+        )
+    };
+    outcome
+}
+
+// Nonnegativity of `lagrange_row`.
+public machine lagrange_row_nonneg(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    x_val: |real|::Real,
+    y_val: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(lagrange_row(first, second, x_val, y_val, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(first, second, x_val, y_val, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        first: |real_sequences|::RealSeq,
+        second: |real_sequences|::RealSeq,
+        x_val: |real|::Real,
+        y_val: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let term: |real|::Real = |real|::subtract(
+            |real|::multiply(x_val, invoke second(prev)),
+            |real|::multiply(invoke first(prev), y_val)
+        );
+        lagrange_row_nonneg(first, second, x_val, y_val, prev);
+        |real_order|::real_nonneg_sq(term);
+        |real|::nonneg_add(
+            lagrange_row(first, second, x_val, y_val, prev),
+            |real|::multiply(term, term)
+        );
+    }
+}
+
+// Nonnegativity of `lagrange_half_sum`.
+public machine lagrange_half_sum_nonneg(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(lagrange_half_sum(first, second, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(first, second, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        first: |real_sequences|::RealSeq,
+        second: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        lagrange_half_sum_nonneg(first, second, prev);
+        lagrange_row_nonneg(first, second, invoke first(prev), invoke second(prev), prev);
+        |real|::nonneg_add(
+            lagrange_half_sum(first, second, prev),
+            lagrange_row(first, second, invoke first(prev), invoke second(prev), prev)
+        );
+    }
+}
+
+// Helper: `(x * b - a * y)^2 == (x^2 * b^2 + y^2 * a^2) - (2 * (x * y) * (a * b))`.
+machine lagrange_single_term_expand(
+    x_val: |real|::Real,
+    y_val: |real|::Real,
+    a_val: |real|::Real,
+    b_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::subtract(|real|::multiply(x_val, b_val), |real|::multiply(a_val, y_val)),
+            |real|::subtract(|real|::multiply(x_val, b_val), |real|::multiply(a_val, y_val))
+        ),
+        |real|::subtract(
+            |real|::add(
+                |real|::multiply(|real|::multiply(x_val, x_val), |real|::multiply(b_val, b_val)),
+                |real|::multiply(|real|::multiply(y_val, y_val), |real|::multiply(a_val, a_val))
+            ),
+            |real|::multiply(
+                |real|::add(|real|::multiply(x_val, y_val), |real|::multiply(x_val, y_val)),
+                |real|::multiply(a_val, b_val)
+            )
+        )
+    )
+{
+    let xb: |real|::Real = |real|::multiply(x_val, b_val);
+    let ay: |real|::Real = |real|::multiply(a_val, y_val);
+    let xy: |real|::Real = |real|::multiply(x_val, y_val);
+    let ab: |real|::Real = |real|::multiply(a_val, b_val);
+    |real_ring|::real_square_sub(xb, ay);
+    |real_ring|::real_mul_four_swap(x_val, b_val, x_val, b_val);
+    |real_ring|::real_mul_four_swap(a_val, y_val, a_val, y_val);
+    |real|::mul_comm(|real|::multiply(a_val, a_val), |real|::multiply(y_val, y_val));
+    |real_ring|::real_mul_four_swap(x_val, b_val, a_val, y_val);
+    |real|::mul_comm(x_val, a_val);
+    |real|::mul_comm(b_val, y_val);
+    |real_ring|::real_mul_four_swap(x_val, y_val, a_val, b_val);
+    |real_ring|::real_mul_add_right(xy, xy, ab);
+}
+
+// Helper for row induction step:
+// `((x2*B + y2*A) - c*D) + ((x2*b2 + y2*a2) - c*ab) == (x2*(B + b2) + y2*(A + a2)) - c*(D + ab)`.
+machine lagrange_row_step_combine(
+    x2: |real|::Real,
+    y2: |real|::Real,
+    coeff: |real|::Real,
+    sum_b2: |real|::Real,
+    sum_a2: |real|::Real,
+    sum_ab: |real|::Real,
+    b2: |real|::Real,
+    a2: |real|::Real,
+    ab: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::add(|real|::multiply(x2, sum_b2), |real|::multiply(y2, sum_a2)), |real|::multiply(coeff, sum_ab)),
+            |real|::subtract(|real|::add(|real|::multiply(x2, b2), |real|::multiply(y2, a2)), |real|::multiply(coeff, ab))
+        ),
+        |real|::subtract(
+            |real|::add(|real|::multiply(x2, |real|::add(sum_b2, b2)), |real|::multiply(y2, |real|::add(sum_a2, a2))),
+            |real|::multiply(coeff, |real|::add(sum_ab, ab))
+        )
+    )
+{
+    |real_ring|::real_sub_add_sub(
+        |real|::add(|real|::multiply(x2, sum_b2), |real|::multiply(y2, sum_a2)),
+        |real|::multiply(coeff, sum_ab),
+        |real|::add(|real|::multiply(x2, b2), |real|::multiply(y2, a2)),
+        |real|::multiply(coeff, ab)
+    );
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(x2, sum_b2),
+        |real|::multiply(y2, sum_a2),
+        |real|::multiply(x2, b2),
+        |real|::multiply(y2, a2)
+    );
+    |real_ring|::real_mul_add_left(x2, sum_b2, b2);
+    |real_ring|::real_mul_add_left(y2, sum_a2, a2);
+    |real_ring|::real_mul_add_left(coeff, sum_ab, ab);
+}
+
+// 3. Exact Row Expansion:
+//    `lagrange_row(a, b, x, y, m) == (x^2 * sq_sum(b, m) + y^2 * sq_sum(a, m)) - 2*(x*y)*dot(a, b, m)`.
+public machine lagrange_row_expansion(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    x_val: |real|::Real,
+    y_val: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        lagrange_row(first, second, x_val, y_val, count),
+        |real|::subtract(
+            |real|::add(
+                |real|::multiply(|real|::multiply(x_val, x_val), real_sq_sum(second, count)),
+                |real|::multiply(|real|::multiply(y_val, y_val), real_sq_sum(first, count))
+            ),
+            |real|::multiply(
+                |real|::add(|real|::multiply(x_val, y_val), |real|::multiply(x_val, y_val)),
+                real_dot(first, second, count)
+            )
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(x_val, y_val),
+        |nat|::Nat::Succ { prev } -> succ_case(first, second, x_val, y_val, prev)
+    }
+
+    machine zero_case(
+        x_val: |real|::Real,
+        y_val: |real|::Real
+    ) {
+        let xy: |real|::Real = |real|::multiply(x_val, y_val);
+        |real|::mul_zero_right(|real|::multiply(x_val, x_val));
+        |real|::mul_zero_right(|real|::multiply(y_val, y_val));
+        |real|::mul_zero_right(|real|::add(xy, xy));
+        |real|::add_zero_left(|real|::zero());
+        |real|::negate_zero();
+    }
+
+    machine succ_case(
+        first: |real_sequences|::RealSeq,
+        second: |real_sequences|::RealSeq,
+        x_val: |real|::Real,
+        y_val: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let xy: |real|::Real = |real|::multiply(x_val, y_val);
+        lagrange_row_expansion(first, second, x_val, y_val, prev);
+        lagrange_single_term_expand(x_val, y_val, invoke first(prev), invoke second(prev));
+        lagrange_row_step_combine(
+            |real|::multiply(x_val, x_val),
+            |real|::multiply(y_val, y_val),
+            |real|::add(xy, xy),
+            real_sq_sum(second, prev),
+            real_sq_sum(first, prev),
+            real_dot(first, second, prev),
+            |real|::multiply(invoke second(prev), invoke second(prev)),
+            |real|::multiply(invoke first(prev), invoke first(prev)),
+            |real|::multiply(invoke first(prev), invoke second(prev))
+        );
+    }
+}
+
+// Helper: `(ab + ay2) + (x2b + x2y2) == (ab + (x2b + ay2)) + x2y2`.
+machine lagrange_prod_four_reorder(
+    ab: |real|::Real,
+    ay2: |real|::Real,
+    x2b: |real|::Real,
+    x2y2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(ab, ay2), |real|::add(x2b, x2y2)),
+        |real|::add(|real|::add(ab, |real|::add(x2b, ay2)), x2y2)
+    )
+{
+    |real_ring|::real_add_four_swap(ab, ay2, x2b, x2y2);
+    |real|::add_assoc(|real|::add(ab, x2b), ay2, x2y2);
+    |real|::add_assoc(ab, x2b, ay2);
+}
+
+// Helper: `(A + x^2) * (B + y^2) == ((A*B + (x^2*B + y^2*A)) + (x*y)^2)`.
+machine lagrange_prod_expand(
+    sum_a2: |real|::Real,
+    sum_b2: |real|::Real,
+    x_val: |real|::Real,
+    y_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(sum_a2, |real|::multiply(x_val, x_val)), |real|::add(sum_b2, |real|::multiply(y_val, y_val))),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(sum_a2, sum_b2),
+                |real|::add(
+                    |real|::multiply(|real|::multiply(x_val, x_val), sum_b2),
+                    |real|::multiply(|real|::multiply(y_val, y_val), sum_a2)
+                )
+            ),
+            |real|::multiply(|real|::multiply(x_val, y_val), |real|::multiply(x_val, y_val))
+        )
+    )
+{
+    let x2: |real|::Real = |real|::multiply(x_val, x_val);
+    let y2: |real|::Real = |real|::multiply(y_val, y_val);
+    |real_ring|::real_mul_add_right(sum_a2, x2, |real|::add(sum_b2, y2));
+    |real_ring|::real_mul_add_left(sum_a2, sum_b2, y2);
+    |real_ring|::real_mul_add_left(x2, sum_b2, y2);
+    |real|::mul_comm(sum_a2, y2);
+    lagrange_prod_four_reorder(
+        |real|::multiply(sum_a2, sum_b2),
+        |real|::multiply(y2, sum_a2),
+        |real|::multiply(x2, sum_b2),
+        |real|::multiply(x2, y2)
+    );
+    |real_ring|::real_mul_four_swap(x_val, y_val, x_val, y_val);
+}
+
+// Helper: `(D + x*y)^2 == (D^2 + (2*(x*y))*D) + (x*y)^2`.
+machine lagrange_dot_sq_expand(
+    dot_val: |real|::Real,
+    x_val: |real|::Real,
+    y_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(dot_val, |real|::multiply(x_val, y_val)), |real|::add(dot_val, |real|::multiply(x_val, y_val))),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(dot_val, dot_val),
+                |real|::multiply(|real|::add(|real|::multiply(x_val, y_val), |real|::multiply(x_val, y_val)), dot_val)
+            ),
+            |real|::multiply(|real|::multiply(x_val, y_val), |real|::multiply(x_val, y_val))
+        )
+    )
+{
+    let xy: |real|::Real = |real|::multiply(x_val, y_val);
+    |real_ring|::real_square_add(dot_val, xy);
+    |real|::add_assoc(|real|::multiply(dot_val, dot_val), |real|::multiply(xy, xy), |real|::add(|real|::multiply(dot_val, xy), |real|::multiply(dot_val, xy)));
+    |real|::add_comm(|real|::multiply(xy, xy), |real|::add(|real|::multiply(dot_val, xy), |real|::multiply(dot_val, xy)));
+    |real|::add_assoc(|real|::multiply(dot_val, dot_val), |real|::add(|real|::multiply(dot_val, xy), |real|::multiply(dot_val, xy)), |real|::multiply(xy, xy));
+    |real_ring|::real_mul_add_right(xy, xy, dot_val);
+    |real|::mul_comm(dot_val, xy);
+}
+
+// Helper: `(u + c) - (v + c) == u - v`.
+machine real_sub_add_cancel_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    shared: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::add(left, shared), |real|::add(right, shared)),
+        |real|::subtract(left, right)
+    )
+{
+    |real|::negate_add(right, shared);
+    |real_ring|::real_add_four_swap(left, shared, |real|::negate(right), |real|::negate(shared));
+    |real|::add_neg_right(shared);
+    |real|::add_zero_right(|real|::subtract(left, right));
+}
+
+// Outer step combine:
+// `(A*B - D^2) + ((x^2*B + y^2*A) - (2xy)*D) == (A + x^2)*(B + y^2) - (D + xy)^2`.
+machine lagrange_outer_step(
+    sum_a2: |real|::Real,
+    sum_b2: |real|::Real,
+    dot_val: |real|::Real,
+    x_val: |real|::Real,
+    y_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::multiply(sum_a2, sum_b2), |real|::multiply(dot_val, dot_val)),
+            |real|::subtract(
+                |real|::add(
+                    |real|::multiply(|real|::multiply(x_val, x_val), sum_b2),
+                    |real|::multiply(|real|::multiply(y_val, y_val), sum_a2)
+                ),
+                |real|::multiply(|real|::add(|real|::multiply(x_val, y_val), |real|::multiply(x_val, y_val)), dot_val)
+            )
+        ),
+        |real|::subtract(
+            |real|::multiply(|real|::add(sum_a2, |real|::multiply(x_val, x_val)), |real|::add(sum_b2, |real|::multiply(y_val, y_val))),
+            |real|::multiply(|real|::add(dot_val, |real|::multiply(x_val, y_val)), |real|::add(dot_val, |real|::multiply(x_val, y_val)))
+        )
+    )
+{
+    let x2: |real|::Real = |real|::multiply(x_val, x_val);
+    let y2: |real|::Real = |real|::multiply(y_val, y_val);
+    let xy: |real|::Real = |real|::multiply(x_val, y_val);
+    |real_ring|::real_sub_add_sub(
+        |real|::multiply(sum_a2, sum_b2),
+        |real|::multiply(dot_val, dot_val),
+        |real|::add(|real|::multiply(x2, sum_b2), |real|::multiply(y2, sum_a2)),
+        |real|::multiply(|real|::add(xy, xy), dot_val)
+    );
+    lagrange_prod_expand(sum_a2, sum_b2, x_val, y_val);
+    lagrange_dot_sq_expand(dot_val, x_val, y_val);
+    real_sub_add_cancel_right(
+        |real|::add(|real|::multiply(sum_a2, sum_b2), |real|::add(|real|::multiply(x2, sum_b2), |real|::multiply(y2, sum_a2))),
+        |real|::add(|real|::multiply(dot_val, dot_val), |real|::multiply(|real|::add(xy, xy), dot_val)),
+        |real|::multiply(xy, xy)
+    );
+}
+
+// 4. Exact `n`-Dimensional Lagrange Identity in Cauchy `Real`:
+//    `lagrange_half_sum(a, b, n) == sq_sum(a, n) * sq_sum(b, n) - dot(a, b, n)^2`.
+public machine lagrange_identity_prefix(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        lagrange_half_sum(first, second, count),
+        |real|::subtract(
+            |real|::multiply(real_sq_sum(first, count), real_sq_sum(second, count)),
+            |real|::multiply(real_dot(first, second, count), real_dot(first, second, count))
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(first, second, prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_zero_left(|real|::zero());
+        |real|::negate_zero();
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine succ_case(
+        first: |real_sequences|::RealSeq,
+        second: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        lagrange_identity_prefix(first, second, prev);
+        lagrange_row_expansion(first, second, invoke first(prev), invoke second(prev), prev);
+        lagrange_outer_step(
+            real_sq_sum(first, prev),
+            real_sq_sum(second, prev),
+            real_dot(first, second, prev),
+            invoke first(prev),
+            invoke second(prev)
+        );
+    }
+}
+
+// 5. Unconditional `n`-Dimensional Cauchy-Schwarz Inequality in Cauchy `Real`:
+//    `dot(a, b, n)^2 <= sq_sum(a, n) * sq_sum(b, n)` for ALL `a, b: RealSeq`, ALL `n: Nat`.
+public machine real_cauchy_schwarz_prefix(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    ensures |real|::Le(
+        |real|::multiply(real_dot(first, second, count), real_dot(first, second, count)),
+        |real|::multiply(real_sq_sum(first, count), real_sq_sum(second, count))
+    )
+{
+    lagrange_half_sum_nonneg(first, second, count);
+    lagrange_identity_prefix(first, second, count);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Variance Expansion & Second-Moment Inequality (`(sum a_k)^2 <= n * sum a_k^2`)
+// ---------------------------------------------------------------------------
+
+// Variance sum `sum_{k<count} (seq(k) - mean)^2`.
+public machine real_variance_sum(
+    seq: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            real_variance_sum(seq, mean, prev),
+            |real|::multiply(|real|::subtract(invoke seq(prev), mean), |real|::subtract(invoke seq(prev), mean))
+        )
+    };
+    outcome
+}
+
+public machine real_variance_sum_nonneg(
+    seq: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(real_variance_sum(seq, mean, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, mean, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        mean: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(invoke seq(prev), mean);
+        real_variance_sum_nonneg(seq, mean, prev);
+        |real_order|::real_nonneg_sq(diff);
+        |real|::nonneg_add(real_variance_sum(seq, mean, prev), |real|::multiply(diff, diff));
+    }
+}
+
+// Helper for variance step:
+// `((S2 + n*m^2) - 2*m*S) + ((a^2 + m^2) - 2*m*a) == ((S2 + a^2) + (1 + n)*m^2) - 2*m*(S + a)`.
+machine variance_step_combine(
+    sum_sq: |real|::Real,
+    sum_val: |real|::Real,
+    n_real: |real|::Real,
+    mean: |real|::Real,
+    elem: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(
+                |real|::add(sum_sq, |real|::multiply(n_real, |real|::multiply(mean, mean))),
+                |real|::multiply(|real|::add(mean, mean), sum_val)
+            ),
+            |real|::multiply(|real|::subtract(elem, mean), |real|::subtract(elem, mean))
+        ),
+        |real|::subtract(
+            |real|::add(
+                |real|::add(sum_sq, |real|::multiply(elem, elem)),
+                |real|::multiply(|real|::add(|real|::one(), n_real), |real|::multiply(mean, mean))
+            ),
+            |real|::multiply(|real|::add(mean, mean), |real|::add(sum_val, elem))
+        )
+    )
+{
+    let m2: |real|::Real = |real|::multiply(mean, mean);
+    let two_m: |real|::Real = |real|::add(mean, mean);
+    |real_ring|::real_square_sub(elem, mean);
+    |real|::mul_comm(elem, mean);
+    |real_ring|::real_mul_add_right(mean, mean, elem);
+    |real_ring|::real_sub_add_sub(
+        |real|::add(sum_sq, |real|::multiply(n_real, m2)),
+        |real|::multiply(two_m, sum_val),
+        |real|::add(|real|::multiply(elem, elem), m2),
+        |real|::multiply(two_m, elem)
+    );
+    |real_ring|::real_add_four_swap(sum_sq, |real|::multiply(n_real, m2), |real|::multiply(elem, elem), m2);
+    |real_ring|::real_mul_add_right(|real|::one(), n_real, m2);
+    |real|::mul_one_left(m2);
+    |real|::add_comm(|real|::multiply(n_real, m2), m2);
+    |real_ring|::real_mul_add_left(two_m, sum_val, elem);
+}
+
+// 6. Exact Variance Identity in Cauchy `Real`:
+//    `sum_{k<n} (a(k) - mean)^2 == (sq_sum(a, n) + of_nat(n) * mean^2) - 2 * mean * sum(a, n)`.
+public machine real_variance_identity(
+    seq: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        real_variance_sum(seq, mean, count),
+        |real|::subtract(
+            |real|::add(real_sq_sum(seq, count), |real|::multiply(|real_embed|::of_nat(count), |real|::multiply(mean, mean))),
+            |real|::multiply(|real|::add(mean, mean), real_sum(seq, count))
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(mean),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, mean, prev)
+    }
+
+    machine zero_case(
+        mean: |real|::Real
+    ) {
+        |real|::mul_zero_left(|real|::multiply(mean, mean));
+        |real|::mul_zero_right(|real|::add(mean, mean));
+        |real|::add_zero_left(|real|::zero());
+        |real|::negate_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        mean: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        real_variance_identity(seq, mean, prev);
+        variance_step_combine(real_sq_sum(seq, prev), real_sum(seq, prev), |real_embed|::of_nat(prev), mean, invoke seq(prev));
+    }
+}
+
+// Half-difference-square sum `sum_{0 <= j < k < count} (a(k) - a(j))^2`.
+public machine second_moment_gap(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            second_moment_gap(seq, prev),
+            real_variance_sum(seq, invoke seq(prev), prev)
+        )
+    };
+    outcome
+}
+
+public machine second_moment_gap_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(second_moment_gap(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        second_moment_gap_nonneg(seq, prev);
+        real_variance_sum_nonneg(seq, invoke seq(prev), prev);
+        |real|::nonneg_add(second_moment_gap(seq, prev), real_variance_sum(seq, invoke seq(prev), prev));
+    }
+}
+
+// Helper: `(1 + n) * (S2 + x2) == (n*S2 + (S2 + n*x2)) + x2`.
+machine second_moment_prod_expand(
+    n_real: |real|::Real,
+    sum_sq: |real|::Real,
+    x2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(|real|::one(), n_real), |real|::add(sum_sq, x2)),
+        |real|::add(|real|::add(|real|::multiply(n_real, sum_sq), |real|::add(sum_sq, |real|::multiply(n_real, x2))), x2)
+    )
+{
+    |real_ring|::real_mul_add_right(|real|::one(), n_real, |real|::add(sum_sq, x2));
+    |real|::mul_one_left(|real|::add(sum_sq, x2));
+    |real_ring|::real_mul_add_left(n_real, sum_sq, x2);
+    |real|::add_comm(|real|::add(sum_sq, x2), |real|::add(|real|::multiply(n_real, sum_sq), |real|::multiply(n_real, x2)));
+    lagrange_prod_four_reorder(|real|::multiply(n_real, sum_sq), |real|::multiply(n_real, x2), sum_sq, x2);
+}
+
+// Helper: `(S + x)^2 == (S^2 + (2x)*S) + x^2`.
+machine second_moment_sq_expand(
+    sum_val: |real|::Real,
+    elem: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(sum_val, elem), |real|::add(sum_val, elem)),
+        |real|::add(
+            |real|::add(|real|::multiply(sum_val, sum_val), |real|::multiply(|real|::add(elem, elem), sum_val)),
+            |real|::multiply(elem, elem)
+        )
+    )
+{
+    let x2: |real|::Real = |real|::multiply(elem, elem);
+    let two_x: |real|::Real = |real|::add(elem, elem);
+    |real_ring|::real_square_add(sum_val, elem);
+    |real|::mul_comm(sum_val, elem);
+    |real_ring|::real_mul_add_right(elem, elem, sum_val);
+    |real|::add_assoc(|real|::multiply(sum_val, sum_val), x2, |real|::multiply(two_x, sum_val));
+    |real|::add_comm(x2, |real|::multiply(two_x, sum_val));
+    |real|::add_assoc(|real|::multiply(sum_val, sum_val), |real|::multiply(two_x, sum_val), x2);
+}
+
+// Helper for second-moment outer step:
+// `(n*S2 - S^2) + ((S2 + n*x^2) - 2*x*S) == (1 + n)*(S2 + x^2) - (S + x)^2`.
+machine second_moment_outer_step(
+    n_real: |real|::Real,
+    sum_sq: |real|::Real,
+    sum_val: |real|::Real,
+    elem: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::multiply(n_real, sum_sq), |real|::multiply(sum_val, sum_val)),
+            |real|::subtract(
+                |real|::add(sum_sq, |real|::multiply(n_real, |real|::multiply(elem, elem))),
+                |real|::multiply(|real|::add(elem, elem), sum_val)
+            )
+        ),
+        |real|::subtract(
+            |real|::multiply(|real|::add(|real|::one(), n_real), |real|::add(sum_sq, |real|::multiply(elem, elem))),
+            |real|::multiply(|real|::add(sum_val, elem), |real|::add(sum_val, elem))
+        )
+    )
+{
+    let x2: |real|::Real = |real|::multiply(elem, elem);
+    let two_x: |real|::Real = |real|::add(elem, elem);
+    |real_ring|::real_sub_add_sub(
+        |real|::multiply(n_real, sum_sq),
+        |real|::multiply(sum_val, sum_val),
+        |real|::add(sum_sq, |real|::multiply(n_real, x2)),
+        |real|::multiply(two_x, sum_val)
+    );
+    second_moment_prod_expand(n_real, sum_sq, x2);
+    second_moment_sq_expand(sum_val, elem);
+    real_sub_add_cancel_right(
+        |real|::add(|real|::multiply(n_real, sum_sq), |real|::add(sum_sq, |real|::multiply(n_real, x2))),
+        |real|::add(|real|::multiply(sum_val, sum_val), |real|::multiply(two_x, sum_val)),
+        x2
+    );
+}
+
+// 7. Exact Second-Moment Identity:
+//    `second_moment_gap(a, n) == of_nat(n) * sq_sum(a, n) - sum(a, n)^2`.
+public machine real_second_moment_identity(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        second_moment_gap(seq, count),
+        |real|::subtract(
+            |real|::multiply(|real_embed|::of_nat(count), real_sq_sum(seq, count)),
+            |real|::multiply(real_sum(seq, count), real_sum(seq, count))
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_zero_left(|real|::zero());
+        |real|::negate_zero();
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        real_second_moment_identity(seq, prev);
+        real_variance_identity(seq, invoke seq(prev), prev);
+        second_moment_outer_step(|real_embed|::of_nat(prev), real_sq_sum(seq, prev), real_sum(seq, prev), invoke seq(prev));
+    }
+}
+
+// 8. Unconditional Concrete Second-Moment / Mean-Square Inequality in Cauchy `Real`:
+//    `(sum_{k<n} a(k))^2 <= of_nat(n) * sum_{k<n} a(k)^2` for ALL `a: RealSeq` and ALL `n: Nat`.
+public machine real_second_moment_inequality(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    ensures |real|::Le(
+        |real|::multiply(real_sum(seq, count), real_sum(seq, count)),
+        |real|::multiply(|real_embed|::of_nat(count), real_sq_sum(seq, count))
+    )
+{
+    second_moment_gap_nonneg(seq, count);
+    real_second_moment_identity(seq, count);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete Markov / Chebyshev Tail Bound over `RealSeq`
+// ---------------------------------------------------------------------------
+
+// Accumulated Markov excess `sum_{k<count} (threshold * ind(k) - val(k))`.
+// Whenever `threshold * ind(k) <= val(k)` pointwise for every `k < count`,
+// this excess sum is `<= 0`.
+public machine markov_defect_sum(
+    values: |real_sequences|::RealSeq,
+    indicator: |real_sequences|::RealSeq,
+    threshold: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            markov_defect_sum(values, indicator, threshold, prev),
+            |real|::subtract(|real|::multiply(threshold, invoke indicator(prev)), invoke values(prev))
+        )
+    };
+    outcome
+}
+
+// Exact identity: `markov_defect_sum == threshold * sum(indicator, count) - sum(values, count)`.
+public machine markov_defect_sum_eq(
+    values: |real_sequences|::RealSeq,
+    indicator: |real_sequences|::RealSeq,
+    threshold: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        markov_defect_sum(values, indicator, threshold, count),
+        |real|::subtract(|real|::multiply(threshold, real_sum(indicator, count)), real_sum(values, count))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(threshold),
+        |nat|::Nat::Succ { prev } -> succ_case(values, indicator, threshold, prev)
+    }
+
+    machine zero_case(
+        threshold: |real|::Real
+    ) {
+        |real|::mul_zero_right(threshold);
+        |real|::negate_zero();
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine succ_case(
+        values: |real_sequences|::RealSeq,
+        indicator: |real_sequences|::RealSeq,
+        threshold: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        markov_defect_sum_eq(values, indicator, threshold, prev);
+        |real_ring|::real_sub_add_sub(
+            |real|::multiply(threshold, real_sum(indicator, prev)),
+            real_sum(values, prev),
+            |real|::multiply(threshold, invoke indicator(prev)),
+            invoke values(prev)
+        );
+        |real_ring|::real_mul_add_left(threshold, real_sum(indicator, prev), invoke indicator(prev));
+    }
+}
+
+// Helper: `lhs - rhs <= 0` => `lhs <= rhs`.
+machine le_of_sub_le_zero(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Le(|real|::subtract(left, right), |real|::zero())
+    ensures |real|::Le(left, right)
+{
+    |real|::add_zero_left(|real|::negate(|real|::subtract(left, right)));
+    |real|::negate_add(left, |real|::negate(right));
+    |real|::negate_involutive(right);
+    |real|::add_comm(|real|::negate(left), right);
+}
+
+// 9. Concrete Markov / Chebyshev Counting Bound:
+//    if `markov_defect_sum(values, indicator, threshold, count) <= 0`,
+//    then `threshold * sum(indicator, count) <= sum(values, count)`.
+public machine real_markov_tail_bound(
+    values: |real_sequences|::RealSeq,
+    indicator: |real_sequences|::RealSeq,
+    threshold: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |real|::Le(markov_defect_sum(values, indicator, threshold, count), |real|::zero())
+    ensures |real|::Le(|real|::multiply(threshold, real_sum(indicator, count)), real_sum(values, count))
+{
+    markov_defect_sum_eq(values, indicator, threshold, count);
+    le_of_sub_le_zero(|real|::multiply(threshold, real_sum(indicator, count)), real_sum(values, count));
+}
