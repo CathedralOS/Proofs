@@ -466,6 +466,19 @@ without legacy baggage.
   (`real_proj_contraction_prefix`: `||P v||_n^2 <= ||v||_n^2`), near-isometry
   composition (`real_near_isometry_compose`), and finite-place product-formula
   reciprocal law over `RealPairs` (`real_product_formula_recip`).
+- `riemann/concrete_functional_eq_and_strip.omg`: 11 concrete zero-axiom Cauchy
+  `Complex`/`Real` critical-strip and functional-equation theorems: exact
+  reflection involution (`complex_reflect_involutive`), critical-line fixpoint
+  (`complex_reflect_fixes_half_re`), half-strip swap
+  (`complex_reflect_re_ge_half_of_le_half`, `complex_reflect_re_le_half_of_ge_half`),
+  quantitative constructive gap transfer (`complex_reflect_re_gap_transfer`),
+  critical-strip preservation (`complex_reflect_re_nonneg_of_le_one`,
+  `complex_reflect_re_le_one_of_nonneg`), critical-line squeeze
+  (`concrete_critical_line_squeeze`: `Re(s) == 1/2`), bidirectional unit-root-number
+  functional-equation zero reflection (`concrete_functional_eq_zero_forward/backward`),
+  nonvanishing Gamma-factor zero cancellation (`concrete_completed_factor_zero_cancel`),
+  and end-to-end finite-prime conductor-descent + reflection chain
+  (`concrete_conductor_and_reflection_zero_chain`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -575,6 +588,16 @@ without legacy baggage.
   characteristic additivity (`connected_sum_euler_char_step`,
   `connected_sum_sphere_chain_euler_zero`), and concrete width-slab finite
   extinction horizon (`width_slab_telescoping`, `width_slab_horizon_bound`).
+- `poincare/concrete_ricci_and_surgery_end_to_end.omg`: 9 concrete zero-axiom
+  Cauchy `Real` end-to-end 3D Ricci-flow + surgery theorems: `FlowEvent` /
+  `FlowHistory` structural induction (`surgery_history_preserves_scalar_floor`)
+  preserving `floor_r <= R_min` across arbitrary interleaved Ricci-flow intervals
+  and surgical neck cuts, 3D curvature pinching lower bounds
+  (`hamilton_ivey_scalar_lower_bound`, `hamilton_ivey_ricci_norm_lower_bound`),
+  exact round `S^3` Einstein equality (`round_sphere3_gap_zero`,
+  `round_sphere3_einstein_equality`: `3|Ric|^2 == R^2`), and exact canonical
+  `S^2 x R` neck curvature ratio (`canonical_neck_norm_sq_eq`,
+  `canonical_neck_scalar_eq`, `canonical_neck_ratio_eq`: `2|Ric|^2 == R^2`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

@@ -1,0 +1,459 @@
+// Concrete zero-axiom Cauchy `Real` end-to-end 3D Ricci-flow + surgery history
+// induction (`FlowHistory` over interleaved Ricci-flow intervals and surgical
+// neck cuts), concrete 3D curvature pinching, exact round `S^3` Einstein equality
+// (`3|Ric|^2 == R^2`), and exact round cylinder neck `S^2 x R` curvature ratio
+// (`2|Ric|^2 == R^2`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `poincare/concrete_ricci_ode.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `surgery_history_preserves_scalar_floor`:
+//    for ANY finite interleaved `FlowHistory` of Ricci-flow steps and 3D surgical
+//    collar gluings whose admissibility defect sum vanishes (`== 0`), the initial
+//    scalar curvature floor `floor_r <= init_r` is preserved to the final state
+//    `floor_r <= evolve_scalar_min(init_r, history)`!
+// 2. `hamilton_ivey_scalar_lower_bound` & `hamilton_ivey_ricci_norm_lower_bound`:
+//    if all three principal Ricci eigenvalues satisfy `0 <= l_min <= l1, l2, l3`,
+//    then `3 * l_min <= R` and `3 * l_min^2 <= |Ric|^2`
+// 3. `round_sphere3_gap_zero` & `round_sphere3_einstein_equality`:
+//    for the round 3-sphere `S^3` (`l1 = l2 = l3 = k`), `ricci_gap_sq(k, k, k) == 0`
+//    and `3 * |Ric|^2 == R^2` (exact equality case of the 3D trace-norm inequality!)
+// 4. `canonical_neck_norm_sq_eq`, `canonical_neck_scalar_eq`, & `canonical_neck_ratio_eq`:
+//    for a canonical `S^2 x R` neck (`l1 = k, l2 = k, l3 = 0`), `|Ric|^2 == 2 k^2`,
+//    `R == 2 k`, and `2 * |Ric|^2 == R^2` (strictly exceeding `(2/3) R^2`, driving
+//    rapid neck-pinch blow-up!).
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_ring.omg;
+use poincare/concrete_ricci_ode.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Interleaved Ricci-Flow + Surgery History Scalar-Floor Induction
+// ---------------------------------------------------------------------------
+
+// A single event in a 3D Ricci flow with surgery:
+// - `RicciFlowStep`: smooth flow interval evolving `R_min` to `next_r` (with `curr_r <= next_r`),
+// - `SurgeryCollar`: neck cut + standard cap gluing with collar blend weight `w in [0, 1]`
+//   and cap scalar curvature `cap_r >= floor_r`.
+public data FlowEvent {
+    case RicciFlowStep(next_r: |real|::Real);
+    case SurgeryCollar(weight: |real|::Real, cap_r: |real|::Real);
+}
+
+public data FlowHistory {
+    case Initial;
+    case Step(event: FlowEvent, prior: FlowHistory);
+}
+
+public machine apply_flow_event(
+    curr_r: |real|::Real,
+    event: FlowEvent
+) -> |real|::Real {
+    let outcome: |real|::Real = match event {
+        FlowEvent::RicciFlowStep { next_r } -> next_r,
+        FlowEvent::SurgeryCollar { weight, cap_r } -> |real|::add(
+            |real|::multiply(|real|::subtract(|real|::one(), weight), curr_r),
+            |real|::multiply(weight, cap_r)
+        )
+    };
+    outcome
+}
+
+public machine evolve_scalar_min(
+    init_r: |real|::Real,
+    history: FlowHistory
+) -> |real|::Real
+    terminates by history
+{
+    let outcome: |real|::Real = match history {
+        FlowHistory::Initial -> init_r,
+        FlowHistory::Step { event, prior } -> apply_flow_event(evolve_scalar_min(init_r, prior), event)
+    };
+    outcome
+}
+
+// Negative-part defect `neg_part(x) = |x| - x`: always `>= 0`, and `== 0` iff `0 <= x`.
+public machine neg_defect(
+    value: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(value), value)
+}
+
+machine neg_defect_nonneg(
+    value: |real|::Real
+)
+    ensures |real|::Nonneg(neg_defect(value))
+{
+    |real|::le_abs_self(value);
+}
+
+machine nonneg_of_neg_defect_zero(
+    value: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(neg_defect(value), |real|::zero())
+    ensures |real|::Nonneg(value)
+{
+    |real|::nonneg_abs(value);
+    |real|::add_assoc(|real|::abs(value), |real|::negate(value), value);
+    |real|::add_neg_left(value);
+    |real|::add_zero_right(|real|::abs(value));
+    |real|::add_zero_left(value);
+}
+
+machine split_nonneg_zero_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_zero_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_zero_left(right, left);
+}
+
+// Single-event admissibility defect (vanishes iff the flow step is non-decreasing
+// or the surgery collar has `0 <= weight <= 1` and `floor_r <= cap_r`).
+public machine event_admissibility_defect(
+    floor_r: |real|::Real,
+    curr_r: |real|::Real,
+    event: FlowEvent
+) -> |real|::Real {
+    let outcome: |real|::Real = match event {
+        FlowEvent::RicciFlowStep { next_r } -> neg_defect(|real|::subtract(next_r, curr_r)),
+        FlowEvent::SurgeryCollar { weight, cap_r } -> |real|::add(
+            |real|::add(neg_defect(weight), neg_defect(|real|::subtract(|real|::one(), weight))),
+            neg_defect(|real|::subtract(cap_r, floor_r))
+        )
+    };
+    outcome
+}
+
+public machine event_admissibility_defect_nonneg(
+    floor_r: |real|::Real,
+    curr_r: |real|::Real,
+    event: FlowEvent
+)
+    ensures |real|::Nonneg(event_admissibility_defect(floor_r, curr_r, event))
+{
+    transition event {
+        FlowEvent::RicciFlowStep { next_r } -> flow_case(curr_r, next_r),
+        FlowEvent::SurgeryCollar { weight, cap_r } -> surgery_case(floor_r, weight, cap_r)
+    }
+
+    machine flow_case(
+        curr_r: |real|::Real,
+        next_r: |real|::Real
+    ) {
+        neg_defect_nonneg(|real|::subtract(next_r, curr_r));
+    }
+
+    machine surgery_case(
+        floor_r: |real|::Real,
+        weight: |real|::Real,
+        cap_r: |real|::Real
+    ) {
+        neg_defect_nonneg(weight);
+        neg_defect_nonneg(|real|::subtract(|real|::one(), weight));
+        neg_defect_nonneg(|real|::subtract(cap_r, floor_r));
+        |real|::nonneg_add(neg_defect(weight), neg_defect(|real|::subtract(|real|::one(), weight)));
+        |real|::nonneg_add(
+            |real|::add(neg_defect(weight), neg_defect(|real|::subtract(|real|::one(), weight))),
+            neg_defect(|real|::subtract(cap_r, floor_r))
+        );
+    }
+}
+
+// Single-event barrier preservation: if `floor_r <= curr_r` and
+// `event_admissibility_defect(floor_r, curr_r, event) == 0`, then
+// `floor_r <= apply_flow_event(curr_r, event)`.
+public machine event_preserves_scalar_floor(
+    floor_r: |real|::Real,
+    curr_r: |real|::Real,
+    event: FlowEvent
+)
+    requires |real|::Le(floor_r, curr_r), |proof|::Identity::<|real|::Real>(event_admissibility_defect(floor_r, curr_r, event), |real|::zero())
+    ensures |real|::Le(floor_r, apply_flow_event(curr_r, event))
+{
+    transition event {
+        FlowEvent::RicciFlowStep { next_r } -> flow_case(floor_r, curr_r, next_r),
+        FlowEvent::SurgeryCollar { weight, cap_r } -> surgery_case(floor_r, curr_r, weight, cap_r)
+    }
+
+    machine flow_case(
+        floor_r: |real|::Real,
+        curr_r: |real|::Real,
+        next_r: |real|::Real
+    ) {
+        nonneg_of_neg_defect_zero(|real|::subtract(next_r, curr_r));
+        |real|::le_trans(floor_r, curr_r, next_r);
+    }
+
+    machine surgery_case(
+        floor_r: |real|::Real,
+        curr_r: |real|::Real,
+        weight: |real|::Real,
+        cap_r: |real|::Real
+    ) {
+        let d_w: |real|::Real = neg_defect(weight);
+        let d_1w: |real|::Real = neg_defect(|real|::subtract(|real|::one(), weight));
+        let d_cap: |real|::Real = neg_defect(|real|::subtract(cap_r, floor_r));
+        neg_defect_nonneg(weight);
+        neg_defect_nonneg(|real|::subtract(|real|::one(), weight));
+        neg_defect_nonneg(|real|::subtract(cap_r, floor_r));
+        |real|::nonneg_add(d_w, d_1w);
+        split_nonneg_zero_left(|real|::add(d_w, d_1w), d_cap);
+        split_nonneg_zero_right(|real|::add(d_w, d_1w), d_cap);
+        split_nonneg_zero_left(d_w, d_1w);
+        split_nonneg_zero_right(d_w, d_1w);
+        nonneg_of_neg_defect_zero(weight);
+        nonneg_of_neg_defect_zero(|real|::subtract(|real|::one(), weight));
+        nonneg_of_neg_defect_zero(|real|::subtract(cap_r, floor_r));
+        |concrete_ricci_ode|::surgery_convex_barrier_preserved(floor_r, curr_r, cap_r, weight);
+    }
+}
+
+// Total history admissibility defect across all events in `FlowHistory`.
+public machine history_admissibility_defect(
+    floor_r: |real|::Real,
+    init_r: |real|::Real,
+    history: FlowHistory
+) -> |real|::Real
+    terminates by history
+{
+    let outcome: |real|::Real = match history {
+        FlowHistory::Initial -> |real|::zero(),
+        FlowHistory::Step { event, prior } -> |real|::add(
+            history_admissibility_defect(floor_r, init_r, prior),
+            event_admissibility_defect(floor_r, evolve_scalar_min(init_r, prior), event)
+        )
+    };
+    outcome
+}
+
+public machine history_admissibility_defect_nonneg(
+    floor_r: |real|::Real,
+    init_r: |real|::Real,
+    history: FlowHistory
+)
+    terminates by history
+    ensures |real|::Nonneg(history_admissibility_defect(floor_r, init_r, history))
+{
+    transition history {
+        FlowHistory::Initial -> init_case(),
+        FlowHistory::Step { event, prior } -> step_case(floor_r, init_r, event, prior)
+    }
+
+    machine init_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine step_case(
+        floor_r: |real|::Real,
+        init_r: |real|::Real,
+        event: FlowEvent,
+        prior: FlowHistory
+    ) {
+        history_admissibility_defect_nonneg(floor_r, init_r, prior);
+        event_admissibility_defect_nonneg(floor_r, evolve_scalar_min(init_r, prior), event);
+        |real|::nonneg_add(
+            history_admissibility_defect(floor_r, init_r, prior),
+            event_admissibility_defect(floor_r, evolve_scalar_min(init_r, prior), event)
+        );
+    }
+}
+
+// 1. End-to-End Concrete Surgery-History Scalar-Floor Preservation:
+//    for ANY finite interleaved `FlowHistory` of smooth Ricci-flow intervals and
+//    3D surgical neck cuts, if `floor_r <= init_r` and
+//    `history_admissibility_defect(floor_r, init_r, history) == 0`, then
+//    `floor_r <= evolve_scalar_min(init_r, history)`!
+public machine surgery_history_preserves_scalar_floor(
+    floor_r: |real|::Real,
+    init_r: |real|::Real,
+    history: FlowHistory
+)
+    terminates by history
+    requires |real|::Le(floor_r, init_r), |proof|::Identity::<|real|::Real>(history_admissibility_defect(floor_r, init_r, history), |real|::zero())
+    ensures |real|::Le(floor_r, evolve_scalar_min(init_r, history))
+{
+    transition history {
+        FlowHistory::Initial -> init_case(),
+        FlowHistory::Step { event, prior } -> step_case(floor_r, init_r, event, prior)
+    }
+
+    machine init_case() {
+    }
+
+    machine step_case(
+        floor_r: |real|::Real,
+        init_r: |real|::Real,
+        event: FlowEvent,
+        prior: FlowHistory
+    ) {
+        let prior_def: |real|::Real = history_admissibility_defect(floor_r, init_r, prior);
+        let event_def: |real|::Real = event_admissibility_defect(floor_r, evolve_scalar_min(init_r, prior), event);
+        history_admissibility_defect_nonneg(floor_r, init_r, prior);
+        event_admissibility_defect_nonneg(floor_r, evolve_scalar_min(init_r, prior), event);
+        split_nonneg_zero_left(prior_def, event_def);
+        split_nonneg_zero_right(prior_def, event_def);
+        surgery_history_preserves_scalar_floor(floor_r, init_r, prior);
+        event_preserves_scalar_floor(floor_r, evolve_scalar_min(init_r, prior), event);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete 3D Curvature Pinching, Round `S^3` Einstein Equality, & `S^2 x R` Neck
+// ---------------------------------------------------------------------------
+
+// Helper: `a <= x` and `b <= y` imply `a + b <= x + y`.
+machine add_le_add_both(
+    left_a: |real|::Real,
+    right_a: |real|::Real,
+    left_b: |real|::Real,
+    right_b: |real|::Real
+)
+    requires |real|::Le(left_a, right_a), |real|::Le(left_b, right_b)
+    ensures |real|::Le(|real|::add(left_a, left_b), |real|::add(right_a, right_b))
+{
+    |real|::add_le_add_right(left_a, right_a, left_b);
+    |real|::add_le_add_left(left_b, right_b, right_a);
+    |real|::le_trans(|real|::add(left_a, left_b), |real|::add(right_a, left_b), |real|::add(right_a, right_b));
+}
+
+// Helper: `0 <= a <= x` implies `a^2 <= x^2`.
+machine sq_le_sq_nonneg(
+    low: |real|::Real,
+    high: |real|::Real
+)
+    requires |real|::Nonneg(low), |real|::Le(low, high)
+    ensures |real|::Le(|concrete_ricci_ode|::real_sq(low), |concrete_ricci_ode|::real_sq(high))
+{
+    // `high >= 0`:
+    |real|::nonneg_add(|real|::subtract(high, low), low);
+    |real|::add_assoc(high, |real|::negate(low), low);
+    |real|::add_neg_left(low);
+    |real|::add_zero_right(high);
+    |real|::mul_le_mul_of_nonneg_left(low, low, high);
+    |real|::mul_le_mul_of_nonneg_right(low, high, high);
+    |real|::le_trans(|real|::multiply(low, low), |real|::multiply(low, high), |real|::multiply(high, high));
+}
+
+// 2. Concrete 3D Curvature Pinching Lower Bounds:
+//    if `l_min <= l1, l2, l3`, then `3 * l_min <= R` (scalar curvature),
+//    and if also `0 <= l_min`, then `3 * l_min^2 <= |Ric|^2`.
+public machine hamilton_ivey_scalar_lower_bound(
+    l_min: |real|::Real,
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    requires |real|::Le(l_min, eig1), |real|::Le(l_min, eig2), |real|::Le(l_min, eig3)
+    ensures |real|::Le(|concrete_ricci_ode|::real_triple(l_min), |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3))
+{
+    add_le_add_both(l_min, eig1, l_min, eig2);
+    add_le_add_both(|real|::add(l_min, l_min), |real|::add(eig1, eig2), l_min, eig3);
+}
+
+public machine hamilton_ivey_ricci_norm_lower_bound(
+    l_min: |real|::Real,
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    requires |real|::Nonneg(l_min), |real|::Le(l_min, eig1), |real|::Le(l_min, eig2), |real|::Le(l_min, eig3)
+    ensures |real|::Le(
+        |concrete_ricci_ode|::real_triple(|concrete_ricci_ode|::real_sq(l_min)),
+        |concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3)
+    )
+{
+    let sq_min: |real|::Real = |concrete_ricci_ode|::real_sq(l_min);
+    sq_le_sq_nonneg(l_min, eig1);
+    sq_le_sq_nonneg(l_min, eig2);
+    sq_le_sq_nonneg(l_min, eig3);
+    add_le_add_both(sq_min, |concrete_ricci_ode|::real_sq(eig1), sq_min, |concrete_ricci_ode|::real_sq(eig2));
+    add_le_add_both(
+        |real|::add(sq_min, sq_min),
+        |real|::add(|concrete_ricci_ode|::real_sq(eig1), |concrete_ricci_ode|::real_sq(eig2)),
+        sq_min,
+        |concrete_ricci_ode|::real_sq(eig3)
+    );
+}
+
+// 3. Round 3-Sphere `S^3` Constant-Curvature Einstein Equality (`l1 = l2 = l3 = k`):
+//    `ricci_gap_sq(k, k, k) == 0` and `R^2 == 3 * |Ric|^2`.
+public machine round_sphere3_gap_zero(
+    curv_k: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|concrete_ricci_ode|::ricci_gap_sq(curv_k, curv_k, curv_k), |real|::zero())
+{
+    |real|::add_neg_right(curv_k);
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_left(|real|::zero());
+}
+
+public machine round_sphere3_einstein_equality(
+    curv_k: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |concrete_ricci_ode|::real_sq(|concrete_ricci_ode|::scalar_curv(curv_k, curv_k, curv_k)),
+        |concrete_ricci_ode|::real_triple(|concrete_ricci_ode|::ricci_norm_sq(curv_k, curv_k, curv_k))
+    )
+{
+    |concrete_ricci_ode|::three_ricci_norm_sq_eq(curv_k, curv_k, curv_k);
+    round_sphere3_gap_zero(curv_k);
+    |real|::add_zero_left(|concrete_ricci_ode|::real_sq(|concrete_ricci_ode|::scalar_curv(curv_k, curv_k, curv_k)));
+}
+
+// 4. Canonical `S^2 x R` Neck Curvature Ratio (`l1 = k, l2 = k, l3 = 0`):
+//    `|Ric|^2 == 2 * k^2`, `R == 2 * k`, and exact neck ratio `2 * |Ric|^2 == R^2`!
+public machine canonical_neck_norm_sq_eq(
+    curv_k: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |concrete_ricci_ode|::ricci_norm_sq(curv_k, curv_k, |real|::zero()),
+        |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::real_sq(curv_k))
+    )
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_right(|concrete_ricci_ode|::real_double(|concrete_ricci_ode|::real_sq(curv_k)));
+}
+
+public machine canonical_neck_scalar_eq(
+    curv_k: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |concrete_ricci_ode|::scalar_curv(curv_k, curv_k, |real|::zero()),
+        |concrete_ricci_ode|::real_double(curv_k)
+    )
+{
+    |real|::add_zero_right(|concrete_ricci_ode|::real_double(curv_k));
+}
+
+public machine canonical_neck_ratio_eq(
+    curv_k: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(curv_k, curv_k, |real|::zero())),
+        |concrete_ricci_ode|::real_sq(|concrete_ricci_ode|::scalar_curv(curv_k, curv_k, |real|::zero()))
+    )
+{
+    canonical_neck_norm_sq_eq(curv_k);
+    canonical_neck_scalar_eq(curv_k);
+    |real_ring|::real_mul_add_right(curv_k, curv_k, |real|::add(curv_k, curv_k));
+    |real_ring|::real_mul_add_left(curv_k, curv_k, curv_k);
+}

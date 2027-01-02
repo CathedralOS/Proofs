@@ -74,6 +74,7 @@
     {"path": "riemann/concrete_second_moment.omg", "check_at_root": true},
     {"path": "riemann/concrete_landau_and_pnt.omg", "check_at_root": true},
     {"path": "riemann/concrete_seesaw_and_isometry.omg", "check_at_root": true},
+    {"path": "riemann/concrete_functional_eq_and_strip.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -98,6 +99,7 @@
     {"path": "poincare/concrete_ricci_ode.omg", "check_at_root": true},
     {"path": "poincare/concrete_pl_smoothing.omg", "check_at_root": true},
     {"path": "poincare/concrete_connected_sum_and_collar.omg", "check_at_root": true},
+    {"path": "poincare/concrete_ricci_and_surgery_end_to_end.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1157,6 +1159,34 @@
       "source": "poincare/concrete_connected_sum_and_collar.omg",
       "old": "    requires |real|::Nonneg(invoke width(steps)), |real|::Le(width_slab_defect_sum(width, drop, steps), |real|::zero())",
       "new": "    requires |real|::Le(width_slab_defect_sum(width, drop, steps), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_functional_eq_backward_missing_unit_norm",
+      "source": "riemann/concrete_functional_eq_and_strip.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(root_num), |real|::one()), |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::multiply(root_num, |complex|::conjugate(xi_val))), |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::zero())",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::multiply(root_num, |complex|::conjugate(xi_val))), |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_functional_eq_chain_missing_gamma_floor",
+      "source": "riemann/concrete_functional_eq_and_strip.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|concrete_dirichlet_euler|::char_re_excess(chi, primes), |real|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|concrete_dirichlet_euler|::prime_euler_product(chi, primes, exp_pred), l_prim), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(gamma_ref, l_ref), |complex|::multiply(root_num, |complex|::conjugate(|complex|::multiply(gamma_s, l_prim)))), |real|::Le(|real|::inv_nat(bound_ref), |complex|::norm_sq(gamma_ref))",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|concrete_dirichlet_euler|::char_re_excess(chi, primes), |real|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|concrete_dirichlet_euler|::prime_euler_product(chi, primes, exp_pred), l_prim), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(gamma_ref, l_ref), |complex|::multiply(root_num, |complex|::conjugate(|complex|::multiply(gamma_s, l_prim))))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_surgery_history_missing_defect_zero",
+      "source": "poincare/concrete_ricci_and_surgery_end_to_end.omg",
+      "old": "    requires |real|::Le(floor_r, init_r), |proof|::Identity::<|real|::Real>(history_admissibility_defect(floor_r, init_r, history), |real|::zero())",
+      "new": "    requires |real|::Le(floor_r, init_r)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_surgery_hamilton_ivey_missing_nonneg_lmin",
+      "source": "poincare/concrete_ricci_and_surgery_end_to_end.omg",
+      "old": "    requires |real|::Nonneg(l_min), |real|::Le(l_min, eig1), |real|::Le(l_min, eig2), |real|::Le(l_min, eig3)",
+      "new": "    requires |real|::Le(l_min, eig1), |real|::Le(l_min, eig2), |real|::Le(l_min, eig3)",
       "expect": "cannot prove"
     }
   ]
