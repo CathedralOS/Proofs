@@ -1,0 +1,471 @@
+// Concrete zero-axiom Cauchy `Real`/`Complex`/`Quat`/`Vec3` Spin(3) = S^3 -> SO(3)
+// double cover, Hamilton 3D rotation action (`q * v * conj(q)`), exact Euclidean
+// isometry preservation, antipodal kernel `{+1, -1}`, identity action, and exact
+// closure on pure imaginary `R^3` (`Re(q * v * conj(q)) == 0`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/topology/sphere3_geometry.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `pure_quat_norm_sq` & `pure_quat_conj_eq_neg`:
+//    exact isometric embedding `R^3 -> Im(H)` with `conj(v) == -v`
+// 2. `spin_rotate_preserves_norm_sq`:
+//    for ANY unit quaternion `q in S^3` (`||q||^2 == 1`) and ANY `v: Vec3`,
+//    `||q * v * conj(q)||^2 == ||v||^2` (`Identity<Real>`)!
+// 3. `spin_rotate_identity`:
+//    `1 * v * conj(1) == pure_quat(v)` (`Identity<Quat>`)
+// 4. `spin_rotate_antipodal_kernel`:
+//    `(-q) * v * conj(-q) == q * v * conj(q)` (`Identity<Quat>`) — exact 2-to-1
+//    covering map `S^3 -> SO(3)` with kernel `{+1, -1}`!
+// 5. `spin_rotate_real_part_zero`:
+//    `(q * v * conj(q)).lo.re == 0` (`Identity<Real>`) — proves `SO(3)` preserves
+//    the tangent space `R^3 = Im(H)`!
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/topology/sphere3_geometry.omg;
+use poincare/concrete_diffeo_and_morse_surgery.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Pure Imaginary Quaternion Embedding `R^3 -> Im(H)` & Spin(3) Rotation Action
+// ---------------------------------------------------------------------------
+
+public machine pure_quat(
+    vec: |gram_schmidt|::Vec3
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::Quat {
+        lo: |complex|::Complex { re: |real|::zero(), im: vec.x },
+        hi: |complex|::Complex { re: vec.y, im: vec.z }
+    }
+}
+
+public machine quat_conj_act(
+    q: |sphere3_geometry|::Quat,
+    p: |sphere3_geometry|::Quat
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::quat_mul(
+        |sphere3_geometry|::quat_mul(q, p),
+        |sphere3_geometry|::quat_conj(q)
+    )
+}
+
+public machine spin_rotate(
+    q: |sphere3_geometry|::Quat,
+    vec: |gram_schmidt|::Vec3
+) -> |sphere3_geometry|::Quat {
+    quat_conj_act(q, pure_quat(vec))
+}
+
+// 1. Isometric Embedding `R^3 -> Im(H)`: `||pure_quat(v)||^2 == ||v||^2`.
+public machine pure_quat_norm_sq(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(pure_quat(vec)),
+        |gram_schmidt|::vec3_norm_sq(vec)
+    )
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_left(|real|::multiply(vec.x, vec.x));
+    |real|::add_assoc(|real|::multiply(vec.x, vec.x), |real|::multiply(vec.y, vec.y), |real|::multiply(vec.z, vec.z));
+}
+
+// 2. Pure Imaginary Conjugation: `conj(pure_quat(v)) == -pure_quat(v)` (`Identity<Quat>`).
+public machine pure_quat_conj_eq_neg(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_conj(pure_quat(vec)),
+        |concrete_diffeo_and_morse_surgery|::quat_neg(pure_quat(vec))
+    )
+{
+    |real|::negate_zero();
+}
+
+machine quat_mul_left_unit_norm_sq(
+    unit_q: |sphere3_geometry|::Quat,
+    other: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(unit_q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::quat_mul(unit_q, other)),
+        |sphere3_geometry|::quat_norm_sq(other)
+    )
+{
+    |sphere3_geometry|::quat_norm_sq_mul(unit_q, other);
+    |real|::mul_one_left(|sphere3_geometry|::quat_norm_sq(other));
+}
+
+machine quat_mul_right_unit_norm_sq(
+    other: |sphere3_geometry|::Quat,
+    unit_q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(unit_q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::quat_mul(other, unit_q)),
+        |sphere3_geometry|::quat_norm_sq(other)
+    )
+{
+    |sphere3_geometry|::quat_norm_sq_mul(other, unit_q);
+    |real|::mul_one_right(|sphere3_geometry|::quat_norm_sq(other));
+}
+
+machine quat_conj_act_norm_sq(
+    q: |sphere3_geometry|::Quat,
+    p: |sphere3_geometry|::Quat,
+    qp: |sphere3_geometry|::Quat,
+    rotated: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|sphere3_geometry|::Quat>(qp, |sphere3_geometry|::quat_mul(q, p)), |proof|::Identity::<|sphere3_geometry|::Quat>(rotated, |sphere3_geometry|::quat_mul(qp, |sphere3_geometry|::quat_conj(q)))
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(rotated),
+        |sphere3_geometry|::quat_norm_sq(p)
+    )
+{
+    |sphere3_geometry|::quat_norm_sq_conj(q);
+    quat_mul_right_unit_norm_sq(qp, |sphere3_geometry|::quat_conj(q));
+    quat_mul_left_unit_norm_sq(q, p);
+}
+
+// 3. Exact 3D Euclidean Isometry of `Spin(3) = S^3 -> SO(3)`:
+//    for ANY `q in S^3` (`||q||^2 == 1`) and ANY `v: Vec3`, with `qv == q * pure_quat(v)`
+//    and `rotated == qv * conj(q)`, `||rotated||^2 == ||v||^2` (`Identity<Real>`)!
+public machine spin_rotate_preserves_norm_sq(
+    q: |sphere3_geometry|::Quat,
+    vec: |gram_schmidt|::Vec3,
+    qv: |sphere3_geometry|::Quat,
+    rotated: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|sphere3_geometry|::Quat>(qv, |sphere3_geometry|::quat_mul(q, pure_quat(vec))), |proof|::Identity::<|sphere3_geometry|::Quat>(rotated, |sphere3_geometry|::quat_mul(qv, |sphere3_geometry|::quat_conj(q)))
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(rotated),
+        |gram_schmidt|::vec3_norm_sq(vec)
+    )
+{
+    quat_conj_act_norm_sq(q, pure_quat(vec), qv, rotated);
+    pure_quat_norm_sq(vec);
+}
+
+machine quat_conj_one_eq_one()
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_conj(|sphere3_geometry|::quat_one()),
+        |sphere3_geometry|::quat_one()
+    )
+{
+    |real|::negate_zero();
+}
+
+machine quat_conj_act_one(
+    p: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(|sphere3_geometry|::quat_mul(|sphere3_geometry|::quat_one(), p), |sphere3_geometry|::quat_conj(|sphere3_geometry|::quat_one())),
+        p
+    )
+{
+    quat_conj_one_eq_one();
+    |sphere3_geometry|::quat_mul_one_left(p);
+    |sphere3_geometry|::quat_mul_one_right(p);
+}
+
+// 4. Identity Action of `Spin(3)`: `1 * v * conj(1) == pure_quat(v)` (`Identity<Quat>`).
+public machine spin_rotate_identity(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        spin_rotate(|sphere3_geometry|::quat_one(), vec),
+        pure_quat(vec)
+    )
+{
+    quat_conj_act_one(pure_quat(vec));
+}
+
+// Helpers for `quat_mul(-a, b) == -(a * b)` and `quat_mul(a, -b) == -(a * b)`.
+machine c_neg_mul_left(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::negate(left), right),
+        |complex|::negate(|complex|::multiply(left, right))
+    )
+{
+    |complex_norm|::negate_mul_left_re(left, right);
+    |complex_norm|::negate_mul_left_im(left, right);
+}
+
+machine c_neg_mul_right(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(left, |complex|::negate(right)),
+        |complex|::negate(|complex|::multiply(left, right))
+    )
+{
+    |complex_norm|::negate_mul_right_re(left, right);
+    |complex_norm|::negate_mul_right_im(left, right);
+}
+
+machine c_conj_neg(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::conjugate(|complex|::negate(val)),
+        |complex|::negate(|complex|::conjugate(val))
+    )
+{
+    |real|::negate_involutive(val.im);
+}
+
+machine c_neg_sub(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::subtract(|complex|::negate(left), |complex|::negate(right)),
+        |complex|::negate(|complex|::subtract(left, right))
+    )
+{
+    |real|::negate_add(left.re, |real|::negate(right.re));
+    |real|::negate_add(left.im, |real|::negate(right.im));
+}
+
+machine c_neg_add(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(|complex|::negate(left), |complex|::negate(right)),
+        |complex|::negate(|complex|::add(left, right))
+    )
+{
+    |real|::negate_add(left.re, right.re);
+    |real|::negate_add(left.im, right.im);
+}
+
+machine quat_neg_mul_left(
+    left: |sphere3_geometry|::Quat,
+    right: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(|concrete_diffeo_and_morse_surgery|::quat_neg(left), right),
+        |concrete_diffeo_and_morse_surgery|::quat_neg(|sphere3_geometry|::quat_mul(left, right))
+    )
+{
+    c_neg_mul_left(left.lo, right.lo);
+    c_neg_mul_left(left.hi, |complex|::conjugate(right.hi));
+    c_neg_sub(|complex|::multiply(left.lo, right.lo), |complex|::multiply(left.hi, |complex|::conjugate(right.hi)));
+    c_neg_mul_left(left.lo, right.hi);
+    c_neg_mul_left(left.hi, |complex|::conjugate(right.lo));
+    c_neg_add(|complex|::multiply(left.lo, right.hi), |complex|::multiply(left.hi, |complex|::conjugate(right.lo)));
+}
+
+machine quat_neg_mul_right(
+    left: |sphere3_geometry|::Quat,
+    right: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(left, |concrete_diffeo_and_morse_surgery|::quat_neg(right)),
+        |concrete_diffeo_and_morse_surgery|::quat_neg(|sphere3_geometry|::quat_mul(left, right))
+    )
+{
+    c_neg_mul_right(left.lo, right.lo);
+    c_conj_neg(right.hi);
+    c_neg_mul_right(left.hi, |complex|::conjugate(right.hi));
+    c_neg_sub(|complex|::multiply(left.lo, right.lo), |complex|::multiply(left.hi, |complex|::conjugate(right.hi)));
+    c_neg_mul_right(left.lo, right.hi);
+    c_conj_neg(right.lo);
+    c_neg_mul_right(left.hi, |complex|::conjugate(right.lo));
+    c_neg_add(|complex|::multiply(left.lo, right.hi), |complex|::multiply(left.hi, |complex|::conjugate(right.lo)));
+}
+
+machine quat_conj_neg(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_conj(|concrete_diffeo_and_morse_surgery|::quat_neg(q)),
+        |concrete_diffeo_and_morse_surgery|::quat_neg(|sphere3_geometry|::quat_conj(q))
+    )
+{
+    c_conj_neg(q.lo);
+}
+
+machine quat_neg_involutive(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |concrete_diffeo_and_morse_surgery|::quat_neg(|concrete_diffeo_and_morse_surgery|::quat_neg(q)),
+        q
+    )
+{
+    |complex|::negate_involutive_re(q.lo);
+    |complex|::negate_involutive_im(q.lo);
+    |complex|::negate_involutive_re(q.hi);
+    |complex|::negate_involutive_im(q.hi);
+}
+
+machine quat_neg_mul_neg(
+    left: |sphere3_geometry|::Quat,
+    right: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(|concrete_diffeo_and_morse_surgery|::quat_neg(left), |concrete_diffeo_and_morse_surgery|::quat_neg(right)),
+        |sphere3_geometry|::quat_mul(left, right)
+    )
+{
+    quat_neg_mul_left(left, |concrete_diffeo_and_morse_surgery|::quat_neg(right));
+    quat_neg_mul_right(left, right);
+    quat_neg_involutive(|sphere3_geometry|::quat_mul(left, right));
+}
+
+machine quat_conj_act_neg(
+    q: |sphere3_geometry|::Quat,
+    p: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(
+            |sphere3_geometry|::quat_mul(|concrete_diffeo_and_morse_surgery|::quat_neg(q), p),
+            |sphere3_geometry|::quat_conj(|concrete_diffeo_and_morse_surgery|::quat_neg(q))
+        ),
+        |sphere3_geometry|::quat_mul(|sphere3_geometry|::quat_mul(q, p), |sphere3_geometry|::quat_conj(q))
+    )
+{
+    quat_neg_mul_left(q, p);
+    quat_conj_neg(q);
+    quat_neg_mul_neg(|sphere3_geometry|::quat_mul(q, p), |sphere3_geometry|::quat_conj(q));
+}
+
+// 5. Exact 2-to-1 Covering Kernel `{+1, -1}` of `Spin(3) = S^3 -> SO(3)`:
+//    `(-q) * v * conj(-q) == q * v * conj(q)` (`Identity<Quat>`)!
+public machine spin_rotate_antipodal_kernel(
+    q: |sphere3_geometry|::Quat,
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        spin_rotate(|concrete_diffeo_and_morse_surgery|::quat_neg(q), vec),
+        spin_rotate(q, vec)
+    )
+{
+    quat_conj_act_neg(q, pure_quat(vec));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Exact Closure on Pure Imaginary `R^3`: `Re(q * v * conj(q)) == 0`
+// ---------------------------------------------------------------------------
+
+// Helper: `Re((a * w) * conj(a)) == |a|^2 * w.re`, which is `0` when `w.re == 0`.
+machine re_a_w_conj_a_zero(
+    a_val: |complex|::Complex,
+    w_im: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::multiply(
+            |complex|::multiply(a_val, |complex|::Complex { re: |real|::zero(), im: w_im }),
+            |complex|::conjugate(a_val)
+        ).re,
+        |real|::zero()
+    )
+{
+    let w: |complex|::Complex = |complex|::Complex { re: |real|::zero(), im: w_im };
+    let ca: |complex|::Complex = |complex|::conjugate(a_val);
+    |complex_norm|::mul_assoc_re(a_val, w, ca);
+    |complex|::mul_comm_re(w, ca);
+    |complex|::mul_comm_im(w, ca);
+    |complex_norm|::mul_assoc_re(a_val, ca, w);
+    |complex_norm|::mul_conjugate_re(a_val);
+    |complex_norm|::mul_conjugate_im(a_val);
+    |real|::mul_zero_right(|complex|::norm_sq(a_val));
+    |real|::mul_zero_left(w_im);
+    |real|::sub_self(|real|::zero());
+}
+
+// Helper: `Re(b * conj(u) * conj(a)) == Re(a * u * conj(b))`!
+machine re_cross_conj_eq(
+    a_val: |complex|::Complex,
+    b_val: |complex|::Complex,
+    u_val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::multiply(|complex|::multiply(b_val, |complex|::conjugate(u_val)), |complex|::conjugate(a_val)).re,
+        |complex|::multiply(|complex|::multiply(a_val, u_val), |complex|::conjugate(b_val)).re
+    )
+{
+    let au: |complex|::Complex = |complex|::multiply(a_val, u_val);
+    let cb: |complex|::Complex = |complex|::conjugate(b_val);
+    // `conj((a * u) * conj(b)) == (conj(a) * conj(u)) * b == (b * conj(u)) * conj(a)`:
+    |complex_norm|::conjugate_mul_re(au, cb);
+    |complex_norm|::conjugate_mul_re(a_val, u_val);
+    |complex_norm|::conjugate_mul_im(a_val, u_val);
+    |complex|::conjugate_involutive_re(b_val);
+    |complex|::conjugate_involutive_im(b_val);
+    |complex|::mul_comm_re(|complex|::multiply(|complex|::conjugate(a_val), |complex|::conjugate(u_val)), b_val);
+    |complex_norm|::mul_assoc_re(b_val, |complex|::conjugate(a_val), |complex|::conjugate(u_val));
+    |complex|::mul_comm_re(|complex|::conjugate(a_val), |complex|::conjugate(u_val));
+    |complex|::mul_comm_im(|complex|::conjugate(a_val), |complex|::conjugate(u_val));
+    |complex_norm|::mul_assoc_re(b_val, |complex|::conjugate(u_val), |complex|::conjugate(a_val));
+}
+
+// Helper: `Re((z1 - z2) * ca - (z3 + z4) * conj(-b))` expanded cleanly.
+machine spin_lo_re_expand(
+    t1: |complex|::Complex,
+    t2: |complex|::Complex,
+    t3: |complex|::Complex,
+    t4: |complex|::Complex,
+    ca: |complex|::Complex,
+    b_val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::subtract(
+            |complex|::multiply(|complex|::subtract(t1, t2), ca),
+            |complex|::multiply(|complex|::add(t3, t4), |complex|::conjugate(|complex|::negate(b_val)))
+        ).re,
+        |real|::add(
+            |real|::subtract(|complex|::multiply(t1, ca).re, |complex|::multiply(t2, ca).re),
+            |real|::add(|complex|::multiply(t3, |complex|::conjugate(b_val)).re, |complex|::multiply(t4, |complex|::conjugate(b_val)).re)
+        )
+    )
+{
+    let cb: |complex|::Complex = |complex|::conjugate(b_val);
+    |complex_norm|::mul_add_right_re(t1, |complex|::negate(t2), ca);
+    |complex_norm|::negate_mul_left_re(t2, ca);
+    c_conj_neg(b_val);
+    |complex_norm|::negate_mul_right_re(|complex|::add(t3, t4), cb);
+    |real|::negate_involutive(|complex|::multiply(|complex|::add(t3, t4), cb).re);
+    |complex_norm|::mul_add_right_re(t3, t4, cb);
+}
+
+// Helper: `(0 - x) + (x + 0) == 0`.
+machine zero_sub_add_cancel(
+    x_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::subtract(|real|::zero(), x_val), |real|::add(x_val, |real|::zero())),
+        |real|::zero()
+    )
+{
+    |real|::add_zero_left(|real|::negate(x_val));
+    |real|::add_zero_right(x_val);
+    |real|::add_neg_left(x_val);
+}
+
+// 6. Exact Closure of `Spin(3) -> SO(3)` Action on Pure Imaginary `R^3`:
+//    for ANY quaternion `q` and ANY `v: Vec3`, `spin_rotate(q, v).lo.re == 0` (`Identity<Real>`)!
+public machine spin_rotate_real_part_zero(
+    q: |sphere3_geometry|::Quat,
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(spin_rotate(q, vec).lo.re, |real|::zero())
+{
+    let w: |complex|::Complex = |complex|::Complex { re: |real|::zero(), im: vec.x };
+    let u: |complex|::Complex = |complex|::Complex { re: vec.y, im: vec.z };
+    let t1: |complex|::Complex = |complex|::multiply(q.lo, w);
+    let t2: |complex|::Complex = |complex|::multiply(q.hi, |complex|::conjugate(u));
+    let t3: |complex|::Complex = |complex|::multiply(q.lo, u);
+    let t4: |complex|::Complex = |complex|::multiply(q.hi, |complex|::conjugate(w));
+    spin_lo_re_expand(t1, t2, t3, t4, |complex|::conjugate(q.lo), q.hi);
+    re_a_w_conj_a_zero(q.lo, vec.x);
+    re_a_w_conj_a_zero(q.hi, |real|::negate(vec.x));
+    re_cross_conj_eq(q.lo, q.hi, u);
+    zero_sub_add_cancel(|complex|::multiply(t3, |complex|::conjugate(q.hi)).re);
+}

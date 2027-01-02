@@ -521,6 +521,14 @@ without legacy baggage.
   product rule (`complex_log_deriv_product_rule`: `(f*g)'/(f*g) == f'/f + g'/g`),
   and Euler-factor negative logarithmic-derivative sign flip
   (`complex_log_deriv_euler_factor`).
+- `riemann/concrete_hecke_and_selmer.omg`: 8 concrete zero-axiom Cauchy
+  `Complex`/`Real` Hecke, Frobenius, and Selmer-rank theorems: local Hecke
+  Euler polynomial Satake factorization (`hecke_satake_factorization`),
+  Ramanujan–Petersson eigenvalue bound (`ramanujan_petersson_bound`:
+  `|alpha + beta|^2 <= 4 p`), exact 2x2 Cayley–Hamilton theorem in all 4 matrix
+  entries (`cayley_hamilton_2x2_m00/m01/m10/m11`), and Selmer/Galois
+  exact-sequence rank monotonicity and Euler–Poincaré vanishing
+  (`selmer_exact_seq_rank_bound`, `selmer_euler_poincare_sum`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -681,6 +689,14 @@ without legacy baggage.
   and ball-doubling bounds (`vec3_dist_sq_symm`, `vec3_dist_sq_triangle_two`,
   `vec3_ball_doubling`), and Bonnet–Myers second-variation index-form negativity
   (`bonnet_myers_index_form_nonpos`).
+- `poincare/concrete_so3_and_frame_bundles.omg`: 6 concrete zero-axiom Cauchy
+  `Real`/`Complex`/`Quat`/`Vec3` `Spin(3) = S^3 -> SO(3)` double-cover frame
+  bundle theorems: isometric embedding `R^3 -> Im(H)` (`pure_quat_norm_sq`,
+  `pure_quat_conj_eq_neg`), exact 3D Euclidean isometry preservation
+  (`spin_rotate_preserves_norm_sq`: `||q * v * conj(q)||^2 == ||v||^2`),
+  identity action (`spin_rotate_identity`), exact 2-to-1 antipodal kernel
+  `{+1, -1}` (`spin_rotate_antipodal_kernel`), and closure on pure imaginary
+  `R^3` (`spin_rotate_real_part_zero`: `(q * v * conj(q)).lo.re == 0`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

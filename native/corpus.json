@@ -79,6 +79,7 @@
     {"path": "riemann/concrete_thresholds_and_heights.omg", "check_at_root": true},
     {"path": "riemann/concrete_gauss_sums_and_characters.omg", "check_at_root": true},
     {"path": "riemann/concrete_mellin_and_theta.omg", "check_at_root": true},
+    {"path": "riemann/concrete_hecke_and_selmer.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -108,6 +109,7 @@
     {"path": "poincare/concrete_perelman_entropy_and_gluing.omg", "check_at_root": true},
     {"path": "poincare/concrete_diffeo_and_morse_surgery.omg", "check_at_root": true},
     {"path": "poincare/concrete_geodesic_and_curvature_bounds.omg", "check_at_root": true},
+    {"path": "poincare/concrete_so3_and_frame_bundles.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1307,6 +1309,34 @@
       "source": "poincare/concrete_geodesic_and_curvature_bounds.omg",
       "old": "    requires |real|::Le(vec3_dist_sq(u_vec, v_vec), radius_sq), |real|::Le(vec3_dist_sq(v_vec, w_vec), radius_sq)",
       "new": "    requires |real|::Le(vec3_dist_sq(u_vec, v_vec), radius_sq)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hecke_ramanujan_missing_beta_bound",
+      "source": "riemann/concrete_hecke_and_selmer.omg",
+      "old": "    requires |real|::Le(|complex|::norm_sq(alpha), prime_p), |real|::Le(|complex|::norm_sq(beta), prime_p)",
+      "new": "    requires |real|::Le(|complex|::norm_sq(alpha), prime_p)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hecke_selmer_rank_missing_nonneg_c",
+      "source": "riemann/concrete_hecke_and_selmer.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|real|::add(dim_a, dim_c), dim_b), |real|::Nonneg(dim_c)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|real|::add(dim_a, dim_c), dim_b)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_so3_spin_isometry_missing_unit_q",
+      "source": "poincare/concrete_so3_and_frame_bundles.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|sphere3_geometry|::Quat>(qv, |sphere3_geometry|::quat_mul(q, pure_quat(vec))), |proof|::Identity::<|sphere3_geometry|::Quat>(rotated, |sphere3_geometry|::quat_mul(qv, |sphere3_geometry|::quat_conj(q)))",
+      "new": "    requires |proof|::Identity::<|sphere3_geometry|::Quat>(qv, |sphere3_geometry|::quat_mul(q, pure_quat(vec))), |proof|::Identity::<|sphere3_geometry|::Quat>(rotated, |sphere3_geometry|::quat_mul(qv, |sphere3_geometry|::quat_conj(q)))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_so3_real_part_zero_missing_cross_cancel",
+      "source": "poincare/concrete_so3_and_frame_bundles.omg",
+      "old": "    re_cross_conj_eq(q.lo, q.hi, u);\n",
+      "new": "",
       "expect": "cannot prove"
     }
   ]
