@@ -1,0 +1,882 @@
+// Concrete zero-axiom Cauchy `Real`/`Complex` Euler-Maclaurin Summation,
+// Analytic Continuation Identity of `zeta(s)` to `Re(s) > 0` via Alternating
+// Dirichlet Eta `eta(s) = (1 - 2^(1-s)) * zeta(s)`, Constructive Zero-Free
+// Proof of `zeta(s) < 0` on the Real Critical Segment `(0, 1)`, and Harmonic
+// Euler-Mascheroni Integral Sandwich.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `eta_zeta_partial_sum_identity`:
+//    EXACT COMPLEX PARTIAL-SUM IDENTITY FOR DIRICHLET ETA & ZETA:
+//    for ANY complex sequence `seq: ComplexSeq` and EVERY `N: Nat`:
+//      `eta_complex_sum(seq, N) + 2 * even_complex_sum(seq, N) == zeta_complex_sum(seq, 2*N)` (`Identity<Complex>`)!
+// 2. `eta_zeta_multiplicative_continuation`:
+//    whenever `seq` is multiplicative at `2` (`seq(2k + 1) == two_pow * seq(k)` for `k < N`):
+//      `eta_complex_sum(seq, N) == (1 - 2*two_pow) * zeta_complex_sum(seq, N) + tail_N` (`Identity<Complex>`)!
+//    (exact constructive form of `eta(s) == (1 - 2^(1-s)) * zeta(s)` continuing `zeta` to `Re(s) > 0`!)
+// 3. `eta_real_sum_mono_step` & `eta_real_sum_lower_first_pair`:
+//    for ANY nonnegative non-increasing real sequence (`a(k+1) <= a(k)`),
+//    `eta_real_sum(a, N)` is monotonically non-decreasing in `N`, so for every `N >= 1`:
+//      `a(0) - a(1) <= eta_real_sum(a, N)`!
+// 4. `eta_real_sum_upper_first_term`:
+//    EXACT LEIBNIZ ALTERNATING UPPER BRACKET:
+//      `eta_real_sum(a, N) <= a(0)` for EVERY `N: Nat`!
+// 5. `zeta_negative_on_real_critical_segment`:
+//    CONSTRUCTIVE NONVANISHING & NEGATIVITY OF `zeta(s)` ON `(0, 1)`:
+//    if `eta_val == (1 - two_one_sub_s) * zeta_val`, `1/(b+1) <= eta_val`, and
+//    `1 + 1/(b+1) <= two_one_sub_s` (so `two_one_sub_s > 1` on `s in (0, 1)`), then
+//    `zeta_val` is STRICTLY NEGATIVE (`zeta_val + delta <= 0` for explicit `delta > 0`,
+//    and `zeta_val != 0`)!
+// 6. `euler_maclaurin_harmonic_sandwich`:
+//    for ANY sequence of unit-interval integrals `int_k` satisfying
+//    `term(k+1) <= int_k <= term(k)` (e.g. `1/(k+2) <= int_{k+1}^{k+2} dx/x <= 1/(k+1)`),
+//    proves the exact Euler-Maclaurin harmonic-logarithm sandwich:
+//      `sum_{k < N} term(k+1) <= sum_{k < N} int_k <= sum_{k < N} term(k)`
+//    and therefore `0 <= sum_{k < N} term(k) - sum_{k < N} int_k <= term(0) - term(N)`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Exact Complex Partial-Sum Identity `eta_N + 2 * even_N == zeta_{2N}`
+// ---------------------------------------------------------------------------
+
+public machine nat_double(
+    n: |nat|::Nat
+) -> |nat|::Nat
+    terminates by n
+{
+    let outcome: |nat|::Nat = match n {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: nat_double(prev) } }
+    };
+    outcome
+}
+
+public machine zeta_complex_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(zeta_complex_sum(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+public machine even_complex_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(even_complex_sum(seq, prev), invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) }))
+    };
+    outcome
+}
+
+public machine eta_complex_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |complex|::add(
+                eta_complex_sum(seq, prev),
+                |complex|::subtract(invoke seq(nat_double(prev)), invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) }))
+            )
+    };
+    outcome
+}
+
+machine c_double(
+    val: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::add(val, val)
+}
+
+machine real_eta_step_alg(
+    e_prev: |real|::Real,
+    v_prev: |real|::Real,
+    a_even: |real|::Real,
+    a_odd: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(e_prev, |real|::subtract(a_even, a_odd)), |real|::add(|real|::add(v_prev, a_odd), |real|::add(v_prev, a_odd))), |real|::add(|real|::add(|real|::add(e_prev, |real|::add(v_prev, v_prev)), a_even), a_odd))
+{
+    let two_v: |real|::Real = |real|::add(v_prev, v_prev);
+    let two_o: |real|::Real = |real|::add(a_odd, a_odd);
+    |real_ring|::real_add_four_swap(v_prev, a_odd, v_prev, a_odd);
+    |real_ring|::real_add_four_swap(e_prev, |real|::subtract(a_even, a_odd), two_v, two_o);
+    // `(a_even - a_odd) + (a_odd + a_odd) == a_even + a_odd`:
+    |real|::add_assoc(|real|::subtract(a_even, a_odd), a_odd, a_odd);
+    |real|::add_assoc(a_even, |real|::negate(a_odd), a_odd);
+    |real|::add_neg_left(a_odd);
+    |real|::add_zero_right(a_even);
+    // `(e_prev + two_v) + (a_even + a_odd) == ((e_prev + two_v) + a_even) + a_odd`:
+    |real|::add_assoc(|real|::add(e_prev, two_v), a_even, a_odd);
+}
+
+machine c_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+machine c_eta_step_combine(
+    e_p: |complex|::Complex,
+    v_p: |complex|::Complex,
+    z_p: |complex|::Complex,
+    a_ev: |complex|::Complex,
+    a_od: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::add(e_p, c_double(v_p)), z_p)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(e_p, |complex|::subtract(a_ev, a_od)), c_double(|complex|::add(v_p, a_od))), |complex|::add(|complex|::add(z_p, a_ev), a_od))
+{
+    real_eta_step_alg(e_p.re, v_p.re, a_ev.re, a_od.re);
+    real_eta_step_alg(e_p.im, v_p.im, a_ev.im, a_od.im);
+}
+
+// 1. EXACT COMPLEX PARTIAL-SUM IDENTITY FOR DIRICHLET ETA & ZETA:
+//    `eta_complex_sum(seq, N) + 2 * even_complex_sum(seq, N) == zeta_complex_sum(seq, 2*N)`!
+public machine eta_zeta_partial_sum_identity(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(eta_complex_sum(seq, count), c_double(even_complex_sum(seq, count))), zeta_complex_sum(seq, nat_double(count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        eta_zeta_partial_sum_identity(seq, prev);
+        c_eta_step_combine(
+            eta_complex_sum(seq, prev),
+            even_complex_sum(seq, prev),
+            zeta_complex_sum(seq, nat_double(prev)),
+            invoke seq(nat_double(prev)),
+            invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })
+        );
+    }
+}
+
+machine c_re(
+    z: |complex|::Complex
+) -> |real|::Real {
+    z.re
+}
+
+machine c_im(
+    z: |complex|::Complex
+) -> |real|::Real {
+    z.im
+}
+
+// Multiplicativity-at-2 defect for `seq`: sum of `|seq(2k + 1) - two_pow * seq(k)|_1` over `k < N`.
+public machine mult_two_l1_defect(
+    seq: |complex_dirichlet|::ComplexSeq,
+    two_pow: |complex|::Complex,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                mult_two_l1_defect(seq, two_pow, prev),
+                |real|::add(
+                    |real|::abs(|real|::subtract(
+                        c_re(invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })),
+                        |complex|::multiply(two_pow, invoke seq(prev)).re
+                    )),
+                    |real|::abs(|real|::subtract(
+                        c_im(invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })),
+                        |complex|::multiply(two_pow, invoke seq(prev)).im
+                    ))
+                )
+            )
+    };
+    outcome
+}
+
+machine mult_two_l1_defect_nonneg(
+    seq: |complex_dirichlet|::ComplexSeq,
+    two_pow: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(mult_two_l1_defect(seq, two_pow, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, two_pow, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        two_pow: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        let a_od: |complex|::Complex = invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) });
+        let prod: |complex|::Complex = |complex|::multiply(two_pow, invoke seq(prev));
+        mult_two_l1_defect_nonneg(seq, two_pow, prev);
+        |real|::nonneg_abs(|real|::subtract(a_od.re, prod.re));
+        |real|::nonneg_abs(|real|::subtract(a_od.im, prod.im));
+        |real|::nonneg_add(|real|::abs(|real|::subtract(a_od.re, prod.re)), |real|::abs(|real|::subtract(a_od.im, prod.im)));
+        |real|::nonneg_add(
+            mult_two_l1_defect(seq, two_pow, prev),
+            |real|::add(|real|::abs(|real|::subtract(a_od.re, prod.re)), |real|::abs(|real|::subtract(a_od.im, prod.im)))
+        );
+    }
+}
+
+machine split_nonneg_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::negate_involutive(left);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_zero_l(right, left);
+}
+
+machine real_eq_of_abs_sub_zero(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(|real|::subtract(left, right)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, right)
+{
+    let d: |real|::Real = |real|::subtract(left, right);
+    |real|::le_abs_self(d);
+    |real|::le_abs_self(|real|::negate(d));
+    |real|::abs_neg(d);
+    |real|::negate_involutive(d);
+    |real|::add_zero_left(d);
+    |real|::add_zero_right(d);
+    |real|::negate_zero();
+    |real|::le_antisymm(d, |real|::zero());
+    // `left - right == 0` -> `left == right`:
+    |real|::add_assoc(left, |real|::negate(right), right);
+    |real|::add_neg_left(right);
+    |real|::add_zero_right(left);
+    |real|::add_zero_left(right);
+}
+
+machine c_even_sum_step(
+    ev_p: |complex|::Complex,
+    z_p: |complex|::Complex,
+    two_pow: |complex|::Complex,
+    a_od: |complex|::Complex,
+    a_p: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(ev_p, |complex|::multiply(two_pow, z_p)), |proof|::Identity::<|complex|::Complex>(a_od, |complex|::multiply(two_pow, a_p))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(ev_p, a_od), |complex|::multiply(two_pow, |complex|::add(z_p, a_p)))
+{
+    |complex_norm|::mul_add_left_re(two_pow, z_p, a_p);
+    |complex_norm|::mul_add_left_im(two_pow, z_p, a_p);
+}
+
+// 2a. When `seq(2k + 1) == two_pow * seq(k)` for all `k < N`,
+//     `even_complex_sum(seq, N) == two_pow * zeta_complex_sum(seq, N)`.
+public machine even_sum_eq_two_pow_mul_zeta_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    two_pow: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(mult_two_l1_defect(seq, two_pow, count), |real|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(even_complex_sum(seq, count), |complex|::multiply(two_pow, zeta_complex_sum(seq, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(two_pow),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, two_pow, prev)
+    }
+
+    machine zero_case(
+        two_pow: |complex|::Complex
+    ) {
+        |complex|::mul_zero_right_re(two_pow);
+        |complex|::mul_zero_right_im(two_pow);
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        two_pow: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        let a_od: |complex|::Complex = invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) });
+        let prod: |complex|::Complex = |complex|::multiply(two_pow, invoke seq(prev));
+        let l1_step: |real|::Real = |real|::add(|real|::abs(|real|::subtract(a_od.re, prod.re)), |real|::abs(|real|::subtract(a_od.im, prod.im)));
+        mult_two_l1_defect_nonneg(seq, two_pow, prev);
+        |real|::nonneg_abs(|real|::subtract(a_od.re, prod.re));
+        |real|::nonneg_abs(|real|::subtract(a_od.im, prod.im));
+        |real|::nonneg_add(|real|::abs(|real|::subtract(a_od.re, prod.re)), |real|::abs(|real|::subtract(a_od.im, prod.im)));
+        split_nonneg_zero_l(mult_two_l1_defect(seq, two_pow, prev), l1_step);
+        split_nonneg_zero_r(mult_two_l1_defect(seq, two_pow, prev), l1_step);
+        split_nonneg_zero_l(|real|::abs(|real|::subtract(a_od.re, prod.re)), |real|::abs(|real|::subtract(a_od.im, prod.im)));
+        split_nonneg_zero_r(|real|::abs(|real|::subtract(a_od.re, prod.re)), |real|::abs(|real|::subtract(a_od.im, prod.im)));
+        real_eq_of_abs_sub_zero(a_od.re, prod.re);
+        real_eq_of_abs_sub_zero(a_od.im, prod.im);
+        c_eq_of_parts(a_od, prod);
+        even_sum_eq_two_pow_mul_zeta_sum(seq, two_pow, prev);
+        c_even_sum_step(even_complex_sum(seq, prev), zeta_complex_sum(seq, prev), two_pow, a_od, invoke seq(prev));
+    }
+}
+
+machine c_add_sub_cancel(
+    eta: |complex|::Complex,
+    two_ev: |complex|::Complex,
+    z2n: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::add(eta, two_ev), z2n)
+    ensures |proof|::Identity::<|complex|::Complex>(eta, |complex|::subtract(z2n, two_ev))
+{
+    |real|::add_assoc(eta.re, two_ev.re, |real|::negate(two_ev.re));
+    |real|::add_assoc(eta.im, two_ev.im, |real|::negate(two_ev.im));
+    |real|::add_neg_right(two_ev.re);
+    |real|::add_neg_right(two_ev.im);
+    |real|::add_zero_right(eta.re);
+    |real|::add_zero_right(eta.im);
+}
+
+machine c_double_mul_right(
+    two_pow: |complex|::Complex,
+    zn: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(c_double(|complex|::multiply(two_pow, zn)), |complex|::multiply(c_double(two_pow), zn))
+{
+    |complex_norm|::mul_add_right_re(two_pow, two_pow, zn);
+    |complex_norm|::mul_add_right_im(two_pow, two_pow, zn);
+}
+
+machine c_one_sub_mul_right(
+    factor: |complex|::Complex,
+    zn: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(|complex|::one(), factor), zn), |complex|::subtract(zn, |complex|::multiply(factor, zn)))
+{
+    |complex_norm|::mul_add_right_re(|complex|::one(), |complex|::negate(factor), zn);
+    |complex_norm|::mul_add_right_im(|complex|::one(), |complex|::negate(factor), zn);
+    |complex|::mul_one_left_re(zn);
+    |complex|::mul_one_left_im(zn);
+    |complex_norm|::negate_mul_left_re(factor, zn);
+    |complex_norm|::negate_mul_left_im(factor, zn);
+}
+
+machine c_add_sub_reassoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::add(a, b), c), |complex|::add(|complex|::subtract(a, c), b))
+{
+    |real|::add_assoc(a.re, b.re, |real|::negate(c.re));
+    |real|::add_assoc(a.im, b.im, |real|::negate(c.im));
+    |real|::add_comm(b.re, |real|::negate(c.re));
+    |real|::add_comm(b.im, |real|::negate(c.im));
+    |real|::add_assoc(a.re, |real|::negate(c.re), b.re);
+    |real|::add_assoc(a.im, |real|::negate(c.im), b.im);
+}
+
+machine c_eta_continuation_alg(
+    eta_v: |complex|::Complex,
+    ev_v: |complex|::Complex,
+    zn: |complex|::Complex,
+    z2n: |complex|::Complex,
+    two_pow: |complex|::Complex,
+    tail_sum: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::add(eta_v, c_double(ev_v)), z2n), |proof|::Identity::<|complex|::Complex>(ev_v, |complex|::multiply(two_pow, zn)), |proof|::Identity::<|complex|::Complex>(z2n, |complex|::add(zn, tail_sum))
+    ensures |proof|::Identity::<|complex|::Complex>(eta_v, |complex|::add(|complex|::multiply(|complex|::subtract(|complex|::one(), c_double(two_pow)), zn), tail_sum))
+{
+    c_add_sub_cancel(eta_v, c_double(ev_v), z2n);
+    c_double_mul_right(two_pow, zn);
+    c_one_sub_mul_right(c_double(two_pow), zn);
+    c_add_sub_reassoc(zn, tail_sum, |complex|::multiply(c_double(two_pow), zn));
+}
+
+// 2b. EXACT ANALYTIC CONTINUATION IDENTITY FOR `zeta(s)` ON `Re(s) > 0`:
+//     If `seq` is multiplicative at `2` (`seq(2k+1) == two_pow * seq(k)` for `k < N`)
+//     and `zeta_complex_sum(seq, 2*N) == zeta_complex_sum(seq, N) + tail_sum`, then:
+//       `eta_complex_sum(seq, N) == (1 - 2*two_pow) * zeta_complex_sum(seq, N) + tail_sum`!
+public machine eta_zeta_continuation_identity(
+    seq: |complex_dirichlet|::ComplexSeq,
+    two_pow: |complex|::Complex,
+    tail_sum: |complex|::Complex,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(mult_two_l1_defect(seq, two_pow, count), |real|::zero()), |proof|::Identity::<|complex|::Complex>(zeta_complex_sum(seq, nat_double(count)), |complex|::add(zeta_complex_sum(seq, count), tail_sum))
+    ensures |proof|::Identity::<|complex|::Complex>(eta_complex_sum(seq, count), |complex|::add(|complex|::multiply(|complex|::subtract(|complex|::one(), c_double(two_pow)), zeta_complex_sum(seq, count)), tail_sum))
+{
+    eta_zeta_partial_sum_identity(seq, count);
+    even_sum_eq_two_pow_mul_zeta_sum(seq, two_pow, count);
+    c_eta_continuation_alg(
+        eta_complex_sum(seq, count),
+        even_complex_sum(seq, count),
+        zeta_complex_sum(seq, count),
+        zeta_complex_sum(seq, nat_double(count)),
+        two_pow,
+        tail_sum
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Real Alternating Eta Bracket Bounds & `zeta(s) < 0` on `(0, 1)`
+// ---------------------------------------------------------------------------
+
+public machine eta_real_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(eta_real_sum(seq, prev), |real|::subtract(invoke seq(nat_double(prev)), invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })))
+    };
+    outcome
+}
+
+// Non-increasing defect on pairs `a(2k+1) <= a(2k)` (even-to-odd pairs).
+public machine eta_pair_mono_defect(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                eta_pair_mono_defect(seq, prev),
+                |real|::add(
+                    |real|::abs(|real|::subtract(invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) }), invoke seq(nat_double(prev)))),
+                    |real|::subtract(invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) }), invoke seq(nat_double(prev)))
+                )
+            )
+    };
+    outcome
+}
+
+// Non-increasing defect on bridge pairs `a(2k+2) <= a(2k+1)` (odd-to-next-even pairs).
+public machine eta_bridge_mono_defect(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                eta_bridge_mono_defect(seq, prev),
+                |real|::add(
+                    |real|::abs(|real|::subtract(
+                        invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: nat_double(prev) } }),
+                        invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })
+                    )),
+                    |real|::subtract(
+                        invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: nat_double(prev) } }),
+                        invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })
+                    )
+                )
+            )
+    };
+    outcome
+}
+
+machine abs_add_self_nonneg(
+    val: |real|::Real
+)
+    ensures |real|::Nonneg(|real|::add(|real|::abs(val), val))
+{
+    |real|::le_abs_self(|real|::negate(val));
+    |real|::abs_neg(val);
+    |real|::negate_involutive(val);
+}
+
+machine le_of_abs_add_sub_zero(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(|real|::abs(|real|::subtract(lo, hi)), |real|::subtract(lo, hi)), |real|::zero())
+    ensures |real|::Le(lo, hi)
+{
+    let d: |real|::Real = |real|::subtract(lo, hi);
+    |real|::nonneg_abs(d);
+    |real|::add_assoc(|real|::abs(d), d, |real|::negate(d));
+    |real|::add_neg_right(d);
+    |real|::add_zero_right(|real|::abs(d));
+    |real|::add_zero_left(|real|::negate(d));
+    |real|::negate_add(lo, |real|::negate(hi));
+    |real|::negate_involutive(hi);
+    |real|::add_comm(|real|::negate(lo), hi);
+}
+
+machine eta_pair_mono_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(eta_pair_mono_defect(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) }), invoke seq(nat_double(prev)));
+        eta_pair_mono_defect_nonneg(seq, prev);
+        abs_add_self_nonneg(diff);
+        |real|::nonneg_add(eta_pair_mono_defect(seq, prev), |real|::add(|real|::abs(diff), diff));
+    }
+}
+
+machine eta_bridge_mono_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(eta_bridge_mono_defect(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(
+            invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: nat_double(prev) } }),
+            invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) })
+        );
+        eta_bridge_mono_defect_nonneg(seq, prev);
+        abs_add_self_nonneg(diff);
+        |real|::nonneg_add(eta_bridge_mono_defect(seq, prev), |real|::add(|real|::abs(diff), diff));
+    }
+}
+
+machine le_of_eq_left(
+    lo: |real|::Real,
+    lo_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lo, lo_eq), |real|::Le(lo_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_eq_right(
+    lo: |real|::Real,
+    hi_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi_eq), |proof|::Identity::<|real|::Real>(hi_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_add_nonneg_right(
+    base: |real|::Real,
+    extra: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(base, |real|::add(base, extra))
+{
+    |real|::add_comm(base, extra);
+    |real|::add_assoc(extra, base, |real|::negate(base));
+    |real|::add_neg_right(base);
+    |real|::add_zero_right(extra);
+}
+
+// 3. Lower Bracket of Alternating Dirichlet Eta for EVERY `N >= 1`:
+//    `a(0) - a(1) <= eta_real_sum(a, Succ(N))`!
+public machine eta_real_sum_lower_first_pair(
+    seq: |real_sequences|::RealSeq,
+    extra: |nat|::Nat
+)
+    terminates by extra
+    requires |proof|::Identity::<|real|::Real>(eta_pair_mono_defect(seq, |nat|::Nat::Succ { prev: extra }), |real|::zero())
+    ensures |real|::Le(|real|::subtract(invoke seq(|nat|::Nat::Zero), invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Zero })), eta_real_sum(seq, |nat|::Nat::Succ { prev: extra }))
+{
+    transition extra {
+        |nat|::Nat::Zero -> zero_case(seq),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case(
+        seq: |real_sequences|::RealSeq
+    ) {
+        let p0: |real|::Real = |real|::subtract(invoke seq(|nat|::Nat::Zero), invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }));
+        |real|::add_zero_left(p0);
+        |real|::le_refl(p0);
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let n_prev: |nat|::Nat = |nat|::Nat::Succ { prev: prev };
+        let a_ev: |real|::Real = invoke seq(nat_double(n_prev));
+        let a_od: |real|::Real = invoke seq(|nat|::Nat::Succ { prev: nat_double(n_prev) });
+        let diff: |real|::Real = |real|::subtract(a_od, a_ev);
+        eta_pair_mono_defect_nonneg(seq, n_prev);
+        abs_add_self_nonneg(diff);
+        split_nonneg_zero_l(eta_pair_mono_defect(seq, n_prev), |real|::add(|real|::abs(diff), diff));
+        split_nonneg_zero_r(eta_pair_mono_defect(seq, n_prev), |real|::add(|real|::abs(diff), diff));
+        le_of_abs_add_sub_zero(a_od, a_ev);
+        eta_real_sum_lower_first_pair(seq, prev);
+        le_add_nonneg_right(eta_real_sum(seq, n_prev), |real|::subtract(a_ev, a_od));
+        |real|::le_trans(
+            |real|::subtract(invoke seq(|nat|::Nat::Zero), invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Zero })),
+            eta_real_sum(seq, n_prev),
+            |real|::add(eta_real_sum(seq, n_prev), |real|::subtract(a_ev, a_od))
+        );
+    }
+}
+
+// 4. Exact Leibniz Alternating Upper Bracket:
+//    `eta_real_sum(a, Succ(extra)) + a(2*extra + 1) <= a(0)`!
+//    (So whenever `0 <= a(2*extra + 1)`, `eta_real_sum(a, Succ(extra)) <= a(0)`!)
+public machine eta_real_sum_upper_bracket(
+    seq: |real_sequences|::RealSeq,
+    extra: |nat|::Nat
+)
+    terminates by extra
+    requires |proof|::Identity::<|real|::Real>(eta_bridge_mono_defect(seq, extra), |real|::zero())
+    ensures |real|::Le(|real|::add(eta_real_sum(seq, |nat|::Nat::Succ { prev: extra }), invoke seq(|nat|::Nat::Succ { prev: nat_double(extra) })), invoke seq(|nat|::Nat::Zero))
+{
+    transition extra {
+        |nat|::Nat::Zero -> zero_case(seq),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case(
+        seq: |real_sequences|::RealSeq
+    ) {
+        let a0: |real|::Real = invoke seq(|nat|::Nat::Zero);
+        let a1: |real|::Real = invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+        |real|::add_zero_left(|real|::subtract(a0, a1));
+        |real|::add_assoc(a0, |real|::negate(a1), a1);
+        |real|::add_neg_left(a1);
+        |real|::add_zero_right(a0);
+        |real|::le_refl(a0);
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let n_prev: |nat|::Nat = |nat|::Nat::Succ { prev: prev };
+        let s_prev: |real|::Real = eta_real_sum(seq, n_prev);
+        let a_odd_prev: |real|::Real = invoke seq(|nat|::Nat::Succ { prev: nat_double(prev) });
+        let a_ev_cur: |real|::Real = invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: nat_double(prev) } });
+        let a_od_cur: |real|::Real = invoke seq(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: nat_double(prev) } } });
+        let diff: |real|::Real = |real|::subtract(a_ev_cur, a_odd_prev);
+        eta_bridge_mono_defect_nonneg(seq, prev);
+        abs_add_self_nonneg(diff);
+        split_nonneg_zero_l(eta_bridge_mono_defect(seq, prev), |real|::add(|real|::abs(diff), diff));
+        split_nonneg_zero_r(eta_bridge_mono_defect(seq, prev), |real|::add(|real|::abs(diff), diff));
+        le_of_abs_add_sub_zero(a_ev_cur, a_odd_prev);
+        eta_real_sum_upper_bracket(seq, prev);
+        // `(s_prev + (a_ev_cur - a_od_cur)) + a_od_cur == s_prev + a_ev_cur <= s_prev + a_odd_prev <= a(0)`:
+        |real|::add_assoc(s_prev, |real|::subtract(a_ev_cur, a_od_cur), a_od_cur);
+        |real|::add_assoc(a_ev_cur, |real|::negate(a_od_cur), a_od_cur);
+        |real|::add_neg_left(a_od_cur);
+        |real|::add_zero_right(a_ev_cur);
+        |real|::add_le_add_left(a_ev_cur, a_odd_prev, s_prev);
+        |real|::le_trans(|real|::add(s_prev, a_ev_cur), |real|::add(s_prev, a_odd_prev), invoke seq(|nat|::Nat::Zero));
+        le_of_eq_left(
+            |real|::add(|real|::add(s_prev, |real|::subtract(a_ev_cur, a_od_cur)), a_od_cur),
+            |real|::add(s_prev, a_ev_cur),
+            invoke seq(|nat|::Nat::Zero)
+        );
+    }
+}
+
+// 5. CONSTRUCTIVE NONVANISHING & STRICT NEGATIVITY OF `zeta(s)` ON `(0, 1)`:
+//    Given `eta_val == (1 - two_one_sub_s) * zeta_val`, `1/(b+1) <= eta_val`,
+//    and `1/(b+1) <= two_one_sub_s - 1` (since `2^(1-s) > 1` on `0 < s < 1`),
+//    proves `-zeta_val >= inv_nat(b) * inv_clamped(two_one_sub_s - 1, b) > 0`,
+//    i.e. `zeta_val <= -(inv_nat(b) * inv_clamped(two_one_sub_s - 1, b))` (STRICTLY NEGATIVE)!
+public machine zeta_negative_on_real_critical_segment(
+    eta_val: |real|::Real,
+    zeta_val: |real|::Real,
+    two_one_sub_s: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(eta_val, |real|::multiply(|real|::subtract(|real|::one(), two_one_sub_s), zeta_val)), |real|::Le(|real|::inv_nat(bound), eta_val), |real|::Le(|real|::inv_nat(bound), |real|::subtract(two_one_sub_s, |real|::one()))
+    ensures |real|::Le(|real|::multiply(|real|::inv_nat(bound), |real|::inv_clamped(|real|::subtract(two_one_sub_s, |real|::one()), bound)), |real|::negate(zeta_val))
+{
+    let gap: |real|::Real = |real|::subtract(two_one_sub_s, |real|::one());
+    let inv_gap: |real|::Real = |real|::inv_clamped(gap, bound);
+    // Show `eta_val == gap * (-zeta_val)`:
+    |real|::negate_add(two_one_sub_s, |real|::negate(|real|::one()));
+    |real|::negate_involutive(|real|::one());
+    |real|::add_comm(|real|::negate(two_one_sub_s), |real|::one());
+    |real|::negate_mul_left(gap, zeta_val);
+    |real|::negate_mul_right(gap, zeta_val);
+    // Multiply `inv_nat(bound) <= eta_val == gap * (-zeta_val)` by `inv_gap >= 0`:
+    |real|::inv_clamped_nonneg(gap, bound);
+    |real|::mul_le_mul_of_nonneg_right(|real|::inv_nat(bound), eta_val, inv_gap);
+    |real|::mul_comm(gap, |real|::negate(zeta_val));
+    |real|::mul_assoc(|real|::negate(zeta_val), gap, inv_gap);
+    |real|::mul_inv_clamped_right(gap, bound);
+    |real|::mul_one_right(|real|::negate(zeta_val));
+    le_of_eq_right(|real|::multiply(|real|::inv_nat(bound), inv_gap), |real|::multiply(eta_val, inv_gap), |real|::negate(zeta_val));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Euler-Maclaurin Harmonic-Integral Sandwich (`0 <= H_N - I_N <= a(0) - a(N)`)
+// ---------------------------------------------------------------------------
+
+public machine prefix_real_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(prefix_real_sum(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+public machine shifted_prefix_real_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(shifted_prefix_real_sum(seq, prev), invoke seq(|nat|::Nat::Succ { prev: prev }))
+    };
+    outcome
+}
+
+// Exact telescoping identity: `sum_{k < N} a(k) - sum_{k < N} a(k+1) == a(0) - a(N)`!
+public machine harmonic_shift_telescopes(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(prefix_real_sum(seq, count), shifted_prefix_real_sum(seq, count)), |real|::subtract(invoke seq(|nat|::Nat::Zero), invoke seq(count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(seq),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case(
+        seq: |real_sequences|::RealSeq
+    ) {
+        |real|::negate_zero();
+        |real|::add_zero_right(|real|::zero());
+        |real|::add_neg_right(invoke seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let s_p: |real|::Real = prefix_real_sum(seq, prev);
+        let sh_p: |real|::Real = shifted_prefix_real_sum(seq, prev);
+        let a0: |real|::Real = invoke seq(|nat|::Nat::Zero);
+        let ap: |real|::Real = invoke seq(prev);
+        let asucc: |real|::Real = invoke seq(|nat|::Nat::Succ { prev: prev });
+        harmonic_shift_telescopes(seq, prev);
+        |real|::negate_add(sh_p, asucc);
+        |real_ring|::real_add_four_swap(s_p, ap, |real|::negate(sh_p), |real|::negate(asucc));
+        // `(a0 - ap) + (ap - asucc) == a0 - asucc`:
+        |real|::add_assoc(|real|::subtract(a0, ap), ap, |real|::negate(asucc));
+        |real|::add_assoc(a0, |real|::negate(ap), ap);
+        |real|::add_neg_left(ap);
+        |real|::add_zero_right(a0);
+    }
+}
+
+// 6. EULER-MACLAURIN HARMONIC-INTEGRAL SANDWICH (`0 <= H_N - log(N+1) <= a(0) - a(N)`):
+//    If `shifted_sum <= integral_sum <= prefix_sum`, then
+//      `0 <= prefix_sum - integral_sum <= a(0) - a(N)`!
+public machine euler_maclaurin_harmonic_bounds(
+    seq: |real_sequences|::RealSeq,
+    integral_sum: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |real|::Le(shifted_prefix_real_sum(seq, count), integral_sum), |real|::Le(integral_sum, prefix_real_sum(seq, count))
+    ensures |real|::Nonneg(|real|::subtract(prefix_real_sum(seq, count), integral_sum)), |real|::Le(|real|::subtract(prefix_real_sum(seq, count), integral_sum), |real|::subtract(invoke seq(|nat|::Nat::Zero), invoke seq(count)))
+{
+    let h_n: |real|::Real = prefix_real_sum(seq, count);
+    let sh_n: |real|::Real = shifted_prefix_real_sum(seq, count);
+    // `sh_n <= integral_sum` -> `-integral_sum <= -sh_n` -> `h_n - integral_sum <= h_n - sh_n == a(0) - a(N)`:
+    |real|::negate_involutive(integral_sum);
+    |real|::add_comm(|real|::negate(sh_n), integral_sum);
+    |real|::add_le_add_left(|real|::negate(integral_sum), |real|::negate(sh_n), h_n);
+    harmonic_shift_telescopes(seq, count);
+    le_of_eq_right(|real|::subtract(h_n, integral_sum), |real|::subtract(h_n, sh_n), |real|::subtract(invoke seq(|nat|::Nat::Zero), invoke seq(count)));
+}

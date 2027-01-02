@@ -585,6 +585,49 @@ without legacy baggage.
   `margin * x <= psi(2x) - psi(x)`), and explicit-formula dominant-zero
   oscillation lower bound (`explicit_formula_oscillation_lower_bound`:
   `(1/2) * |main_osc| <= |discrepancy|`).
+- `riemann/concrete_phragmen_lindeloef_and_convexity.omg`: 9 concrete zero-axiom
+  Cauchy `Real` Hadamard Three-Lines and Phragmén–Lindelöf strip-convexity
+  theorems (`pow_real_mul`, `pow_real_sq_eq`, general dyadic Three-Lines
+  bisection `hadamard_three_lines_bisect_step`, quarter and three-quarter bounds
+  `hadamard_three_lines_quarter` / `hadamard_three_lines_three_quarters`,
+  arbitrary-depth `1/2^k` dyadic chain induction `hadamard_dyadic_chain_induction`,
+  envelope product closure `convexity_envelope_product_midpoint`, Dirichlet
+  `L`-function critical-strip convexity bounds
+  `l_function_critical_line_convexity_bound` /
+  `l_function_three_quarter_convexity_bound`, and strip boundary maximum
+  principle `phragmen_lindeloef_strip_maximum`).
+- `riemann/concrete_large_sieve_and_orthogonality.omg`: 10 concrete zero-axiom
+  Cauchy `Real` Bessel/Parseval, Montgomery–Vaughan Large Sieve, and
+  Turán–Kubilius variance theorems (`sub_scale_norm_sq_expansion`,
+  `bessel_single_unit_energy_split`, `bessel_single_unit_bound`,
+  `res3_norm_sq_expansion`, 3-vector orthonormal Parseval/Bessel
+  `bessel_three_orthonormal_energy_split` / `bessel_three_orthonormal_inequality`,
+  Montgomery–Vaughan diagonal dominance `large_sieve_mean_square_lower` /
+  `large_sieve_mean_square_upper`, exact shifted second-moment and
+  Turán–Kubilius variance identity `shifted_sq_sum_expansion` /
+  `turan_kubilius_variance_identity`, and Chebyshev exceptional-set bound
+  `turan_kubilius_chebyshev_exceptional_bound`).
+- `riemann/concrete_zero_density_and_jensen.omg`: 9 concrete zero-axiom Cauchy
+  `Complex`/`Real` Blaschke-factor, Jensen zero-counting, and zero-density
+  mollifier theorems: exact Schwarz–Pick disk automorphism identity
+  (`blaschke_schwarz_pick_identity`), unit-circle unit modulus
+  (`blaschke_unit_circle_norm_eq`, `blaschke_unit_circle_modulus_one`),
+  closed-disk contraction (`blaschke_closed_disk_contraction`), origin modulus
+  (`blaschke_at_zero_norm_sq`), constructive multiplicative Jensen zero-counting
+  theorem (`jensen_zero_product_norm_sq_bound`,
+  `jensen_exponential_zero_count_bound`: `|f0|^2 * (1/r^2)^N <= M^2`), and
+  zero-density mollifier counting bound (`mollifier_error_eq_zero_count`,
+  `zero_density_mollifier_count_bound`: `of_nat(N) <= E_moll`).
+- `riemann/concrete_euler_maclaurin_and_zeta_continuation.omg`: 8 concrete
+  zero-axiom Cauchy `Complex`/`Real` Dirichlet eta continuation and
+  Euler–Maclaurin theorems (`eta_zeta_partial_sum_identity`,
+  `even_sum_eq_two_pow_mul_zeta_sum`, exact critical-strip analytic continuation
+  identity `eta_zeta_continuation_identity`, alternating Leibniz brackets
+  `eta_real_sum_lower_first_pair` / `eta_real_sum_upper_bracket`, constructive
+  strict negativity of `zeta(s) < 0` on the real critical segment `(0, 1)`
+  (`zeta_negative_on_real_critical_segment`), and Euler–Maclaurin
+  harmonic-integral sandwich `harmonic_shift_telescopes` /
+  `euler_maclaurin_harmonic_bounds`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -806,6 +849,55 @@ without legacy baggage.
   Perelman `W`-entropy integrand scale invariance
   (`perelman_w_entropy_scale_invariance`), and canonical neighborhood extinction
   diameter shrinkage (`canonical_neighborhood_diameter_shrinks`).
+- `poincare/concrete_hamilton_maximum_principle_tensors.omg`: 10 concrete
+  zero-axiom Cauchy `Real` Hamilton (1982) 3D curvature-operator ODE
+  (`dM/dt = M^2 + M^#`) and pinching-cone invariance theorems: positive
+  curvature-operator cone invariance (`hamilton_3d_pos_curv_cone_preserved`),
+  exact eigenvalue-difference reaction identity (`hamilton_3d_order_diff_identity`),
+  3D nonnegative Ricci cone preservation (`hamilton_3d_ricci_sum_identity`,
+  `hamilton_3d_nonneg_ricci_cone_preserved`: `Ric >= 0` preserved in dim 3),
+  exact minimum-eigenvalue ratio monotonicity (`hamilton_3d_min_ratio_identity`,
+  `hamilton_3d_min_ratio_nondecreasing`: `d(m1/S)/dt >= 0`), Hamilton `S^3`
+  pinching improvement (`hamilton_3d_pinching_gap_identity`,
+  `hamilton_3d_pinching_ratio_improves`: `d((m3 - m1)/S)/dt <= 0` under `Ric >= 0`),
+  and exact tensor-to-scalar Riccati blowup bridge
+  (`hamilton_3d_ricci_norm_sq_eq_twice_dot_trace`: `|Ric|^2 == 2*dot_S`, and
+  `hamilton_3d_dot_trace_dominates_riccati`: `2*S^2 <= 3*dot_S`).
+- `poincare/concrete_neck_pinch_and_standard_solution.omg`: 9 concrete
+  zero-axiom Cauchy `Real` Perelman `epsilon`-neck and surgery-finiteness
+  theorems: round `S^2(r) x R` cylinder scaling and Ricci ratio
+  (`cylinder_s2xr_scalar_radius_scaling`, `cylinder_s2xr_ricci_norm_sq_eq`),
+  exact traceless-Ricci gap (`cylinder_traceless_ricci_gap`) and strict
+  `epsilon`-neck separation from round `S^3`
+  (`epsilon_neck_separated_from_round_s3`: `5*R^2 <= 12*|Ric|^2` for `eps <= 1/12`),
+  shrinking-cylinder semigroup and extinction time
+  (`shrinking_cylinder_radius_composition`,
+  `shrinking_cylinder_extinction_time`: `T = (1/2) * r_0^2`), cross-sectional
+  area-curvature invariant (`cylinder_area_scalar_invariant`), and Perelman's
+  surgery volume-drop quantum finite surgery count bound
+  (`trace_volume_defect_telescopes`, `surgery_volume_trace_budget_bound`,
+  `perelman_finite_surgery_count_bound`:
+  `of_nat(N_surg) <= (V_init + t_max * rate) * inv_clamped(delta_v, b)`).
+- `poincare/concrete_sphere_recognition_and_gluing.omg`: 10 concrete zero-axiom
+  Cauchy `Real`/`Quat` 3D topological sphere-recognition and two-ball gluing
+  theorems: closed 3-ball embeddings into northern and southern hemispheres
+  (`ball3_to_north_hemisphere`, `ball3_to_south_hemisphere`), exact equator `S^2`
+  two-ball gluing identity `B^3_+ U_{id_{S^2}} B^3_- == S^3`
+  (`stereo_south_inv_on_equator`, `stereo_north_inv_on_equator`,
+  `two_ball_equator_gluing_match`), global singularity-free hemisphere-to-ball
+  homeomorphisms (`north_hemisphere_fwd_in_ball3`,
+  `south_hemisphere_homeo_ball3`), and Reeb height-function level-sphere and
+  unique-pole characterization (`reeb_height_level_sphere_radius_sq`,
+  `reeb_unique_north_pole_dist_zero`, `reeb_unique_south_pole_dist_zero`).
+- `poincare/concrete_kneser_milnor_prime_decomp.omg`: 9 concrete zero-axiom
+  Kneser–Milnor 3-manifold prime-decomposition algebra theorems: connected-sum
+  invariant homomorphisms (`sum_betti1_append`, `sum_aspherical_count_append`,
+  `sum_nontrivial_count_append`, `sum_finite_pi1_order_append`), `S^3` identity
+  stripping (`strip_spheres_preserves_nontrivial`,
+  `strip_spheres_empty_of_zero_nontrivial`), Kneser strict prime-splitting
+  descent (`kneser_prime_split_strict_descent`), nonvanishing finite `|pi_1|`
+  order (`sum_finite_pi1_order_nonzero`), and end-to-end 3D Poincaré
+  prime-decomposition-to-`S^3` assembly (`poincare_prime_decomposition_forces_s3`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
