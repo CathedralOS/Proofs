@@ -828,6 +828,16 @@ without legacy baggage.
   divisibility chain (`euler_system_product_ge_one`,
   `euler_system_kato_divisibility_chain`), and Iwasawa `mu = 0` cyclotomic
   linear step law (`iwasawa_mu_zero_linear_step_law`).
+- `riemann/concrete_theta_mellin_and_poisson_summation.omg`: Concrete
+  zero-axiom Cauchy `Real` Jacobi theta modular transformation involution
+  (`real_inv_sq_eq_inv_of_sq`, `theta_modular_inversion_involution`:
+  `theta(1/t) == sqrt(t)*theta(t) ==> theta(t) == (1/sqrt(t))*theta(1/t)`),
+  inductive Riemann–Mellin functional-equation reflection quadrature invariance
+  (`mellin_quadrature_reflection_invariant`,
+  `riemann_mellin_completed_symmetry`), positive Gaussian theta tail lower
+  bound (`theta_tail_sum_nonneg`, `theta_tail_strictly_positive_from_lead`),
+  and Poisson summation dual-lattice covolume balance
+  (`poisson_dual_lattice_balance`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1295,6 +1305,15 @@ without legacy baggage.
   (`trefoil_alexander_polynomial_exact`: `\Delta_{3_1}(t) == t^2 - t + 1`,
   `trefoil_alexander_at_one`), and Lickorish–Wallace framed-link component and
   genus additivity (`framed_link_concat_genus_and_count_additive`).
+- `poincare/concrete_ricci_flow_maximum_principle_and_scalar_blowup.omg`:
+  Concrete zero-axiom Cauchy `Real` 3D Ricci-curvature Lagrange identity and
+  Cauchy–Schwarz inequality (`ricci_3d_cauchy_schwarz_identity`,
+  `ricci_3d_cauchy_schwarz_scalar_sq_le_three_ric_sq`: `R^2 <= 3 * |Ric|^2`),
+  exact 3D finite-time curvature singularity horizon
+  (`ricci_3d_finite_blowup_horizon`: `T <= (3/2) / R_0`), Hamilton's Riccati
+  ODE lower barrier (`ricci_3d_scalar_ode_lower_bound`), and inductive weak
+  maximum-principle scalar-minimum monotonicity chain
+  (`ricci_scalar_min_monotone_chain`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

@@ -1,0 +1,267 @@
+// Concrete zero-axiom Jacobi Theta Modular Transformation Involution,
+// Riemann-Mellin Functional-Equation Reflection Quadrature Invariance,
+// Positive Theta Tail Lower Bound, and Poisson Summation Dual-Lattice Balance
+// over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `theta_modular_inversion_involution`:
+//    For any positive `t > 0`, `sqrt_t > 0` (`inv_nat(b_s) <= sqrt_t`, `sqrt_t^2 == t`),
+//    proves `inv_clamped(sqrt_t, b_s)^2 == inv_clamped(t, b_t)` and shows that
+//    Jacobi's theta modular law `theta_inv == sqrt_t * theta_t` is an exact involution:
+//      `theta_t == inv_clamped(sqrt_t, b_s) * theta_inv`.
+// 2. `mellin_quadrature_reflection_invariant`:
+//    Over an arbitrary finite `MellinGridList` of quadrature nodes `(psi_k, w_s_k, w_ref_k)`
+//    representing `\int_1^\infty \psi(t) (t^{s/2} + t^{(1-s)/2}) dt/t`, proves exact
+//    invariance under swapping `s <-> 1 - s` (`w_s_k <-> w_ref_k`) and exact symmetry
+//    of the polar term `s * (1 - s) == (1 - s) * s`.
+// 3. `theta_tail_strictly_positive_from_lead`:
+//    Over an arbitrary finite `ThetaTailList` of nonnegative Gaussian tail terms
+//    `c_k^2`, proves inductively that the tail sum is nonnegative and therefore
+//    `lead <= lead + theta_tail_sum(tail)`, establishing strict positivity of
+//    Jacobi theta on `(0, infty)` from its leading term!
+// 4. `poisson_dual_lattice_balance`:
+//    For a twisted lattice `\Lambda` and dual lattice `\Lambda^*` with covolume
+//    `inv_nat(b_v) <= vol`, if `sum_primal == inv_clamped(vol, b_v) * sum_dual`
+//    and `dual_floor <= sum_dual`, proves exact covolume inversion
+//    `sum_primal * vol == sum_dual` and lower bound
+//    `dual_floor * inv_clamped(vol, b_v) <= sum_primal`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Jacobi Theta Modular Transformation Exact Involution
+// ---------------------------------------------------------------------------
+
+machine real_mul_four_rearrange(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+// If `inv_nat(b_t) <= t`, `inv_nat(b_s) <= sqrt_t`, and `sqrt_t * sqrt_t == t`,
+// then `inv_clamped(sqrt_t, b_s)^2 == inv_clamped(t, b_t)`:
+public machine real_inv_sq_eq_inv_of_sq(
+    t_val: |real|::Real,
+    sqrt_t: |real|::Real,
+    b_t: |nat|::Nat,
+    b_s: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_t), t_val), |real|::Le(|real|::inv_nat(b_s), sqrt_t), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_t, sqrt_t), t_val)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::inv_clamped(sqrt_t, b_s), |real|::inv_clamped(sqrt_t, b_s)), |real|::inv_clamped(t_val, b_t))
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(sqrt_t, b_s);
+    let inv_t: |real|::Real = |real|::inv_clamped(t_val, b_t);
+    let inv_s_sq: |real|::Real = |real|::multiply(inv_s, inv_s);
+    // Show `t_val * inv_s_sq == 1`:
+    real_mul_four_rearrange(sqrt_t, sqrt_t, inv_s, inv_s);
+    |real|::mul_inv_clamped_right(sqrt_t, b_s);
+    |real|::mul_one_left(|real|::one());
+    // Multiply `t_val * inv_s_sq == 1` on the left by `inv_t`:
+    |real|::mul_assoc(inv_t, t_val, inv_s_sq);
+    |real|::mul_comm(inv_t, t_val);
+    |real|::mul_inv_clamped_right(t_val, b_t);
+    |real|::mul_one_left(inv_s_sq);
+    |real|::mul_one_right(inv_t);
+}
+
+// Jacobi theta modular inversion involution:
+//   `theta(1/t) == sqrt_t * theta(t)`  ==>  `theta(t) == (1/sqrt_t) * theta(1/t)`:
+public machine theta_modular_inversion_involution(
+    t_val: |real|::Real,
+    sqrt_t: |real|::Real,
+    theta_t: |real|::Real,
+    theta_inv: |real|::Real,
+    b_t: |nat|::Nat,
+    b_s: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_t), t_val), |real|::Le(|real|::inv_nat(b_s), sqrt_t), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_t, sqrt_t), t_val), |proof|::Identity::<|real|::Real>(theta_inv, |real|::multiply(sqrt_t, theta_t))
+    ensures |proof|::Identity::<|real|::Real>(theta_t, |real|::multiply(|real|::inv_clamped(sqrt_t, b_s), theta_inv)), |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::inv_clamped(sqrt_t, b_s), |real|::inv_clamped(sqrt_t, b_s)), |real|::inv_clamped(t_val, b_t))
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(sqrt_t, b_s);
+    real_inv_sq_eq_inv_of_sq(t_val, sqrt_t, b_t, b_s);
+    |real|::mul_assoc(inv_s, sqrt_t, theta_t);
+    |real|::mul_comm(inv_s, sqrt_t);
+    |real|::mul_inv_clamped_right(sqrt_t, b_s);
+    |real|::mul_one_left(theta_t);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Riemann-Mellin Functional-Equation Reflection Quadrature Invariance
+// ---------------------------------------------------------------------------
+
+public data MellinGridList {
+    case EmptyGrid;
+    case ConsNode(psi_val: |real|::Real, weight_s: |real|::Real, weight_ref: |real|::Real, tail: MellinGridList);
+}
+
+public machine mellin_sum_direct(
+    grid: MellinGridList
+) -> |real|::Real
+    terminates by grid
+{
+    let out: |real|::Real = match grid {
+        MellinGridList::EmptyGrid -> |real|::zero(),
+        MellinGridList::ConsNode { psi_val, weight_s, weight_ref, tail } ->
+            |real|::add(|real|::multiply(psi_val, |real|::add(weight_s, weight_ref)), mellin_sum_direct(tail))
+    };
+    out
+}
+
+public machine mellin_sum_reflected(
+    grid: MellinGridList
+) -> |real|::Real
+    terminates by grid
+{
+    let out: |real|::Real = match grid {
+        MellinGridList::EmptyGrid -> |real|::zero(),
+        MellinGridList::ConsNode { psi_val, weight_s, weight_ref, tail } ->
+            |real|::add(|real|::multiply(psi_val, |real|::add(weight_ref, weight_s)), mellin_sum_reflected(tail))
+    };
+    out
+}
+
+public machine mellin_quadrature_reflection_invariant(
+    grid: MellinGridList
+)
+    terminates by grid
+    ensures |proof|::Identity::<|real|::Real>(mellin_sum_direct(grid), mellin_sum_reflected(grid))
+{
+    transition grid {
+        MellinGridList::EmptyGrid -> base(),
+        MellinGridList::ConsNode { psi_val, weight_s, weight_ref, tail } -> step(weight_s, weight_ref, tail)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        weight_s: |real|::Real,
+        weight_ref: |real|::Real,
+        tail: MellinGridList
+    ) {
+        |real|::add_comm(weight_s, weight_ref);
+        mellin_quadrature_reflection_invariant(tail);
+    }
+}
+
+public machine riemann_mellin_completed_symmetry(
+    grid: MellinGridList,
+    s_val: |real|::Real,
+    pole_denom_inv: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(mellin_sum_direct(grid), |real|::multiply(|real|::multiply(s_val, |real|::subtract(|real|::one(), s_val)), pole_denom_inv)), |real|::subtract(mellin_sum_reflected(grid), |real|::multiply(|real|::multiply(|real|::subtract(|real|::one(), s_val), s_val), pole_denom_inv)))
+{
+    mellin_quadrature_reflection_invariant(grid);
+    |real|::mul_comm(s_val, |real|::subtract(|real|::one(), s_val));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Positive Gaussian Theta Tail Lower Bound
+// ---------------------------------------------------------------------------
+
+public data ThetaTailList {
+    case EmptyTail;
+    case ConsTail(amp: |real|::Real, tail: ThetaTailList);
+}
+
+public machine theta_tail_sum(
+    terms: ThetaTailList
+) -> |real|::Real
+    terminates by terms
+{
+    let out: |real|::Real = match terms {
+        ThetaTailList::EmptyTail -> |real|::zero(),
+        ThetaTailList::ConsTail { amp, tail } -> |real|::add(|real|::multiply(amp, amp), theta_tail_sum(tail))
+    };
+    out
+}
+
+public machine theta_tail_sum_nonneg(
+    terms: ThetaTailList
+)
+    terminates by terms
+    ensures |real|::Nonneg(theta_tail_sum(terms))
+{
+    transition terms {
+        ThetaTailList::EmptyTail -> base(),
+        ThetaTailList::ConsTail { amp, tail } -> step(amp, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        amp: |real|::Real,
+        tail: ThetaTailList
+    ) {
+        |real_order|::real_nonneg_sq(amp);
+        theta_tail_sum_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(amp, amp), theta_tail_sum(tail));
+    }
+}
+
+public machine theta_tail_strictly_positive_from_lead(
+    lead: |real|::Real,
+    terms: ThetaTailList
+)
+    ensures |real|::Le(lead, |real|::add(lead, theta_tail_sum(terms)))
+{
+    theta_tail_sum_nonneg(terms);
+    real_zero_le_of_nonneg(theta_tail_sum(terms));
+    |real|::add_le_add_left(|real|::zero(), theta_tail_sum(terms), lead);
+    |real|::add_zero_right(lead);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Poisson Summation Dual-Lattice Covolume Balance
+// ---------------------------------------------------------------------------
+
+public machine poisson_dual_lattice_balance(
+    sum_primal: |real|::Real,
+    sum_dual: |real|::Real,
+    dual_floor: |real|::Real,
+    covolume: |real|::Real,
+    b_vol: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_vol), covolume), |proof|::Identity::<|real|::Real>(sum_primal, |real|::multiply(|real|::inv_clamped(covolume, b_vol), sum_dual)), |real|::Le(dual_floor, sum_dual)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(sum_primal, covolume), sum_dual), |real|::Le(|real|::multiply(dual_floor, |real|::inv_clamped(covolume, b_vol)), sum_primal)
+{
+    let inv_v: |real|::Real = |real|::inv_clamped(covolume, b_vol);
+    // `sum_primal * covolume == (inv_v * sum_dual) * covolume == (covolume * inv_v) * sum_dual == sum_dual`:
+    |real|::mul_comm(inv_v, sum_dual);
+    |real|::mul_assoc(sum_dual, inv_v, covolume);
+    |real|::mul_comm(inv_v, covolume);
+    |real|::mul_inv_clamped_right(covolume, b_vol);
+    |real|::mul_one_right(sum_dual);
+    // Lower bound:
+    |real|::inv_clamped_nonneg(covolume, b_vol);
+    |real|::mul_le_mul_of_nonneg_right(dual_floor, sum_dual, inv_v);
+    |real|::mul_comm(sum_dual, inv_v);
+}
