@@ -628,6 +628,18 @@ without legacy baggage.
   (`zeta_negative_on_real_critical_segment`), and Euler–Maclaurin
   harmonic-integral sandwich `harmonic_shift_telescopes` /
   `euler_maclaurin_harmonic_bounds`).
+- `riemann/concrete_hilbert_polya_and_weil_positivity.omg`: 11 concrete
+  zero-axiom Cauchy `Complex`/`Real` Hilbert–Pólya spectral, Li Criterion, and
+  Weil positivity theorems (`hermitian_inner_conj_symm`,
+  `hermitian_inner_self_real`, `hermitian_inner_scale_right` /
+  `hermitian_inner_scale_left`, self-adjoint spectral reality
+  `hilbert_polya_self_adjoint_eigenvalue_real`, distinct-eigenvalue
+  orthogonality `hilbert_polya_distinct_eigenvalues_orthogonal`, exact Li
+  Cayley transform `li_cayley_transform_critical_line_identity` /
+  `li_cayley_unit_circle_of_critical_line` / `li_power_unit_modulus`,
+  critical-line Li positivity `li_criterion_unit_circle_positivity`, and Weil
+  Gram positivity `weil_gram_quadratic_form_nonneg` /
+  `weil_positivity_forbids_negative_mode`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -898,6 +910,18 @@ without legacy baggage.
   descent (`kneser_prime_split_strict_descent`), nonvanishing finite `|pi_1|`
   order (`sum_finite_pi1_order_nonzero`), and end-to-end 3D Poincaré
   prime-decomposition-to-`S^3` assembly (`poincare_prime_decomposition_forces_s3`).
+- `poincare/concrete_perelman_l_geometry_and_monotonicity.omg`: 9 concrete
+  zero-axiom Cauchy `Real` Perelman `L`-length, reduced distance, reduced-volume
+  monotonicity, and `kappa`-noncollapsing theorems
+  (`perelman_l_integrand_parabolic_scaling`,
+  `perelman_reduced_distance_scale_invariant`,
+  `perelman_reduced_volume_density_scale_invariant`, exact Euclidean Gaussian
+  reduced distance `euclidean_reduced_distance_quadratic`: `l = |q|^2 / (4*tau)`,
+  `perelman_l_length_nonneg_of_nonneg_curv`, reduced-volume monotonicity chain
+  `reduced_volume_monotone_chain` / `reduced_volume_le_euclidean_unit`, and
+  constructive Perelman `kappa`-noncollapsing
+  `perelman_kappa_noncollapsing_from_reduced_volume` /
+  `perelman_monotone_noncollapsing_budget`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

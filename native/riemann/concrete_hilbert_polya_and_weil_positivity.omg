@@ -1,0 +1,904 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Hilbert-Polya Self-Adjoint Spectral
+// Reality, Eigenvector Orthogonality, Li Criterion Cayley Transform & Critical-Line
+// Positivity, and Weil Explicit-Formula Gram Positivity.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `hermitian_inner_conj_symm`:
+//    exact conjugate symmetry `<v, u>_N == conj(<u, v>_N)` for ANY complex sequences `u, v`.
+// 2. `hermitian_inner_self_real`:
+//    for ANY complex sequence `u` and `N: Nat`:
+//      `<u, u>_N.im == 0` AND `0 <= <u, u>_N.re` (and `<u, u>_N.re == sum_{k < N} |u_k|^2`).
+// 3. `hermitian_inner_scale_right` & `hermitian_inner_scale_left`:
+//    exact sesquilinearity `<u, c * v>_N == c * <u, v>_N` and `<c * u, v>_N == conj(c) * <u, v>_N`.
+// 4. `hilbert_polya_self_adjoint_eigenvalue_real`:
+//    HILBERT-POLYA SPECTRAL REALITY THEOREM:
+//    if `<A u, u>_N == <u, A u>_N` (Hermitian), `<A u, u>_N == lambda * <u, u>_N`,
+//    and `1/(b+1) <= <u, u>_N.re` (nonzero eigenvector), then `lambda.im == 0` (`Identity<Real>`)!
+// 5. `hilbert_polya_distinct_eigenvalues_orthogonal`:
+//    if `<A u, v>_N == <u, A v>_N`, `<A u, v>_N == lambda * <u, v>_N`,
+//    `<u, A v>_N == mu * <u, v>_N` with real `lambda, mu` and `1/(b+1) <= |lambda.re - mu.re|`,
+//    then `<u, v>_N == 0` (`Identity<Complex>`)!
+// 6. `li_cayley_transform_critical_line_identity` & `li_cayley_unit_circle_of_critical_line`:
+//    EXACT LI-CRITERION CAYLEY IDENTITY:
+//    for EVERY `rho: Complex`, `|rho - 1|^2 - |rho|^2 == 1 - 2 * rho.re`;
+//    hence on the critical line `2 * rho.re == 1` (`Re(rho) == 1/2`),
+//    `w = (rho - 1) / rho` satisfies `|w|^2 == 1` AND `|w^n|^2 == 1` for EVERY `n: Nat`!
+// 7. `li_criterion_unit_circle_positivity`:
+//    EXACT LI POSITIVITY IDENTITY:
+//    for EVERY `z: Complex`, `2 - 2 * z.re == |1 - z|^2 + (1 - |z|^2)`;
+//    hence for EVERY critical-line Li transform `|w|^2 == 1` and EVERY `n: Nat`,
+//      `0 <= 1 - (w^n).re` (every critical-line zero contributes `>= 0` to every Li coefficient `lambda_n`)!
+// 8. `weil_gram_quadratic_form_nonneg` & `weil_positivity_forbids_negative_mode`:
+//    every Hermitian Gram/Weil quadratic form `sum_{k < N} |f_k|^2 >= 0` is nonnegative,
+//    and any Weil explicit-formula decomposition `W_total == W_gram + off_line_defect`
+//    with `0 <= W_total` forces `-W_gram <= off_line_defect`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/complex_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Real/Complex Algebraic Helpers
+// ---------------------------------------------------------------------------
+
+machine c_re(
+    z: |complex|::Complex
+) -> |real|::Real {
+    z.re
+}
+
+machine c_im(
+    z: |complex|::Complex
+) -> |real|::Real {
+    z.im
+}
+
+machine c_eq_of_parts(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(a.re, b.re), |proof|::Identity::<|real|::Real>(a.im, b.im)
+    ensures |proof|::Identity::<|complex|::Complex>(a, b)
+{
+}
+
+machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+machine real_eq_of_sub_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    |real|::add_assoc(a, |real|::negate(b), b);
+    |real|::add_neg_left(b);
+    |real|::add_zero_right(a);
+    |real|::add_zero_left(b);
+}
+
+machine real_zero_of_neg_self(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(x, |real|::negate(x))
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::add_neg_right(x);
+    |real|::two_eq_zero_implies_zero(x);
+}
+
+machine real_factor_zero_of_pos(
+    factor: |real|::Real,
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(x, factor), |real|::zero()), |real|::Le(|real|::inv_nat(bound), factor)
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    let inv_f: |real|::Real = |real|::inv_clamped(factor, bound);
+    |real|::mul_inv_clamped_right(factor, bound);
+    |real|::mul_assoc(x, factor, inv_f);
+    |real|::mul_one_right(x);
+    |real|::mul_zero_left(inv_f);
+}
+
+machine real_factor_zero_of_abs_pos(
+    factor: |real|::Real,
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(factor, x), |real|::zero()), |real|::Le(|real|::inv_nat(bound), |real|::abs(factor))
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::abs_mul(factor, x);
+    |real|::abs_zero();
+    |real|::mul_comm(|real|::abs(factor), |real|::abs(x));
+    real_factor_zero_of_pos(|real|::abs(factor), |real|::abs(x), bound);
+    |real|::le_abs_self(x);
+    |real|::neg_le_abs_self(x);
+    |real|::add_le_add_right(|real|::negate(x), |real|::zero(), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_left(x);
+    |real|::le_antisymm(x, |real|::zero());
+}
+
+machine nonneg_sum_zero_splits(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Hermitian Inner Product on `C^N` (`ComplexSeq`)
+// ---------------------------------------------------------------------------
+
+public machine hermitian_inner(
+    u: |complex_dirichlet|::ComplexSeq,
+    v: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(hermitian_inner(u, v, prev), |complex|::multiply(|complex|::conjugate(invoke u(prev)), invoke v(prev)))
+    };
+    outcome
+}
+
+public machine complex_seq_norm_sq_sum(
+    u: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(complex_seq_norm_sq_sum(u, prev), |complex|::norm_sq(invoke u(prev)))
+    };
+    outcome
+}
+
+machine conj_term_symm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::conjugate(b), a), |complex|::conjugate(|complex|::multiply(|complex|::conjugate(a), b)))
+{
+    |complex_norm|::conjugate_mul_re(|complex|::conjugate(a), b);
+    |complex_norm|::conjugate_mul_im(|complex|::conjugate(a), b);
+    |complex|::conjugate_involutive_re(a);
+    |complex|::conjugate_involutive_im(a);
+    c_eq_of_parts(|complex|::conjugate(|complex|::conjugate(a)), a);
+    |complex|::mul_comm_re(a, |complex|::conjugate(b));
+    |complex|::mul_comm_im(a, |complex|::conjugate(b));
+    c_eq_of_parts(|complex|::multiply(|complex|::conjugate(b), a), |complex|::conjugate(|complex|::multiply(|complex|::conjugate(a), b)));
+}
+
+// 1. Exact Conjugate Symmetry: `<v, u>_N == conj(<u, v>_N)`.
+public machine hermitian_inner_conj_symm(
+    u: |complex_dirichlet|::ComplexSeq,
+    v: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(hermitian_inner(v, u, count), |complex|::conjugate(hermitian_inner(u, v, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(u, v, prev)
+    }
+
+    machine zero_case() {
+        |real|::negate_zero();
+        c_eq_of_parts(|complex|::zero(), |complex|::conjugate(|complex|::zero()));
+    }
+
+    machine succ_case(
+        u: |complex_dirichlet|::ComplexSeq,
+        v: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        hermitian_inner_conj_symm(u, v, prev);
+        conj_term_symm(invoke u(prev), invoke v(prev));
+        let acc: |complex|::Complex = hermitian_inner(u, v, prev);
+        let term: |complex|::Complex = |complex|::multiply(|complex|::conjugate(invoke u(prev)), invoke v(prev));
+        |complex|::conjugate_add_re(acc, term);
+        |complex|::conjugate_add_im(acc, term);
+        c_eq_of_parts(|complex|::add(|complex|::conjugate(acc), |complex|::conjugate(term)), |complex|::conjugate(|complex|::add(acc, term)));
+    }
+}
+
+machine self_term_real_and_norm_sq(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(c_re(|complex|::multiply(|complex|::conjugate(a), a)), |complex|::norm_sq(a)), |proof|::Identity::<|real|::Real>(c_im(|complex|::multiply(|complex|::conjugate(a), a)), |real|::zero())
+{
+    |complex|::mul_comm_re(|complex|::conjugate(a), a);
+    |complex|::mul_comm_im(|complex|::conjugate(a), a);
+    |complex_norm|::mul_conjugate_re(a);
+    |complex_norm|::mul_conjugate_im(a);
+}
+
+machine c_add_re(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(c_re(|complex|::add(a, b)), |real|::add(c_re(a), c_re(b)))
+{
+}
+
+machine c_add_im(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(c_im(|complex|::add(a, b)), |real|::add(c_im(a), c_im(b)))
+{
+}
+
+// 2a. `<u, u>_N.re == sum_{k < N} |u_k|^2`.
+public machine hermitian_inner_self_re_eq(
+    u: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(c_re(hermitian_inner(u, u, count)), complex_seq_norm_sq_sum(u, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(u, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        u: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        hermitian_inner_self_re_eq(u, prev);
+        self_term_real_and_norm_sq(invoke u(prev));
+        c_add_re(hermitian_inner(u, u, prev), |complex|::multiply(|complex|::conjugate(invoke u(prev)), invoke u(prev)));
+    }
+}
+
+// 2b. `<u, u>_N.im == 0`.
+public machine hermitian_inner_self_im_zero(
+    u: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(c_im(hermitian_inner(u, u, count)), |real|::zero())
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(u, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        u: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        hermitian_inner_self_im_zero(u, prev);
+        self_term_real_and_norm_sq(invoke u(prev));
+        c_add_im(hermitian_inner(u, u, prev), |complex|::multiply(|complex|::conjugate(invoke u(prev)), invoke u(prev)));
+        |real|::add_zero_right(|real|::zero());
+    }
+}
+
+// 2c. `0 <= sum_{k < N} |u_k|^2`.
+public machine complex_seq_norm_sq_sum_nonneg(
+    u: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(complex_seq_norm_sq_sum(u, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(u, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        u: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_seq_norm_sq_sum_nonneg(u, prev);
+        |complex_order|::norm_sq_nonneg(invoke u(prev));
+        |real|::nonneg_add(complex_seq_norm_sq_sum(u, prev), |complex|::norm_sq(invoke u(prev)));
+    }
+}
+
+// 2. `<u, u>_N` is Real and Nonnegative (`<u, u>_N.re == sum |u_k|^2 >= 0` and `<u, u>_N.im == 0`).
+public machine hermitian_inner_self_real(
+    u: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(c_re(hermitian_inner(u, u, count)), complex_seq_norm_sq_sum(u, count)), |proof|::Identity::<|real|::Real>(c_im(hermitian_inner(u, u, count)), |real|::zero()), |real|::Nonneg(c_re(hermitian_inner(u, u, count)))
+{
+    hermitian_inner_self_re_eq(u, count);
+    hermitian_inner_self_im_zero(u, count);
+    complex_seq_norm_sq_sum_nonneg(u, count);
+}
+
+machine complex_l1_dist(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+) -> |real|::Real {
+    |real|::add(|real|::abs(|real|::subtract(a.re, b.re)), |real|::abs(|real|::subtract(a.im, b.im)))
+}
+
+machine complex_l1_dist_nonneg(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |real|::Nonneg(complex_l1_dist(a, b))
+{
+    |real|::nonneg_abs(|real|::subtract(a.re, b.re));
+    |real|::nonneg_abs(|real|::subtract(a.im, b.im));
+    |real|::nonneg_add(|real|::abs(|real|::subtract(a.re, b.re)), |real|::abs(|real|::subtract(a.im, b.im)));
+}
+
+machine real_zero_of_abs_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(x), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::le_abs_self(x);
+    |real|::neg_le_abs_self(x);
+    |real|::add_le_add_right(|real|::negate(x), |real|::zero(), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_left(x);
+    |real|::le_antisymm(x, |real|::zero());
+}
+
+machine complex_eq_of_l1_zero(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(complex_l1_dist(a, b), |real|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(a, b)
+{
+    |real|::nonneg_abs(|real|::subtract(a.re, b.re));
+    |real|::nonneg_abs(|real|::subtract(a.im, b.im));
+    nonneg_sum_zero_splits(|real|::abs(|real|::subtract(a.re, b.re)), |real|::abs(|real|::subtract(a.im, b.im)));
+    real_zero_of_abs_zero(|real|::subtract(a.re, b.re));
+    real_zero_of_abs_zero(|real|::subtract(a.im, b.im));
+    real_eq_of_sub_zero(a.re, b.re);
+    real_eq_of_sub_zero(a.im, b.im);
+    c_eq_of_parts(a, b);
+}
+
+public machine complex_scale_defect(
+    scaled: |complex_dirichlet|::ComplexSeq,
+    base: |complex_dirichlet|::ComplexSeq,
+    scalar: |complex|::Complex,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(complex_scale_defect(scaled, base, scalar, prev), complex_l1_dist(invoke scaled(prev), |complex|::multiply(scalar, invoke base(prev))))
+    };
+    outcome
+}
+
+machine complex_scale_defect_nonneg(
+    scaled: |complex_dirichlet|::ComplexSeq,
+    base: |complex_dirichlet|::ComplexSeq,
+    scalar: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(complex_scale_defect(scaled, base, scalar, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(scaled, base, scalar, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        scaled: |complex_dirichlet|::ComplexSeq,
+        base: |complex_dirichlet|::ComplexSeq,
+        scalar: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        complex_scale_defect_nonneg(scaled, base, scalar, prev);
+        complex_l1_dist_nonneg(invoke scaled(prev), |complex|::multiply(scalar, invoke base(prev)));
+        |real|::nonneg_add(
+            complex_scale_defect(scaled, base, scalar, prev),
+            complex_l1_dist(invoke scaled(prev), |complex|::multiply(scalar, invoke base(prev)))
+        );
+    }
+}
+
+machine c_scale_right_step(
+    acc: |complex|::Complex,
+    u_k: |complex|::Complex,
+    v_k: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::multiply(c, acc), |complex|::multiply(|complex|::conjugate(u_k), |complex|::multiply(c, v_k))), |complex|::multiply(c, |complex|::add(acc, |complex|::multiply(|complex|::conjugate(u_k), v_k))))
+{
+    let cu: |complex|::Complex = |complex|::conjugate(u_k);
+    // `cu * (c * v_k) == (cu * c) * v_k == (c * cu) * v_k == c * (cu * v_k)`.
+    |complex_norm|::mul_assoc_re(cu, c, v_k);
+    |complex_norm|::mul_assoc_im(cu, c, v_k);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(cu, c), v_k), |complex|::multiply(cu, |complex|::multiply(c, v_k)));
+    |complex|::mul_comm_re(cu, c);
+    |complex|::mul_comm_im(cu, c);
+    c_eq_of_parts(|complex|::multiply(cu, c), |complex|::multiply(c, cu));
+    |complex_norm|::mul_assoc_re(c, cu, v_k);
+    |complex_norm|::mul_assoc_im(c, cu, v_k);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(c, cu), v_k), |complex|::multiply(c, |complex|::multiply(cu, v_k)));
+    // `c * acc + c * (cu * v_k) == c * (acc + cu * v_k)`.
+    |complex_norm|::mul_add_left_re(c, acc, |complex|::multiply(cu, v_k));
+    |complex_norm|::mul_add_left_im(c, acc, |complex|::multiply(cu, v_k));
+    c_eq_of_parts(
+        |complex|::add(|complex|::multiply(c, acc), |complex|::multiply(c, |complex|::multiply(cu, v_k))),
+        |complex|::multiply(c, |complex|::add(acc, |complex|::multiply(cu, v_k)))
+    );
+}
+
+// 3a. Right Sesquilinearity: if `sv_k == c * v_k` for `k < N`, then `<u, sv>_N == c * <u, v>_N`.
+public machine hermitian_inner_scale_right(
+    u: |complex_dirichlet|::ComplexSeq,
+    v: |complex_dirichlet|::ComplexSeq,
+    sv: |complex_dirichlet|::ComplexSeq,
+    c: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(complex_scale_defect(sv, v, c, count), |real|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(hermitian_inner(u, sv, count), |complex|::multiply(c, hermitian_inner(u, v, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(c),
+        |nat|::Nat::Succ { prev } -> succ_case(u, v, sv, c, prev)
+    }
+
+    machine zero_case(
+        c: |complex|::Complex
+    ) {
+        |complex|::mul_zero_right_re(c);
+        |complex|::mul_zero_right_im(c);
+        c_eq_of_parts(|complex|::zero(), |complex|::multiply(c, |complex|::zero()));
+    }
+
+    machine succ_case(
+        u: |complex_dirichlet|::ComplexSeq,
+        v: |complex_dirichlet|::ComplexSeq,
+        sv: |complex_dirichlet|::ComplexSeq,
+        c: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        complex_scale_defect_nonneg(sv, v, c, prev);
+        complex_l1_dist_nonneg(invoke sv(prev), |complex|::multiply(c, invoke v(prev)));
+        nonneg_sum_zero_splits(complex_scale_defect(sv, v, c, prev), complex_l1_dist(invoke sv(prev), |complex|::multiply(c, invoke v(prev))));
+        complex_eq_of_l1_zero(invoke sv(prev), |complex|::multiply(c, invoke v(prev)));
+        hermitian_inner_scale_right(u, v, sv, c, prev);
+        c_scale_right_step(hermitian_inner(u, v, prev), invoke u(prev), invoke v(prev), c);
+    }
+}
+
+// 3b. Left Conjugate-Linearity: if `su_k == c * u_k` for `k < N`, then `<su, v>_N == conj(c) * <u, v>_N`.
+public machine hermitian_inner_scale_left(
+    u: |complex_dirichlet|::ComplexSeq,
+    su: |complex_dirichlet|::ComplexSeq,
+    v: |complex_dirichlet|::ComplexSeq,
+    c: |complex|::Complex,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(complex_scale_defect(su, u, c, count), |real|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(hermitian_inner(su, v, count), |complex|::multiply(|complex|::conjugate(c), hermitian_inner(u, v, count)))
+{
+    hermitian_inner_conj_symm(v, su, count);
+    hermitian_inner_scale_right(v, u, su, c, count);
+    hermitian_inner_conj_symm(u, v, count);
+    let vu: |complex|::Complex = hermitian_inner(v, u, count);
+    |complex_norm|::conjugate_mul_re(c, vu);
+    |complex_norm|::conjugate_mul_im(c, vu);
+    c_eq_of_parts(|complex|::conjugate(|complex|::multiply(c, vu)), |complex|::multiply(|complex|::conjugate(c), |complex|::conjugate(vu)));
+    |complex|::conjugate_involutive_re(hermitian_inner(u, v, count));
+    |complex|::conjugate_involutive_im(hermitian_inner(u, v, count));
+    c_eq_of_parts(|complex|::conjugate(|complex|::conjugate(hermitian_inner(u, v, count))), hermitian_inner(u, v, count));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Hilbert-Polya Self-Adjoint Spectral Reality & Eigenvector Orthogonality
+// ---------------------------------------------------------------------------
+
+machine c_im_of_eq(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(a, b)
+    ensures |proof|::Identity::<|real|::Real>(c_im(a), c_im(b))
+{
+}
+
+machine c_mul_congr_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(b, c)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(a, c))
+{
+}
+
+machine real_mul_im_eq(
+    lambda: |complex|::Complex,
+    norm_u: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(c_im(|complex|::multiply(lambda, |complex|::of_real(norm_u))), |real|::multiply(lambda.im, norm_u))
+{
+    |real|::mul_zero_right(lambda.re);
+    |real|::add_zero_left(|real|::multiply(lambda.im, norm_u));
+}
+
+// 4. HILBERT-POLYA SELF-ADJOINT EIGENVALUE REALITY THEOREM:
+//    If `au` satisfies the Hermitian symmetry `<au, u>_N == <u, au>_N`,
+//    eigenvalue equation `au_k == lambda * u_k` for `k < N`, and `u` is nonzero
+//    (`1/(b+1) <= <u, u>_N.re`), then `lambda.im == 0` (`lambda` is strictly REAL)!
+public machine hilbert_polya_self_adjoint_eigenvalue_real(
+    u: |complex_dirichlet|::ComplexSeq,
+    au: |complex_dirichlet|::ComplexSeq,
+    lambda: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(hermitian_inner(au, u, count), hermitian_inner(u, au, count)), |proof|::Identity::<|real|::Real>(complex_scale_defect(au, u, lambda, count), |real|::zero()), |real|::Le(|real|::inv_nat(bound), c_re(hermitian_inner(u, u, count)))
+    ensures |proof|::Identity::<|real|::Real>(lambda.im, |real|::zero())
+{
+    hermitian_inner_scale_right(u, u, au, lambda, count);
+    hermitian_inner_conj_symm(u, au, count);
+    let inner_val: |complex|::Complex = hermitian_inner(u, au, count);
+    c_im_of_eq(hermitian_inner(au, u, count), |complex|::conjugate(inner_val));
+    c_im_of_eq(hermitian_inner(au, u, count), inner_val);
+    real_zero_of_neg_self(inner_val.im);
+    hermitian_inner_self_im_zero(u, count);
+    let uu: |complex|::Complex = hermitian_inner(u, u, count);
+    c_eq_of_parts(uu, |complex|::of_real(uu.re));
+    c_mul_congr_right(lambda, uu, |complex|::of_real(uu.re));
+    c_im_of_eq(inner_val, |complex|::multiply(lambda, |complex|::of_real(uu.re)));
+    real_mul_im_eq(lambda, uu.re);
+    real_factor_zero_of_pos(uu.re, lambda.im, bound);
+}
+
+machine real_scalar_mul_parts(
+    s: |real|::Real,
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(c_re(|complex|::multiply(|complex|::of_real(s), z)), |real|::multiply(s, z.re)), |proof|::Identity::<|real|::Real>(c_im(|complex|::multiply(|complex|::of_real(s), z)), |real|::multiply(s, z.im))
+{
+    |real|::mul_zero_left(z.im);
+    |real|::sub_zero_right(|real|::multiply(s, z.re));
+    |real|::mul_zero_left(z.re);
+    |real|::add_zero_right(|real|::multiply(s, z.im));
+}
+
+machine diff_mul_zero_of_eq(
+    a: |real|::Real,
+    b: |real|::Real,
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(a, x), |real|::multiply(b, x))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(a, b), x), |real|::zero())
+{
+    |real_ring|::real_mul_sub_right(a, b, x);
+    |real|::sub_self(|real|::multiply(b, x));
+}
+
+// 5. DISTINCT-EIGENVALUE EIGENVECTOR ORTHOGONALITY:
+//    If `<A u, v>_N == <u, A v>_N` for Hermitian `A` with real eigenvalues `lambda, mu`
+//    (`au == lambda * u`, `av == mu * v`) separated by `1/(b+1) <= |lambda - mu|`,
+//    then `<u, v>_N == 0`!
+public machine hilbert_polya_distinct_eigenvalues_orthogonal(
+    u: |complex_dirichlet|::ComplexSeq,
+    au: |complex_dirichlet|::ComplexSeq,
+    v: |complex_dirichlet|::ComplexSeq,
+    av: |complex_dirichlet|::ComplexSeq,
+    lambda_re: |real|::Real,
+    mu_re: |real|::Real,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(hermitian_inner(au, v, count), hermitian_inner(u, av, count)), |proof|::Identity::<|real|::Real>(complex_scale_defect(au, u, |complex|::of_real(lambda_re), count), |real|::zero()), |proof|::Identity::<|real|::Real>(complex_scale_defect(av, v, |complex|::of_real(mu_re), count), |real|::zero()), |real|::Le(|real|::inv_nat(bound), |real|::abs(|real|::subtract(lambda_re, mu_re)))
+    ensures |proof|::Identity::<|complex|::Complex>(hermitian_inner(u, v, count), |complex|::zero())
+{
+    hermitian_inner_scale_left(u, au, v, |complex|::of_real(lambda_re), count);
+    hermitian_inner_scale_right(u, v, av, |complex|::of_real(mu_re), count);
+    |real|::negate_zero();
+    c_eq_of_parts(|complex|::conjugate(|complex|::of_real(lambda_re)), |complex|::of_real(lambda_re));
+    let uv: |complex|::Complex = hermitian_inner(u, v, count);
+    real_scalar_mul_parts(lambda_re, uv);
+    real_scalar_mul_parts(mu_re, uv);
+    diff_mul_zero_of_eq(lambda_re, mu_re, uv.re);
+    diff_mul_zero_of_eq(lambda_re, mu_re, uv.im);
+    let gap: |real|::Real = |real|::subtract(lambda_re, mu_re);
+    real_factor_zero_of_abs_pos(gap, uv.re, bound);
+    real_factor_zero_of_abs_pos(gap, uv.im, bound);
+    c_eq_of_parts(uv, |complex|::zero());
+}
+
+// ---------------------------------------------------------------------------
+// 3. Li Criterion (1997) Cayley Transform & Critical-Line Positivity
+// ---------------------------------------------------------------------------
+
+public machine complex_pow(
+    base: |complex|::Complex,
+    exp: |nat|::Nat
+) -> |complex|::Complex
+    terminates by exp
+{
+    let outcome: |complex|::Complex = match exp {
+        |nat|::Nat::Zero -> |complex|::one(),
+        |nat|::Nat::Succ { prev } -> |complex|::multiply(base, complex_pow(base, prev))
+    };
+    outcome
+}
+
+machine two_mul_eq_add_self(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), x), |real|::add(x, x))
+{
+    |real|::mul_add_right(|real|::one(), |real|::one(), x);
+    |real|::mul_one_left(x);
+}
+
+machine sub_add_sub_cancel(
+    xx: |real|::Real,
+    two_x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::subtract(|real|::add(xx, |real|::one()), two_x), xx), |real|::subtract(|real|::one(), two_x))
+{
+    |real|::add_comm(xx, |real|::one());
+    |real|::add_assoc(|real|::one(), xx, |real|::negate(two_x));
+    |real|::add_comm(xx, |real|::negate(two_x));
+    |real|::add_assoc(|real|::one(), |real|::negate(two_x), xx);
+    |real|::add_assoc(|real|::subtract(|real|::one(), two_x), xx, |real|::negate(xx));
+    |real|::add_neg_right(xx);
+    |real|::add_zero_right(|real|::subtract(|real|::one(), two_x));
+}
+
+machine sub_one_sq_diff_alg(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::subtract(x, |real|::one()), |real|::subtract(x, |real|::one())), |real|::multiply(x, x)), |real|::subtract(|real|::one(), |real|::multiply(real_two(), x)))
+{
+    |real_ring|::real_square_sub(x, |real|::one());
+    |real|::mul_one_right(|real|::one());
+    |real|::mul_one_right(x);
+    two_mul_eq_add_self(x);
+    sub_add_sub_cancel(|real|::multiply(x, x), |real|::multiply(real_two(), x));
+}
+
+machine sub_add_cancel_right(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(a, c), |real|::add(b, c)), |real|::subtract(a, b))
+{
+    |real|::negate_add(b, c);
+    |real|::add_assoc(a, c, |real|::add(|real|::negate(b), |real|::negate(c)));
+    |real|::add_comm(|real|::negate(b), |real|::negate(c));
+    |real|::add_assoc(c, |real|::negate(c), |real|::negate(b));
+    |real|::add_neg_right(c);
+    |real|::add_zero_left(|real|::negate(b));
+}
+
+// 6a. EXACT LI-CRITERION CAYLEY TRANSFORM IDENTITY:
+//     for EVERY `rho: Complex`, `|rho - 1|^2 - |rho|^2 == 1 - 2 * rho.re`!
+public machine li_cayley_transform_critical_line_identity(
+    rho: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|complex|::norm_sq(|complex|::subtract(rho, |complex|::one())), |complex|::norm_sq(rho)), |real|::subtract(|real|::one(), |real|::multiply(real_two(), rho.re)))
+{
+    |real|::sub_zero_right(rho.im);
+    sub_add_cancel_right(
+        |real|::multiply(|real|::subtract(rho.re, |real|::one()), |real|::subtract(rho.re, |real|::one())),
+        |real|::multiply(rho.re, rho.re),
+        |real|::multiply(rho.im, rho.im)
+    );
+    sub_one_sq_diff_alg(rho.re);
+}
+
+// 6b. On the Critical Line `2 * Re(rho) == 1`, `w = (rho - 1) / rho` has EXACT unit modulus `|w|^2 == 1`,
+//     and EVERY power `w^n` has EXACT unit modulus `|w^n|^2 == 1`!
+public machine li_cayley_unit_circle_of_critical_line(
+    rho: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), rho.re), |real|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(rho))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::multiply(|complex|::subtract(rho, |complex|::one()), |complex_field|::inv(rho, bound))), |real|::one())
+{
+    li_cayley_transform_critical_line_identity(rho);
+    |real|::sub_self(|real|::one());
+    real_eq_of_sub_zero(|complex|::norm_sq(|complex|::subtract(rho, |complex|::one())), |complex|::norm_sq(rho));
+    |complex_norm|::norm_sq_mul(|complex|::subtract(rho, |complex|::one()), |complex_field|::inv(rho, bound));
+    |complex_field|::norm_sq_inv_mul(rho, bound);
+    |complex_norm|::norm_sq_mul(rho, |complex_field|::inv(rho, bound));
+}
+
+machine unit_norm_sq_mul_step(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(a), |real|::one()), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(b), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::multiply(a, b)), |real|::one())
+{
+    |complex_norm|::norm_sq_mul(a, b);
+    |real|::mul_one_left(|real|::one());
+}
+
+public machine li_power_unit_modulus(
+    w: |complex|::Complex,
+    exp: |nat|::Nat
+)
+    terminates by exp
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(w), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(complex_pow(w, exp)), |real|::one())
+{
+    transition exp {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(w, prev)
+    }
+
+    machine zero_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine succ_case(
+        w: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        li_power_unit_modulus(w, prev);
+        unit_norm_sq_mul_step(w, complex_pow(w, prev));
+    }
+}
+
+machine one_sub_re_sq_eq(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::one(), x), |real|::subtract(|real|::one(), x)), |real|::subtract(|real|::add(|real|::one(), |real|::multiply(x, x)), |real|::multiply(real_two(), x)))
+{
+    |real_ring|::real_square_sub(|real|::one(), x);
+    |real|::mul_one_right(|real|::one());
+    |real|::mul_one_left(x);
+    two_mul_eq_add_self(x);
+}
+
+machine li_expand_cancel_alg(
+    two_re: |real|::Real,
+    r2: |real|::Real,
+    i2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(|real|::subtract(|real|::add(|real|::one(), r2), two_re), i2), |real|::subtract(|real|::one(), |real|::add(r2, i2))), |real|::subtract(real_two(), two_re))
+{
+    let n2: |real|::Real = |real|::add(r2, i2);
+    // `((1 + r2) - two_re) + i2 == (1 - two_re) + (r2 + i2)`.
+    |real|::add_assoc(|real|::one(), r2, |real|::negate(two_re));
+    |real|::add_comm(r2, |real|::negate(two_re));
+    |real|::add_assoc(|real|::one(), |real|::negate(two_re), r2);
+    |real|::add_assoc(|real|::subtract(|real|::one(), two_re), r2, i2);
+    // `((1 - two_re) + n2) + (1 - n2) == (1 - two_re) + 1 == 2 - two_re`.
+    |real|::add_comm(|real|::one(), |real|::negate(n2));
+    |real|::add_assoc(|real|::subtract(|real|::one(), two_re), n2, |real|::add(|real|::negate(n2), |real|::one()));
+    |real|::add_assoc(n2, |real|::negate(n2), |real|::one());
+    |real|::add_neg_right(n2);
+    |real|::add_zero_left(|real|::one());
+    |real|::add_comm(|real|::one(), |real|::negate(two_re));
+    |real|::add_assoc(|real|::negate(two_re), |real|::one(), |real|::one());
+    |real|::add_comm(|real|::negate(two_re), real_two());
+}
+
+machine one_sub_z_norm_sq_expand(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|complex|::norm_sq(|complex|::subtract(|complex|::one(), z)), |real|::subtract(|real|::one(), |complex|::norm_sq(z))), |real|::subtract(real_two(), |real|::multiply(real_two(), z.re)))
+{
+    |real|::zero_sub(z.im);
+    |real|::negate_mul_negate(z.im, z.im);
+    one_sub_re_sq_eq(z.re);
+    li_expand_cancel_alg(|real|::multiply(real_two(), z.re), |real|::multiply(z.re, z.re), |real|::multiply(z.im, z.im));
+}
+
+// 7. EXACT LI CRITERION CRITICAL-LINE POSITIVITY:
+//    For EVERY unit-circle Li transform `|w|^2 == 1` (equivalently `Re(rho) == 1/2`)
+//    and EVERY `n: Nat`, `0 <= 1 - Re(w^n)` (`2 * (1 - Re(w^n)) == |1 - w^n|^2 >= 0`)!
+public machine li_criterion_unit_circle_positivity(
+    w: |complex|::Complex,
+    exp: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(w), |real|::one())
+    ensures |real|::Nonneg(|real|::subtract(|real|::one(), c_re(complex_pow(w, exp))))
+{
+    li_power_unit_modulus(w, exp);
+    let z: |complex|::Complex = complex_pow(w, exp);
+    one_sub_z_norm_sq_expand(z);
+    |real|::sub_self(|real|::one());
+    |real|::add_zero_right(|complex|::norm_sq(|complex|::subtract(|complex|::one(), z)));
+    |complex_order|::norm_sq_nonneg(|complex|::subtract(|complex|::one(), z));
+    let diff: |real|::Real = |real|::subtract(|real|::one(), z.re);
+    |real_ring|::real_mul_sub_left(real_two(), |real|::one(), z.re);
+    |real|::mul_one_right(real_two());
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::half_add_half();
+    |real|::mul_add_left(|real|::half(), |real|::one(), |real|::one());
+    |real|::mul_one_right(|real|::half());
+    |real|::mul_assoc(|real|::half(), real_two(), diff);
+    |real|::mul_one_left(diff);
+    |real|::nonneg_mul(|real|::half(), |real|::multiply(real_two(), diff));
+}
+
+// ---------------------------------------------------------------------------
+// 4. Weil Explicit-Formula Gram Positivity & Off-Line Mode Refusal
+// ---------------------------------------------------------------------------
+
+// 8a. Every finite Gram / Weil sum-of-squares form `sum_{k < N} |f_k|^2` is nonnegative.
+public machine weil_gram_quadratic_form_nonneg(
+    modes: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    ensures |real|::Nonneg(complex_seq_norm_sq_sum(modes, count))
+{
+    complex_seq_norm_sq_sum_nonneg(modes, count);
+}
+
+// 8b. Weil Explicit-Formula Positivity Obstruction:
+//     if `W_total == W_gram + off_line_defect` with `0 <= W_total`, then
+//     `-W_gram <= off_line_defect` (any strictly negative off-line spectral defect exceeding `W_gram`
+//     violates Weil positivity `0 <= W_total`)!
+public machine weil_positivity_forbids_negative_mode(
+    modes: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat,
+    w_total: |real|::Real,
+    off_line_defect: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(w_total, |real|::add(complex_seq_norm_sq_sum(modes, count), off_line_defect)), |real|::Nonneg(w_total)
+    ensures |real|::Le(|real|::negate(complex_seq_norm_sq_sum(modes, count)), off_line_defect)
+{
+    let gram: |real|::Real = complex_seq_norm_sq_sum(modes, count);
+    |real|::sub_zero_right(w_total);
+    |real|::add_le_add_left(|real|::zero(), w_total, |real|::negate(gram));
+    |real|::add_zero_right(|real|::negate(gram));
+    |real|::add_assoc(|real|::negate(gram), gram, off_line_defect);
+    |real|::add_neg_left(gram);
+    |real|::add_zero_left(off_line_defect);
+}
