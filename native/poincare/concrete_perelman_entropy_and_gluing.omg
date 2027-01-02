@@ -1,0 +1,439 @@
+// Concrete zero-axiom Cauchy `Real` Perelman `F`-functional / Bakry-Emery
+// curvature monotonicity, exact shrinking round 3-sphere `S^3` Ricci soliton
+// extinction time and volume collapse, Hamilton curvature-pinching gap bound,
+// and 3D surgical collar bi-Lipschitz transition composition.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `perelman_bakry_emery_trace_sq_le` & `perelman_f_integrand_ge_scalar`:
+//    exact 3D Perelman `F`-variation inequality `(2/3)(R + lap f)^2 <= 2|Ric + Hess f|^2`
+//    and `R <= R + |grad f|^2`
+// 2. `shrinking_s3_extinction_time_vanishes`, `shrinking_s3_scalar_product_eq`,
+//    `shrinking_s3_volume_sq_vanishes_at_extinction`:
+//    exact round `S^3` shrinking soliton `g(t) = (1 - (4/3) k_0 t) g_0` hits
+//    exact extinction at `T_ext = (3/4) / k_0` with `Vol(T_ext)^2 == 0`!
+// 3. `canonical_neck_ricci_gap_eq` & `pinched_eigenvalues_gap_bound`:
+//    canonical `S^2 x R` neck has `ricci_gap_sq(k, k, 0) == 2 k^2`, while any
+//    pinched 3D Ricci spectrum `l_min <= l1, l2, l3 <= l_max` satisfies
+//    `ricci_gap_sq(l1, l2, l3) <= 3 * (l_max - l_min)^2`!
+// 4. `collar_bilipschitz_compose_lower` & `collar_bilipschitz_compose_upper`:
+//    composing two 3D surgical collar diffeomorphisms with bi-Lipschitz distortion
+//    windows `[m_1, M_1]` and `[m_2, M_2]` gives `[m_1 * m_2, M_1 * M_2]`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_exponential_bounds.omg;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+use poincare/concrete_ricci_ode.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Perelman F-Functional / Bakry-Emery Tensor Monotonicity Core
+// ---------------------------------------------------------------------------
+
+// 1. Perelman `F`-functional integrand dominates scalar curvature:
+//    `R <= R + |grad f|^2` for any 3D gradient vector `grad_f: Vec3`.
+public machine perelman_f_integrand_ge_scalar(
+    scalar_r: |real|::Real,
+    grad_f: |gram_schmidt|::Vec3
+)
+    ensures |real|::Le(scalar_r, |real|::add(scalar_r, |gram_schmidt|::vec3_norm_sq(grad_f)))
+{
+    |gram_schmidt|::vec3_norm_sq_nonneg(grad_f);
+    |real|::add_comm(scalar_r, |gram_schmidt|::vec3_norm_sq(grad_f));
+    |real|::add_assoc(|gram_schmidt|::vec3_norm_sq(grad_f), scalar_r, |real|::negate(scalar_r));
+    |real|::add_neg_right(scalar_r);
+    |real|::add_zero_right(|gram_schmidt|::vec3_norm_sq(grad_f));
+}
+
+// 2. Exact 3D Perelman `F`-Variation / Bakry-Emery Inequality:
+//    for the symmetric 3x3 Bakry-Emery tensor `M = Ric + Hess f` with principal
+//    eigenvalues `m1, m2, m3` (trace `R + lap f = m1 + m2 + m3`),
+//    `(2/3) * (R + lap f)^2 <= 2 * |Ric + Hess f|^2` (forcing `dF/dt >= 0`!).
+public machine perelman_bakry_emery_trace_sq_le(
+    m1: |real|::Real,
+    m2: |real|::Real,
+    m3: |real|::Real
+)
+    ensures |real|::Le(
+        |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(|concrete_ricci_ode|::scalar_curv(m1, m2, m3))),
+        |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(m1, m2, m3))
+    )
+{
+    |concrete_ricci_ode|::two_ricci_norm_sq_ge_two_thirds_scalar_sq(m1, m2, m3);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Exact Shrinking Round 3-Sphere `S^3` Ricci Soliton Extinction Law
+// ---------------------------------------------------------------------------
+
+public machine nat_three() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } } }
+}
+
+public machine nat_four() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_three() }
+}
+
+public machine four_thirds() -> |real|::Real {
+    |real|::multiply(|real_embed|::of_nat(nat_four()), |concrete_ricci_ode|::one_third())
+}
+
+public machine three_quarters() -> |real|::Real {
+    |real|::multiply(|real_embed|::of_nat(nat_three()), |real_exponential_bounds|::inv_succ_nat(nat_three()))
+}
+
+// Conformal shrinking factor `a(t) = 1 - (4/3) * k_0 * t` for round `S^3` (`Ric = k_0 g_0`).
+public machine shrink_factor(
+    curv_k0: |real|::Real,
+    time_t: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::one(), |real|::multiply(four_thirds(), |real|::multiply(curv_k0, time_t)))
+}
+
+// Exact extinction time `T_ext = (3/4) * inv_clamped(k_0, bound)`.
+public machine shrinking_s3_extinction_time(
+    curv_k0: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    |real|::multiply(three_quarters(), |real|::inv_clamped(curv_k0, bound))
+}
+
+machine three_mul_one_third_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real_embed|::of_nat(nat_three()), |concrete_ricci_ode|::one_third()),
+        |real|::one()
+    )
+{
+    let n2: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } };
+    |real_exponential_bounds|::of_nat_succ_mul_inv(n2);
+}
+
+machine four_mul_one_quarter_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real_embed|::of_nat(nat_four()), |real_exponential_bounds|::inv_succ_nat(nat_three())),
+        |real|::one()
+    )
+{
+    |real_exponential_bounds|::of_nat_succ_mul_inv(nat_three());
+}
+
+machine product_of_ratios_eq_one(
+    num_a: |real|::Real,
+    num_b: |real|::Real,
+    inv_a: |real|::Real,
+    inv_b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(num_a, inv_a), |real|::one()), |proof|::Identity::<|real|::Real>(|real|::multiply(num_b, inv_b), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(num_a, inv_b), |real|::multiply(num_b, inv_a)),
+        |real|::one()
+    )
+{
+    |real_ring|::real_mul_four_swap(num_a, inv_b, num_b, inv_a);
+    |real|::mul_comm(inv_b, inv_a);
+    |real_ring|::real_mul_four_swap(num_a, num_b, inv_a, inv_b);
+    |real|::mul_one_left(|real|::one());
+}
+
+machine four_thirds_mul_three_quarters_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(four_thirds(), three_quarters()), |real|::one())
+{
+    three_mul_one_third_eq_one();
+    four_mul_one_quarter_eq_one();
+    product_of_ratios_eq_one(
+        |real_embed|::of_nat(nat_four()),
+        |real_embed|::of_nat(nat_three()),
+        |real_exponential_bounds|::inv_succ_nat(nat_three()),
+        |concrete_ricci_ode|::one_third()
+    );
+}
+
+machine one_sub_recip_prod_zero(
+    coeff_c: |real|::Real,
+    coeff_d: |real|::Real,
+    curv_k: |real|::Real,
+    inv_k: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(coeff_c, coeff_d), |real|::one()), |proof|::Identity::<|real|::Real>(|real|::multiply(curv_k, inv_k), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::one(), |real|::multiply(coeff_c, |real|::multiply(curv_k, |real|::multiply(coeff_d, inv_k)))),
+        |real|::zero()
+    )
+{
+    |real_ring|::real_mul_assoc(curv_k, coeff_d, inv_k);
+    |real|::mul_comm(curv_k, coeff_d);
+    |real_ring|::real_mul_assoc(coeff_d, curv_k, inv_k);
+    |real_ring|::real_mul_assoc(coeff_c, coeff_d, |real|::multiply(curv_k, inv_k));
+    |real|::mul_one_left(|real|::one());
+    |real|::sub_self(|real|::one());
+}
+
+// 3. Exact Round `S^3` Extinction Time Vanishing:
+//    if `1/(bound+1) <= k_0`, then `shrink_factor(k_0, T_ext) == 0` (`Identity<Real>`)!
+public machine shrinking_s3_extinction_time_vanishes(
+    curv_k0: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), curv_k0)
+    ensures |proof|::Identity::<|real|::Real>(
+        shrink_factor(curv_k0, shrinking_s3_extinction_time(curv_k0, bound)),
+        |real|::zero()
+    )
+{
+    four_thirds_mul_three_quarters_eq_one();
+    |real|::mul_inv_clamped_right(curv_k0, bound);
+    one_sub_recip_prod_zero(four_thirds(), three_quarters(), curv_k0, |real|::inv_clamped(curv_k0, bound));
+}
+
+// 4. Exact Shrinking `S^3` Scalar Curvature Blow-Up Relation:
+//    while `1/(b+1) <= shrink_factor(k_0, t)`, `R(t) = (3 k_0) * inv_clamped(a(t), b)`
+//    satisfies `R(t) * a(t) == 3 k_0` (`Identity<Real>`)!
+public machine shrinking_s3_scalar_product_eq(
+    curv_k0: |real|::Real,
+    time_t: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), shrink_factor(curv_k0, time_t))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(|concrete_ricci_ode|::real_triple(curv_k0), |real|::inv_clamped(shrink_factor(curv_k0, time_t), bound)),
+            shrink_factor(curv_k0, time_t)
+        ),
+        |concrete_ricci_ode|::real_triple(curv_k0)
+    )
+{
+    let a_t: |real|::Real = shrink_factor(curv_k0, time_t);
+    |real_ring|::real_mul_assoc(|concrete_ricci_ode|::real_triple(curv_k0), |real|::inv_clamped(a_t, bound), a_t);
+    |real|::mul_comm(|real|::inv_clamped(a_t, bound), a_t);
+    |real|::mul_inv_clamped_right(a_t, bound);
+    |real|::mul_one_right(|concrete_ricci_ode|::real_triple(curv_k0));
+}
+
+// 5. Exact Round `S^3` Volume Collapse at Extinction Time:
+//    `Vol(t)^2 = a(t)^3 * Vol_0^2` vanishes identically (`== 0`) at `t = T_ext`!
+public machine shrinking_s3_volume_sq_vanishes_at_extinction(
+    curv_k0: |real|::Real,
+    vol0_sq: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), curv_k0)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(
+                shrink_factor(curv_k0, shrinking_s3_extinction_time(curv_k0, bound)),
+                |real|::multiply(
+                    shrink_factor(curv_k0, shrinking_s3_extinction_time(curv_k0, bound)),
+                    shrink_factor(curv_k0, shrinking_s3_extinction_time(curv_k0, bound))
+                )
+            ),
+            vol0_sq
+        ),
+        |real|::zero()
+    )
+{
+    shrinking_s3_extinction_time_vanishes(curv_k0, bound);
+    |real|::mul_zero_left(|real|::zero());
+    |real|::mul_zero_left(vol0_sq);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Canonical Neck Curvature Gap & Hamilton Pinching Bound
+// ---------------------------------------------------------------------------
+
+// 6. Canonical `S^2 x R` Neck Curvature Gap (`(k, k, 0)`):
+//    `ricci_gap_sq(k, k, 0) == 2 * k^2` (strictly separating necks from round `S^3`!).
+public machine canonical_neck_ricci_gap_eq(
+    curv_k: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |concrete_ricci_ode|::ricci_gap_sq(curv_k, curv_k, |real|::zero()),
+        |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::real_sq(curv_k))
+    )
+{
+    |real|::add_neg_right(curv_k);
+    |real|::mul_zero_left(|real|::zero());
+    |real|::negate_zero();
+    |real|::add_zero_right(curv_k);
+    |real|::add_zero_left(|real|::negate(curv_k));
+    |real|::negate_mul_negate(curv_k, curv_k);
+    |real|::add_zero_left(|concrete_ricci_ode|::real_sq(curv_k));
+}
+
+machine span_sub_diff_eq(
+    lo: |real|::Real,
+    hi: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::subtract(hi, lo), |real|::subtract(left, right)),
+        |real|::add(|real|::subtract(hi, left), |real|::subtract(right, lo))
+    )
+{
+    |real|::negate_add(left, |real|::negate(right));
+    |real|::negate_involutive(right);
+    |real_ring|::real_add_four_swap(hi, |real|::negate(lo), |real|::negate(left), right);
+    |real|::add_comm(|real|::negate(lo), right);
+}
+
+machine span_add_diff_eq(
+    lo: |real|::Real,
+    hi: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::subtract(hi, lo), |real|::subtract(left, right)),
+        |real|::add(|real|::subtract(hi, right), |real|::subtract(left, lo))
+    )
+{
+    |real|::add_comm(left, |real|::negate(right));
+    |real_ring|::real_add_four_swap(hi, |real|::negate(lo), |real|::negate(right), left);
+    |real|::add_comm(|real|::negate(lo), left);
+}
+
+// Helper: if `lo <= a <= hi` and `lo <= b <= hi`, then `(a - b)^2 <= (hi - lo)^2`.
+machine interval_diff_sq_le(
+    lo: |real|::Real,
+    hi: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Le(lo, left), |real|::Le(left, hi), |real|::Le(lo, right), |real|::Le(right, hi)
+    ensures |real|::Le(
+        |concrete_ricci_ode|::real_sq(|real|::subtract(left, right)),
+        |concrete_ricci_ode|::real_sq(|real|::subtract(hi, lo))
+    )
+{
+    let diff: |real|::Real = |real|::subtract(left, right);
+    let span: |real|::Real = |real|::subtract(hi, lo);
+    span_sub_diff_eq(lo, hi, left, right);
+    span_add_diff_eq(lo, hi, left, right);
+    |real|::nonneg_add(|real|::subtract(hi, left), |real|::subtract(right, lo));
+    |real|::nonneg_add(|real|::subtract(hi, right), |real|::subtract(left, lo));
+    |real|::nonneg_mul(|real|::subtract(span, diff), |real|::add(span, diff));
+    diff_of_squares_eq(span, diff);
+}
+
+machine diff_of_squares_eq(
+    first: |real|::Real,
+    second: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::subtract(first, second), |real|::add(first, second)),
+        |real|::subtract(|concrete_ricci_ode|::real_sq(first), |concrete_ricci_ode|::real_sq(second))
+    )
+{
+    let ab: |real|::Real = |real|::multiply(first, second);
+    |real_ring|::real_mul_add_left(|real|::subtract(first, second), first, second);
+    |real_ring|::real_mul_sub_right(first, second, first);
+    |real_ring|::real_mul_sub_right(first, second, second);
+    |real|::mul_comm(second, first);
+    |real_ring|::real_add_four_swap(
+        |concrete_ricci_ode|::real_sq(first),
+        |real|::negate(ab),
+        ab,
+        |real|::negate(|concrete_ricci_ode|::real_sq(second))
+    );
+    |real|::add_assoc(|concrete_ricci_ode|::real_sq(first), |real|::negate(ab), |real|::add(ab, |real|::negate(|concrete_ricci_ode|::real_sq(second))));
+    |real|::add_assoc(|real|::negate(ab), ab, |real|::negate(|concrete_ricci_ode|::real_sq(second)));
+    |real|::add_neg_left(ab);
+    |real|::add_zero_left(|real|::negate(|concrete_ricci_ode|::real_sq(second)));
+}
+
+machine add_le_add_both(
+    a_lo: |real|::Real,
+    a_hi: |real|::Real,
+    b_lo: |real|::Real,
+    b_hi: |real|::Real
+)
+    requires |real|::Le(a_lo, a_hi), |real|::Le(b_lo, b_hi)
+    ensures |real|::Le(|real|::add(a_lo, b_lo), |real|::add(a_hi, b_hi))
+{
+    |real|::add_le_add_right(a_lo, a_hi, b_lo);
+    |real|::add_le_add_left(b_lo, b_hi, a_hi);
+    |real|::le_trans(|real|::add(a_lo, b_lo), |real|::add(a_hi, b_lo), |real|::add(a_hi, b_hi));
+}
+
+// 7. Concrete Hamilton 3D Curvature-Pinching Gap Bound:
+//    if `l_min <= l1, l2, l3 <= l_max`, then `ricci_gap_sq(l1, l2, l3) <= 3 * (l_max - l_min)^2`!
+public machine pinched_eigenvalues_gap_bound(
+    l_min: |real|::Real,
+    l_max: |real|::Real,
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    requires |real|::Le(l_min, eig1), |real|::Le(eig1, l_max), |real|::Le(l_min, eig2), |real|::Le(eig2, l_max), |real|::Le(l_min, eig3), |real|::Le(eig3, l_max)
+    ensures |real|::Le(
+        |concrete_ricci_ode|::ricci_gap_sq(eig1, eig2, eig3),
+        |concrete_ricci_ode|::real_triple(|concrete_ricci_ode|::real_sq(|real|::subtract(l_max, l_min)))
+    )
+{
+    let span_sq: |real|::Real = |concrete_ricci_ode|::real_sq(|real|::subtract(l_max, l_min));
+    interval_diff_sq_le(l_min, l_max, eig1, eig2);
+    interval_diff_sq_le(l_min, l_max, eig2, eig3);
+    interval_diff_sq_le(l_min, l_max, eig3, eig1);
+    add_le_add_both(
+        |concrete_ricci_ode|::real_sq(|real|::subtract(eig1, eig2)),
+        span_sq,
+        |concrete_ricci_ode|::real_sq(|real|::subtract(eig2, eig3)),
+        span_sq
+    );
+    add_le_add_both(
+        |real|::add(|concrete_ricci_ode|::real_sq(|real|::subtract(eig1, eig2)), |concrete_ricci_ode|::real_sq(|real|::subtract(eig2, eig3))),
+        |real|::add(span_sq, span_sq),
+        |concrete_ricci_ode|::real_sq(|real|::subtract(eig3, eig1)),
+        span_sq
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete 3D Surgical Collar Bi-Lipschitz Composition Bounds
+// ---------------------------------------------------------------------------
+
+// 8. Collar Transition Lower Bi-Lipschitz Composition:
+//    if `0 <= m_2`, `m_1 * ||u||^2 <= ||v||^2`, and `m_2 * ||v||^2 <= ||w||^2`,
+//    then `(m_2 * m_1) * ||u||^2 <= ||w||^2`.
+public machine collar_bilipschitz_compose_lower(
+    m1: |real|::Real,
+    m2: |real|::Real,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    w_vec: |gram_schmidt|::Vec3
+)
+    requires |real|::Nonneg(m2), |real|::Le(|real|::multiply(m1, |gram_schmidt|::vec3_norm_sq(u_vec)), |gram_schmidt|::vec3_norm_sq(v_vec)), |real|::Le(|real|::multiply(m2, |gram_schmidt|::vec3_norm_sq(v_vec)), |gram_schmidt|::vec3_norm_sq(w_vec))
+    ensures |real|::Le(|real|::multiply(|real|::multiply(m2, m1), |gram_schmidt|::vec3_norm_sq(u_vec)), |gram_schmidt|::vec3_norm_sq(w_vec))
+{
+    |real|::mul_le_mul_of_nonneg_left(m2, |real|::multiply(m1, |gram_schmidt|::vec3_norm_sq(u_vec)), |gram_schmidt|::vec3_norm_sq(v_vec));
+    |real_ring|::real_mul_assoc(m2, m1, |gram_schmidt|::vec3_norm_sq(u_vec));
+    |real|::le_trans(
+        |real|::multiply(|real|::multiply(m2, m1), |gram_schmidt|::vec3_norm_sq(u_vec)),
+        |real|::multiply(m2, |gram_schmidt|::vec3_norm_sq(v_vec)),
+        |gram_schmidt|::vec3_norm_sq(w_vec)
+    );
+}
+
+// 9. Collar Transition Upper Bi-Lipschitz Composition:
+//    if `0 <= M_2`, `||v||^2 <= M_1 * ||u||^2`, and `||w||^2 <= M_2 * ||v||^2`,
+//    then `||w||^2 <= (M_2 * M_1) * ||u||^2`.
+public machine collar_bilipschitz_compose_upper(
+    cap1: |real|::Real,
+    cap2: |real|::Real,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    w_vec: |gram_schmidt|::Vec3
+)
+    requires |real|::Nonneg(cap2), |real|::Le(|gram_schmidt|::vec3_norm_sq(v_vec), |real|::multiply(cap1, |gram_schmidt|::vec3_norm_sq(u_vec))), |real|::Le(|gram_schmidt|::vec3_norm_sq(w_vec), |real|::multiply(cap2, |gram_schmidt|::vec3_norm_sq(v_vec)))
+    ensures |real|::Le(|gram_schmidt|::vec3_norm_sq(w_vec), |real|::multiply(|real|::multiply(cap2, cap1), |gram_schmidt|::vec3_norm_sq(u_vec)))
+{
+    |real|::mul_le_mul_of_nonneg_left(cap2, |gram_schmidt|::vec3_norm_sq(v_vec), |real|::multiply(cap1, |gram_schmidt|::vec3_norm_sq(u_vec)));
+    |real_ring|::real_mul_assoc(cap2, cap1, |gram_schmidt|::vec3_norm_sq(u_vec));
+    |real|::le_trans(
+        |gram_schmidt|::vec3_norm_sq(w_vec),
+        |real|::multiply(cap2, |gram_schmidt|::vec3_norm_sq(v_vec)),
+        |real|::multiply(|real|::multiply(cap2, cap1), |gram_schmidt|::vec3_norm_sq(u_vec))
+    );
+}

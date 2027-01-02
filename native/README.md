@@ -492,6 +492,16 @@ without legacy baggage.
   `3 + 4 Re(z) + Re(z^2) == 2(1 + Re(z))^2 >= 0` for `|z|^2 == 1`), and
   quadratic-twist nonnegativity (`quad_twist_sq_eq`, `quad_twist_weight_nonneg`,
   `quad_twist_weighted_sum_nonneg`).
+- `riemann/concrete_thresholds_and_heights.omg`: 10 concrete zero-axiom Cauchy
+  `Real` threshold and Weil-height theorems: sharp `45` and `18` threshold
+  separations (`of_nat_succ_eq_add_one`, `of_nat_le_succ`, `budget_45_exceeds_44`,
+  `budget_18_exceeds_17`), averaging error budget cancellation
+  (`averaging_err_budget_real`), `n`-step greedy codimension descent recurrence
+  (`greedy_codim_descent_real`: `dim(n) + of_nat(n) * step <= dim(0)`),
+  finite-place multiplicative product laws (`real_prod_append`, `real_prod_nonneg`,
+  `real_prod_ge_one`), global Weil height submultiplicativity
+  (`weil_height_submultiplicative`: `H(x*y) <= H(x) * H(y)`), and concrete
+  Liouville/Northcott product-formula lower bound (`liouville_place_lower_bound`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -623,6 +633,16 @@ without legacy baggage.
   bounds (`ricci_metric_distortion_lower/upper`), and 3D PL Pachner-move
   Euler characteristic invariance (`pachner_1_4_preserves_euler_char`,
   `pachner_2_3_preserves_euler_char`).
+- `poincare/concrete_perelman_entropy_and_gluing.omg`: 9 concrete zero-axiom
+  Cauchy `Real`/`Vec3` Perelman-entropy, shrinking-soliton, pinching, and
+  collar-gluing theorems: Perelman `F`-functional / Bakry–Émery monotonicity
+  core (`perelman_f_integrand_ge_scalar`, `perelman_bakry_emery_trace_sq_le`),
+  exact shrinking round `S^3` soliton extinction time and volume collapse
+  (`shrinking_s3_extinction_time_vanishes`, `shrinking_s3_scalar_product_eq`,
+  `shrinking_s3_volume_sq_vanishes_at_extinction`), canonical `S^2 x R` neck
+  curvature gap (`canonical_neck_ricci_gap_eq`), Hamilton 3D curvature-pinching
+  gap bound (`pinched_eigenvalues_gap_bound`), and surgical collar bi-Lipschitz
+  composition (`collar_bilipschitz_compose_lower/upper`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
