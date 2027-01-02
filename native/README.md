@@ -76,6 +76,14 @@ without legacy baggage.
   `dist_mul_le`, `seq_sum_limit_step`, `seq_scale_limit_step`,
   `seq_cauchy_of_convergent`, `seq_limit_separation`, `telescoping_sum`,
   `geom_sum_telescoping`, and `geom_sum_closed_form`).
+- `mathematics/analysis/real_exponential_bounds.omg`: 15 concrete zero-axiom
+  Cauchy `Real` natural-embedding, power-monotonicity, Bernoulli, exponential
+  decay, and Taylor partial-sum theorems (`of_nat_add`, `of_nat_mul`,
+  `of_nat_nonneg`, `one_le_of_nat_succ`, `of_nat_succ_mul_inv`,
+  `pow_real_mono`, `pow_real_mul_base`, `pow_real_one`, Bernoulli's inequality
+  `bernoulli_inequality`, `two_pow_ge_succ`, `two_pow_mul_half_pow`,
+  `half_pow_le_inv_succ`, `one_le_fact_real`, `taylor_exp_sum_mono_step`,
+  `taylor_exp_sum_nonneg`, and `taylor_exp_sum_two`).
 - `mathematics/analysis/complex_sums.omg`: 12 concrete zero-axiom Cauchy
   `Complex` finite-sum, power, and Hermitian inner-product theorems over
   recursive `ComplexList` and `ComplexPairs` carriers (`complex_sum_scale_re/im`,
@@ -275,6 +283,14 @@ without legacy baggage.
   (`homeomorphic_refl`, `homeomorphic_trans`), and topological invariance of
   compactness and simple connectivity (`homeo_preserves_compact`,
   `homeo_preserves_simply_connected`).
+- `mathematics/topology/sphere3_geometry.omg`: 13 concrete zero-axiom 3-sphere
+  `S^3` unit-quaternion Lie group and stereographic manifold atlas theorems
+  (`quat_norm_sq_nonneg`, `north_pole_on_s3`, `south_pole_on_s3`,
+  `quat_norm_sq_conj`, `quat_mul_one_left/right`, `quat_mul_conj_right`,
+  Euler's four-square identity `quat_norm_sq_mul`, `S^3` group closure and
+  inverses `sphere3_mul_closed` / `sphere3_conj_closed` / `sphere3_inv_right`,
+  inverse stereographic chart landing on `S^3` `stereo_north_inv_on_s3`, and
+  left-inverse bijection `stereo_north_left_inv`).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified
