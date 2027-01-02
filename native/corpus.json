@@ -88,6 +88,7 @@
     {"path": "riemann/concrete_phragmen_lindeloef_and_convexity.omg", "check_at_root": true},
     {"path": "riemann/concrete_large_sieve_and_orthogonality.omg", "check_at_root": true},
     {"path": "riemann/concrete_zero_density_and_jensen.omg", "check_at_root": true},
+    {"path": "riemann/concrete_euler_maclaurin_and_zeta_continuation.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -126,6 +127,7 @@
     {"path": "poincare/concrete_hamilton_maximum_principle_tensors.omg", "check_at_root": true},
     {"path": "poincare/concrete_neck_pinch_and_standard_solution.omg", "check_at_root": true},
     {"path": "poincare/concrete_sphere_recognition_and_gluing.omg", "check_at_root": true},
+    {"path": "poincare/concrete_kneser_milnor_prime_decomp.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1577,6 +1579,34 @@
       "source": "poincare/concrete_sphere_recognition_and_gluing.omg",
       "old": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Nonneg(q.lo.re)\n    ensures |real|::Le(|gram_schmidt|::vec3_norm_sq(|sphere3_atlas|::stereo_south_fwd(q, |nat|::Nat::Zero)), |real|::one())",
       "new": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())\n    ensures |real|::Le(|gram_schmidt|::vec3_norm_sq(|sphere3_atlas|::stereo_south_fwd(q, |nat|::Nat::Zero)), |real|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_euler_maclaurin_eta_missing_ih",
+      "source": "riemann/concrete_euler_maclaurin_and_zeta_continuation.omg",
+      "old": "        eta_zeta_partial_sum_identity(seq, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_euler_maclaurin_zeta_neg_missing_eta_floor",
+      "source": "riemann/concrete_euler_maclaurin_and_zeta_continuation.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(eta_val, |real|::multiply(|real|::subtract(|real|::one(), two_one_sub_s), zeta_val)), |real|::Le(|real|::inv_nat(bound), eta_val), |real|::Le(|real|::inv_nat(bound), |real|::subtract(two_one_sub_s, |real|::one()))",
+      "new": "    requires |proof|::Identity::<|real|::Real>(eta_val, |real|::multiply(|real|::subtract(|real|::one(), two_one_sub_s), zeta_val)), |real|::Le(|real|::inv_nat(bound), |real|::subtract(two_one_sub_s, |real|::one()))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_kneser_milnor_order_append_missing_ih",
+      "source": "poincare/concrete_kneser_milnor_prime_decomp.omg",
+      "old": "        sum_finite_pi1_order_append(tail, right);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_kneser_milnor_poincare_missing_order_one",
+      "source": "poincare/concrete_kneser_milnor_prime_decomp.omg",
+      "old": "    requires |proof|::Identity::<|nat|::Nat>(sum_aspherical_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<|nat|::Nat>(sum_betti1(decomp), |nat|::Nat::Zero), |proof|::Identity::<|nat|::Nat>(sum_finite_pi1_order(decomp), |nat|::Nat::Succ { prev: |nat|::Nat::Zero })\n    ensures |proof|::Identity::<|nat|::Nat>(sum_nontrivial_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<ConnectedSumList>(strip_spheres(decomp), ConnectedSumList::Empty)",
+      "new": "    requires |proof|::Identity::<|nat|::Nat>(sum_aspherical_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<|nat|::Nat>(sum_betti1(decomp), |nat|::Nat::Zero)\n    ensures |proof|::Identity::<|nat|::Nat>(sum_nontrivial_count(decomp), |nat|::Nat::Zero), |proof|::Identity::<ConnectedSumList>(strip_spheres(decomp), ConnectedSumList::Empty)",
       "expect": "cannot prove"
     }
   ]
