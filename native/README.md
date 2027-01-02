@@ -553,6 +553,17 @@ without legacy baggage.
   de la Vallée Poussin zero-free region width
   (`vallee_poussin_zero_free_product_bound`, `vallee_poussin_zero_free_width`:
   `1 / (14 * A) <= 1 - beta`).
+- `riemann/concrete_dirichlet_convolution_and_mobius.omg`: 8 concrete zero-axiom
+  Cauchy `Real` Euler-product, Möbius-inversion, and sieve theorems: exact finite
+  Euler-product expansion of `1 / zeta(s)` (`sqf_mobius_weighted_euler_product`:
+  `sum_{S} (-1)^|S| init * prod_S w == init * prod (1 - w)`), exact Möbius
+  inversion (`mobius_sum_one_eq_one`, `mobius_sum_sqf_nonempty_zero`,
+  `mobius_weighted_vanishes_at_unit_weight`: `sum_{d | n} mu(d) == delta_{n,1}`),
+  multiplicative squarefree divisor-sum factorization
+  (`sqf_divisor_sum_euler_product`), Legendre/Eratosthenes inclusion-exclusion
+  sieve bounds (`sieve_euler_product_nonneg`, `sieve_euler_product_le_one`,
+  `sqf_sieve_inclusion_exclusion_bounds_nonneg`), and exact finite
+  `zeta * (1/zeta) == 1` Euler cancellation (`mobius_euler_inverse_cancel`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -742,6 +753,16 @@ without legacy baggage.
   post-surgery extinction horizon (`ricci_pde_post_surgery_extinction`), and 3D
   Ricci-flow volume contraction and `n`-step geometric decay
   (`ricci_volume_contraction_step`, `ricci_volume_geometric_decay`).
+- `poincare/concrete_mayer_vietoris_and_obstruction.omg`: 9 concrete zero-axiom
+  Cauchy `Real` & `Nat` algebraic-topology theorems: winding-number group
+  homomorphism and free-group cancellation (`winding_real_concat`,
+  `winding_real_inv`, `winding_real_cancel_pm`, `winding_real_cancel_mp`),
+  constructive non-simply-connected obstruction `pi_1(S^2 x S^1) != 1`
+  (`handle_generator_not_trivial` -> `False`), 3D Mayer–Vietoris Euler
+  characteristic additivity (`mayer_vietoris_euler_additivity`), 3D surgical
+  neck-cut/cap Euler invariance (`surgery_3d_euler_invariance`), 3D Poincaré
+  duality Euler vanishing (`poincare_duality_3d_euler_zero`), and iterated
+  3D prime connected-sum Euler vanishing (`prime_chain_connected_sum_euler_zero`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

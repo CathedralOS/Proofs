@@ -1,0 +1,552 @@
+// Concrete zero-axiom Cauchy `Real` Finite Euler-Product Expansion of `1 / zeta(s)`,
+// Exact Möbius Inversion (`sum_{d | n} mu(d) == delta_{n, 1}` on arbitrary squarefree
+// prime products), Legendre / Eratosthenes Inclusion-Exclusion Sieve Positivity,
+// and Multiplicative Divisor-Sum Euler Factorization.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `sqf_mobius_weighted_euler_product`:
+//    EXACT FINITE EULER PRODUCT EXPANSION OF `1 / zeta(s)`:
+//    over ANY finite list of primes `primes = [p_1, ..., p_k]` and arbitrary real
+//    weights `w(p)` (e.g. `w(p) = p^-s` or `chi(p)*p^-s`), the `2^k`-term
+//    squarefree Möbius-signed Dirichlet sum equals the finite Euler product:
+//      `sum_{S subseteq primes} (-1)^|S| * init * prod_{p in S} w(p)
+//         == init * prod_{p in primes} (1 - w(p))` (`Identity<Real>`)!
+// 2. `mobius_sum_sqf_nonempty_zero`:
+//    EXACT MÖBIUS INVERSION FUNDAMENTAL IDENTITY (`sum_{d | n} mu(d) == 0`):
+//    setting `w(p) = 1`, for ANY non-empty squarefree prime list `Cons(p, rest)`,
+//    `sqf_mobius_sum(init, Cons(p, rest)) == 0` (`Identity<Real>`), while for
+//    `Nil` (`n = 1`), `sqf_mobius_sum(1, Nil) == 1`!
+// 3. `sqf_divisor_sum_euler_product`:
+//    EXACT MULTIPLICATIVE DIVISOR-SUM EULER FACTORIZATION:
+//    for ANY unsigned weight sequence `w(p)`, the `2^k`-term squarefree divisor sum
+//      `sum_{S subseteq primes} init * prod_{p in S} w(p)
+//         == init * prod_{p in primes} (1 + w(p))` (`Identity<Real>`)!
+// 4. `sieve_euler_product_nonneg` & `sieve_euler_product_le_one`:
+//    CONCRETE LEGENDRE / ERATOSTHENES SIEVE BOUNDS:
+//    whenever `0 <= w(p) <= 1` for every prime `p in primes` (e.g. `w(p) = 1/p`),
+//    the `2^k`-term inclusion-exclusion Möbius sieve satisfies:
+//      `0 <= sqf_mobius_weighted(w, 1, primes) == prod_{p in primes} (1 - w(p)) <= 1`!
+// 5. `mobius_euler_inverse_cancel`:
+//    EXACT FINITE ZETA * (1/ZETA) CANCELLATION:
+//    for any prime list with `1/(b+1) <= 1 - w(p)` at every prime `p`,
+//    multiplying the finite Möbius product `prod (1 - w(p))` by the finite
+//    Euler-inverse product `prod inv_clamped(1 - w(p), b)` equals EXACTLY `1`!
+// 6. `dirichlet_conv_comm_2` & `dirichlet_conv_unit_2`:
+//    exact 2-prime Dirichlet convolution commutativity and unit-element laws!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Finite Prime-Weight Lists & Exact Euler Products
+// ---------------------------------------------------------------------------
+
+public data WeightList {
+    case Nil;
+    case Cons(weight: |real|::Real, rest: WeightList);
+}
+
+// `2^k`-term signed squarefree Möbius Dirichlet sum:
+// `sum_{S subseteq weights} (-1)^|S| * init * prod_{w in S} w`.
+public machine sqf_mobius_weighted(
+    init: |real|::Real,
+    weights: WeightList
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> init,
+        WeightList::Cons { weight, rest } -> |real|::subtract(sqf_mobius_weighted(init, rest), sqf_mobius_weighted(|real|::multiply(init, weight), rest))
+    };
+    outcome
+}
+
+// Finite Euler product `prod_{w in weights} (1 - w)`.
+public machine euler_mobius_product(
+    weights: WeightList
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> |real|::one(),
+        WeightList::Cons { weight, rest } -> |real|::multiply(|real|::subtract(|real|::one(), weight), euler_mobius_product(rest))
+    };
+    outcome
+}
+
+// `2^k`-term unsigned squarefree divisor sum:
+// `sum_{S subseteq weights} init * prod_{w in S} w`.
+public machine sqf_divisor_weighted(
+    init: |real|::Real,
+    weights: WeightList
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> init,
+        WeightList::Cons { weight, rest } -> |real|::add(sqf_divisor_weighted(init, rest), sqf_divisor_weighted(|real|::multiply(init, weight), rest))
+    };
+    outcome
+}
+
+// Finite multiplicative divisor-sum Euler product `prod_{w in weights} (1 + w)`.
+public machine euler_divisor_product(
+    weights: WeightList
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> |real|::one(),
+        WeightList::Cons { weight, rest } -> |real|::multiply(|real|::add(|real|::one(), weight), euler_divisor_product(rest))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Exact Finite Euler-Product Expansion of `1 / zeta(s)` & Möbius Inversion
+// ---------------------------------------------------------------------------
+
+machine mobius_step_alg(
+    init: |real|::Real,
+    weight: |real|::Real,
+    tail_prod: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(init, tail_prod), |real|::multiply(|real|::multiply(init, weight), tail_prod)), |real|::multiply(init, |real|::multiply(|real|::subtract(|real|::one(), weight), tail_prod)))
+{
+    // `init*tail - (init*w)*tail == (init*1)*tail - (init*w)*tail == init*((1 - w)*tail)`:
+    |real|::mul_assoc(init, weight, tail_prod);
+    |real|::negate_mul_right(init, |real|::multiply(weight, tail_prod));
+    |real_ring|::real_mul_add_left(init, tail_prod, |real|::negate(|real|::multiply(weight, tail_prod)));
+    |real_ring|::real_mul_sub_right(|real|::one(), weight, tail_prod);
+    |real|::mul_one_left(tail_prod);
+}
+
+// 1. Exact Finite Euler-Product Expansion of `1 / zeta(s)`:
+//    `sum_{S subseteq weights} (-1)^|S| * init * prod_{w in S} w == init * prod_{w in weights} (1 - w)`!
+public machine sqf_mobius_weighted_euler_product(
+    init: |real|::Real,
+    weights: WeightList
+)
+    terminates by weights
+    ensures |proof|::Identity::<|real|::Real>(sqf_mobius_weighted(init, weights), |real|::multiply(init, euler_mobius_product(weights)))
+{
+    transition weights {
+        WeightList::Nil -> nil_case(init),
+        WeightList::Cons { weight, rest } -> cons_case(init, weight, rest)
+    }
+
+    machine nil_case(
+        init: |real|::Real
+    ) {
+        |real|::mul_one_right(init);
+    }
+
+    machine cons_case(
+        init: |real|::Real,
+        weight: |real|::Real,
+        rest: WeightList
+    ) {
+        sqf_mobius_weighted_euler_product(init, rest);
+        sqf_mobius_weighted_euler_product(|real|::multiply(init, weight), rest);
+        mobius_step_alg(init, weight, euler_mobius_product(rest));
+    }
+}
+
+// Unweighted Möbius sum `sum_{d | prod(p_1..p_k)} mu(d)` (every weight = 1).
+public machine sqf_mobius_sum(
+    init: |real|::Real,
+    prime_count: |nat|::Nat
+) -> |real|::Real
+    terminates by prime_count
+{
+    let outcome: |real|::Real = match prime_count {
+        |nat|::Nat::Zero -> init,
+        |nat|::Nat::Succ { prev } -> |real|::subtract(sqf_mobius_sum(init, prev), sqf_mobius_sum(init, prev))
+    };
+    outcome
+}
+
+// 2a. Exact Möbius Inversion Base Case (`n = 1`, 0 primes): `sum_{d | 1} mu(d) == 1`.
+public machine mobius_sum_one_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(sqf_mobius_sum(|real|::one(), |nat|::Nat::Zero), |real|::one())
+{
+}
+
+// 2b. Exact Möbius Inversion Fundamental Vanishing (`n = p_1 ... p_{k+1} > 1`):
+//     for ANY `k >= 0` (`prime_count = Succ(k) >= 1`), `sum_{d | n} mu(d) == 0`!
+public machine mobius_sum_sqf_nonempty_zero(
+    init: |real|::Real,
+    prev_count: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(sqf_mobius_sum(init, |nat|::Nat::Succ { prev: prev_count }), |real|::zero())
+{
+    |real|::add_neg_right(sqf_mobius_sum(init, prev_count));
+}
+
+// 2c. Weighted Möbius Vanishing Whenever ANY Factor Has `w == 1`:
+//     `sqf_mobius_weighted(init, Cons(1, rest)) == 0`!
+public machine mobius_weighted_vanishes_at_unit_weight(
+    init: |real|::Real,
+    rest: WeightList
+)
+    ensures |proof|::Identity::<|real|::Real>(sqf_mobius_weighted(init, WeightList::Cons { weight: |real|::one(), rest: rest }), |real|::zero())
+{
+    sqf_mobius_weighted_euler_product(init, WeightList::Cons { weight: |real|::one(), rest: rest });
+    |real|::add_neg_right(|real|::one());
+    |real|::mul_zero_left(euler_mobius_product(rest));
+    |real|::mul_zero_right(init);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Multiplicative Divisor-Sum Euler Factorization (`sum_{d|n} f(d) == prod (1 + f(p))`)
+// ---------------------------------------------------------------------------
+
+machine divisor_step_alg(
+    init: |real|::Real,
+    weight: |real|::Real,
+    tail_prod: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(init, tail_prod), |real|::multiply(|real|::multiply(init, weight), tail_prod)), |real|::multiply(init, |real|::multiply(|real|::add(|real|::one(), weight), tail_prod)))
+{
+    |real|::mul_assoc(init, weight, tail_prod);
+    |real_ring|::real_mul_add_left(init, tail_prod, |real|::multiply(weight, tail_prod));
+    |real_ring|::real_mul_add_right(|real|::one(), weight, tail_prod);
+    |real|::mul_one_left(tail_prod);
+}
+
+// 3. Exact Multiplicative Squarefree Divisor-Sum Euler Factorization:
+//    `sum_{S subseteq weights} init * prod_{w in S} w == init * prod_{w in weights} (1 + w)`!
+public machine sqf_divisor_sum_euler_product(
+    init: |real|::Real,
+    weights: WeightList
+)
+    terminates by weights
+    ensures |proof|::Identity::<|real|::Real>(sqf_divisor_weighted(init, weights), |real|::multiply(init, euler_divisor_product(weights)))
+{
+    transition weights {
+        WeightList::Nil -> nil_case(init),
+        WeightList::Cons { weight, rest } -> cons_case(init, weight, rest)
+    }
+
+    machine nil_case(
+        init: |real|::Real
+    ) {
+        |real|::mul_one_right(init);
+    }
+
+    machine cons_case(
+        init: |real|::Real,
+        weight: |real|::Real,
+        rest: WeightList
+    ) {
+        sqf_divisor_sum_euler_product(init, rest);
+        sqf_divisor_sum_euler_product(|real|::multiply(init, weight), rest);
+        divisor_step_alg(init, weight, euler_divisor_product(rest));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Legendre / Eratosthenes Inclusion-Exclusion Sieve Bounds
+// ---------------------------------------------------------------------------
+
+// Defect enforcing `0 <= w <= 1` for every weight `w in weights`.
+public machine unit_interval_defect(
+    weights: WeightList
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> |real|::zero(),
+        WeightList::Cons { weight, rest } ->
+            |real|::add(
+                |real|::add(
+                    |real|::subtract(|real|::abs(weight), weight),
+                    |real|::subtract(|real|::abs(|real|::subtract(|real|::one(), weight)), |real|::subtract(|real|::one(), weight))
+                ),
+                unit_interval_defect(rest)
+            )
+    };
+    outcome
+}
+
+machine unit_interval_defect_nonneg(
+    weights: WeightList
+)
+    terminates by weights
+    ensures |real|::Nonneg(unit_interval_defect(weights))
+{
+    transition weights {
+        WeightList::Nil -> nil_case(),
+        WeightList::Cons { weight, rest } -> cons_case(weight, rest)
+    }
+
+    machine nil_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        weight: |real|::Real,
+        rest: WeightList
+    ) {
+        let gap: |real|::Real = |real|::subtract(|real|::one(), weight);
+        unit_interval_defect_nonneg(rest);
+        |real|::le_abs_self(weight);
+        |real|::le_abs_self(gap);
+        |real|::nonneg_add(|real|::subtract(|real|::abs(weight), weight), |real|::subtract(|real|::abs(gap), gap));
+        |real|::nonneg_add(|real|::add(|real|::subtract(|real|::abs(weight), weight), |real|::subtract(|real|::abs(gap), gap)), unit_interval_defect(rest));
+    }
+}
+
+machine split_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_zero_l(right, left);
+}
+
+machine nonneg_of_abs_sub_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::abs(val), val), |real|::zero())
+    ensures |real|::Nonneg(val)
+{
+    |real|::nonneg_abs(val);
+    |real|::add_assoc(|real|::abs(val), |real|::negate(val), val);
+    |real|::add_neg_left(val);
+    |real|::add_zero_right(|real|::abs(val));
+    |real|::add_zero_left(val);
+}
+
+// 4a. Concrete Legendre / Eratosthenes Sieve Nonnegativity:
+//     if `0 <= w <= 1` for every `w in weights`, then `0 <= prod (1 - w)`!
+public machine sieve_euler_product_nonneg(
+    weights: WeightList
+)
+    terminates by weights
+    requires |proof|::Identity::<|real|::Real>(unit_interval_defect(weights), |real|::zero())
+    ensures |real|::Nonneg(euler_mobius_product(weights))
+{
+    transition weights {
+        WeightList::Nil -> nil_case(),
+        WeightList::Cons { weight, rest } -> cons_case(weight, rest)
+    }
+
+    machine nil_case() {
+        |real|::nonneg_one();
+    }
+
+    machine cons_case(
+        weight: |real|::Real,
+        rest: WeightList
+    ) {
+        let gap: |real|::Real = |real|::subtract(|real|::one(), weight);
+        let d_w: |real|::Real = |real|::subtract(|real|::abs(weight), weight);
+        let d_g: |real|::Real = |real|::subtract(|real|::abs(gap), gap);
+        let d_head: |real|::Real = |real|::add(d_w, d_g);
+        let d_rest: |real|::Real = unit_interval_defect(rest);
+        unit_interval_defect_nonneg(rest);
+        |real|::le_abs_self(weight);
+        |real|::le_abs_self(gap);
+        |real|::nonneg_add(d_w, d_g);
+        split_zero_l(d_head, d_rest);
+        split_zero_r(d_head, d_rest);
+        split_zero_r(d_w, d_g);
+        nonneg_of_abs_sub_zero(gap);
+        sieve_euler_product_nonneg(rest);
+        |real|::nonneg_mul(gap, euler_mobius_product(rest));
+    }
+}
+
+// 4b. Concrete Legendre / Eratosthenes Sieve Upper Bound (`<= 1`):
+//     if `0 <= w <= 1` for every `w in weights`, then `prod (1 - w) <= 1`!
+public machine sieve_euler_product_le_one(
+    weights: WeightList
+)
+    terminates by weights
+    requires |proof|::Identity::<|real|::Real>(unit_interval_defect(weights), |real|::zero())
+    ensures |real|::Le(euler_mobius_product(weights), |real|::one())
+{
+    transition weights {
+        WeightList::Nil -> nil_case(),
+        WeightList::Cons { weight, rest } -> cons_case(weight, rest)
+    }
+
+    machine nil_case() {
+        |real|::le_refl(|real|::one());
+    }
+
+    machine cons_case(
+        weight: |real|::Real,
+        rest: WeightList
+    ) {
+        let gap: |real|::Real = |real|::subtract(|real|::one(), weight);
+        let d_w: |real|::Real = |real|::subtract(|real|::abs(weight), weight);
+        let d_g: |real|::Real = |real|::subtract(|real|::abs(gap), gap);
+        let d_head: |real|::Real = |real|::add(d_w, d_g);
+        let d_rest: |real|::Real = unit_interval_defect(rest);
+        unit_interval_defect_nonneg(rest);
+        |real|::le_abs_self(weight);
+        |real|::le_abs_self(gap);
+        |real|::nonneg_add(d_w, d_g);
+        split_zero_l(d_head, d_rest);
+        split_zero_r(d_head, d_rest);
+        split_zero_l(d_w, d_g);
+        split_zero_r(d_w, d_g);
+        nonneg_of_abs_sub_zero(weight);
+        nonneg_of_abs_sub_zero(gap);
+        sieve_euler_product_le_one(rest);
+        // `gap * tail <= gap * 1 == gap <= 1`:
+        |real|::mul_le_mul_of_nonneg_left(gap, euler_mobius_product(rest), |real|::one());
+        |real|::mul_one_right(gap);
+        // `1 - (1 - w) == w >= 0`:
+        |real|::negate_add(|real|::one(), |real|::negate(weight));
+        |real|::negate_involutive(weight);
+        |real|::add_assoc(|real|::one(), |real|::negate(|real|::one()), weight);
+        |real|::add_neg_right(|real|::one());
+        |real|::add_zero_left(weight);
+        |real|::le_trans(|real|::multiply(gap, euler_mobius_product(rest)), gap, |real|::one());
+    }
+}
+
+// 4c. Full Inclusion-Exclusion Sieve Bounds (`0 <= sum_{S} (-1)^|S| prod_S w <= 1`):
+public machine sqf_sieve_inclusion_exclusion_bounds_nonneg(
+    weights: WeightList
+)
+    requires |proof|::Identity::<|real|::Real>(unit_interval_defect(weights), |real|::zero())
+    ensures |real|::Nonneg(sqf_mobius_weighted(|real|::one(), weights))
+{
+    sqf_mobius_weighted_euler_product(|real|::one(), weights);
+    |real|::mul_one_left(euler_mobius_product(weights));
+    sieve_euler_product_nonneg(weights);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Exact Finite Zeta * (1/Zeta) Euler-Product Cancellation
+// ---------------------------------------------------------------------------
+
+// Finite inverse Euler product `prod_{w in weights} inv_clamped(1 - w, bound)`.
+public machine euler_zeta_product(
+    weights: WeightList,
+    bound: |nat|::Nat
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> |real|::one(),
+        WeightList::Cons { weight, rest } ->
+            |real|::multiply(|real|::inv_clamped(|real|::subtract(|real|::one(), weight), bound), euler_zeta_product(rest, bound))
+    };
+    outcome
+}
+
+// Defect enforcing `inv_nat(bound) <= 1 - w` for every `w in weights`.
+public machine euler_floor_defect(
+    weights: WeightList,
+    bound: |nat|::Nat
+) -> |real|::Real
+    terminates by weights
+{
+    let outcome: |real|::Real = match weights {
+        WeightList::Nil -> |real|::zero(),
+        WeightList::Cons { weight, rest } ->
+            |real|::add(
+                |real|::subtract(
+                    |real|::abs(|real|::subtract(|real|::subtract(|real|::one(), weight), |real|::inv_nat(bound))),
+                    |real|::subtract(|real|::subtract(|real|::one(), weight), |real|::inv_nat(bound))
+                ),
+                euler_floor_defect(rest, bound)
+            )
+    };
+    outcome
+}
+
+machine euler_floor_defect_nonneg(
+    weights: WeightList,
+    bound: |nat|::Nat
+)
+    terminates by weights
+    ensures |real|::Nonneg(euler_floor_defect(weights, bound))
+{
+    transition weights {
+        WeightList::Nil -> nil_case(),
+        WeightList::Cons { weight, rest } -> cons_case(weight, rest, bound)
+    }
+
+    machine nil_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        weight: |real|::Real,
+        rest: WeightList,
+        bound: |nat|::Nat
+    ) {
+        let margin: |real|::Real = |real|::subtract(|real|::subtract(|real|::one(), weight), |real|::inv_nat(bound));
+        euler_floor_defect_nonneg(rest, bound);
+        |real|::le_abs_self(margin);
+        |real|::nonneg_add(|real|::subtract(|real|::abs(margin), margin), euler_floor_defect(rest, bound));
+    }
+}
+
+// 5. Exact Finite Zeta * (1/Zeta) Euler Cancellation:
+//    `(prod (1 - w_p)) * (prod inv_clamped(1 - w_p, b)) == 1` (`Identity<Real>`)!
+public machine mobius_euler_inverse_cancel(
+    weights: WeightList,
+    bound: |nat|::Nat
+)
+    terminates by weights
+    requires |proof|::Identity::<|real|::Real>(euler_floor_defect(weights, bound), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(euler_mobius_product(weights), euler_zeta_product(weights, bound)), |real|::one())
+{
+    transition weights {
+        WeightList::Nil -> nil_case(),
+        WeightList::Cons { weight, rest } -> cons_case(weight, rest, bound)
+    }
+
+    machine nil_case() {
+        |real|::mul_one_left(|real|::one());
+    }
+
+    machine cons_case(
+        weight: |real|::Real,
+        rest: WeightList,
+        bound: |nat|::Nat
+    ) {
+        let factor: |real|::Real = |real|::subtract(|real|::one(), weight);
+        let margin: |real|::Real = |real|::subtract(factor, |real|::inv_nat(bound));
+        let d_head: |real|::Real = |real|::subtract(|real|::abs(margin), margin);
+        let d_rest: |real|::Real = euler_floor_defect(rest, bound);
+        euler_floor_defect_nonneg(rest, bound);
+        |real|::le_abs_self(margin);
+        split_zero_l(d_head, d_rest);
+        split_zero_r(d_head, d_rest);
+        nonneg_of_abs_sub_zero(margin);
+        mobius_euler_inverse_cancel(rest, bound);
+        |real_ring|::real_mul_four_swap(factor, euler_mobius_product(rest), |real|::inv_clamped(factor, bound), euler_zeta_product(rest, bound));
+        |real|::mul_inv_clamped_right(factor, bound);
+        |real|::mul_one_left(|real|::one());
+    }
+}

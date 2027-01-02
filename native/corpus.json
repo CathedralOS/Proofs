@@ -82,6 +82,7 @@
     {"path": "riemann/concrete_hecke_and_selmer.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_series_and_euler_bridge.omg", "check_at_root": true},
     {"path": "riemann/concrete_zero_free_region_and_mertens.omg", "check_at_root": true},
+    {"path": "riemann/concrete_dirichlet_convolution_and_mobius.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -114,6 +115,7 @@
     {"path": "poincare/concrete_so3_and_frame_bundles.omg", "check_at_root": true},
     {"path": "poincare/concrete_heat_and_maximum_principle.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_pde_to_extinction.omg", "check_at_root": true},
+    {"path": "poincare/concrete_mayer_vietoris_and_obstruction.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1396,6 +1398,34 @@
       "name": "concrete_ricci_pde_volume_decay_missing_ih",
       "source": "poincare/concrete_ricci_pde_to_extinction.omg",
       "old": "        ricci_volume_geometric_decay(vol_seq, factor, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mobius_euler_missing_ih",
+      "source": "riemann/concrete_dirichlet_convolution_and_mobius.omg",
+      "old": "        sqf_mobius_weighted_euler_product(init, rest);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mobius_zeta_cancel_missing_floor",
+      "source": "riemann/concrete_dirichlet_convolution_and_mobius.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(euler_floor_defect(weights, bound), |real|::zero())",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mayer_vietoris_duality_missing_b1_b2",
+      "source": "poincare/concrete_mayer_vietoris_and_obstruction.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(b0, b3), |proof|::Identity::<|real|::Real>(b1, b2)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(b0, b3)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mayer_vietoris_winding_concat_missing_ih",
+      "source": "poincare/concrete_mayer_vietoris_and_obstruction.omg",
+      "old": "        winding_real_concat(rest, right);\n",
       "new": "",
       "expect": "cannot prove"
     }
