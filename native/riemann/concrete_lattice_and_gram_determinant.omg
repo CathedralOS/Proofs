@@ -1,0 +1,578 @@
+// Concrete zero-axiom Cauchy `Real`/`Vec3` 3D Lattice Covolume, Unimodular
+// `SL(3, Z)` Shear Invariance, Twisted Diagonal-Lattice Covolume Scaling,
+// Exact Hermite Normal Form Sublattice Index Theorem (`covol(M*T) = [L:L'] * covol(M)`),
+// and 3D Hadamard–Minkowski Short-Basis Covolume Upper Bound.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/linear_algebra/gram_schmidt.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `det3_scale_0`, `det3_scale_1`, `det3_scale_2`, `det3_uniform_scale`:
+//    exact trilinear scaling of 3D lattice covolume (`det3(s*u, s*v, s*w) == s^3 * det3(u, v, w)`).
+// 2. `det3_shear_01`, `det3_shear_02`, `det3_shear_12`:
+//    exact `SL(3, Z)` unimodular elementary shear invariance (`det3(u + k*v, v, w) == det3(u, v, w)`).
+// 3. `det3_swap_12`:
+//    swapping columns 1 and 2 negates `det3` (`det3(u, w, v) == -det3(u, v, w)`),
+//    leaving squared covolume `det3^2` invariant (`det3_swap_12_sq_eq`).
+// 4. `det3_diag_twist`:
+//    EXACT TWISTED-LATTICE DIAGONAL COVOLUME SCALING:
+//    `det3(D*u, D*v, D*w) == (d0 * d1 * d2) * det3(u, v, w)` for any diagonal
+//    scaling `D = diag(d0, d1, d2)` and any 3D lattice basis `(u, v, w)`!
+// 5. `det3_sublattice_hnf`:
+//    EXACT 3D HERMITE NORMAL FORM SUBLATTICE INDEX THEOREM:
+//    for ANY upper-triangular sublattice basis transformation
+//    `T = [[t00, t01, t02], [0, t11, t12], [0, 0, t22]]`,
+//    `det3(t00*u, t01*u + t11*v, t02*u + t12*v + t22*w) == (t00 * t11 * t22) * det3(u, v, w)`!
+// 6. `minkowski_short_basis_covolume_bound`:
+//    CONCRETE 3D HADAMARD–MINKOWSKI SHORT-BASIS COVOLUME BOUND:
+//    if `||u||^2, ||v||^2, ||w||^2 <= L`, then `det3(u, v, w)^2 <= L^3`!
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Trilinear Scaling, Alternating & `SL(3, Z)` Shear Invariance
+// ---------------------------------------------------------------------------
+
+machine vec3_dot_scale_left(
+    scalar: |real|::Real,
+    left: |gram_schmidt|::Vec3,
+    right: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_dot(|gram_schmidt|::vec3_scale(scalar, left), right), |real|::multiply(scalar, |gram_schmidt|::vec3_dot(left, right)))
+{
+    |gram_schmidt|::vec3_dot_comm(|gram_schmidt|::vec3_scale(scalar, left), right);
+    |gram_schmidt|::vec3_dot_scale_right(right, scalar, left);
+    |gram_schmidt|::vec3_dot_comm(right, left);
+}
+
+machine cross_scale_pair(
+    scalar: |real|::Real,
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::multiply(scalar, a), b), |real|::multiply(|real|::multiply(scalar, c), d)), |real|::multiply(scalar, |real|::subtract(|real|::multiply(a, b), |real|::multiply(c, d))))
+{
+    |real|::mul_assoc(scalar, a, b);
+    |real|::mul_assoc(scalar, c, d);
+    |real|::negate_mul_right(scalar, |real|::multiply(c, d));
+    |real_ring|::real_mul_add_left(scalar, |real|::multiply(a, b), |real|::negate(|real|::multiply(c, d)));
+}
+
+machine vec3_cross_scale_left(
+    scalar: |real|::Real,
+    left: |gram_schmidt|::Vec3,
+    right: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_cross(|gram_schmidt|::vec3_scale(scalar, left), right), |gram_schmidt|::vec3_scale(scalar, |gram_schmidt|::vec3_cross(left, right)))
+{
+    cross_scale_pair(scalar, left.y, right.z, left.z, right.y);
+    cross_scale_pair(scalar, left.z, right.x, left.x, right.z);
+    cross_scale_pair(scalar, left.x, right.y, left.y, right.x);
+}
+
+machine cross_scale_pair_right(
+    scalar: |real|::Real,
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(a, |real|::multiply(scalar, b)), |real|::multiply(c, |real|::multiply(scalar, d))), |real|::multiply(scalar, |real|::subtract(|real|::multiply(a, b), |real|::multiply(c, d))))
+{
+    |real|::mul_comm(scalar, b);
+    |real|::mul_comm(scalar, d);
+    |real|::mul_assoc(a, b, scalar);
+    |real|::mul_assoc(c, d, scalar);
+    |real|::mul_comm(|real|::multiply(a, b), scalar);
+    |real|::mul_comm(|real|::multiply(c, d), scalar);
+    |real|::negate_mul_right(scalar, |real|::multiply(c, d));
+    |real_ring|::real_mul_add_left(scalar, |real|::multiply(a, b), |real|::negate(|real|::multiply(c, d)));
+}
+
+machine vec3_cross_scale_right(
+    left: |gram_schmidt|::Vec3,
+    scalar: |real|::Real,
+    right: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_cross(left, |gram_schmidt|::vec3_scale(scalar, right)), |gram_schmidt|::vec3_scale(scalar, |gram_schmidt|::vec3_cross(left, right)))
+{
+    cross_scale_pair_right(scalar, left.y, right.z, left.z, right.y);
+    cross_scale_pair_right(scalar, left.z, right.x, left.x, right.z);
+    cross_scale_pair_right(scalar, left.x, right.y, left.y, right.x);
+}
+
+machine cross_add_pair_left(
+    a1: |real|::Real,
+    a2: |real|::Real,
+    b: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::add(a1, a2), b), |real|::multiply(|real|::add(c1, c2), d)), |real|::add(|real|::subtract(|real|::multiply(a1, b), |real|::multiply(c1, d)), |real|::subtract(|real|::multiply(a2, b), |real|::multiply(c2, d))))
+{
+    |real_ring|::real_mul_add_right(a1, a2, b);
+    |real_ring|::real_mul_add_right(c1, c2, d);
+    |real_ring|::real_sub_add_sub(|real|::multiply(a1, b), |real|::multiply(c1, d), |real|::multiply(a2, b), |real|::multiply(c2, d));
+}
+
+machine vec3_cross_add_left(
+    u1: |gram_schmidt|::Vec3,
+    u2: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_cross(|gram_schmidt|::vec3_add(u1, u2), w), |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_cross(u1, w), |gram_schmidt|::vec3_cross(u2, w)))
+{
+    cross_add_pair_left(u1.y, u2.y, w.z, u1.z, u2.z, w.y);
+    cross_add_pair_left(u1.z, u2.z, w.x, u1.x, u2.x, w.z);
+    cross_add_pair_left(u1.x, u2.x, w.y, u1.y, u2.y, w.x);
+}
+
+machine cross_add_pair_right(
+    a: |real|::Real,
+    b1: |real|::Real,
+    b2: |real|::Real,
+    c: |real|::Real,
+    d1: |real|::Real,
+    d2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(a, |real|::add(b1, b2)), |real|::multiply(c, |real|::add(d1, d2))), |real|::add(|real|::subtract(|real|::multiply(a, b1), |real|::multiply(c, d1)), |real|::subtract(|real|::multiply(a, b2), |real|::multiply(c, d2))))
+{
+    |real_ring|::real_mul_add_left(a, b1, b2);
+    |real_ring|::real_mul_add_left(c, d1, d2);
+    |real_ring|::real_sub_add_sub(|real|::multiply(a, b1), |real|::multiply(c, d1), |real|::multiply(a, b2), |real|::multiply(c, d2));
+}
+
+machine vec3_cross_add_right(
+    v: |gram_schmidt|::Vec3,
+    w1: |gram_schmidt|::Vec3,
+    w2: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_cross(v, |gram_schmidt|::vec3_add(w1, w2)), |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_cross(v, w1), |gram_schmidt|::vec3_cross(v, w2)))
+{
+    cross_add_pair_right(v.y, w1.z, w2.z, v.z, w1.y, w2.y);
+    cross_add_pair_right(v.z, w1.x, w2.x, v.x, w1.z, w2.z);
+    cross_add_pair_right(v.x, w1.y, w2.y, v.y, w1.x, w2.x);
+}
+
+machine vec3_cross_self_zero(
+    v: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_cross(v, v), |gram_schmidt|::vec3_zero())
+{
+    |real|::mul_comm(v.y, v.z);
+    |real|::add_neg_right(|real|::multiply(v.y, v.z));
+    |real|::mul_comm(v.z, v.x);
+    |real|::add_neg_right(|real|::multiply(v.z, v.x));
+    |real|::mul_comm(v.x, v.y);
+    |real|::add_neg_right(|real|::multiply(v.x, v.y));
+}
+
+machine vec3_dot_zero_right(
+    u: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_dot(u, |gram_schmidt|::vec3_zero()), |real|::zero())
+{
+    |real|::mul_zero_right(u.x);
+    |real|::mul_zero_right(u.y);
+    |real|::mul_zero_right(u.z);
+    |real|::add_zero_right(|real|::zero());
+}
+
+// 1a. Column-wise scaling of `det3`:
+public machine det3_scale_0(
+    scalar: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(|gram_schmidt|::vec3_scale(scalar, u), v, w), |real|::multiply(scalar, |gram_schmidt|::det3(u, v, w)))
+{
+    vec3_dot_scale_left(scalar, u, |gram_schmidt|::vec3_cross(v, w));
+}
+
+public machine det3_scale_1(
+    scalar: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, |gram_schmidt|::vec3_scale(scalar, v), w), |real|::multiply(scalar, |gram_schmidt|::det3(u, v, w)))
+{
+    vec3_cross_scale_left(scalar, v, w);
+    |gram_schmidt|::vec3_dot_scale_right(u, scalar, |gram_schmidt|::vec3_cross(v, w));
+}
+
+public machine det3_scale_2(
+    scalar: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, v, |gram_schmidt|::vec3_scale(scalar, w)), |real|::multiply(scalar, |gram_schmidt|::det3(u, v, w)))
+{
+    vec3_cross_scale_right(v, scalar, w);
+    |gram_schmidt|::vec3_dot_scale_right(u, scalar, |gram_schmidt|::vec3_cross(v, w));
+}
+
+// 1b. Uniform 3D Lattice Scaling (`det3(s*u, s*v, s*w) == (s * (s * s)) * det3(u, v, w)`):
+public machine det3_uniform_scale(
+    scalar: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(|gram_schmidt|::vec3_scale(scalar, u), |gram_schmidt|::vec3_scale(scalar, v), |gram_schmidt|::vec3_scale(scalar, w)), |real|::multiply(|real|::multiply(scalar, |real|::multiply(scalar, scalar)), |gram_schmidt|::det3(u, v, w)))
+{
+    let su: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(scalar, u);
+    let sv: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(scalar, v);
+    let sw: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(scalar, w);
+    det3_scale_0(scalar, u, sv, sw);
+    det3_scale_1(scalar, u, v, sw);
+    det3_scale_2(scalar, u, v, w);
+    |real|::mul_assoc(scalar, scalar, |gram_schmidt|::det3(u, v, w));
+    |real|::mul_assoc(scalar, |real|::multiply(scalar, scalar), |gram_schmidt|::det3(u, v, w));
+}
+
+// 2a. `SL(3, Z)` Elementary Shear Invariance (col 0 += k * col 1):
+public machine det3_shear_01(
+    factor: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(|gram_schmidt|::vec3_add(u, |gram_schmidt|::vec3_scale(factor, v)), v, w), |gram_schmidt|::det3(u, v, w))
+{
+    let cr: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_cross(v, w);
+    |gram_schmidt|::vec3_dot_add_left(u, |gram_schmidt|::vec3_scale(factor, v), cr);
+    vec3_dot_scale_left(factor, v, cr);
+    |gram_schmidt|::vec3_dot_cross_left(v, w);
+    |real|::mul_zero_right(factor);
+    |real|::add_zero_right(|gram_schmidt|::det3(u, v, w));
+}
+
+// 2b. `SL(3, Z)` Elementary Shear Invariance (col 0 += k * col 2):
+public machine det3_shear_02(
+    factor: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(|gram_schmidt|::vec3_add(u, |gram_schmidt|::vec3_scale(factor, w)), v, w), |gram_schmidt|::det3(u, v, w))
+{
+    let cr: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_cross(v, w);
+    |gram_schmidt|::vec3_dot_add_left(u, |gram_schmidt|::vec3_scale(factor, w), cr);
+    vec3_dot_scale_left(factor, w, cr);
+    |gram_schmidt|::vec3_dot_cross_right(v, w);
+    |real|::mul_zero_right(factor);
+    |real|::add_zero_right(|gram_schmidt|::det3(u, v, w));
+}
+
+// 2c. `SL(3, Z)` Elementary Shear Invariance (col 1 += k * col 2):
+public machine det3_shear_12(
+    factor: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, |gram_schmidt|::vec3_add(v, |gram_schmidt|::vec3_scale(factor, w)), w), |gram_schmidt|::det3(u, v, w))
+{
+    vec3_cross_add_left(v, |gram_schmidt|::vec3_scale(factor, w), w);
+    vec3_cross_scale_left(factor, w, w);
+    vec3_cross_self_zero(w);
+    |gram_schmidt|::vec3_dot_add_right(u, |gram_schmidt|::vec3_cross(v, w), |gram_schmidt|::vec3_scale(factor, |gram_schmidt|::vec3_zero()));
+    |gram_schmidt|::vec3_dot_scale_right(u, factor, |gram_schmidt|::vec3_zero());
+    vec3_dot_zero_right(u);
+    |real|::mul_zero_right(factor);
+    |real|::add_zero_right(|gram_schmidt|::det3(u, v, w));
+}
+
+// 3. Column Swap Sign Flip & Squared Covolume Invariance:
+public machine det3_swap_12(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, w, v), |real|::negate(|gram_schmidt|::det3(u, v, w)))
+{
+    |gram_schmidt|::vec3_cross_anticomm(w, v);
+    let cr: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_cross(v, w);
+    |real|::negate_mul_right(u.x, cr.x);
+    |real|::negate_mul_right(u.y, cr.y);
+    |real|::negate_mul_right(u.z, cr.z);
+    |real|::negate_add(|real|::multiply(u.x, cr.x), |real|::multiply(u.y, cr.y));
+    |real|::negate_add(|real|::add(|real|::multiply(u.x, cr.x), |real|::multiply(u.y, cr.y)), |real|::multiply(u.z, cr.z));
+}
+
+public machine det3_swap_12_sq_eq(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|gram_schmidt|::det3(u, w, v), |gram_schmidt|::det3(u, w, v)), |real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)))
+{
+    det3_swap_12(u, v, w);
+    |real|::negate_mul_negate(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Exact Twisted-Lattice Diagonal Covolume Scaling (`det(D*M) = d0*d1*d2*det(M)`)
+// ---------------------------------------------------------------------------
+
+public machine vec3_diag_mul(
+    d0: |real|::Real,
+    d1: |real|::Real,
+    d2: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+) -> |gram_schmidt|::Vec3 {
+    (|gram_schmidt|::Vec3 { x: |real|::multiply(d0, vec.x), y: |real|::multiply(d1, vec.y), z: |real|::multiply(d2, vec.z) })
+}
+
+machine diag_cross_entry_alg(
+    da: |real|::Real,
+    db: |real|::Real,
+    va: |real|::Real,
+    wb: |real|::Real,
+    vb: |real|::Real,
+    wa: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::multiply(da, va), |real|::multiply(db, wb)), |real|::multiply(|real|::multiply(db, vb), |real|::multiply(da, wa))), |real|::multiply(|real|::multiply(da, db), |real|::subtract(|real|::multiply(va, wb), |real|::multiply(vb, wa))))
+{
+    |real_ring|::real_mul_four_swap(da, va, db, wb);
+    |real_ring|::real_mul_four_swap(db, vb, da, wa);
+    |real|::mul_comm(db, da);
+    |real|::negate_mul_right(|real|::multiply(da, db), |real|::multiply(vb, wa));
+    |real_ring|::real_mul_add_left(|real|::multiply(da, db), |real|::multiply(va, wb), |real|::negate(|real|::multiply(vb, wa)));
+}
+
+machine diag_dot_term_alg(
+    d0: |real|::Real,
+    d1: |real|::Real,
+    d2: |real|::Real,
+    ux: |real|::Real,
+    cx: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(d0, ux), |real|::multiply(|real|::multiply(d1, d2), cx)), |real|::multiply(|real|::multiply(d0, |real|::multiply(d1, d2)), |real|::multiply(ux, cx)))
+{
+    |real_ring|::real_mul_four_swap(d0, ux, |real|::multiply(d1, d2), cx);
+}
+
+machine triple_rotate_2(
+    d0: |real|::Real,
+    d1: |real|::Real,
+    d2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(d1, |real|::multiply(d2, d0)), |real|::multiply(d0, |real|::multiply(d1, d2)))
+{
+    |real|::mul_comm(d2, d0);
+    |real|::mul_assoc(d1, d0, d2);
+    |real|::mul_comm(d1, d0);
+    |real|::mul_assoc(d0, d1, d2);
+}
+
+machine triple_rotate_3(
+    d0: |real|::Real,
+    d1: |real|::Real,
+    d2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(d2, |real|::multiply(d0, d1)), |real|::multiply(d0, |real|::multiply(d1, d2)))
+{
+    |real|::mul_comm(d2, |real|::multiply(d0, d1));
+    |real|::mul_assoc(d0, d1, d2);
+}
+
+// 4. Exact Twisted-Lattice Diagonal Covolume Scaling:
+//    `det3(D*u, D*v, D*w) == (d0 * (d1 * d2)) * det3(u, v, w)` (`Identity<Real>`)!
+public machine det3_diag_twist(
+    d0: |real|::Real,
+    d1: |real|::Real,
+    d2: |real|::Real,
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(vec3_diag_mul(d0, d1, d2, u), vec3_diag_mul(d0, d1, d2, v), vec3_diag_mul(d0, d1, d2, w)), |real|::multiply(|real|::multiply(d0, |real|::multiply(d1, d2)), |gram_schmidt|::det3(u, v, w)))
+{
+    let d_prod: |real|::Real = |real|::multiply(d0, |real|::multiply(d1, d2));
+    let cr: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_cross(v, w);
+    diag_cross_entry_alg(d1, d2, v.y, w.z, v.z, w.y);
+    diag_cross_entry_alg(d2, d0, v.z, w.x, v.x, w.z);
+    diag_cross_entry_alg(d0, d1, v.x, w.y, v.y, w.x);
+    diag_dot_term_alg(d0, d1, d2, u.x, cr.x);
+    diag_dot_term_alg(d1, d2, d0, u.y, cr.y);
+    diag_dot_term_alg(d2, d0, d1, u.z, cr.z);
+    triple_rotate_2(d0, d1, d2);
+    triple_rotate_3(d0, d1, d2);
+    |real_ring|::real_mul_add_left(d_prod, |real|::multiply(u.x, cr.x), |real|::multiply(u.y, cr.y));
+    |real_ring|::real_mul_add_left(d_prod, |real|::add(|real|::multiply(u.x, cr.x), |real|::multiply(u.y, cr.y)), |real|::multiply(u.z, cr.z));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Exact 3D Hermite Normal Form Sublattice Index Theorem & Minkowski Bound
+// ---------------------------------------------------------------------------
+
+machine det3_col0_eq_col1_zero(
+    u: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, u, w), |real|::zero())
+{
+    |gram_schmidt|::vec3_dot_cross_left(u, w);
+}
+
+machine det3_col0_eq_col2_zero(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, v, u), |real|::zero())
+{
+    |gram_schmidt|::vec3_dot_cross_right(v, u);
+}
+
+machine det3_col1_eq_col2_zero(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, v, v), |real|::zero())
+{
+    vec3_cross_self_zero(v);
+    vec3_dot_zero_right(u);
+}
+
+machine det3_add_col1(
+    u: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, |gram_schmidt|::vec3_add(v1, v2), w), |real|::add(|gram_schmidt|::det3(u, v1, w), |gram_schmidt|::det3(u, v2, w)))
+{
+    vec3_cross_add_left(v1, v2, w);
+    |gram_schmidt|::vec3_dot_add_right(u, |gram_schmidt|::vec3_cross(v1, w), |gram_schmidt|::vec3_cross(v2, w));
+}
+
+machine det3_add_col2(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w1: |gram_schmidt|::Vec3,
+    w2: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(u, v, |gram_schmidt|::vec3_add(w1, w2)), |real|::add(|gram_schmidt|::det3(u, v, w1), |gram_schmidt|::det3(u, v, w2)))
+{
+    vec3_cross_add_right(v, w1, w2);
+    |gram_schmidt|::vec3_dot_add_right(u, |gram_schmidt|::vec3_cross(v, w1), |gram_schmidt|::vec3_cross(v, w2));
+}
+
+// 5. Exact 3D Hermite Normal Form Sublattice Index Theorem:
+//    for ANY upper-triangular sublattice matrix `T = [[t00, t01, t02], [0, t11, t12], [0, 0, t22]]`:
+//    `det3(t00*u, t01*u + t11*v, (t02*u + t12*v) + t22*w) == (t00 * (t11 * t22)) * det3(u, v, w)`!
+public machine det3_sublattice_hnf(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3,
+    t00: |real|::Real,
+    t01: |real|::Real,
+    t02: |real|::Real,
+    t11: |real|::Real,
+    t12: |real|::Real,
+    t22: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(|gram_schmidt|::vec3_scale(t00, u), |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_scale(t01, u), |gram_schmidt|::vec3_scale(t11, v)), |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_add(|gram_schmidt|::vec3_scale(t02, u), |gram_schmidt|::vec3_scale(t12, v)), |gram_schmidt|::vec3_scale(t22, w))), |real|::multiply(|real|::multiply(t00, |real|::multiply(t11, t22)), |gram_schmidt|::det3(u, v, w)))
+{
+    let col1: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_scale(t01, u), |gram_schmidt|::vec3_scale(t11, v));
+    let col2_a: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_add(|gram_schmidt|::vec3_scale(t02, u), |gram_schmidt|::vec3_scale(t12, v));
+    let col2: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_add(col2_a, |gram_schmidt|::vec3_scale(t22, w));
+    // Step 1: factor `t00` out of column 0:
+    det3_scale_0(t00, u, col1, col2);
+    // Step 2: eliminate `t01*u` from column 1 and factor `t11`:
+    det3_add_col1(u, |gram_schmidt|::vec3_scale(t01, u), |gram_schmidt|::vec3_scale(t11, v), col2);
+    det3_scale_1(t01, u, u, col2);
+    det3_col0_eq_col1_zero(u, col2);
+    |real|::mul_zero_right(t01);
+    |real|::add_zero_left(|gram_schmidt|::det3(u, |gram_schmidt|::vec3_scale(t11, v), col2));
+    det3_scale_1(t11, u, v, col2);
+    // Step 3: eliminate `t02*u + t12*v` from column 2 and factor `t22`:
+    det3_add_col2(u, v, col2_a, |gram_schmidt|::vec3_scale(t22, w));
+    det3_add_col2(u, v, |gram_schmidt|::vec3_scale(t02, u), |gram_schmidt|::vec3_scale(t12, v));
+    det3_scale_2(t02, u, v, u);
+    det3_col0_eq_col2_zero(u, v);
+    |real|::mul_zero_right(t02);
+    det3_scale_2(t12, u, v, v);
+    det3_col1_eq_col2_zero(u, v);
+    |real|::mul_zero_right(t12);
+    |real|::add_zero_right(|real|::zero());
+    |real|::add_zero_left(|gram_schmidt|::det3(u, v, |gram_schmidt|::vec3_scale(t22, w)));
+    det3_scale_2(t22, u, v, w);
+    // Step 4: reassociate `t00 * (t11 * (t22 * det)) == (t00 * (t11 * t22)) * det`:
+    |real|::mul_assoc(t11, t22, |gram_schmidt|::det3(u, v, w));
+    |real|::mul_assoc(t00, |real|::multiply(t11, t22), |gram_schmidt|::det3(u, v, w));
+}
+
+machine mul_le_mul_both_nonneg_local(
+    a_lo: |real|::Real,
+    a_hi: |real|::Real,
+    b_lo: |real|::Real,
+    b_hi: |real|::Real
+)
+    requires |real|::Nonneg(a_lo), |real|::Nonneg(b_lo), |real|::Le(a_lo, a_hi), |real|::Le(b_lo, b_hi)
+    ensures |real|::Le(|real|::multiply(a_lo, b_lo), |real|::multiply(a_hi, b_hi))
+{
+    |real|::nonneg_add(|real|::subtract(a_hi, a_lo), a_lo);
+    |real|::add_assoc(a_hi, |real|::negate(a_lo), a_lo);
+    |real|::add_neg_left(a_lo);
+    |real|::add_zero_right(a_hi);
+    |real|::mul_le_mul_of_nonneg_right(a_lo, a_hi, b_lo);
+    |real|::mul_le_mul_of_nonneg_left(a_hi, b_lo, b_hi);
+    |real|::le_trans(|real|::multiply(a_lo, b_lo), |real|::multiply(a_hi, b_lo), |real|::multiply(a_hi, b_hi));
+}
+
+// 6. Concrete 3D Hadamard–Minkowski Short-Basis Covolume Bound:
+//    if a 3D lattice basis `(u, v, w)` has `||u||^2, ||v||^2, ||w||^2 <= bound_sq`,
+//    then its squared covolume satisfies `det3(u, v, w)^2 <= bound_sq^3`!
+public machine minkowski_short_basis_covolume_bound(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3,
+    bound_sq: |real|::Real
+)
+    requires |real|::Le(|gram_schmidt|::vec3_norm_sq(u), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(v), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(w), bound_sq)
+    ensures |real|::Le(|real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)), |real|::multiply(|gram_schmidt|::vec3_norm_sq(u), |real|::multiply(bound_sq, bound_sq)))
+{
+    let nu: |real|::Real = |gram_schmidt|::vec3_norm_sq(u);
+    let nv: |real|::Real = |gram_schmidt|::vec3_norm_sq(v);
+    let nw: |real|::Real = |gram_schmidt|::vec3_norm_sq(w);
+    |gram_schmidt|::det3_hadamard_bound(u, v, w);
+    |gram_schmidt|::vec3_norm_sq_nonneg(u);
+    |gram_schmidt|::vec3_norm_sq_nonneg(v);
+    |gram_schmidt|::vec3_norm_sq_nonneg(w);
+    mul_le_mul_both_nonneg_local(nv, bound_sq, nw, bound_sq);
+    |real|::mul_le_mul_of_nonneg_left(nu, |real|::multiply(nv, nw), |real|::multiply(bound_sq, bound_sq));
+    |real|::le_trans(
+        |real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)),
+        |real|::multiply(nu, |real|::multiply(nv, nw)),
+        |real|::multiply(nu, |real|::multiply(bound_sq, bound_sq))
+    );
+}
+
+// 7. Full Cubic Short-Basis Covolume Bound (`det3(u, v, w)^2 <= bound_sq * (bound_sq * bound_sq)`):
+public machine minkowski_short_basis_cube_bound(
+    u: |gram_schmidt|::Vec3,
+    v: |gram_schmidt|::Vec3,
+    w: |gram_schmidt|::Vec3,
+    bound_sq: |real|::Real
+)
+    requires |real|::Le(|gram_schmidt|::vec3_norm_sq(u), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(v), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(w), bound_sq)
+    ensures |real|::Le(|real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)), |real|::multiply(bound_sq, |real|::multiply(bound_sq, bound_sq)))
+{
+    let nu: |real|::Real = |gram_schmidt|::vec3_norm_sq(u);
+    minkowski_short_basis_covolume_bound(u, v, w, bound_sq);
+    |real|::nonneg_sq(bound_sq);
+    |real|::mul_le_mul_of_nonneg_right(nu, bound_sq, |real|::multiply(bound_sq, bound_sq));
+    |real|::le_trans(
+        |real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)),
+        |real|::multiply(nu, |real|::multiply(bound_sq, bound_sq)),
+        |real|::multiply(bound_sq, |real|::multiply(bound_sq, bound_sq))
+    );
+}

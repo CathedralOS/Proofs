@@ -83,6 +83,7 @@
     {"path": "riemann/concrete_dirichlet_series_and_euler_bridge.omg", "check_at_root": true},
     {"path": "riemann/concrete_zero_free_region_and_mertens.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_convolution_and_mobius.omg", "check_at_root": true},
+    {"path": "riemann/concrete_lattice_and_gram_determinant.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -116,6 +117,7 @@
     {"path": "poincare/concrete_heat_and_maximum_principle.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_pde_to_extinction.omg", "check_at_root": true},
     {"path": "poincare/concrete_mayer_vietoris_and_obstruction.omg", "check_at_root": true},
+    {"path": "poincare/concrete_sectional_curvature_and_bonnet.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1427,6 +1429,34 @@
       "source": "poincare/concrete_mayer_vietoris_and_obstruction.omg",
       "old": "        winding_real_concat(rest, right);\n",
       "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_lattice_hnf_missing_col1_zero",
+      "source": "riemann/concrete_lattice_and_gram_determinant.omg",
+      "old": "    det3_col0_eq_col1_zero(u, col2);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_lattice_minkowski_missing_w_bound",
+      "source": "riemann/concrete_lattice_and_gram_determinant.omg",
+      "old": "    requires |real|::Le(|gram_schmidt|::vec3_norm_sq(u), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(v), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(w), bound_sq)\n    ensures |real|::Le(\n        |real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)),\n        |real|::multiply(|gram_schmidt|::vec3_norm_sq(u), |real|::multiply(bound_sq, bound_sq))",
+      "new": "    requires |real|::Le(|gram_schmidt|::vec3_norm_sq(u), bound_sq), |real|::Le(|gram_schmidt|::vec3_norm_sq(v), bound_sq)\n    ensures |real|::Le(\n        |real|::multiply(|gram_schmidt|::det3(u, v, w), |gram_schmidt|::det3(u, v, w)),\n        |real|::multiply(|gram_schmidt|::vec3_norm_sq(u), |real|::multiply(bound_sq, bound_sq))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_sectional_einstein_missing_ric3",
+      "source": "poincare/concrete_sectional_curvature_and_bonnet.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(ricci_eig1(k12, k31), lambda), |proof|::Identity::<|real|::Real>(ricci_eig2(k12, k23), lambda), |proof|::Identity::<|real|::Real>(ricci_eig3(k23, k31), lambda)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(ricci_eig1(k12, k31), lambda), |proof|::Identity::<|real|::Real>(ricci_eig2(k12, k23), lambda)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_sectional_hamilton_missing_pinch",
+      "source": "poincare/concrete_sectional_curvature_and_bonnet.omg",
+      "old": "    requires |real|::Le(r_min, ricci_eig1(k12, k31)), |real|::Le(ricci_eig1(k12, k31), r_max), |real|::Le(r_min, ricci_eig2(k12, k23)), |real|::Le(ricci_eig2(k12, k23), r_max), |real|::Le(r_min, ricci_eig3(k23, k31)), |real|::Le(ricci_eig3(k23, k31), r_max), |real|::Le(|real|::add(r_max, real_double(margin)), real_double(r_min))",
+      "new": "    requires |real|::Le(r_min, ricci_eig1(k12, k31)), |real|::Le(ricci_eig1(k12, k31), r_max), |real|::Le(r_min, ricci_eig2(k12, k23)), |real|::Le(ricci_eig2(k12, k23), r_max), |real|::Le(r_min, ricci_eig3(k23, k31)), |real|::Le(ricci_eig3(k23, k31), r_max)",
       "expect": "cannot prove"
     }
   ]
