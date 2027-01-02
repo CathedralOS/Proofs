@@ -754,6 +754,18 @@ without legacy baggage.
   `chi4(x * y) == chi4(x) * chi4(y)`), exact character orthogonality
   (`chi4_orthogonality_sum_zero`), and exact concrete Gauss sum
   (`chi4_gauss_sum_exact`: `tau(chi_4) == 2*i` and `|tau(chi_4)|^2 == 4`).
+- `riemann/concrete_crt_and_dirichlet_conductor_mod6.omg`: 11 concrete
+  zero-axiom Set-Quotient Chinese Remainder Theorem (`ZMod6 ~= ZMod2 x ZMod3`)
+  and Dirichlet character conductor-descent (`chi_6 = chi_0^{(2)} * chi_3`)
+  theorems via `Quotient::define` and `Quotient::induct`: CRT ring isomorphism
+  (`crt_left_inverse`, `crt_right_inverse_mod2`, `crt_right_inverse_mod3`,
+  `crt_proj2_mul_hom`, `crt_proj3_mul_hom`), complete multiplicativity of
+  `chi2_triv`, primitive `chi_3`, and induced imprimitive `chi_6`
+  (`chi6_multiplicative`), odd/even conductor descent
+  (`chi6_conductor_descent_odd`, `chi6_conductor_descent_even_vanishes`), exact
+  local Euler-factor conductor relation (`chi6_euler_factor_conductor_descent_odd`,
+  `chi6_euler_factor_at_prime_2`), and exact orthogonality on `Z/3Z` & `Z/6Z`
+  (`chi3_orthogonality_sum_zero`, `chi6_orthogonality_sum_zero`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1150,6 +1162,20 @@ without legacy baggage.
   (`mostow_prasad_no_nontrivial_self_cover`), and 2D Gauss–Bonnet cross-sectional
   `S^2` neck area sandwich (`gauss_bonnet_2sphere_area_upper_bound`,
   `gauss_bonnet_2sphere_area_lower_bound`).
+- `poincare/concrete_poincare_alexander_duality_and_betti.omg`: 9 concrete
+  zero-axiom 3D algebraic-topology theorems over Peano `Nat` and Cauchy `Real`:
+  Poincaré duality Euler vanishing (`poincare_duality_3manifold_euler_zero`),
+  Hurewicz + Poincaré duality homology-3-sphere deduction
+  (`hurewicz_simply_connected_forces_homology_sphere`), connected-sum first
+  Betti additivity (`connected_sum_b1_additive_append`) and zero-descent to
+  prime summands (`connected_sum_b1_zero_descends_to_head_and_tail`,
+  `connected_sum_split_b1_zero`), exact Mayer–Vietoris `D^3 U_{S^2} D^3 = S^3`
+  gluing (`mayer_vietoris_two_ball_gluing_s3_betti`), lens-space `L(p, q)`
+  torsion separation from `S^3`
+  (`lens_space_non_simply_connected_torsion_obstruction`), and closed orientable
+  3-manifold total Betti rank characterization
+  (`closed_3manifold_total_betti_rank`,
+  `total_betti_two_forces_homology_sphere`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

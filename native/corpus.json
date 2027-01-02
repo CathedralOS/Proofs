@@ -99,6 +99,7 @@
     {"path": "riemann/concrete_quadratic_number_fields_and_galois.omg", "check_at_root": true},
     {"path": "riemann/concrete_cyclotomic_and_artin_reciprocity.omg", "check_at_root": true},
     {"path": "riemann/concrete_quotient_zmod4_and_chi4.omg", "check_at_root": true},
+    {"path": "riemann/concrete_crt_and_dirichlet_conductor_mod6.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -148,6 +149,7 @@
     {"path": "poincare/concrete_3manifold_triangulations_and_pachner.omg", "check_at_root": true},
     {"path": "poincare/concrete_morse_theory_and_heegaard_splittings.omg", "check_at_root": true},
     {"path": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg", "check_at_root": true},
+    {"path": "poincare/concrete_poincare_alexander_duality_and_betti.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1907,6 +1909,34 @@
       "source": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg",
       "old": "    requires |real|::Le(|real|::inv_nat(b_vol), vol_m), |proof|::Identity::<|real|::Real>(vol_cover, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: deg_minus_two } }), vol_m)), |proof|::Identity::<|real|::Real>(vol_cover, vol_m)",
       "new": "    requires |proof|::Identity::<|real|::Real>(vol_cover, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: deg_minus_two } }), vol_m)), |proof|::Identity::<|real|::Real>(vol_cover, vol_m)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_crt_mod6_left_inv_missing_bridge",
+      "source": "riemann/concrete_crt_and_dirichlet_conductor_mod6.omg",
+      "old": "        crt_left_inv_of_inc6(nat_mod6_num(prev));\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_crt_chi6_mul_missing_hom",
+      "source": "riemann/concrete_crt_and_dirichlet_conductor_mod6.omg",
+      "old": "    crt_proj3_mul_hom(x, y);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_betti_connected_sum_missing_ih",
+      "source": "poincare/concrete_poincare_alexander_duality_and_betti.omg",
+      "old": "        connected_sum_b1_additive_append(tail, right);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_betti_total_rank_missing_poincare_duality",
+      "source": "poincare/concrete_poincare_alexander_duality_and_betti.omg",
+      "old": "    closed_3manifold_total_betti_rank(b);\n",
+      "new": "",
       "expect": "cannot prove"
     }
   ]
