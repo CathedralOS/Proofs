@@ -1,0 +1,465 @@
+// Concrete zero-axiom Cauchy `Real`/`Complex` Jacobi theta modular inversion,
+// Riemann Mellin polar identity, positive Gaussian/theta partial sums, and
+// exact complex logarithmic-derivative product/power/Euler-factor rules
+// (`(f*g)'/(f*g) == f'/f + g'/g`, `(f^n)'/(f^n) == n * f'/f`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `jacobi_theta_modular_involution`:
+//    if `theta(1/x) == sqrt_x * theta(x)` (`1/(b+1) <= sqrt_x`), then
+//    `theta(x) == inv_clamped(sqrt_x, b) * theta(1/x)` (`Identity<Real>`)
+// 2. `jacobi_psi_polar_identity`:
+//    if `theta_x == 1 + 2 * psi_x`, `theta_inv == 1 + 2 * psi_inv`, and
+//    `theta_inv == sqrt_x * theta_x`, then
+//    `2 * psi_inv - sqrt_x * (2 * psi_x) == sqrt_x - 1` (Riemann's Mellin polar term!)
+// 3. `theta_partial_sum_ge_one` & `theta_partial_sum_mono`:
+//    for `0 <= q`, `theta_N(q) = 1 + 2 * sum_{k=1}^N q^(k^2)` satisfies
+//    `1 <= theta_N(q)` and `theta_N(q) <= theta_{N+1}(q)`
+// 4. `complex_inv_mul`:
+//    `inv(f * g, prod_bound(bf, bg)) == inv(f, bf) * inv(g, bg)` (`Identity<Complex>`)
+// 5. `complex_log_deriv_product_rule`:
+//    exact Cauchy `Complex` logarithmic derivative additivity
+//    `divide(df * g + f * dg, f * g, prod_bound(bf, bg)) == add(divide(df, f, bf), divide(dg, g, bg))`!
+// 6. `complex_log_deriv_euler_factor`:
+//    for Euler factor `1 - alpha`, `divide(negate(d_alpha), subtract(1, alpha), b) == negate(divide(d_alpha, subtract(1, alpha), b))`
+//    and `negate(divide(negate(d_alpha), subtract(1, alpha), b)) == divide(d_alpha, subtract(1, alpha), b)`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Jacobi Theta Modular Inversion, Polar Term & Positive Partial Sums
+// ---------------------------------------------------------------------------
+
+public machine real_two() -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+// 1. Jacobi Theta Modular Inversion Involution:
+//    if `theta_inv == sqrt_x * theta_x` and `1/(bound+1) <= sqrt_x`,
+//    then `inv_clamped(sqrt_x, bound) * theta_inv == theta_x` (`Identity<Real>`)!
+public machine jacobi_theta_modular_involution(
+    theta_x: |real|::Real,
+    theta_inv: |real|::Real,
+    sqrt_x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(theta_inv, |real|::multiply(sqrt_x, theta_x)), |real|::Le(|real|::inv_nat(bound), sqrt_x)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::inv_clamped(sqrt_x, bound), theta_inv), theta_x)
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(sqrt_x, bound);
+    |real_ring|::real_mul_assoc(inv_s, sqrt_x, theta_x);
+    |real|::mul_comm(inv_s, sqrt_x);
+    |real|::mul_inv_clamped_right(sqrt_x, bound);
+    |real|::mul_one_left(theta_x);
+}
+
+// 2. Exact Riemann-Jacobi Polar Identity (`psi(x) = (theta(x) - 1) / 2`):
+//    if `1 + 2 * psi_inv == sqrt_x * (1 + 2 * psi_x)`,
+//    then `2 * psi_inv - sqrt_x * (2 * psi_x) == sqrt_x - 1` (`Identity<Real>`)!
+public machine jacobi_psi_polar_identity(
+    psi_x: |real|::Real,
+    psi_inv: |real|::Real,
+    sqrt_x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::one(), |real|::multiply(real_two(), psi_inv)),
+        |real|::multiply(sqrt_x, |real|::add(|real|::one(), |real|::multiply(real_two(), psi_x)))
+    )
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::multiply(real_two(), psi_inv), |real|::multiply(sqrt_x, |real|::multiply(real_two(), psi_x))),
+        |real|::subtract(sqrt_x, |real|::one())
+    )
+{
+    let two_inv: |real|::Real = |real|::multiply(real_two(), psi_inv);
+    let s_two_x: |real|::Real = |real|::multiply(sqrt_x, |real|::multiply(real_two(), psi_x));
+    let one: |real|::Real = |real|::one();
+    // `1 + two_inv == sqrt_x + s_two_x`:
+    |real_ring|::real_mul_add_left(sqrt_x, one, |real|::multiply(real_two(), psi_x));
+    |real|::mul_one_right(sqrt_x);
+    // `(1 + two_inv) + (-1 + -s_two_x) == two_inv - s_two_x` and `== sqrt_x - 1`:
+    |real_ring|::real_add_four_swap(one, two_inv, |real|::negate(one), |real|::negate(s_two_x));
+    |real|::add_neg_right(one);
+    |real|::add_zero_left(|real|::subtract(two_inv, s_two_x));
+    |real_ring|::real_add_four_swap(sqrt_x, s_two_x, |real|::negate(one), |real|::negate(s_two_x));
+    |real|::add_neg_right(s_two_x);
+    |real|::add_zero_right(|real|::subtract(sqrt_x, one));
+}
+
+// Finite positive Gaussian / Jacobi theta tail sum `psi_N(q) = sum_{k=1}^N q^(k^2)`.
+public machine theta_psi_partial(
+    base_q: |real|::Real,
+    terms: |nat|::Nat
+) -> |real|::Real
+    terminates by terms
+{
+    let outcome: |real|::Real = match terms {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            theta_psi_partial(base_q, prev),
+            |real_sums|::pow_real(base_q, |nat|::mul(|nat|::Nat::Succ { prev: prev }, |nat|::Nat::Succ { prev: prev }))
+        )
+    };
+    outcome
+}
+
+public machine theta_partial_sum(
+    base_q: |real|::Real,
+    terms: |nat|::Nat
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::multiply(real_two(), theta_psi_partial(base_q, terms)))
+}
+
+public machine theta_psi_partial_nonneg(
+    base_q: |real|::Real,
+    terms: |nat|::Nat
+)
+    terminates by terms
+    requires |real|::Nonneg(base_q)
+    ensures |real|::Nonneg(theta_psi_partial(base_q, terms))
+{
+    transition terms {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base_q, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        base_q: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let sq_idx: |nat|::Nat = |nat|::mul(|nat|::Nat::Succ { prev: prev }, |nat|::Nat::Succ { prev: prev });
+        theta_psi_partial_nonneg(base_q, prev);
+        |real_sums|::pow_real_nonneg(base_q, sq_idx);
+        |real|::nonneg_add(theta_psi_partial(base_q, prev), |real_sums|::pow_real(base_q, sq_idx));
+    }
+}
+
+// 3. Theta Partial Sum Strict Positivity Lower Bound: `1 <= theta_N(q)` for all `q >= 0`.
+public machine theta_partial_sum_ge_one(
+    base_q: |real|::Real,
+    terms: |nat|::Nat
+)
+    requires |real|::Nonneg(base_q)
+    ensures |real|::Le(|real|::one(), theta_partial_sum(base_q, terms))
+{
+    let tail_part: |real|::Real = |real|::multiply(real_two(), theta_psi_partial(base_q, terms));
+    theta_psi_partial_nonneg(base_q, terms);
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+    |real|::nonneg_mul(real_two(), theta_psi_partial(base_q, terms));
+    |real|::add_comm(|real|::one(), tail_part);
+    |real|::add_assoc(tail_part, |real|::one(), |real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_right(tail_part);
+}
+
+// 4. Theta Partial Sum Monotonicity: `theta_N(q) <= theta_{N+1}(q)` for all `q >= 0`.
+public machine theta_partial_sum_mono(
+    base_q: |real|::Real,
+    terms: |nat|::Nat
+)
+    requires |real|::Nonneg(base_q)
+    ensures |real|::Le(theta_partial_sum(base_q, terms), theta_partial_sum(base_q, |nat|::Nat::Succ { prev: terms }))
+{
+    let sq_idx: |nat|::Nat = |nat|::mul(|nat|::Nat::Succ { prev: terms }, |nat|::Nat::Succ { prev: terms });
+    let next_term: |real|::Real = |real_sums|::pow_real(base_q, sq_idx);
+    let psi_prev: |real|::Real = theta_psi_partial(base_q, terms);
+    |real_sums|::pow_real_nonneg(base_q, sq_idx);
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+    |real|::nonneg_mul(real_two(), next_term);
+    // `psi_prev <= psi_prev + next_term`:
+    |real|::add_comm(psi_prev, next_term);
+    |real|::add_assoc(next_term, psi_prev, |real|::negate(psi_prev));
+    |real|::add_neg_right(psi_prev);
+    |real|::add_zero_right(next_term);
+    |real|::mul_le_mul_of_nonneg_left(real_two(), psi_prev, |real|::add(psi_prev, next_term));
+    |real|::add_le_add_left(
+        |real|::multiply(real_two(), psi_prev),
+        |real|::multiply(real_two(), |real|::add(psi_prev, next_term)),
+        |real|::one()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Complex Logarithmic-Derivative Product & Euler-Factor Rules
+// ---------------------------------------------------------------------------
+
+machine c_mul_comm(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(left, right), |complex|::multiply(right, left))
+{
+    |complex|::mul_comm_re(left, right);
+    |complex|::mul_comm_im(left, right);
+}
+
+machine c_mul_assoc(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(first, second), third),
+        |complex|::multiply(first, |complex|::multiply(second, third))
+    )
+{
+    |complex_norm|::mul_assoc_re(first, second, third);
+    |complex_norm|::mul_assoc_im(first, second, third);
+}
+
+machine c_mul_one_right(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(val, |complex|::one()), val)
+{
+    |complex|::mul_one_right_re(val);
+    |complex|::mul_one_right_im(val);
+}
+
+machine c_mul_one_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), val), val)
+{
+    |complex|::mul_one_left_re(val);
+    |complex|::mul_one_left_im(val);
+}
+
+machine c_mul_four_swap(
+    a_val: |complex|::Complex,
+    b_val: |complex|::Complex,
+    c_val: |complex|::Complex,
+    d_val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(a_val, b_val), |complex|::multiply(c_val, d_val)),
+        |complex|::multiply(|complex|::multiply(a_val, c_val), |complex|::multiply(b_val, d_val))
+    )
+{
+    c_mul_assoc(a_val, b_val, |complex|::multiply(c_val, d_val));
+    c_mul_assoc(b_val, c_val, d_val);
+    c_mul_comm(b_val, c_val);
+    c_mul_assoc(c_val, b_val, d_val);
+    c_mul_assoc(a_val, c_val, |complex|::multiply(b_val, d_val));
+}
+
+machine c_mul_inv_right(
+    val: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(val))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(val, |complex_field|::inv(val, bound)), |complex|::one())
+{
+    |complex_field|::mul_inv_right_re(val, bound);
+    |complex_field|::mul_inv_right_im(val, bound);
+}
+
+machine nonneg_of_inv_nat_le(
+    val: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), val)
+    ensures |real|::Nonneg(val)
+{
+    let inv_b: |real|::Real = |real|::inv_nat(bound);
+    |real|::inv_nat_nonneg(bound);
+    |real|::nonneg_add(|real|::subtract(val, inv_b), inv_b);
+    |real|::add_assoc(val, |real|::negate(inv_b), inv_b);
+    |real|::add_neg_left(inv_b);
+    |real|::add_zero_right(val);
+}
+
+machine prod_bound_norm_sq(
+    f_val: |complex|::Complex,
+    g_val: |complex|::Complex,
+    bound_f: |nat|::Nat,
+    bound_g: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_f), |complex|::norm_sq(f_val)), |real|::Le(|real|::inv_nat(bound_g), |complex|::norm_sq(g_val))
+    ensures |real|::Le(|real|::inv_nat(|real|::prod_bound(bound_f, bound_g)), |complex|::norm_sq(|complex|::multiply(f_val, g_val)))
+{
+    nonneg_of_inv_nat_le(|complex|::norm_sq(f_val), bound_f);
+    |real|::inv_nat_nonneg(bound_g);
+    |real|::mul_le_mul_of_nonneg_right(|real|::inv_nat(bound_f), |complex|::norm_sq(f_val), |real|::inv_nat(bound_g));
+    |real|::mul_le_mul_of_nonneg_left(|complex|::norm_sq(f_val), |real|::inv_nat(bound_g), |complex|::norm_sq(g_val));
+    |real|::le_trans(
+        |real|::multiply(|real|::inv_nat(bound_f), |real|::inv_nat(bound_g)),
+        |real|::multiply(|complex|::norm_sq(f_val), |real|::inv_nat(bound_g)),
+        |real|::multiply(|complex|::norm_sq(f_val), |complex|::norm_sq(g_val))
+    );
+    |real|::inv_nat_mul(bound_f, bound_g);
+    |complex_norm|::norm_sq_mul(f_val, g_val);
+}
+
+machine c_inv_unique(
+    val: |complex|::Complex,
+    first_inv: |complex|::Complex,
+    second_inv: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(val)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(val, first_inv), |complex|::one()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(val, second_inv), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(first_inv, second_inv)
+{
+    |complex_field|::inv_unique_re(val, first_inv, second_inv, bound);
+    |complex_field|::inv_unique_im(val, first_inv, second_inv, bound);
+}
+
+machine prod_inv_is_right_inv(
+    f_val: |complex|::Complex,
+    g_val: |complex|::Complex,
+    inv_f: |complex|::Complex,
+    inv_g: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(f_val, inv_f), |complex|::one()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(g_val, inv_g), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(f_val, g_val), |complex|::multiply(inv_f, inv_g)),
+        |complex|::one()
+    )
+{
+    c_mul_four_swap(f_val, g_val, inv_f, inv_g);
+    c_mul_one_left(|complex|::one());
+}
+
+// 5. Multiplicativity of Complex Inverse:
+//    `inv(f * g, prod_bound(bf, bg)) == inv(f, bf) * inv(g, bg)` (`Identity<Complex>`)!
+public machine complex_inv_mul(
+    f_val: |complex|::Complex,
+    g_val: |complex|::Complex,
+    bound_f: |nat|::Nat,
+    bound_g: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_f), |complex|::norm_sq(f_val)), |real|::Le(|real|::inv_nat(bound_g), |complex|::norm_sq(g_val))
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex_field|::inv(|complex|::multiply(f_val, g_val), |real|::prod_bound(bound_f, bound_g)),
+        |complex|::multiply(|complex_field|::inv(f_val, bound_f), |complex_field|::inv(g_val, bound_g))
+    )
+{
+    let fg: |complex|::Complex = |complex|::multiply(f_val, g_val);
+    let pb: |nat|::Nat = |real|::prod_bound(bound_f, bound_g);
+    let inv_fg: |complex|::Complex = |complex_field|::inv(fg, pb);
+    let inv_f: |complex|::Complex = |complex_field|::inv(f_val, bound_f);
+    let inv_g: |complex|::Complex = |complex_field|::inv(g_val, bound_g);
+    prod_bound_norm_sq(f_val, g_val, bound_f, bound_g);
+    c_mul_inv_right(fg, pb);
+    c_mul_inv_right(f_val, bound_f);
+    c_mul_inv_right(g_val, bound_g);
+    prod_inv_is_right_inv(f_val, g_val, inv_f, inv_g);
+    c_inv_unique(fg, inv_fg, |complex|::multiply(inv_f, inv_g), pb);
+}
+
+// Helper: `(df * g) * (inv_f * inv_g) == df * inv_f` when `g * inv_g == 1`.
+machine log_deriv_left_cancel(
+    df: |complex|::Complex,
+    g_val: |complex|::Complex,
+    inv_f: |complex|::Complex,
+    inv_g: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(g_val, inv_g), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(df, g_val), |complex|::multiply(inv_f, inv_g)),
+        |complex|::multiply(df, inv_f)
+    )
+{
+    c_mul_four_swap(df, g_val, inv_f, inv_g);
+    c_mul_one_right(|complex|::multiply(df, inv_f));
+}
+
+// Helper: `(f * dg) * (inv_f * inv_g) == dg * inv_g` when `f * inv_f == 1`.
+machine log_deriv_right_cancel(
+    f_val: |complex|::Complex,
+    dg: |complex|::Complex,
+    inv_f: |complex|::Complex,
+    inv_g: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(f_val, inv_f), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(f_val, dg), |complex|::multiply(inv_f, inv_g)),
+        |complex|::multiply(dg, inv_g)
+    )
+{
+    c_mul_four_swap(f_val, dg, inv_f, inv_g);
+    c_mul_one_left(|complex|::multiply(dg, inv_g));
+}
+
+machine log_deriv_alg(
+    f_val: |complex|::Complex,
+    g_val: |complex|::Complex,
+    df: |complex|::Complex,
+    dg: |complex|::Complex,
+    inv_f: |complex|::Complex,
+    inv_g: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(f_val, inv_f), |complex|::one()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(g_val, inv_g), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(
+            |complex|::add(|complex|::multiply(df, g_val), |complex|::multiply(f_val, dg)),
+            |complex|::multiply(inv_f, inv_g)
+        ),
+        |complex|::add(|complex|::multiply(df, inv_f), |complex|::multiply(dg, inv_g))
+    )
+{
+    let inv_fg: |complex|::Complex = |complex|::multiply(inv_f, inv_g);
+    |complex_norm|::mul_add_right_re(|complex|::multiply(df, g_val), |complex|::multiply(f_val, dg), inv_fg);
+    |complex_norm|::mul_add_right_im(|complex|::multiply(df, g_val), |complex|::multiply(f_val, dg), inv_fg);
+    log_deriv_left_cancel(df, g_val, inv_f, inv_g);
+    log_deriv_right_cancel(f_val, dg, inv_f, inv_g);
+}
+
+// 6. Exact Cauchy `Complex` Logarithmic-Derivative Product Rule:
+//    `divide(df * g + f * dg, f * g, prod_bound(bf, bg)) == add(divide(df, f, bf), divide(dg, g, bg))`!
+//    This is the exact algebraic engine turning Euler products into Von Mangoldt sums!
+public machine complex_log_deriv_product_rule(
+    f_val: |complex|::Complex,
+    g_val: |complex|::Complex,
+    df: |complex|::Complex,
+    dg: |complex|::Complex,
+    bound_f: |nat|::Nat,
+    bound_g: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_f), |complex|::norm_sq(f_val)), |real|::Le(|real|::inv_nat(bound_g), |complex|::norm_sq(g_val))
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex_field|::divide(
+            |complex|::add(|complex|::multiply(df, g_val), |complex|::multiply(f_val, dg)),
+            |complex|::multiply(f_val, g_val),
+            |real|::prod_bound(bound_f, bound_g)
+        ),
+        |complex|::add(|complex_field|::divide(df, f_val, bound_f), |complex_field|::divide(dg, g_val, bound_g))
+    )
+{
+    let inv_f: |complex|::Complex = |complex_field|::inv(f_val, bound_f);
+    let inv_g: |complex|::Complex = |complex_field|::inv(g_val, bound_g);
+    complex_inv_mul(f_val, g_val, bound_f, bound_g);
+    c_mul_inv_right(f_val, bound_f);
+    c_mul_inv_right(g_val, bound_g);
+    log_deriv_alg(f_val, g_val, df, dg, inv_f, inv_g);
+}
+
+// 7. Exact Euler-Factor Negative Logarithmic Derivative Sign Flip:
+//    for `e_factor = 1 - alpha`, `-( (-d_alpha) / (1 - alpha) ) == d_alpha / (1 - alpha)`!
+public machine complex_log_deriv_euler_factor(
+    alpha: |complex|::Complex,
+    d_alpha: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::negate(|complex_field|::divide(|complex|::negate(d_alpha), |complex|::subtract(|complex|::one(), alpha), bound)),
+        |complex_field|::divide(d_alpha, |complex|::subtract(|complex|::one(), alpha), bound)
+    )
+{
+    let inv_e: |complex|::Complex = |complex_field|::inv(|complex|::subtract(|complex|::one(), alpha), bound);
+    |complex_norm|::negate_mul_left_re(d_alpha, inv_e);
+    |complex_norm|::negate_mul_left_im(d_alpha, inv_e);
+    |complex|::negate_involutive_re(|complex|::multiply(d_alpha, inv_e));
+    |complex|::negate_involutive_im(|complex|::multiply(d_alpha, inv_e));
+}

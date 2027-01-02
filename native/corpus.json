@@ -78,6 +78,7 @@
     {"path": "riemann/concrete_complex_zeros_and_twists.omg", "check_at_root": true},
     {"path": "riemann/concrete_thresholds_and_heights.omg", "check_at_root": true},
     {"path": "riemann/concrete_gauss_sums_and_characters.omg", "check_at_root": true},
+    {"path": "riemann/concrete_mellin_and_theta.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -106,6 +107,7 @@
     {"path": "poincare/concrete_metric_tensor_and_volume.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_entropy_and_gluing.omg", "check_at_root": true},
     {"path": "poincare/concrete_diffeo_and_morse_surgery.omg", "check_at_root": true},
+    {"path": "poincare/concrete_geodesic_and_curvature_bounds.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1277,6 +1279,34 @@
       "source": "poincare/concrete_diffeo_and_morse_surgery.omg",
       "old": "public machine s3_left_translation_isometry(\n    p: |sphere3_geometry|::Quat,\n    q1: |sphere3_geometry|::Quat,\n    q2: |sphere3_geometry|::Quat\n)\n    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(p), |real|::one())",
       "new": "public machine s3_left_translation_isometry(\n    p: |sphere3_geometry|::Quat,\n    q1: |sphere3_geometry|::Quat,\n    q2: |sphere3_geometry|::Quat\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mellin_log_deriv_missing_g_floor",
+      "source": "riemann/concrete_mellin_and_theta.omg",
+      "old": "public machine complex_log_deriv_product_rule(\n    f_val: |complex|::Complex,\n    g_val: |complex|::Complex,\n    df: |complex|::Complex,\n    dg: |complex|::Complex,\n    bound_f: |nat|::Nat,\n    bound_g: |nat|::Nat\n)\n    requires |real|::Le(|real|::inv_nat(bound_f), |complex|::norm_sq(f_val)), |real|::Le(|real|::inv_nat(bound_g), |complex|::norm_sq(g_val))",
+      "new": "public machine complex_log_deriv_product_rule(\n    f_val: |complex|::Complex,\n    g_val: |complex|::Complex,\n    df: |complex|::Complex,\n    dg: |complex|::Complex,\n    bound_f: |nat|::Nat,\n    bound_g: |nat|::Nat\n)\n    requires |real|::Le(|real|::inv_nat(bound_f), |complex|::norm_sq(f_val))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mellin_theta_ge_one_missing_nonneg_q",
+      "source": "riemann/concrete_mellin_and_theta.omg",
+      "old": "public machine theta_partial_sum_ge_one(\n    base_q: |real|::Real,\n    terms: |nat|::Nat\n)\n    requires |real|::Nonneg(base_q)",
+      "new": "public machine theta_partial_sum_ge_one(\n    base_q: |real|::Real,\n    terms: |nat|::Nat\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_geodesic_3d_missing_dz_sum",
+      "source": "poincare/concrete_geodesic_and_curvature_bounds.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|concrete_second_moment|::real_sum(dx_seq, segments), chord.x), |proof|::Identity::<|real|::Real>(|concrete_second_moment|::real_sum(dy_seq, segments), chord.y), |proof|::Identity::<|real|::Real>(|concrete_second_moment|::real_sum(dz_seq, segments), chord.z)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|concrete_second_moment|::real_sum(dx_seq, segments), chord.x), |proof|::Identity::<|real|::Real>(|concrete_second_moment|::real_sum(dy_seq, segments), chord.y)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_geodesic_ball_doubling_missing_second_ball",
+      "source": "poincare/concrete_geodesic_and_curvature_bounds.omg",
+      "old": "    requires |real|::Le(vec3_dist_sq(u_vec, v_vec), radius_sq), |real|::Le(vec3_dist_sq(v_vec, w_vec), radius_sq)",
+      "new": "    requires |real|::Le(vec3_dist_sq(u_vec, v_vec), radius_sq)",
       "expect": "cannot prove"
     }
   ]
