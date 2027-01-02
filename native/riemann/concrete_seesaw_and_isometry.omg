@@ -1,0 +1,626 @@
+// Concrete zero-axiom Cauchy `Real` finite-dimensional Hilbert-space orthogonal
+// projections (`n: Nat` over `RealSeq`), `n`-dimensional Pythagoras & Bessel
+// contraction (`||P v||^2 <= ||v||^2`), near-isometry composition, and finite-place
+// multiplicative height product-formula reciprocal law over `RealPairs`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `real_dot_comm`: `<a, b>_n == <b, a>_n`
+// 2. `real_proj_residual_dot_basis`:
+//    for `coeff = <basis, target>_n * inv_clamped(||basis||_n^2, bound)` (`1/(b+1) <= ||basis||_n^2`),
+//    `<basis, target - coeff * basis>_n == 0` in ANY dimension `n: Nat`!
+// 3. `real_proj_pythagoras_prefix`:
+//    `||target||_n^2 == coeff^2 * ||basis||_n^2 + ||target - coeff * basis||_n^2`
+//    (exact `n`-dimensional orthogonal decomposition!)
+// 4. `real_proj_contraction_prefix`:
+//    `coeff^2 * ||basis||_n^2 <= ||target||_n^2` (concrete orthogonal projection
+//    energy contraction / 1-vector Bessel inequality in arbitrary dimension `n: Nat`!)
+// 5. `real_near_isometry_compose`:
+//    concrete near-isometry composition over Cauchy `Real`:
+//    `| ||fv||^2 - ||v||^2 | <= eps1` and `| ||gfv||^2 - ||fv||^2 | <= eps2`
+//    imply `| ||gfv||^2 - ||v||^2 | <= eps1 + eps2`
+// 6. `real_product_formula_recip`:
+//    concrete finite-place product-formula reciprocal identity over `RealPairs`:
+//    whenever `pair_unit_defect(pairs) == 0` (`left_v * right_v == 1` at every place `v`),
+//    `(prod_v left_v) * (prod_v right_v) == 1`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+use riemann/concrete_second_moment.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete `n`-Dimensional Inner-Product Symmetry & Orthogonal Projection
+// ---------------------------------------------------------------------------
+
+// 1. Symmetry of finite-dimensional inner product over `RealSeq`: `<a, b>_n == <b, a>_n`.
+public machine real_dot_comm(
+    first: |real_sequences|::RealSeq,
+    second: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        |concrete_second_moment|::real_dot(first, second, count),
+        |concrete_second_moment|::real_dot(second, first, count)
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(first, second, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        first: |real_sequences|::RealSeq,
+        second: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        real_dot_comm(first, second, prev);
+        |real|::mul_comm(invoke first(prev), invoke second(prev));
+    }
+}
+
+// Inner product `<basis, target - coeff * basis>_n`.
+public machine residual_dot_basis(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            residual_dot_basis(basis, target, coeff, prev),
+            |real|::multiply(
+                invoke basis(prev),
+                |real|::subtract(invoke target(prev), |real|::multiply(coeff, invoke basis(prev)))
+            )
+        )
+    };
+    outcome
+}
+
+// Squared norm `||target - coeff * basis||_n^2`.
+public machine residual_sq_sum(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            residual_sq_sum(basis, target, coeff, prev),
+            |real|::multiply(
+                |real|::subtract(invoke target(prev), |real|::multiply(coeff, invoke basis(prev))),
+                |real|::subtract(invoke target(prev), |real|::multiply(coeff, invoke basis(prev)))
+            )
+        )
+    };
+    outcome
+}
+
+// Nonnegativity of `||target - coeff * basis||_n^2`.
+public machine residual_sq_sum_nonneg(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(residual_sq_sum(basis, target, coeff, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(basis, target, coeff, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        basis: |real_sequences|::RealSeq,
+        target: |real_sequences|::RealSeq,
+        coeff: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(invoke target(prev), |real|::multiply(coeff, invoke basis(prev)));
+        residual_sq_sum_nonneg(basis, target, coeff, prev);
+        |real_order|::real_nonneg_sq(diff);
+        |real|::nonneg_add(residual_sq_sum(basis, target, coeff, prev), |real|::multiply(diff, diff));
+    }
+}
+
+// Helper: `b * (t - c * b) == b * t - c * (b * b)`.
+machine residual_dot_term_expand(
+    b_val: |real|::Real,
+    t_val: |real|::Real,
+    coeff: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(b_val, |real|::subtract(t_val, |real|::multiply(coeff, b_val))),
+        |real|::subtract(|real|::multiply(b_val, t_val), |real|::multiply(coeff, |real|::multiply(b_val, b_val)))
+    )
+{
+    |real_ring|::real_mul_sub_left(b_val, t_val, |real|::multiply(coeff, b_val));
+    |real|::mul_comm(b_val, |real|::multiply(coeff, b_val));
+    |real|::mul_assoc(coeff, b_val, b_val);
+}
+
+// Exact expansion: `<basis, target - coeff * basis>_n == <basis, target>_n - coeff * ||basis||_n^2`.
+public machine residual_dot_basis_expand(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        residual_dot_basis(basis, target, coeff, count),
+        |real|::subtract(
+            |concrete_second_moment|::real_dot(basis, target, count),
+            |real|::multiply(coeff, |concrete_second_moment|::real_sq_sum(basis, count))
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(coeff),
+        |nat|::Nat::Succ { prev } -> succ_case(basis, target, coeff, prev)
+    }
+
+    machine zero_case(
+        coeff: |real|::Real
+    ) {
+        |real|::mul_zero_right(coeff);
+        |real|::negate_zero();
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine succ_case(
+        basis: |real_sequences|::RealSeq,
+        target: |real_sequences|::RealSeq,
+        coeff: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let b_k: |real|::Real = invoke basis(prev);
+        let t_k: |real|::Real = invoke target(prev);
+        residual_dot_basis_expand(basis, target, coeff, prev);
+        residual_dot_term_expand(b_k, t_k, coeff);
+        |real_ring|::real_sub_add_sub(
+            |concrete_second_moment|::real_dot(basis, target, prev),
+            |real|::multiply(coeff, |concrete_second_moment|::real_sq_sum(basis, prev)),
+            |real|::multiply(b_k, t_k),
+            |real|::multiply(coeff, |real|::multiply(b_k, b_k))
+        );
+        |real_ring|::real_mul_add_left(coeff, |concrete_second_moment|::real_sq_sum(basis, prev), |real|::multiply(b_k, b_k));
+    }
+}
+
+// Projection coefficient `<basis, target>_n * inv_clamped(||basis||_n^2, bound)`.
+public machine proj_coeff_prefix(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    count: |nat|::Nat
+) -> |real|::Real {
+    |real|::multiply(
+        |concrete_second_moment|::real_dot(basis, target, count),
+        |real|::inv_clamped(|concrete_second_moment|::real_sq_sum(basis, count), bound)
+    )
+}
+
+// 2. Concrete `n`-Dimensional Orthogonal Projection Orthogonality:
+//    `<basis, target - proj_coeff * basis>_n == 0` whenever `1/(b+1) <= ||basis||_n^2`.
+public machine real_proj_residual_orth(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    count: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |concrete_second_moment|::real_sq_sum(basis, count))
+    ensures |proof|::Identity::<|real|::Real>(
+        residual_dot_basis(basis, target, proj_coeff_prefix(basis, target, bound, count), count),
+        |real|::zero()
+    )
+{
+    let b2: |real|::Real = |concrete_second_moment|::real_sq_sum(basis, count);
+    let bt: |real|::Real = |concrete_second_moment|::real_dot(basis, target, count);
+    let inv_b2: |real|::Real = |real|::inv_clamped(b2, bound);
+    residual_dot_basis_expand(basis, target, proj_coeff_prefix(basis, target, bound, count), count);
+    |real|::mul_assoc(bt, inv_b2, b2);
+    |real|::mul_comm(inv_b2, b2);
+    |real|::mul_inv_clamped_right(b2, bound);
+    |real|::mul_one_right(bt);
+    |real|::add_neg_right(bt);
+}
+
+// Helper: `(t - c*b)^2 == (t^2 + c^2 * b^2) - (2*c) * (b * t)`.
+machine residual_sq_term_expand(
+    b_val: |real|::Real,
+    t_val: |real|::Real,
+    coeff: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::subtract(t_val, |real|::multiply(coeff, b_val)), |real|::subtract(t_val, |real|::multiply(coeff, b_val))),
+        |real|::subtract(
+            |real|::add(|real|::multiply(t_val, t_val), |real|::multiply(|real|::multiply(coeff, coeff), |real|::multiply(b_val, b_val))),
+            |real|::multiply(|real|::add(coeff, coeff), |real|::multiply(b_val, t_val))
+        )
+    )
+{
+    let cb: |real|::Real = |real|::multiply(coeff, b_val);
+    let bt: |real|::Real = |real|::multiply(b_val, t_val);
+    |real_ring|::real_square_sub(t_val, cb);
+    |real_ring|::real_mul_four_swap(coeff, b_val, coeff, b_val);
+    |real|::mul_comm(t_val, cb);
+    |real|::mul_assoc(coeff, b_val, t_val);
+    |real_ring|::real_mul_add_right(coeff, coeff, bt);
+}
+
+// Helper for residual squared norm induction step.
+machine residual_sq_step_combine(
+    sum_t2: |real|::Real,
+    sum_b2: |real|::Real,
+    sum_bt: |real|::Real,
+    c2: |real|::Real,
+    two_c: |real|::Real,
+    t2: |real|::Real,
+    b2: |real|::Real,
+    bt: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::add(sum_t2, |real|::multiply(c2, sum_b2)), |real|::multiply(two_c, sum_bt)),
+            |real|::subtract(|real|::add(t2, |real|::multiply(c2, b2)), |real|::multiply(two_c, bt))
+        ),
+        |real|::subtract(
+            |real|::add(|real|::add(sum_t2, t2), |real|::multiply(c2, |real|::add(sum_b2, b2))),
+            |real|::multiply(two_c, |real|::add(sum_bt, bt))
+        )
+    )
+{
+    |real_ring|::real_sub_add_sub(
+        |real|::add(sum_t2, |real|::multiply(c2, sum_b2)),
+        |real|::multiply(two_c, sum_bt),
+        |real|::add(t2, |real|::multiply(c2, b2)),
+        |real|::multiply(two_c, bt)
+    );
+    |real_ring|::real_add_four_swap(sum_t2, |real|::multiply(c2, sum_b2), t2, |real|::multiply(c2, b2));
+    |real_ring|::real_mul_add_left(c2, sum_b2, b2);
+    |real_ring|::real_mul_add_left(two_c, sum_bt, bt);
+}
+
+// Exact expansion: `||target - c * basis||_n^2 == (||target||_n^2 + c^2 * ||basis||_n^2) - (2*c) * <basis, target>_n`.
+public machine residual_sq_sum_expand(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        residual_sq_sum(basis, target, coeff, count),
+        |real|::subtract(
+            |real|::add(
+                |concrete_second_moment|::real_sq_sum(target, count),
+                |real|::multiply(|real|::multiply(coeff, coeff), |concrete_second_moment|::real_sq_sum(basis, count))
+            ),
+            |real|::multiply(|real|::add(coeff, coeff), |concrete_second_moment|::real_dot(basis, target, count))
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(coeff),
+        |nat|::Nat::Succ { prev } -> succ_case(basis, target, coeff, prev)
+    }
+
+    machine zero_case(
+        coeff: |real|::Real
+    ) {
+        |real|::mul_zero_right(|real|::multiply(coeff, coeff));
+        |real|::mul_zero_right(|real|::add(coeff, coeff));
+        |real|::add_zero_left(|real|::zero());
+        |real|::negate_zero();
+    }
+
+    machine succ_case(
+        basis: |real_sequences|::RealSeq,
+        target: |real_sequences|::RealSeq,
+        coeff: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let b_k: |real|::Real = invoke basis(prev);
+        let t_k: |real|::Real = invoke target(prev);
+        residual_sq_sum_expand(basis, target, coeff, prev);
+        residual_sq_term_expand(b_k, t_k, coeff);
+        residual_sq_step_combine(
+            |concrete_second_moment|::real_sq_sum(target, prev),
+            |concrete_second_moment|::real_sq_sum(basis, prev),
+            |concrete_second_moment|::real_dot(basis, target, prev),
+            |real|::multiply(coeff, coeff),
+            |real|::add(coeff, coeff),
+            |real|::multiply(t_k, t_k),
+            |real|::multiply(b_k, b_k),
+            |real|::multiply(b_k, t_k)
+        );
+    }
+}
+
+// Helper: if `coeff * b2 == bt`, then `((t2 + (coeff * coeff) * b2) - (coeff + coeff) * bt) + (coeff * coeff) * b2 == t2`.
+machine proj_pythagoras_algebra(
+    t2: |real|::Real,
+    b2: |real|::Real,
+    bt: |real|::Real,
+    coeff: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(coeff, b2), bt)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::multiply(|real|::multiply(coeff, coeff), b2),
+            |real|::subtract(
+                |real|::add(t2, |real|::multiply(|real|::multiply(coeff, coeff), b2)),
+                |real|::multiply(|real|::add(coeff, coeff), bt)
+            )
+        ),
+        t2
+    )
+{
+    let p2: |real|::Real = |real|::multiply(|real|::multiply(coeff, coeff), b2);
+    // `(coeff + coeff) * bt == coeff * bt + coeff * bt == p2 + p2`:
+    |real_ring|::real_mul_add_right(coeff, coeff, bt);
+    |real|::mul_assoc(coeff, coeff, b2);
+    // `p2 + ((t2 + p2) - (p2 + p2)) == t2`:
+    |real|::add_comm(p2, |real|::subtract(|real|::add(t2, p2), |real|::add(p2, p2)));
+    |real|::add_comm(|real|::add(t2, p2), |real|::negate(|real|::add(p2, p2)));
+    |real|::add_assoc(|real|::negate(|real|::add(p2, p2)), |real|::add(t2, p2), p2);
+    |real|::add_assoc(t2, p2, p2);
+    |real|::add_comm(t2, |real|::add(p2, p2));
+    |real|::add_assoc(|real|::negate(|real|::add(p2, p2)), |real|::add(p2, p2), t2);
+    |real|::add_neg_left(|real|::add(p2, p2));
+    |real|::add_zero_left(t2);
+}
+
+// 3. Concrete `n`-Dimensional Orthogonal Projection Pythagoras:
+//    `coeff^2 * ||basis||_n^2 + ||target - coeff * basis||_n^2 == ||target||_n^2`
+//    whenever `1/(b+1) <= ||basis||_n^2`.
+public machine real_proj_pythagoras_prefix(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    count: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |concrete_second_moment|::real_sq_sum(basis, count))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::multiply(
+                |real|::multiply(proj_coeff_prefix(basis, target, bound, count), proj_coeff_prefix(basis, target, bound, count)),
+                |concrete_second_moment|::real_sq_sum(basis, count)
+            ),
+            residual_sq_sum(basis, target, proj_coeff_prefix(basis, target, bound, count), count)
+        ),
+        |concrete_second_moment|::real_sq_sum(target, count)
+    )
+{
+    let b2: |real|::Real = |concrete_second_moment|::real_sq_sum(basis, count);
+    let bt: |real|::Real = |concrete_second_moment|::real_dot(basis, target, count);
+    let inv_b2: |real|::Real = |real|::inv_clamped(b2, bound);
+    let coeff: |real|::Real = proj_coeff_prefix(basis, target, bound, count);
+    |real|::mul_assoc(bt, inv_b2, b2);
+    |real|::mul_comm(inv_b2, b2);
+    |real|::mul_inv_clamped_right(b2, bound);
+    |real|::mul_one_right(bt);
+    residual_sq_sum_expand(basis, target, coeff, count);
+    proj_pythagoras_algebra(|concrete_second_moment|::real_sq_sum(target, count), b2, bt, coeff);
+}
+
+// 4. Concrete `n`-Dimensional Orthogonal Projection Energy Contraction (Bessel Bound):
+//    `||P_basis(target)||_n^2 = coeff^2 * ||basis||_n^2 <= ||target||_n^2`.
+public machine real_proj_contraction_prefix(
+    basis: |real_sequences|::RealSeq,
+    target: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    count: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |concrete_second_moment|::real_sq_sum(basis, count))
+    ensures |real|::Le(
+        |real|::multiply(
+            |real|::multiply(proj_coeff_prefix(basis, target, bound, count), proj_coeff_prefix(basis, target, bound, count)),
+            |concrete_second_moment|::real_sq_sum(basis, count)
+        ),
+        |concrete_second_moment|::real_sq_sum(target, count)
+    )
+{
+    let coeff: |real|::Real = proj_coeff_prefix(basis, target, bound, count);
+    let proj_e: |real|::Real = |real|::multiply(|real|::multiply(coeff, coeff), |concrete_second_moment|::real_sq_sum(basis, count));
+    let res_e: |real|::Real = residual_sq_sum(basis, target, coeff, count);
+    residual_sq_sum_nonneg(basis, target, coeff, count);
+    real_proj_pythagoras_prefix(basis, target, bound, count);
+    // `||target||^2 - proj_e == (proj_e + res_e) - proj_e == res_e >= 0`:
+    |real|::add_comm(proj_e, res_e);
+    |real|::add_assoc(res_e, proj_e, |real|::negate(proj_e));
+    |real|::add_neg_right(proj_e);
+    |real|::add_zero_right(res_e);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Near-Isometry Composition & Finite-Place Product Formula
+// ---------------------------------------------------------------------------
+
+// 5. Concrete Near-Isometry Composition in Cauchy `Real`:
+//    `|norm_fv - norm_v| <= eps1` and `|norm_gfv - norm_fv| <= eps2`
+//    imply `|norm_gfv - norm_v| <= eps1 + eps2`.
+public machine real_near_isometry_compose(
+    norm_v: |real|::Real,
+    norm_fv: |real|::Real,
+    norm_gfv: |real|::Real,
+    eps1: |real|::Real,
+    eps2: |real|::Real
+)
+    requires |real|::Le(|real|::abs(|real|::subtract(norm_fv, norm_v)), eps1), |real|::Le(|real|::abs(|real|::subtract(norm_gfv, norm_fv)), eps2)
+    ensures |real|::Le(|real|::abs(|real|::subtract(norm_gfv, norm_v)), |real|::add(eps1, eps2))
+{
+    |real_sequences|::dist_triangle(norm_gfv, norm_fv, norm_v);
+    |real|::add_le_add_right(|real|::abs(|real|::subtract(norm_gfv, norm_fv)), eps2, |real|::abs(|real|::subtract(norm_fv, norm_v)));
+    |real|::add_le_add_left(|real|::abs(|real|::subtract(norm_fv, norm_v)), eps1, eps2);
+    |real|::le_trans(
+        |real|::abs(|real|::subtract(norm_gfv, norm_v)),
+        |real|::add(|real|::abs(|real|::subtract(norm_gfv, norm_fv)), |real|::abs(|real|::subtract(norm_fv, norm_v))),
+        |real|::add(eps2, |real|::abs(|real|::subtract(norm_fv, norm_v)))
+    );
+    |real|::le_trans(
+        |real|::abs(|real|::subtract(norm_gfv, norm_v)),
+        |real|::add(eps2, |real|::abs(|real|::subtract(norm_fv, norm_v))),
+        |real|::add(eps2, eps1)
+    );
+    |real|::add_comm(eps2, eps1);
+}
+
+// Product of left / right components over `RealPairs`.
+public machine prod_pairs_left(
+    pairs: |real_sums|::RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        |real_sums|::RealPairs::Empty -> |real|::one(),
+        |real_sums|::RealPairs::Cons { left, right, tail } -> |real|::multiply(left, prod_pairs_left(tail))
+    };
+    outcome
+}
+
+public machine prod_pairs_right(
+    pairs: |real_sums|::RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        |real_sums|::RealPairs::Empty -> |real|::one(),
+        |real_sums|::RealPairs::Cons { left, right, tail } -> |real|::multiply(right, prod_pairs_right(tail))
+    };
+    outcome
+}
+
+// Accumulated unit-product defect `sum_v |left_v * right_v - 1|`.
+public machine prod_pairs_unit_defect(
+    pairs: |real_sums|::RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        |real_sums|::RealPairs::Empty -> |real|::zero(),
+        |real_sums|::RealPairs::Cons { left, right, tail } -> |real|::add(
+            |real|::abs(|real|::subtract(|real|::multiply(left, right), |real|::one())),
+            prod_pairs_unit_defect(tail)
+        )
+    };
+    outcome
+}
+
+public machine prod_pairs_unit_defect_nonneg(
+    pairs: |real_sums|::RealPairs
+)
+    terminates by pairs
+    ensures |real|::Nonneg(prod_pairs_unit_defect(pairs))
+{
+    transition pairs {
+        |real_sums|::RealPairs::Empty -> empty_case(),
+        |real_sums|::RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: |real_sums|::RealPairs
+    ) {
+        |real|::nonneg_abs(|real|::subtract(|real|::multiply(left, right), |real|::one()));
+        prod_pairs_unit_defect_nonneg(tail);
+        |real|::nonneg_add(
+            |real|::abs(|real|::subtract(|real|::multiply(left, right), |real|::one())),
+            prod_pairs_unit_defect(tail)
+        );
+    }
+}
+
+// Helper: `0 <= a`, `0 <= b`, `a + b == 0` => `a == 0` and `b == 0`.
+machine split_zero_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_zero_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_zero_left(right, left);
+}
+
+// 6. Concrete Finite-Place Product-Formula Reciprocal Identity over `RealPairs`:
+//    whenever `prod_pairs_unit_defect(pairs) == 0` (`left_v * right_v == 1` at every place `v`),
+//    `prod_pairs_left(pairs) * prod_pairs_right(pairs) == 1`.
+public machine real_product_formula_recip(
+    pairs: |real_sums|::RealPairs
+)
+    terminates by pairs
+    requires |proof|::Identity::<|real|::Real>(prod_pairs_unit_defect(pairs), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(prod_pairs_left(pairs), prod_pairs_right(pairs)),
+        |real|::one()
+    )
+{
+    transition pairs {
+        |real_sums|::RealPairs::Empty -> empty_case(),
+        |real_sums|::RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::mul_one_left(|real|::one());
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: |real_sums|::RealPairs
+    ) {
+        let head_def: |real|::Real = |real|::abs(|real|::subtract(|real|::multiply(left, right), |real|::one()));
+        let tail_def: |real|::Real = prod_pairs_unit_defect(tail);
+        |real|::nonneg_abs(|real|::subtract(|real|::multiply(left, right), |real|::one()));
+        prod_pairs_unit_defect_nonneg(tail);
+        split_zero_left(head_def, tail_def);
+        split_zero_right(head_def, tail_def);
+        |real|::le_refl(|real|::zero());
+        |real_sequences|::eq_of_dist_le_zero(|real|::multiply(left, right), |real|::one());
+        real_product_formula_recip(tail);
+        |real_ring|::real_mul_four_swap(left, prod_pairs_left(tail), right, prod_pairs_right(tail));
+        |real|::mul_one_left(|real|::one());
+    }
+}

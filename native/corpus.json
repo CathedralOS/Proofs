@@ -73,6 +73,7 @@
     {"path": "riemann/concrete_dirichlet_euler.omg", "check_at_root": true},
     {"path": "riemann/concrete_second_moment.omg", "check_at_root": true},
     {"path": "riemann/concrete_landau_and_pnt.omg", "check_at_root": true},
+    {"path": "riemann/concrete_seesaw_and_isometry.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -96,6 +97,7 @@
     {"path": "poincare/noncompact_homology.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_ode.omg", "check_at_root": true},
     {"path": "poincare/concrete_pl_smoothing.omg", "check_at_root": true},
+    {"path": "poincare/concrete_connected_sum_and_collar.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1127,6 +1129,34 @@
       "source": "poincare/concrete_pl_smoothing.omg",
       "old": "    requires |real|::Nonneg(radius), |real|::Le(radius, |real|::one()), |real|::Le(|gram_schmidt|::vec3_norm_sq(vec), ball_r2)",
       "new": "    requires |real|::Nonneg(radius), |real|::Le(|gram_schmidt|::vec3_norm_sq(vec), ball_r2)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_seesaw_proj_contraction_missing_basis_floor",
+      "source": "riemann/concrete_seesaw_and_isometry.omg",
+      "old": "public machine real_proj_contraction_prefix(\n    basis: |real_sequences|::RealSeq,\n    target: |real_sequences|::RealSeq,\n    bound: |nat|::Nat,\n    count: |nat|::Nat\n)\n    requires |real|::Le(|real|::inv_nat(bound), |concrete_second_moment|::real_sq_sum(basis, count))",
+      "new": "public machine real_proj_contraction_prefix(\n    basis: |real_sequences|::RealSeq,\n    target: |real_sequences|::RealSeq,\n    bound: |nat|::Nat,\n    count: |nat|::Nat\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_seesaw_product_formula_missing_ih",
+      "source": "riemann/concrete_seesaw_and_isometry.omg",
+      "old": "        real_product_formula_recip(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_collar_inversion_involutive_missing_v_floor",
+      "source": "poincare/concrete_connected_sum_and_collar.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound_v), |gram_schmidt|::vec3_norm_sq(vec)), |real|::Le(|real|::inv_nat(bound_w), |gram_schmidt|::vec3_norm_sq(sphere_inversion(vec, r2_seam, bound_v)))",
+      "new": "    requires |real|::Le(|real|::inv_nat(bound_w), |gram_schmidt|::vec3_norm_sq(sphere_inversion(vec, r2_seam, bound_v)))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_collar_width_horizon_missing_nonneg_final",
+      "source": "poincare/concrete_connected_sum_and_collar.omg",
+      "old": "    requires |real|::Nonneg(invoke width(steps)), |real|::Le(width_slab_defect_sum(width, drop, steps), |real|::zero())",
+      "new": "    requires |real|::Le(width_slab_defect_sum(width, drop, steps), |real|::zero())",
       "expect": "cannot prove"
     }
   ]

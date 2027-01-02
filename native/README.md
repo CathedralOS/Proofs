@@ -458,6 +458,14 @@ without legacy baggage.
   inequality (`real_abs_sum_le_sum_abs`), weighted PNT sum bound
   (`weighted_pnt_abs_bound`), and concrete Cauchy `Real` budget/star
   cancellations (`concrete_budget_half_cancel`, `concrete_star_inequality_step`).
+- `riemann/concrete_seesaw_and_isometry.omg`: 6 concrete zero-axiom Cauchy
+  `Real` Hilbert-space and product-formula theorems: `n`-dimensional inner-product
+  symmetry (`real_dot_comm`), orthogonal projection orthogonality
+  (`real_proj_residual_orth`), `n`-dimensional orthogonal decomposition
+  (`real_proj_pythagoras_prefix`), orthogonal projection Bessel contraction
+  (`real_proj_contraction_prefix`: `||P v||_n^2 <= ||v||_n^2`), near-isometry
+  composition (`real_near_isometry_compose`), and finite-place product-formula
+  reciprocal law over `RealPairs` (`real_product_formula_recip`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -558,6 +566,15 @@ without legacy baggage.
   bi-Lipschitz half-clearance perturbation estimate
   (`half_clearance_reverse_triangle`), and Alexander-cone closed 3-ball
   contraction (`vec3_norm_sq_scale`, `alexander_cone_ball_contraction`).
+- `poincare/concrete_connected_sum_and_collar.omg`: 8 concrete zero-axiom Cauchy
+  `Real`/`Vec3` connected-sum collar & width-slab theorems: sphere-inversion
+  radial reciprocal law (`sphere_inversion_norm_sq_mul`), seam fixpoint
+  (`sphere_inversion_fixes_seam`), exact collar diffeomorphism involution
+  (`sphere_inversion_involutive`), inner-to-outer flank swap
+  (`sphere_inversion_swaps_inner_to_outer`), 3-manifold connected-sum Euler
+  characteristic additivity (`connected_sum_euler_char_step`,
+  `connected_sum_sphere_chain_euler_zero`), and concrete width-slab finite
+  extinction horizon (`width_slab_telescoping`, `width_slab_horizon_bound`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
