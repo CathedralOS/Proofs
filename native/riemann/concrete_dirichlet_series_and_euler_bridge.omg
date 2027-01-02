@@ -1,0 +1,424 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` constructive convergence of the
+// local Euler-factor prime-power Dirichlet series:
+//   `sum_{k < N} (chi(p) p^-s)^k -> (1 - chi(p) p^-s)^-1`
+// with exact algebraic remainder identity, explicit norm-square tail bound
+// `|inv(1 - r) - sum_{k < N} r^k|^2 <= 4 * (1/4)^N <= 4 / (N + 1)^2`, and
+// concrete two-prime Dirichlet-series product factorization.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `euler_factor_inv_sub_geom_sum`:
+//    exact algebraic remainder identity in Cauchy `Complex`:
+//    `inv(1 - r, b) - sum_{k < N} r^k == divide(r^N, 1 - r, b)` (`Identity<Complex>`)!
+// 2. `euler_series_remainder_norm_sq`:
+//    exact remainder norm-square formula:
+//    `|inv(1 - r, b) - sum_{k < N} r^k|^2 == (|r|^2)^N * inv_clamped(|1 - r|^2, b)`!
+// 3. `quarter_pow_le_inv_succ_sq`:
+//    `(1/4)^N == ((1/2)^N)^2 <= (1/(N + 1))^2` (constructive quadratic decay rate!)
+// 4. `euler_series_tail_bound_quarter`:
+//    for any local Euler ratio `r` with `|r|^2 <= 1/4` and `1/4 <= |1 - r|^2`
+//    (established concretely for every prime `p >= 2` in `concrete_primes.omg`),
+//    `|inv(1 - r, 3) - sum_{k < N} r^k|^2 <= 4 * (1/(N + 1))^2` — constructive
+//    `epsilon-N` convergence of the local Euler-factor Dirichlet series!
+// 5. `dirichlet_two_prime_truncation_eq`:
+//    multiplying two local Euler inverses `(1 - r1)^-1 * (1 - r2)^-1` matches
+//    the product of truncated prime-power Dirichlet series plus explicit
+//    cross-remainder terms (`Identity<Complex>`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/analysis/real_exponential_bounds.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/complex_order.omg;
+use mathematics/numbers/real_field.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Exact Algebraic Remainder Identity for the Local Euler-Factor Series
+// ---------------------------------------------------------------------------
+
+machine c_mul_one_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), val), val)
+{
+    |complex|::mul_one_left_re(val);
+    |complex|::mul_one_left_im(val);
+}
+
+machine c_mul_sub_right(
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    factor: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(left, right), factor), |complex|::subtract(|complex|::multiply(left, factor), |complex|::multiply(right, factor)))
+{
+    |complex_norm|::mul_add_right_re(left, |complex|::negate(right), factor);
+    |complex_norm|::mul_add_right_im(left, |complex|::negate(right), factor);
+    |complex_norm|::negate_mul_left_re(right, factor);
+    |complex_norm|::negate_mul_left_im(right, factor);
+}
+
+machine c_sub_sub_cancel_self(
+    base: |complex|::Complex,
+    rem: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(base, |complex|::subtract(base, rem)), rem)
+{
+    |real|::negate_add(base.re, |real|::negate(rem.re));
+    |real|::negate_add(base.im, |real|::negate(rem.im));
+    |real|::negate_involutive(rem.re);
+    |real|::negate_involutive(rem.im);
+    |real|::add_assoc(base.re, |real|::negate(base.re), rem.re);
+    |real|::add_assoc(base.im, |real|::negate(base.im), rem.im);
+    |real|::add_neg_right(base.re);
+    |real|::add_neg_right(base.im);
+    |real|::add_zero_left(rem.re);
+    |real|::add_zero_left(rem.im);
+}
+
+machine euler_rem_alg(
+    inv_e: |complex|::Complex,
+    rn: |complex|::Complex,
+    g_sum: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(g_sum, |complex|::multiply(|complex|::subtract(|complex|::one(), rn), inv_e))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(inv_e, g_sum), |complex|::multiply(rn, inv_e))
+{
+    c_mul_sub_right(|complex|::one(), rn, inv_e);
+    c_mul_one_left(inv_e);
+    c_sub_sub_cancel_self(inv_e, |complex|::multiply(rn, inv_e));
+}
+
+// 1. Exact Local Euler-Factor Remainder Identity (`Identity<Complex>`):
+//    if `inv_factor == inv(1 - r, b)` (with `1/(b+1) <= |1 - r|^2`), then
+//    `inv_factor - sum_{k < N} r^k == r^N * inv_factor`!
+public machine euler_factor_inv_sub_geom_sum(
+    ratio: |complex|::Complex,
+    inv_factor: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), ratio))), |proof|::Identity::<|complex|::Complex>(inv_factor, |complex_field|::inv(|complex|::subtract(|complex|::one(), ratio), bound))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(inv_factor, |complex_dirichlet|::complex_geom_sum(ratio, count)), |complex|::multiply(|complex_sums|::complex_pow(ratio, count), inv_factor))
+{
+    let rn: |complex|::Complex = |complex_sums|::complex_pow(ratio, count);
+    let g_sum: |complex|::Complex = |complex_dirichlet|::complex_geom_sum(ratio, count);
+    // `sum_{k < N} r^k == (1 - r^N) * inv(1 - r) == (1 - r^N) * inv_factor`:
+    |complex_dirichlet|::complex_geom_sum_closed_form(ratio, count, bound);
+    euler_rem_alg(inv_factor, rn, g_sum);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Constructive Remainder Norm-Square & Explicit `4 / (N + 1)^2` Decay Rate
+// ---------------------------------------------------------------------------
+
+// Helper: `|inv(z, b)|^2 == inv_clamped(|z|^2, b)` when `1/(b+1) <= |z|^2`.
+machine complex_inv_norm_sq_eq(
+    val: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(val))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex_field|::inv(val, bound)), |real|::inv_clamped(|complex|::norm_sq(val), bound))
+{
+    let n2: |real|::Real = |complex|::norm_sq(val);
+    let inv_n2: |real|::Real = |real|::inv_clamped(n2, bound);
+    // `|inv(z)|^2 == |scale(inv_n2, conj(z))|^2 == inv_n2^2 * |conj(z)|^2 == inv_n2 * (inv_n2 * n2) == inv_n2`:
+    |real_ring|::real_mul_four_swap(inv_n2, val.re, inv_n2, val.re);
+    |real_ring|::real_mul_four_swap(inv_n2, |real|::negate(val.im), inv_n2, |real|::negate(val.im));
+    |real|::negate_mul_negate(val.im, val.im);
+    |real_ring|::real_mul_add_left(|real|::multiply(inv_n2, inv_n2), |real|::multiply(val.re, val.re), |real|::multiply(val.im, val.im));
+    |real_ring|::real_mul_assoc(inv_n2, inv_n2, n2);
+    |real|::mul_comm(inv_n2, n2);
+    |real|::mul_inv_clamped_right(n2, bound);
+    |real|::mul_one_right(inv_n2);
+}
+
+// Helper: `|z^N|^2 == (|z|^2)^N`.
+machine local_complex_pow_norm_sq(
+    base: |complex|::Complex,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex_sums|::complex_pow(base, exponent)), |real_sums|::pow_real(|complex|::norm_sq(base), exponent))
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_one_left(|real|::one());
+        |real|::mul_zero_left(|real|::zero());
+        |real|::add_zero_right(|real|::one());
+    }
+
+    machine succ_case(
+        base: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        |complex_sums|::complex_pow_norm_sq_succ(base, prev);
+        local_complex_pow_norm_sq(base, prev);
+    }
+}
+
+// 2. Exact Remainder Norm-Square Formula:
+//    if `inv_factor == inv(1 - r, b)` (with `1/(b+1) <= |1 - r|^2`), then
+//    `|inv_factor - sum_{k < N} r^k|^2 == (|r|^2)^N * inv_clamped(|1 - r|^2, b)`!
+public machine euler_series_remainder_norm_sq(
+    ratio: |complex|::Complex,
+    inv_factor: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), ratio))), |proof|::Identity::<|complex|::Complex>(inv_factor, |complex_field|::inv(|complex|::subtract(|complex|::one(), ratio), bound))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(inv_factor, |complex_dirichlet|::complex_geom_sum(ratio, count))), |real|::multiply(|real_sums|::pow_real(|complex|::norm_sq(ratio), count), |real|::inv_clamped(|complex|::norm_sq(|complex|::subtract(|complex|::one(), ratio)), bound)))
+{
+    let one_sub_r: |complex|::Complex = |complex|::subtract(|complex|::one(), ratio);
+    let rn: |complex|::Complex = |complex_sums|::complex_pow(ratio, count);
+    euler_factor_inv_sub_geom_sum(ratio, inv_factor, count, bound);
+    |complex_norm|::norm_sq_mul(rn, inv_factor);
+    local_complex_pow_norm_sq(ratio, count);
+    complex_inv_norm_sq_eq(one_sub_r, bound);
+}
+
+public machine real_quarter(
+) -> |real|::Real {
+    |real|::multiply(|real|::half(), |real|::half())
+}
+
+public machine nat_three(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ {
+        prev: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } }
+    }
+}
+
+public machine real_four(
+) -> |real|::Real {
+    |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one()))
+}
+
+// Helper: `(1/4)^N == ((1/2)^N)^2` (`Identity<Real>`).
+public machine quarter_pow_eq_half_pow_sq(
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(|real_sums|::pow_real(real_quarter(), count), |real|::multiply(|real_sums|::pow_real(|real|::half(), count), |real_sums|::pow_real(|real|::half(), count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_one_left(|real|::one());
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        let hp: |real|::Real = |real_sums|::pow_real(|real|::half(), prev);
+        quarter_pow_eq_half_pow_sq(prev);
+        |real_ring|::real_mul_four_swap(|real|::half(), |real|::half(), hp, hp);
+    }
+}
+
+machine sq_le_sq_of_nonneg(
+    low: |real|::Real,
+    high: |real|::Real
+)
+    requires |real|::Nonneg(low), |real|::Le(low, high)
+    ensures |real|::Le(|real|::multiply(low, low), |real|::multiply(high, high))
+{
+    |real|::nonneg_add(|real|::subtract(high, low), low);
+    |real|::add_assoc(high, |real|::negate(low), low);
+    |real|::add_neg_left(low);
+    |real|::add_zero_right(high);
+    |real|::mul_le_mul_of_nonneg_left(low, low, high);
+    |real|::mul_le_mul_of_nonneg_right(low, high, high);
+    |real|::le_trans(|real|::multiply(low, low), |real|::multiply(low, high), |real|::multiply(high, high));
+}
+
+// 3. Constructive Quadratic Exponential Decay: `(1/4)^N <= (1/(N + 1))^2`!
+public machine quarter_pow_le_inv_succ_sq(
+    count: |nat|::Nat
+)
+    ensures |real|::Le(|real_sums|::pow_real(real_quarter(), count), |real|::multiply(|real_exponential_bounds|::inv_succ_nat(count), |real_exponential_bounds|::inv_succ_nat(count)))
+{
+    quarter_pow_eq_half_pow_sq(count);
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real_sums|::pow_real_nonneg(|real|::half(), count);
+    |real_exponential_bounds|::half_pow_le_inv_succ(count);
+    sq_le_sq_of_nonneg(|real_sums|::pow_real(|real|::half(), count), |real_exponential_bounds|::inv_succ_nat(count));
+}
+
+// Helper: `inv_nat(3) == 1/4` (`inv_nat(3) == inv_nat(prod_bound(1, 1)) == inv_nat(1)*inv_nat(1) == (1/2)*(1/2)`).
+machine inv_nat_three_eq_quarter()
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_nat(nat_three()), real_quarter())
+{
+    let n1: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Zero };
+    |real|::inv_nat_mul(n1, n1);
+    |real|::inv_nat_one();
+}
+
+// Helper: `inv_clamped(1/4, 3) == 4`.
+machine quarter_mul_four_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_quarter(), real_four()), |real|::one())
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    // `(1/2 * 1/2) * (2 * 2) == (1/2 * 2) * (1/2 * 2) == 1 * 1 == 1`:
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), two);
+    |real|::mul_one_left(two);
+    |real_ring|::real_mul_four_swap(|real|::half(), |real|::half(), two, two);
+    |real_ring|::real_mul_add_left(|real|::half(), |real|::one(), |real|::one());
+    |real|::mul_one_right(|real|::half());
+    |real|::half_add_half();
+    |real|::mul_one_left(|real|::one());
+}
+
+machine inv_clamped_quarter_eq_four()
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(real_quarter(), nat_three()), real_four())
+{
+    inv_nat_three_eq_quarter();
+    |real|::le_refl(real_quarter());
+    |real|::mul_inv_clamped_right(real_quarter(), nat_three());
+    quarter_mul_four_eq_one();
+    |real|::inv_unique(real_quarter(), |real|::inv_clamped(real_quarter(), nat_three()), real_four());
+}
+
+machine mul_le_mul_nonneg_both(
+    a_lo: |real|::Real,
+    a_hi: |real|::Real,
+    b_lo: |real|::Real,
+    b_hi: |real|::Real
+)
+    requires |real|::Nonneg(a_lo), |real|::Nonneg(b_lo), |real|::Le(a_lo, a_hi), |real|::Le(b_lo, b_hi)
+    ensures |real|::Le(|real|::multiply(a_lo, b_lo), |real|::multiply(a_hi, b_hi))
+{
+    |real|::nonneg_add(|real|::subtract(a_hi, a_lo), a_lo);
+    |real|::add_assoc(a_hi, |real|::negate(a_lo), a_lo);
+    |real|::add_neg_left(a_lo);
+    |real|::add_zero_right(a_hi);
+    |real|::mul_le_mul_of_nonneg_right(a_lo, a_hi, b_lo);
+    |real|::mul_le_mul_of_nonneg_left(a_hi, b_lo, b_hi);
+    |real|::le_trans(|real|::multiply(a_lo, b_lo), |real|::multiply(a_hi, b_lo), |real|::multiply(a_hi, b_hi));
+}
+
+// Helper: `0 <= x` and `x <= y` implies `0 <= inv_clamped(y, 3)` when `1/4 <= y`.
+machine inv_clamped_nonneg_of_floor(
+    val: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), val)
+    ensures |real|::Nonneg(|real|::inv_clamped(val, bound))
+{
+    |real|::inv_clamped_nonneg(val, bound);
+}
+
+machine le_of_eq_left(
+    lhs_a: |real|::Real,
+    lhs_b: |real|::Real,
+    rhs: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lhs_a, lhs_b), |real|::Le(lhs_b, rhs)
+    ensures |real|::Le(lhs_a, rhs)
+{
+}
+
+machine le_of_eq_right(
+    lhs: |real|::Real,
+    rhs_a: |real|::Real,
+    rhs_b: |real|::Real
+)
+    requires |real|::Le(lhs, rhs_a), |proof|::Identity::<|real|::Real>(rhs_a, rhs_b)
+    ensures |real|::Le(lhs, rhs_b)
+{
+}
+
+// 4. Constructive Local Euler-Factor Dirichlet Series Convergence Theorem:
+//    for ANY local Euler ratio `r = chi(p) * p^-s` satisfying `|r|^2 <= 1/4`
+//    and `1/4 <= |1 - r|^2` (proved for every prime `p >= 2` in `concrete_primes.omg`),
+//    with `inv_factor == inv(1 - r, 3)`, the `N`-term prime-power Dirichlet series
+//    `sum_{k < N} r^k` approximates `inv_factor` with explicit constructive error bound:
+//      `|inv_factor - sum_{k < N} r^k|^2 <= (1/(N + 1))^2 * 4`!
+public machine euler_series_tail_bound_quarter(
+    ratio: |complex|::Complex,
+    inv_factor: |complex|::Complex,
+    count: |nat|::Nat
+)
+    requires |real|::Le(|complex|::norm_sq(ratio), real_quarter()), |real|::Le(real_quarter(), |complex|::norm_sq(|complex|::subtract(|complex|::one(), ratio))), |proof|::Identity::<|complex|::Complex>(inv_factor, |complex_field|::inv(|complex|::subtract(|complex|::one(), ratio), nat_three()))
+    ensures |real|::Le(|complex|::norm_sq(|complex|::subtract(inv_factor, |complex_dirichlet|::complex_geom_sum(ratio, count))), |real|::multiply(|real|::multiply(|real_exponential_bounds|::inv_succ_nat(count), |real_exponential_bounds|::inv_succ_nat(count)), real_four()))
+{
+    let one_sub_r: |complex|::Complex = |complex|::subtract(|complex|::one(), ratio);
+    let r2: |real|::Real = |complex|::norm_sq(ratio);
+    let n2: |real|::Real = |complex|::norm_sq(one_sub_r);
+    let inv_n2: |real|::Real = |real|::inv_clamped(n2, nat_three());
+    let inv_sq: |real|::Real = |real|::multiply(|real_exponential_bounds|::inv_succ_nat(count), |real_exponential_bounds|::inv_succ_nat(count));
+    let rem_norm_sq: |real|::Real = |complex|::norm_sq(|complex|::subtract(inv_factor, |complex_dirichlet|::complex_geom_sum(ratio, count)));
+    inv_nat_three_eq_quarter();
+    |real|::le_refl(real_quarter());
+    le_of_eq_left(|real|::inv_nat(nat_three()), real_quarter(), real_quarter());
+    le_of_eq_left(|real|::inv_nat(nat_three()), real_quarter(), n2);
+    euler_series_remainder_norm_sq(ratio, inv_factor, count, nat_three());
+    // `(|r|^2)^N <= (1/4)^N <= (1/(N+1))^2`:
+    |complex_order|::norm_sq_nonneg(ratio);
+    |real_sums|::pow_real_nonneg(r2, count);
+    |real_exponential_bounds|::pow_real_mono(r2, real_quarter(), count);
+    quarter_pow_le_inv_succ_sq(count);
+    |real|::le_trans(|real_sums|::pow_real(r2, count), |real_sums|::pow_real(real_quarter(), count), inv_sq);
+    // `0 <= inv_clamped(|1 - r|^2, 3) <= inv_clamped(1/4, 3) == 4`:
+    inv_clamped_nonneg_of_floor(n2, nat_three());
+    |real_field|::real_inv_clamped_antitone(real_quarter(), n2, nat_three());
+    inv_clamped_quarter_eq_four();
+    le_of_eq_right(inv_n2, |real|::inv_clamped(real_quarter(), nat_three()), real_four());
+    mul_le_mul_nonneg_both(|real_sums|::pow_real(r2, count), inv_sq, inv_n2, real_four());
+    le_of_eq_left(rem_norm_sq, |real|::multiply(|real_sums|::pow_real(r2, count), inv_n2), |real|::multiply(inv_sq, real_four()));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Two-Prime Truncated Euler-Product Algebraic Decomposition
+// ---------------------------------------------------------------------------
+
+// 5. Exact Two-Prime Euler-Product Approximation Remainder Decomposition:
+//    if `e1 == s1 + rem1` and `e2 == s2 + rem2`, then
+//    `e1 * e2 - s1 * s2 == (s1 * rem2 + rem1 * s2) + rem1 * rem2` (`Identity<Complex>`)!
+public machine dirichlet_two_prime_truncation_eq(
+    s1: |complex|::Complex,
+    s2: |complex|::Complex,
+    rem1: |complex|::Complex,
+    rem2: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::multiply(|complex|::add(s1, rem1), |complex|::add(s2, rem2)), |complex|::multiply(s1, s2)), |complex|::add(|complex|::add(|complex|::multiply(s1, rem2), |complex|::multiply(rem1, s2)), |complex|::multiply(rem1, rem2)))
+{
+    let s1s2: |complex|::Complex = |complex|::multiply(s1, s2);
+    let s1r2: |complex|::Complex = |complex|::multiply(s1, rem2);
+    let r1s2: |complex|::Complex = |complex|::multiply(rem1, s2);
+    let r1r2: |complex|::Complex = |complex|::multiply(rem1, rem2);
+    // `(s1 + r1)(s2 + r2) == (s1*s2 + s1*r2) + (r1*s2 + r1*r2)`:
+    |complex_norm|::mul_add_right_re(s1, rem1, |complex|::add(s2, rem2));
+    |complex_norm|::mul_add_right_im(s1, rem1, |complex|::add(s2, rem2));
+    |complex_norm|::mul_add_left_re(s1, s2, rem2);
+    |complex_norm|::mul_add_left_im(s1, s2, rem2);
+    |complex_norm|::mul_add_left_re(rem1, s2, rem2);
+    |complex_norm|::mul_add_left_im(rem1, s2, rem2);
+    // Cancel `s1*s2` on the left:
+    |complex|::add_assoc_re(s1s2, s1r2, |complex|::add(r1s2, r1r2));
+    |complex|::add_assoc_im(s1s2, s1r2, |complex|::add(r1s2, r1r2));
+    |complex|::add_comm_re(s1s2, |complex|::add(s1r2, |complex|::add(r1s2, r1r2)));
+    |complex|::add_comm_im(s1s2, |complex|::add(s1r2, |complex|::add(r1s2, r1r2)));
+    |complex|::add_assoc_re(|complex|::add(s1r2, |complex|::add(r1s2, r1r2)), s1s2, |complex|::negate(s1s2));
+    |complex|::add_assoc_im(|complex|::add(s1r2, |complex|::add(r1s2, r1r2)), s1s2, |complex|::negate(s1s2));
+    |complex|::add_neg_right_re(s1s2);
+    |complex|::add_neg_right_im(s1s2);
+    |complex|::add_zero_right_re(|complex|::add(s1r2, |complex|::add(r1s2, r1r2)));
+    |complex|::add_zero_right_im(|complex|::add(s1r2, |complex|::add(r1s2, r1r2)));
+    |complex|::add_assoc_re(s1r2, r1s2, r1r2);
+    |complex|::add_assoc_im(s1r2, r1s2, r1r2);
+}

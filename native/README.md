@@ -529,6 +529,17 @@ without legacy baggage.
   entries (`cayley_hamilton_2x2_m00/m01/m10/m11`), and Selmer/Galois
   exact-sequence rank monotonicity and Euler–Poincaré vanishing
   (`selmer_exact_seq_rank_bound`, `selmer_euler_poincare_sum`).
+- `riemann/concrete_dirichlet_series_and_euler_bridge.omg`: 6 concrete zero-axiom
+  Cauchy `Complex`/`Real` local Euler-factor Dirichlet series convergence
+  theorems: exact algebraic remainder identity (`euler_factor_inv_sub_geom_sum`:
+  `inv(1 - r, b) - sum_{k < N} r^k == divide(r^N, 1 - r, b)`), exact remainder
+  norm-square formula (`euler_series_remainder_norm_sq`), constructive quadratic
+  decay (`quarter_pow_eq_half_pow_sq`, `quarter_pow_le_inv_succ_sq`:
+  `(1/4)^N <= (1/(N+1))^2`), constructive `epsilon-N` local Euler-factor
+  Dirichlet series convergence bound (`euler_series_tail_bound_quarter`:
+  `|inv(1 - r, 3) - sum_{k < N} r^k|^2 <= (1/(N+1))^2 * 4`), and exact
+  two-prime truncated Euler-product remainder decomposition
+  (`dirichlet_two_prime_truncation_eq`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -697,6 +708,16 @@ without legacy baggage.
   identity action (`spin_rotate_identity`), exact 2-to-1 antipodal kernel
   `{+1, -1}` (`spin_rotate_antipodal_kernel`), and closure on pure imaginary
   `R^3` (`spin_rotate_real_part_zero`: `(q * v * conj(q)).lo.re == 0`).
+- `poincare/concrete_heat_and_maximum_principle.omg`: 6 concrete zero-axiom
+  Cauchy `Real` discrete parabolic maximum principle and 3D Ricci-flow PDE
+  bridge theorems: discrete graph-Laplacian nonnegativity at spatial minima
+  (`discrete_laplacian_nonneg_at_min`) and nonpositivity at spatial maxima
+  (`discrete_laplacian_nonpos_at_max`), 3D Ricci-flow PDE-to-Riccati-ODE bridge
+  at a spatial minimum (`ricci_pde_minimum_dominates_riccati_ode`:
+  `R_min + dt * (2/3) * R_min^2 <= R_next`), CFL forward-Euler discrete
+  heat-equation global floor preservation (`heat_step_excess_identity`,
+  `heat_cfl_step_preserves_floor`), and Strong Discrete Maximum Principle
+  (`discrete_harmonic_strong_max_step`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

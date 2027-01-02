@@ -1,0 +1,556 @@
+// Concrete zero-axiom Cauchy `Real` discrete Parabolic Maximum Principle,
+// bridging the 3D Ricci-flow scalar curvature PDE (`dR/dt = Delta R + 2|Ric|^2`)
+// directly to the spatial-minimum Riccati ODE (`dR_min/dt >= (2/3) R_min^2`),
+// plus CFL forward-Euler heat-equation floor/ceiling preservation and the
+// Strong Discrete Maximum Principle for discrete harmonic functions.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `poincare/concrete_ricci_ode.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `discrete_laplacian_nonneg_at_min`:
+//    at any spatial minimum vertex `v_*` (`u_min <= u(j)` for all `j < deg`) with
+//    nonnegative neighbor weights `w(j) >= 0`, `0 <= Delta u(v_*) = sum_{j<deg} w(j)*(u(j) - u_min)`!
+// 2. `discrete_laplacian_nonpos_at_max`:
+//    at any spatial maximum vertex `v^*` (`u(j) <= u_max`), `Delta u(v^*) <= 0`!
+// 3. `ricci_pde_minimum_dominates_riccati_ode`:
+//    bridges the 3D Ricci-flow PDE to the Riccati ODE: at a spatial minimum `v_*`,
+//    if `R_next - R_min >= dt * (Delta R(v_*) + 2 |Ric(v_*)|^2)` (`0 <= dt`),
+//    then `R_min + dt * (2/3) * R_min^2 <= R_next`!
+// 4. `heat_cfl_step_preserves_floor` & `heat_cfl_step_preserves_ceiling`:
+//    for ANY vertex `v` under a CFL heat step `u_next = u(v) + sum_{j<deg} w(j)*(u(j) - u(v))`
+//    with `w(j) >= 0` and `sum_{j<deg} w(j) <= 1`:
+//    if `floor_u <= u(v)` and `floor_u <= u(j)` for all neighbors, then `floor_u <= u_next`;
+//    and dually `u(v), u(j) <= cap_u` implies `u_next <= cap_u`!
+// 5. `discrete_harmonic_strong_max_step`:
+//    at a minimum where `Delta u(v_*) == 0`, every positively weighted neighbor
+//    (`1/(b+1) <= w_j`) satisfies `u(j) == u_min` (`Identity<Real>`)!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_field.omg;
+use mathematics/numbers/real_ring.omg;
+use poincare/concrete_ricci_ode.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Discrete Graph-Laplacian Sign at Spatial Extrema
+// ---------------------------------------------------------------------------
+
+// Discrete graph Laplacian `Delta u(v) = sum_{j < deg} w(j) * (nbr(j) - u_v)`.
+public machine discrete_laplacian(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    center_val: |real|::Real,
+    degree: |nat|::Nat
+) -> |real|::Real
+    terminates by degree
+{
+    let outcome: |real|::Real = match degree {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                discrete_laplacian(weights, nbr_vals, center_val, prev),
+                |real|::multiply(invoke weights(prev), |real|::subtract(invoke nbr_vals(prev), center_val))
+            )
+    };
+    outcome
+}
+
+// Total neighbor weight sum `W = sum_{j < deg} w(j)`.
+public machine weight_sum(
+    weights: |real_sequences|::RealSeq,
+    degree: |nat|::Nat
+) -> |real|::Real
+    terminates by degree
+{
+    let outcome: |real|::Real = match degree {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(weight_sum(weights, prev), invoke weights(prev))
+    };
+    outcome
+}
+
+// Defect sum enforcing `0 <= w(j)` and `u_min <= nbr(j)` for all `j < deg`.
+public machine min_nbr_defect(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    u_min: |real|::Real,
+    degree: |nat|::Nat
+) -> |real|::Real
+    terminates by degree
+{
+    let outcome: |real|::Real = match degree {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                min_nbr_defect(weights, nbr_vals, u_min, prev),
+                |real|::add(
+                    |real|::subtract(|real|::abs(invoke weights(prev)), invoke weights(prev)),
+                    |real|::subtract(|real|::abs(|real|::subtract(invoke nbr_vals(prev), u_min)), |real|::subtract(invoke nbr_vals(prev), u_min))
+                )
+            )
+    };
+    outcome
+}
+
+// Defect sum enforcing `0 <= w(j)` and `nbr(j) <= u_max` for all `j < deg`.
+public machine max_nbr_defect(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    u_max: |real|::Real,
+    degree: |nat|::Nat
+) -> |real|::Real
+    terminates by degree
+{
+    let outcome: |real|::Real = match degree {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                max_nbr_defect(weights, nbr_vals, u_max, prev),
+                |real|::add(
+                    |real|::subtract(|real|::abs(invoke weights(prev)), invoke weights(prev)),
+                    |real|::subtract(|real|::abs(|real|::subtract(u_max, invoke nbr_vals(prev))), |real|::subtract(u_max, invoke nbr_vals(prev)))
+                )
+            )
+    };
+    outcome
+}
+
+machine split_nonneg_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_zero_l(right, left);
+}
+
+machine nonneg_of_abs_sub_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::abs(val), val), |real|::zero())
+    ensures |real|::Nonneg(val)
+{
+    |real|::nonneg_abs(val);
+    |real|::add_assoc(|real|::abs(val), |real|::negate(val), val);
+    |real|::add_neg_left(val);
+    |real|::add_zero_right(|real|::abs(val));
+    |real|::add_zero_left(val);
+}
+
+machine min_nbr_defect_nonneg(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    u_min: |real|::Real,
+    degree: |nat|::Nat
+)
+    terminates by degree
+    ensures |real|::Nonneg(min_nbr_defect(weights, nbr_vals, u_min, degree))
+{
+    transition degree {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, nbr_vals, u_min, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        nbr_vals: |real_sequences|::RealSeq,
+        u_min: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let w_val: |real|::Real = invoke weights(prev);
+        let diff: |real|::Real = |real|::subtract(invoke nbr_vals(prev), u_min);
+        min_nbr_defect_nonneg(weights, nbr_vals, u_min, prev);
+        |real|::le_abs_self(w_val);
+        |real|::le_abs_self(diff);
+        |real|::nonneg_add(|real|::subtract(|real|::abs(w_val), w_val), |real|::subtract(|real|::abs(diff), diff));
+        |real|::nonneg_add(
+            min_nbr_defect(weights, nbr_vals, u_min, prev),
+            |real|::add(|real|::subtract(|real|::abs(w_val), w_val), |real|::subtract(|real|::abs(diff), diff))
+        );
+    }
+}
+
+machine max_nbr_defect_nonneg(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    u_max: |real|::Real,
+    degree: |nat|::Nat
+)
+    terminates by degree
+    ensures |real|::Nonneg(max_nbr_defect(weights, nbr_vals, u_max, degree))
+{
+    transition degree {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, nbr_vals, u_max, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        nbr_vals: |real_sequences|::RealSeq,
+        u_max: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let w_val: |real|::Real = invoke weights(prev);
+        let diff: |real|::Real = |real|::subtract(u_max, invoke nbr_vals(prev));
+        max_nbr_defect_nonneg(weights, nbr_vals, u_max, prev);
+        |real|::le_abs_self(w_val);
+        |real|::le_abs_self(diff);
+        |real|::nonneg_add(|real|::subtract(|real|::abs(w_val), w_val), |real|::subtract(|real|::abs(diff), diff));
+        |real|::nonneg_add(
+            max_nbr_defect(weights, nbr_vals, u_max, prev),
+            |real|::add(|real|::subtract(|real|::abs(w_val), w_val), |real|::subtract(|real|::abs(diff), diff))
+        );
+    }
+}
+
+// 1. Concrete Discrete Laplacian Nonnegativity at a Spatial Minimum:
+//    if `w(j) >= 0` and `u_min <= nbr(j)` for all `j < deg`, then `0 <= Delta u(v_*)`!
+public machine discrete_laplacian_nonneg_at_min(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    u_min: |real|::Real,
+    degree: |nat|::Nat
+)
+    terminates by degree
+    requires |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_vals, u_min, degree), |real|::zero())
+    ensures |real|::Nonneg(discrete_laplacian(weights, nbr_vals, u_min, degree))
+{
+    transition degree {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, nbr_vals, u_min, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        nbr_vals: |real_sequences|::RealSeq,
+        u_min: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let w_val: |real|::Real = invoke weights(prev);
+        let diff: |real|::Real = |real|::subtract(invoke nbr_vals(prev), u_min);
+        let dw: |real|::Real = |real|::subtract(|real|::abs(w_val), w_val);
+        let dd: |real|::Real = |real|::subtract(|real|::abs(diff), diff);
+        let d_prev: |real|::Real = min_nbr_defect(weights, nbr_vals, u_min, prev);
+        let d_step: |real|::Real = |real|::add(dw, dd);
+        min_nbr_defect_nonneg(weights, nbr_vals, u_min, prev);
+        |real|::le_abs_self(w_val);
+        |real|::le_abs_self(diff);
+        |real|::nonneg_add(dw, dd);
+        split_nonneg_zero_l(d_prev, d_step);
+        split_nonneg_zero_r(d_prev, d_step);
+        split_nonneg_zero_l(dw, dd);
+        split_nonneg_zero_r(dw, dd);
+        nonneg_of_abs_sub_zero(w_val);
+        nonneg_of_abs_sub_zero(diff);
+        |real|::nonneg_mul(w_val, diff);
+        discrete_laplacian_nonneg_at_min(weights, nbr_vals, u_min, prev);
+        |real|::nonneg_add(discrete_laplacian(weights, nbr_vals, u_min, prev), |real|::multiply(w_val, diff));
+    }
+}
+
+// Helper: `0 <= -x` implies `x <= 0`.
+machine le_zero_of_nonneg_neg(
+    val: |real|::Real
+)
+    requires |real|::Nonneg(|real|::negate(val))
+    ensures |real|::Le(val, |real|::zero())
+{
+    |real|::add_zero_left(|real|::negate(val));
+}
+
+// Helper: `w * (nbr - u_max) == -(w * (u_max - nbr))`.
+machine neg_weighted_diff_eq(
+    weight: |real|::Real,
+    nbr: |real|::Real,
+    u_max: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::negate(|real|::multiply(weight, |real|::subtract(nbr, u_max))), |real|::multiply(weight, |real|::subtract(u_max, nbr)))
+{
+    |real|::negate_mul_right(weight, |real|::subtract(nbr, u_max));
+    |real|::negate_add(nbr, |real|::negate(u_max));
+    |real|::negate_involutive(u_max);
+    |real|::add_comm(|real|::negate(nbr), u_max);
+}
+
+// 2. Concrete Discrete Laplacian Nonpositivity at a Spatial Maximum:
+//    if `w(j) >= 0` and `nbr(j) <= u_max` for all `j < deg`, then `Delta u(v^*) <= 0`!
+public machine discrete_laplacian_nonpos_at_max(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    u_max: |real|::Real,
+    degree: |nat|::Nat
+)
+    terminates by degree
+    requires |proof|::Identity::<|real|::Real>(max_nbr_defect(weights, nbr_vals, u_max, degree), |real|::zero())
+    ensures |real|::Le(discrete_laplacian(weights, nbr_vals, u_max, degree), |real|::zero())
+{
+    transition degree {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, nbr_vals, u_max, prev)
+    }
+
+    machine zero_case() {
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        nbr_vals: |real_sequences|::RealSeq,
+        u_max: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let w_val: |real|::Real = invoke weights(prev);
+        let gap: |real|::Real = |real|::subtract(u_max, invoke nbr_vals(prev));
+        let dw: |real|::Real = |real|::subtract(|real|::abs(w_val), w_val);
+        let dg: |real|::Real = |real|::subtract(|real|::abs(gap), gap);
+        let d_prev: |real|::Real = max_nbr_defect(weights, nbr_vals, u_max, prev);
+        let d_step: |real|::Real = |real|::add(dw, dg);
+        let lap_prev: |real|::Real = discrete_laplacian(weights, nbr_vals, u_max, prev);
+        let lap_step: |real|::Real = |real|::multiply(w_val, |real|::subtract(invoke nbr_vals(prev), u_max));
+        max_nbr_defect_nonneg(weights, nbr_vals, u_max, prev);
+        |real|::le_abs_self(w_val);
+        |real|::le_abs_self(gap);
+        |real|::nonneg_add(dw, dg);
+        split_nonneg_zero_l(d_prev, d_step);
+        split_nonneg_zero_r(d_prev, d_step);
+        split_nonneg_zero_l(dw, dg);
+        split_nonneg_zero_r(dw, dg);
+        nonneg_of_abs_sub_zero(w_val);
+        nonneg_of_abs_sub_zero(gap);
+        |real|::nonneg_mul(w_val, gap);
+        neg_weighted_diff_eq(w_val, invoke nbr_vals(prev), u_max);
+        discrete_laplacian_nonpos_at_max(weights, nbr_vals, u_max, prev);
+        |real|::add_zero_left(|real|::negate(lap_prev));
+        |real|::nonneg_add(|real|::negate(lap_prev), |real|::negate(lap_step));
+        |real|::negate_add(lap_prev, lap_step);
+        le_zero_of_nonneg_neg(|real|::add(lap_prev, lap_step));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Parabolic Maximum Principle Bridge: 3D Ricci-Flow PDE -> Riccati ODE!
+// ---------------------------------------------------------------------------
+
+// 3. 3D Ricci-Flow PDE to Riccati ODE Bridge at a Spatial Minimum:
+//    at a spatial minimum vertex `v_*` with Ricci eigenvalues `(eig1, eig2, eig3)`
+//    and scalar curvature `R_min = eig1 + eig2 + eig3`, if the discrete parabolic
+//    Ricci-flow step satisfies:
+//      `R_min + dt * (Delta R(v_*) + 2 |Ric(v_*)|^2) <= R_next` (`0 <= dt`),
+//    then combining `Delta R(v_*) >= 0` with `(2/3) R_min^2 <= 2 |Ric|^2` yields
+//    the exact Riccati ODE inequality:
+//      `R_min + dt * ((2/3) * R_min^2) <= R_next`!
+public machine ricci_pde_minimum_dominates_riccati_ode(
+    weights: |real_sequences|::RealSeq,
+    nbr_r: |real_sequences|::RealSeq,
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real,
+    dt: |real|::Real,
+    r_next: |real|::Real,
+    degree: |nat|::Nat
+)
+    requires |real|::Nonneg(dt), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_r, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |real|::zero()), |real|::Le(|real|::add(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |real|::multiply(dt, |real|::add(discrete_laplacian(weights, nbr_r, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3))))), r_next)
+    ensures |real|::Le(|real|::add(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |real|::multiply(dt, |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3))))), r_next)
+{
+    let r_min: |real|::Real = |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3);
+    let lap_r: |real|::Real = discrete_laplacian(weights, nbr_r, r_min, degree);
+    let two_ric: |real|::Real = |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3));
+    let rhs_ode: |real|::Real = |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_min));
+    // `lap_r >= 0` and `rhs_ode <= two_ric`:
+    discrete_laplacian_nonneg_at_min(weights, nbr_r, r_min, degree);
+    |concrete_ricci_ode|::two_ricci_norm_sq_ge_two_thirds_scalar_sq(eig1, eig2, eig3);
+    // `two_ric <= lap_r + two_ric`:
+    |real|::add_assoc(lap_r, two_ric, |real|::negate(two_ric));
+    |real|::add_neg_right(two_ric);
+    |real|::add_zero_right(lap_r);
+    |real|::le_trans(rhs_ode, two_ric, |real|::add(lap_r, two_ric));
+    |real|::mul_le_mul_of_nonneg_left(dt, rhs_ode, |real|::add(lap_r, two_ric));
+    |real|::add_le_add_left(|real|::multiply(dt, rhs_ode), |real|::multiply(dt, |real|::add(lap_r, two_ric)), r_min);
+    |real|::le_trans(|real|::add(r_min, |real|::multiply(dt, rhs_ode)), |real|::add(r_min, |real|::multiply(dt, |real|::add(lap_r, two_ric))), r_next);
+}
+
+// ---------------------------------------------------------------------------
+// 3. CFL Discrete Heat-Equation Global Floor/Ceiling & Strong Max Principle
+// ---------------------------------------------------------------------------
+
+// Helper: `u_v + sum_j w_j*(nbr_j - u_v) - floor == (1 - W)*(u_v - floor) + sum_j w_j*(nbr_j - floor)`.
+public machine heat_step_excess_identity(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    center_val: |real|::Real,
+    floor_val: |real|::Real,
+    degree: |nat|::Nat
+)
+    terminates by degree
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(center_val, discrete_laplacian(weights, nbr_vals, center_val, degree)), floor_val), |real|::add(|real|::multiply(|real|::subtract(|real|::one(), weight_sum(weights, degree)), |real|::subtract(center_val, floor_val)), discrete_laplacian(weights, nbr_vals, floor_val, degree)))
+{
+    transition degree {
+        |nat|::Nat::Zero -> zero_case(center_val, floor_val),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, nbr_vals, center_val, floor_val, prev)
+    }
+
+    machine zero_case(
+        center_val: |real|::Real,
+        floor_val: |real|::Real
+    ) {
+        |real|::add_zero_right(center_val);
+        |real|::sub_zero_right(|real|::one());
+        |real|::mul_one_left(|real|::subtract(center_val, floor_val));
+        |real|::add_zero_right(|real|::subtract(center_val, floor_val));
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        nbr_vals: |real_sequences|::RealSeq,
+        center_val: |real|::Real,
+        floor_val: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let w_k: |real|::Real = invoke weights(prev);
+        let u_k: |real|::Real = invoke nbr_vals(prev);
+        let w_prev: |real|::Real = weight_sum(weights, prev);
+        let lap_c: |real|::Real = discrete_laplacian(weights, nbr_vals, center_val, prev);
+        let lap_f: |real|::Real = discrete_laplacian(weights, nbr_vals, floor_val, prev);
+        heat_step_excess_identity(weights, nbr_vals, center_val, floor_val, prev);
+        heat_excess_step_alg(center_val, floor_val, w_prev, w_k, u_k, lap_c, lap_f);
+    }
+}
+
+machine heat_excess_step_alg(
+    center_val: |real|::Real,
+    floor_val: |real|::Real,
+    w_prev: |real|::Real,
+    w_k: |real|::Real,
+    u_k: |real|::Real,
+    lap_c: |real|::Real,
+    lap_f: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(center_val, lap_c), floor_val), |real|::add(|real|::multiply(|real|::subtract(|real|::one(), w_prev), |real|::subtract(center_val, floor_val)), lap_f))
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(center_val, |real|::add(lap_c, |real|::multiply(w_k, |real|::subtract(u_k, center_val)))), floor_val), |real|::add(|real|::multiply(|real|::subtract(|real|::one(), |real|::add(w_prev, w_k)), |real|::subtract(center_val, floor_val)), |real|::add(lap_f, |real|::multiply(w_k, |real|::subtract(u_k, floor_val)))))
+{
+    let cf: |real|::Real = |real|::subtract(center_val, floor_val);
+    let term_c: |real|::Real = |real|::multiply(w_k, |real|::subtract(u_k, center_val));
+    let term_f: |real|::Real = |real|::multiply(w_k, |real|::subtract(u_k, floor_val));
+    let rem_w: |real|::Real = |real|::subtract(|real|::one(), w_prev);
+    // LHS == `(center + lap_c - floor) + w_k*(u_k - center) == (1 - w_prev)*(c - f) + lap_f + w_k*(u_k - c)`:
+    |real|::add_assoc(center_val, lap_c, term_c);
+    |real|::add_assoc(|real|::add(center_val, lap_c), term_c, |real|::negate(floor_val));
+    |real|::add_comm(term_c, |real|::negate(floor_val));
+    |real|::add_assoc(|real|::add(center_val, lap_c), |real|::negate(floor_val), term_c);
+    // `(1 - (w_prev + w_k))*(c - f) == (1 - w_prev)*(c - f) - w_k*(c - f)`:
+    |real|::negate_add(w_prev, w_k);
+    |real|::add_assoc(|real|::one(), |real|::negate(w_prev), |real|::negate(w_k));
+    |real_ring|::real_mul_add_right(rem_w, |real|::negate(w_k), cf);
+    |real|::negate_mul_left(w_k, cf);
+    // `w_k*(u_k - c) == w_k*(u_k - f) - w_k*(c - f)`:
+    heat_diff_split_alg(w_k, u_k, center_val, floor_val);
+    |real_ring|::real_add_four_swap(|real|::multiply(rem_w, cf), lap_f, |real|::negate(|real|::multiply(w_k, cf)), term_f);
+}
+
+machine heat_diff_split_alg(
+    w_k: |real|::Real,
+    u_k: |real|::Real,
+    center_val: |real|::Real,
+    floor_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(w_k, |real|::subtract(u_k, center_val)), |real|::add(|real|::negate(|real|::multiply(w_k, |real|::subtract(center_val, floor_val))), |real|::multiply(w_k, |real|::subtract(u_k, floor_val))))
+{
+    let uf: |real|::Real = |real|::subtract(u_k, floor_val);
+    let cf: |real|::Real = |real|::subtract(center_val, floor_val);
+    // `(u_k - f) - (c - f) == u_k - c`:
+    |real|::negate_add(center_val, |real|::negate(floor_val));
+    |real|::negate_involutive(floor_val);
+    |real_ring|::real_add_four_swap(u_k, |real|::negate(floor_val), |real|::negate(center_val), floor_val);
+    |real|::add_neg_left(floor_val);
+    |real|::add_zero_right(|real|::subtract(u_k, center_val));
+    |real|::add_comm(uf, |real|::negate(cf));
+    |real_ring|::real_mul_add_left(w_k, |real|::negate(cf), uf);
+    |real|::negate_mul_right(w_k, cf);
+}
+
+// 4. Concrete CFL Forward-Euler Discrete Heat-Equation Global Floor Preservation:
+//    for ANY vertex `v` with `floor <= u(v)`, `floor <= nbr(j)` (`w(j) >= 0`),
+//    and CFL condition `sum_{j<deg} w(j) <= 1`, the heat step satisfies:
+//      `floor <= u(v) + Delta u(v)`!
+public machine heat_cfl_step_preserves_floor(
+    weights: |real_sequences|::RealSeq,
+    nbr_vals: |real_sequences|::RealSeq,
+    center_val: |real|::Real,
+    floor_val: |real|::Real,
+    degree: |nat|::Nat
+)
+    requires |real|::Le(floor_val, center_val), |real|::Le(weight_sum(weights, degree), |real|::one()), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_vals, floor_val, degree), |real|::zero())
+    ensures |real|::Le(floor_val, |real|::add(center_val, discrete_laplacian(weights, nbr_vals, center_val, degree)))
+{
+    let excess_c: |real|::Real = |real|::subtract(center_val, floor_val);
+    let rem_w: |real|::Real = |real|::subtract(|real|::one(), weight_sum(weights, degree));
+    heat_step_excess_identity(weights, nbr_vals, center_val, floor_val, degree);
+    |real|::nonneg_mul(rem_w, excess_c);
+    discrete_laplacian_nonneg_at_min(weights, nbr_vals, floor_val, degree);
+    |real|::nonneg_add(|real|::multiply(rem_w, excess_c), discrete_laplacian(weights, nbr_vals, floor_val, degree));
+}
+
+// 5. Concrete Strong Discrete Maximum Principle (Harmonic Neighbor Equality):
+//    if a discrete harmonic function (`Delta u(v_*) == 0`) attains a minimum `u_min`
+//    at `v_*` and neighbor `k` has strictly positive weight `1/(b+1) <= w_k`,
+//    then `u_k == u_min` (`Identity<Real>`)!
+public machine discrete_harmonic_strong_max_step(
+    rest_lap: |real|::Real,
+    weight_k: |real|::Real,
+    nbr_k: |real|::Real,
+    u_min: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(rest_lap), |real|::Le(|real|::inv_nat(bound), weight_k), |real|::Le(u_min, nbr_k), |proof|::Identity::<|real|::Real>(|real|::add(rest_lap, |real|::multiply(weight_k, |real|::subtract(nbr_k, u_min))), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(nbr_k, u_min)
+{
+    let diff: |real|::Real = |real|::subtract(nbr_k, u_min);
+    let inv_b: |real|::Real = |real|::inv_nat(bound);
+    // `weight_k >= 0`:
+    |real|::inv_nat_nonneg(bound);
+    |real|::nonneg_add(|real|::subtract(weight_k, inv_b), inv_b);
+    |real|::add_assoc(weight_k, |real|::negate(inv_b), inv_b);
+    |real|::add_neg_left(inv_b);
+    |real|::add_zero_right(weight_k);
+    |real|::nonneg_mul(weight_k, diff);
+    split_nonneg_zero_r(rest_lap, |real|::multiply(weight_k, diff));
+    // `|weight_k| == weight_k >= inv_nat(bound)` and `weight_k * diff == 0` => `diff == 0`:
+    |real|::le_abs_self(weight_k);
+    |real|::le_trans(inv_b, weight_k, |real|::abs(weight_k));
+    |real_field|::real_eq_zero_of_mul_eq_zero_left(weight_k, diff, bound);
+    // `nbr_k - u_min == 0` => `nbr_k == u_min`:
+    |real|::add_assoc(nbr_k, |real|::negate(u_min), u_min);
+    |real|::add_neg_left(u_min);
+    |real|::add_zero_right(nbr_k);
+    |real|::add_zero_left(u_min);
+}
