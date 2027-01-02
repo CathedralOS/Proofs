@@ -10,6 +10,8 @@
     {"path": "mathematics/analysis/filters.omg", "check_at_root": false},
     {"path": "mathematics/analysis/real_sums.omg", "check_at_root": false},
     {"path": "mathematics/analysis/complex_sums.omg", "check_at_root": true},
+    {"path": "mathematics/analysis/euler_products.omg", "check_at_root": true},
+    {"path": "mathematics/linear_algebra/matrices.omg", "check_at_root": true},
     {"path": "mathematics/combinatorics/finite_lists.omg", "check_at_root": false},
     {"path": "mathematics/numbers/real_embed.omg", "check_at_root": false},
     {"path": "mathematics/numbers/quotient_reals.omg", "check_at_root": true},
@@ -834,6 +836,34 @@
       "source": "mathematics/analysis/complex_sums.omg",
       "old": "        hermitian_cauchy_schwarz(tail);\n",
       "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "matrices_det_id_false_zero",
+      "source": "mathematics/linear_algebra/matrices.omg",
+      "old": "    ensures |proof|::Identity::<|real|::Real>(det2_real(id2_real()), |real|::one())",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(det2_real(id2_real()), |real|::zero())",
+      "expect": "cannot prove ensures contract for `det2_real_id`"
+    },
+    {
+      "name": "matrices_inv_missing_det_bound",
+      "source": "mathematics/linear_algebra/matrices.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(det2_real(mat)))\n    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, inv2_real(mat, bound)).m00, |real|::one())",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, inv2_real(mat, bound)).m00, |real|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "euler_products_norm_sq_missing_ih",
+      "source": "mathematics/analysis/euler_products.omg",
+      "old": "        complex_product_norm_sq(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "euler_products_factor_inv_missing_bound",
+      "source": "mathematics/analysis/euler_products.omg",
+      "old": "    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound)))\n    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), |complex_field|::inv(euler_factor(term), |real|::sq_bound(bound))).re, |real|::one())",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), |complex_field|::inv(euler_factor(term), |real|::sq_bound(bound))).re, |real|::one())",
       "expect": "cannot prove"
     }
   ]
