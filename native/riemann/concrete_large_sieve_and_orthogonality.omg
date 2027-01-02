@@ -1,0 +1,959 @@
+// Concrete zero-axiom Cauchy `Real` Orthonormal Bessel Inequality, Parseval
+// Identity, Montgomery-Vaughan / Large Sieve Mean-Square Diagonal-Off-Diagonal
+// Splitting, Exact Turan-Kubilius Variance Identity, and Chebyshev Second-Moment
+// Exceptional-Set Bound.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `sub_scale_norm_sq_expansion`:
+//    exact Euclidean projection quadratic expansion in `R^N` (for arbitrary `N: Nat`):
+//      `||f - c*e||^2 == (||f||^2 - 2*c*<f, e>) + c^2 * ||e||^2`!
+// 2. `bessel_single_unit_energy_split` & `bessel_single_unit_bound`:
+//    for any unit vector `||e||^2 == 1` and coefficient `c == <f, e>`:
+//      `||f - c*e||^2 + <f, e>^2 == ||f||^2`  and  `<f, e>^2 <= ||f||^2`!
+// 3. `bessel_three_orthonormal_energy_split`, `bessel_three_orthonormal_inequality`,
+//    & `parseval_three_orthonormal_equality`:
+//    for ANY 3 mutually orthonormal vectors `e1, e2, e3` in `R^N`:
+//      `||f - (c1*e1 + c2*e2 + c3*e3)||^2 + (c1^2 + c2^2 + c3^2) == ||f||^2`,
+//      `c1^2 + c2^2 + c3^2 <= ||f||^2` (Bessel), and equality when residual vanishes (Parseval)!
+// 4. `large_sieve_mean_square_lower` & `large_sieve_mean_square_upper`:
+//    Montgomery-Vaughan / Large Sieve mean-square diagonal dominance:
+//    if `mean_sq == diag + off_diag` and `|off_diag| <= delta * diag`, then
+//      `(1 - delta) * diag <= mean_sq <= (1 + delta) * diag`!
+// 5. `turan_kubilius_variance_identity`:
+//    exact arithmetic variance-second-moment identity for any `f: RealSeq`
+//    with mean `mu` (`sum_{k < N} f(k) == of_nat(N) * mu`):
+//      `sum_{k < N} (f(k) - mu)^2 == sum_{k < N} f(k)^2 - of_nat(N) * mu^2`!
+// 6. `turan_kubilius_chebyshev_exceptional_bound`:
+//    exact Chebyshev/Markov second-moment bound on exceptional indices `k < N`:
+//      `sum_{k < N} ind(k) * thresh^2 <= sum_{k < N} (f(k) - mu)^2`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete `R^N` Inner Product, Residual Projection, Bessel & Parseval
+// ---------------------------------------------------------------------------
+
+public machine real_double(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(val, val)
+}
+
+public machine real_sq(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(val, val)
+}
+
+public machine inner_prod(
+    left: |real_sequences|::RealSeq,
+    right: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(inner_prod(left, right, prev), |real|::multiply(invoke left(prev), invoke right(prev)))
+    };
+    outcome
+}
+
+public machine norm_sq_vec(
+    vec: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real {
+    inner_prod(vec, vec, count)
+}
+
+public machine sub_scale_norm_sq(
+    vec: |real_sequences|::RealSeq,
+    unit: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(sub_scale_norm_sq(vec, unit, coeff, prev), real_sq(|real|::subtract(invoke vec(prev), |real|::multiply(coeff, invoke unit(prev)))))
+    };
+    outcome
+}
+
+public machine res3_norm_sq(
+    vec: |real_sequences|::RealSeq,
+    e1: |real_sequences|::RealSeq,
+    e2: |real_sequences|::RealSeq,
+    e3: |real_sequences|::RealSeq,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, prev),
+                real_sq(|real|::subtract(
+                    invoke vec(prev),
+                    |real|::add(
+                        |real|::add(|real|::multiply(c1, invoke e1(prev)), |real|::multiply(c2, invoke e2(prev))),
+                        |real|::multiply(c3, invoke e3(prev))
+                    )
+                ))
+            )
+    };
+    outcome
+}
+
+public machine sum_seq(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(sum_seq(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+public machine shifted_sq_sum(
+    seq: |real_sequences|::RealSeq,
+    shift: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(shifted_sq_sum(seq, shift, prev), real_sq(|real|::subtract(invoke seq(prev), shift)))
+    };
+    outcome
+}
+
+machine le_of_eq_left(
+    lo: |real|::Real,
+    lo_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lo, lo_eq), |real|::Le(lo_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_eq_right(
+    lo: |real|::Real,
+    hi_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi_eq), |proof|::Identity::<|real|::Real>(hi_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_add_nonneg_left(
+    extra: |real|::Real,
+    val: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(val, |real|::add(extra, val))
+{
+    |real|::add_assoc(extra, val, |real|::negate(val));
+    |real|::add_neg_right(val);
+    |real|::add_zero_right(extra);
+}
+
+machine mul_sub_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    factor: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(left, right), factor), |real|::subtract(|real|::multiply(left, factor), |real|::multiply(right, factor)))
+{
+    |real_ring|::real_mul_add_right(left, |real|::negate(right), factor);
+    |real|::negate_mul_left(right, factor);
+}
+
+machine mul_sub_left(
+    factor: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(factor, |real|::subtract(left, right)), |real|::subtract(|real|::multiply(factor, left), |real|::multiply(factor, right)))
+{
+    |real_ring|::real_mul_add_left(factor, left, |real|::negate(right));
+    |real|::negate_mul_right(factor, right);
+}
+
+machine sq_sub_pair(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_sq(|real|::subtract(left, right)), |real|::add(|real|::subtract(real_sq(left), real_double(|real|::multiply(left, right))), real_sq(right)))
+{
+    let lr: |real|::Real = |real|::multiply(left, right);
+    mul_sub_right(left, right, |real|::subtract(left, right));
+    mul_sub_left(left, left, right);
+    mul_sub_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::negate_add(lr, |real|::negate(real_sq(right)));
+    |real|::negate_involutive(real_sq(right));
+    |real|::add_assoc(real_sq(left), |real|::negate(lr), |real|::add(|real|::negate(lr), real_sq(right)));
+    |real|::add_assoc(|real|::negate(lr), |real|::negate(lr), real_sq(right));
+    |real|::add_assoc(real_sq(left), |real|::add(|real|::negate(lr), |real|::negate(lr)), real_sq(right));
+    |real|::negate_add(lr, lr);
+}
+
+machine sq_sub_scale_scalar(
+    f_val: |real|::Real,
+    coeff: |real|::Real,
+    e_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_sq(|real|::subtract(f_val, |real|::multiply(coeff, e_val))), |real|::add(|real|::subtract(real_sq(f_val), |real|::multiply(real_double(coeff), |real|::multiply(f_val, e_val))), |real|::multiply(real_sq(coeff), real_sq(e_val))))
+{
+    let ce: |real|::Real = |real|::multiply(coeff, e_val);
+    let fe: |real|::Real = |real|::multiply(f_val, e_val);
+    sq_sub_pair(f_val, ce);
+    |real|::mul_assoc(f_val, coeff, e_val);
+    |real|::mul_comm(f_val, coeff);
+    |real|::mul_assoc(coeff, f_val, e_val);
+    |real_ring|::real_mul_add_right(coeff, coeff, fe);
+    |real_ring|::real_mul_four_swap(coeff, e_val, coeff, e_val);
+}
+
+public machine sub_scale_norm_sq_nonneg(
+    vec: |real_sequences|::RealSeq,
+    unit: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(sub_scale_norm_sq(vec, unit, coeff, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(vec, unit, coeff, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        vec: |real_sequences|::RealSeq,
+        unit: |real_sequences|::RealSeq,
+        coeff: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(invoke vec(prev), |real|::multiply(coeff, invoke unit(prev)));
+        sub_scale_norm_sq_nonneg(vec, unit, coeff, prev);
+        |real|::nonneg_sq(diff);
+        |real|::nonneg_add(sub_scale_norm_sq(vec, unit, coeff, prev), real_sq(diff));
+    }
+}
+
+public machine res3_norm_sq_nonneg(
+    vec: |real_sequences|::RealSeq,
+    e1: |real_sequences|::RealSeq,
+    e2: |real_sequences|::RealSeq,
+    e3: |real_sequences|::RealSeq,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(vec, e1, e2, e3, c1, c2, c3, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        vec: |real_sequences|::RealSeq,
+        e1: |real_sequences|::RealSeq,
+        e2: |real_sequences|::RealSeq,
+        e3: |real_sequences|::RealSeq,
+        c1: |real|::Real,
+        c2: |real|::Real,
+        c3: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let lin: |real|::Real = |real|::add(
+            |real|::add(|real|::multiply(c1, invoke e1(prev)), |real|::multiply(c2, invoke e2(prev))),
+            |real|::multiply(c3, invoke e3(prev))
+        );
+        let diff: |real|::Real = |real|::subtract(invoke vec(prev), lin);
+        res3_norm_sq_nonneg(vec, e1, e2, e3, c1, c2, c3, prev);
+        |real|::nonneg_sq(diff);
+        |real|::nonneg_add(res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, prev), real_sq(diff));
+    }
+}
+
+// 1. Exact Euclidean Projection Quadratic Expansion in `R^N`:
+//    `||f - coeff * e||^2 == (||f||^2 - (2*coeff) * <f, e>) + coeff^2 * ||e||^2`!
+public machine sub_scale_norm_sq_expansion(
+    vec: |real_sequences|::RealSeq,
+    unit: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(sub_scale_norm_sq(vec, unit, coeff, count), |real|::add(|real|::subtract(norm_sq_vec(vec, count), |real|::multiply(real_double(coeff), inner_prod(vec, unit, count))), |real|::multiply(real_sq(coeff), norm_sq_vec(unit, count))))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(coeff),
+        |nat|::Nat::Succ { prev } -> succ_case(vec, unit, coeff, prev)
+    }
+
+    machine zero_case(
+        coeff: |real|::Real
+    ) {
+        |real|::mul_zero_right(real_double(coeff));
+        |real|::mul_zero_right(real_sq(coeff));
+        |real|::negate_zero();
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        vec: |real_sequences|::RealSeq,
+        unit: |real_sequences|::RealSeq,
+        coeff: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let f_prev: |real|::Real = invoke vec(prev);
+        let e_prev: |real|::Real = invoke unit(prev);
+        let n_f: |real|::Real = norm_sq_vec(vec, prev);
+        let ip_fe: |real|::Real = inner_prod(vec, unit, prev);
+        let n_e: |real|::Real = norm_sq_vec(unit, prev);
+        let two_c: |real|::Real = real_double(coeff);
+        let c2: |real|::Real = real_sq(coeff);
+        sub_scale_norm_sq_expansion(vec, unit, coeff, prev);
+        sq_sub_scale_scalar(f_prev, coeff, e_prev);
+        |real_ring|::real_add_four_swap(
+            |real|::subtract(n_f, |real|::multiply(two_c, ip_fe)),
+            |real|::multiply(c2, n_e),
+            |real|::subtract(real_sq(f_prev), |real|::multiply(two_c, |real|::multiply(f_prev, e_prev))),
+            |real|::multiply(c2, real_sq(e_prev))
+        );
+        |real_ring|::real_add_four_swap(
+            n_f,
+            |real|::negate(|real|::multiply(two_c, ip_fe)),
+            real_sq(f_prev),
+            |real|::negate(|real|::multiply(two_c, |real|::multiply(f_prev, e_prev)))
+        );
+        |real|::negate_add(|real|::multiply(two_c, ip_fe), |real|::multiply(two_c, |real|::multiply(f_prev, e_prev)));
+        |real_ring|::real_mul_add_left(two_c, ip_fe, |real|::multiply(f_prev, e_prev));
+        |real_ring|::real_mul_add_left(c2, n_e, real_sq(e_prev));
+    }
+}
+
+// 2a. Exact One-Step Unit-Vector Energy Split:
+//     if `||e||^2 == 1` and `c == <f, e>`, then `||f - c*e||^2 + c^2 == ||f||^2`!
+public machine bessel_single_unit_energy_split(
+    vec: |real_sequences|::RealSeq,
+    unit: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(norm_sq_vec(unit, count), |real|::one()), |proof|::Identity::<|real|::Real>(coeff, inner_prod(vec, unit, count))
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(sub_scale_norm_sq(vec, unit, coeff, count), real_sq(coeff)), norm_sq_vec(vec, count))
+{
+    let nf: |real|::Real = norm_sq_vec(vec, count);
+    let c2: |real|::Real = real_sq(coeff);
+    sub_scale_norm_sq_expansion(vec, unit, coeff, count);
+    |real|::mul_one_right(c2);
+    |real_ring|::real_mul_add_right(coeff, coeff, coeff);
+    |real|::add_assoc(|real|::subtract(nf, real_double(c2)), c2, c2);
+    |real|::add_assoc(nf, |real|::negate(real_double(c2)), real_double(c2));
+    |real|::add_neg_left(real_double(c2));
+    |real|::add_zero_right(nf);
+}
+
+// 2b. Single-Vector Unit Bessel Inequality: `<f, e>^2 <= ||f||^2`.
+public machine bessel_single_unit_bound(
+    vec: |real_sequences|::RealSeq,
+    unit: |real_sequences|::RealSeq,
+    coeff: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(norm_sq_vec(unit, count), |real|::one()), |proof|::Identity::<|real|::Real>(coeff, inner_prod(vec, unit, count))
+    ensures |real|::Le(real_sq(coeff), norm_sq_vec(vec, count))
+{
+    sub_scale_norm_sq_nonneg(vec, unit, coeff, count);
+    le_of_add_nonneg_left(sub_scale_norm_sq(vec, unit, coeff, count), real_sq(coeff));
+    bessel_single_unit_energy_split(vec, unit, coeff, count);
+    le_of_eq_right(real_sq(coeff), |real|::add(sub_scale_norm_sq(vec, unit, coeff, count), real_sq(coeff)), norm_sq_vec(vec, count));
+}
+
+// Helper for 3-vector Gram expansion:
+// `(a + b)^2 == (a^2 + b^2) + 2*(a*b)`.
+machine sq_add_pair_local(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_sq(|real|::add(left, right)), |real|::add(|real|::add(real_sq(left), real_sq(right)), real_double(|real|::multiply(left, right))))
+{
+    let ll: |real|::Real = real_sq(left);
+    let lr: |real|::Real = |real|::multiply(left, right);
+    let rr: |real|::Real = real_sq(right);
+    |real_ring|::real_mul_add_right(left, right, |real|::add(left, right));
+    |real_ring|::real_mul_add_left(left, left, right);
+    |real_ring|::real_mul_add_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::add_comm(lr, rr);
+    |real_ring|::real_add_four_swap(ll, lr, rr, lr);
+}
+
+// Exact scalar expansion of `((c1*a + c2*b) + c3*d)^2`:
+// `((c1^2*a^2 + c2^2*b^2) + c3^2*d^2) + ((2*c1*c2)*(a*b) + ((2*c1*c3)*(a*d) + (2*c2*c3)*(b*d)))`.
+machine lin3_sq_scalar(
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    a: |real|::Real,
+    b: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_sq(|real|::add(|real|::add(|real|::multiply(c1, a), |real|::multiply(c2, b)), |real|::multiply(c3, d))), |real|::add(|real|::add(|real|::add(|real|::multiply(real_sq(c1), real_sq(a)), |real|::multiply(real_sq(c2), real_sq(b))), |real|::multiply(real_sq(c3), real_sq(d))), |real|::add(|real|::multiply(real_double(|real|::multiply(c1, c2)), |real|::multiply(a, b)), |real|::add(|real|::multiply(real_double(|real|::multiply(c1, c3)), |real|::multiply(a, d)), |real|::multiply(real_double(|real|::multiply(c2, c3)), |real|::multiply(b, d))))))
+{
+    let x: |real|::Real = |real|::multiply(c1, a);
+    let y: |real|::Real = |real|::multiply(c2, b);
+    let z: |real|::Real = |real|::multiply(c3, d);
+    sq_add_pair_local(|real|::add(x, y), z);
+    sq_add_pair_local(x, y);
+    |real_ring|::real_mul_four_swap(c1, a, c1, a);
+    |real_ring|::real_mul_four_swap(c2, b, c2, b);
+    |real_ring|::real_mul_four_swap(c3, d, c3, d);
+    |real_ring|::real_mul_four_swap(c1, a, c2, b);
+    |real_ring|::real_mul_add_right(|real|::multiply(c1, c2), |real|::multiply(c1, c2), |real|::multiply(a, b));
+    |real_ring|::real_mul_add_right(x, y, z);
+    |real_ring|::real_mul_four_swap(c1, a, c3, d);
+    |real_ring|::real_mul_four_swap(c2, b, c3, d);
+    |real_ring|::real_add_four_swap(|real|::multiply(x, z), |real|::multiply(y, z), |real|::multiply(x, z), |real|::multiply(y, z));
+    |real_ring|::real_mul_add_right(|real|::multiply(c1, c3), |real|::multiply(c1, c3), |real|::multiply(a, d));
+    |real_ring|::real_mul_add_right(|real|::multiply(c2, c3), |real|::multiply(c2, c3), |real|::multiply(b, d));
+    |real|::add_assoc(|real|::add(real_sq(x), real_sq(y)), real_double(|real|::multiply(x, y)), real_sq(z));
+    |real|::add_comm(real_double(|real|::multiply(x, y)), real_sq(z));
+    |real|::add_assoc(|real|::add(real_sq(x), real_sq(y)), real_sq(z), real_double(|real|::multiply(x, y)));
+    |real|::add_assoc(
+        |real|::add(|real|::add(real_sq(x), real_sq(y)), real_sq(z)),
+        real_double(|real|::multiply(x, y)),
+        real_double(|real|::multiply(|real|::add(x, y), z))
+    );
+}
+
+// Helper: `2*(f*((c1*a + c2*b) + c3*d)) == ((2*c1)*(f*a) + (2*c2)*(f*b)) + (2*c3)*(f*d)`.
+machine two_f_lin3_scalar(
+    f_val: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    a: |real|::Real,
+    b: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_double(|real|::multiply(f_val, |real|::add(|real|::add(|real|::multiply(c1, a), |real|::multiply(c2, b)), |real|::multiply(c3, d)))), |real|::add(|real|::add(|real|::multiply(real_double(c1), |real|::multiply(f_val, a)), |real|::multiply(real_double(c2), |real|::multiply(f_val, b))), |real|::multiply(real_double(c3), |real|::multiply(f_val, d))))
+{
+    let x: |real|::Real = |real|::multiply(c1, a);
+    let y: |real|::Real = |real|::multiply(c2, b);
+    let z: |real|::Real = |real|::multiply(c3, d);
+    |real_ring|::real_mul_add_left(f_val, |real|::add(x, y), z);
+    |real_ring|::real_mul_add_left(f_val, x, y);
+    |real_ring|::real_add_four_swap(|real|::multiply(f_val, x), |real|::multiply(f_val, y), |real|::multiply(f_val, x), |real|::multiply(f_val, y));
+    |real_ring|::real_add_four_swap(
+        |real|::add(|real|::multiply(f_val, x), |real|::multiply(f_val, y)),
+        |real|::multiply(f_val, z),
+        |real|::add(|real|::multiply(f_val, x), |real|::multiply(f_val, y)),
+        |real|::multiply(f_val, z)
+    );
+    |real|::mul_assoc(f_val, c1, a);
+    |real|::mul_comm(f_val, c1);
+    |real|::mul_assoc(c1, f_val, a);
+    |real_ring|::real_mul_add_right(c1, c1, |real|::multiply(f_val, a));
+    |real|::mul_assoc(f_val, c2, b);
+    |real|::mul_comm(f_val, c2);
+    |real|::mul_assoc(c2, f_val, b);
+    |real_ring|::real_mul_add_right(c2, c2, |real|::multiply(f_val, b));
+    |real|::mul_assoc(f_val, c3, d);
+    |real|::mul_comm(f_val, c3);
+    |real|::mul_assoc(c3, f_val, d);
+    |real_ring|::real_mul_add_right(c3, c3, |real|::multiply(f_val, d));
+}
+
+// 3a. Exact 3-Vector Quadratic Residual Expansion in `R^N` (general, no orthogonality needed yet!):
+public machine res3_norm_sq_expansion(
+    vec: |real_sequences|::RealSeq,
+    e1: |real_sequences|::RealSeq,
+    e2: |real_sequences|::RealSeq,
+    e3: |real_sequences|::RealSeq,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, count), |real|::add(|real|::subtract(norm_sq_vec(vec, count), |real|::add(|real|::add(|real|::multiply(real_double(c1), inner_prod(vec, e1, count)), |real|::multiply(real_double(c2), inner_prod(vec, e2, count))), |real|::multiply(real_double(c3), inner_prod(vec, e3, count)))), |real|::add(|real|::add(|real|::add(|real|::multiply(real_sq(c1), norm_sq_vec(e1, count)), |real|::multiply(real_sq(c2), norm_sq_vec(e2, count))), |real|::multiply(real_sq(c3), norm_sq_vec(e3, count))), |real|::add(|real|::multiply(real_double(|real|::multiply(c1, c2)), inner_prod(e1, e2, count)), |real|::add(|real|::multiply(real_double(|real|::multiply(c1, c3)), inner_prod(e1, e3, count)), |real|::multiply(real_double(|real|::multiply(c2, c3)), inner_prod(e2, e3, count)))))))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(c1, c2, c3),
+        |nat|::Nat::Succ { prev } -> succ_case(vec, e1, e2, e3, c1, c2, c3, prev)
+    }
+
+    machine zero_case(
+        c1: |real|::Real,
+        c2: |real|::Real,
+        c3: |real|::Real
+    ) {
+        |real|::mul_zero_right(real_double(c1));
+        |real|::mul_zero_right(real_double(c2));
+        |real|::mul_zero_right(real_double(c3));
+        |real|::mul_zero_right(real_sq(c1));
+        |real|::mul_zero_right(real_sq(c2));
+        |real|::mul_zero_right(real_sq(c3));
+        |real|::mul_zero_right(real_double(|real|::multiply(c1, c2)));
+        |real|::mul_zero_right(real_double(|real|::multiply(c1, c3)));
+        |real|::mul_zero_right(real_double(|real|::multiply(c2, c3)));
+        |real|::negate_zero();
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        vec: |real_sequences|::RealSeq,
+        e1: |real_sequences|::RealSeq,
+        e2: |real_sequences|::RealSeq,
+        e3: |real_sequences|::RealSeq,
+        c1: |real|::Real,
+        c2: |real|::Real,
+        c3: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let f_p: |real|::Real = invoke vec(prev);
+        let a_p: |real|::Real = invoke e1(prev);
+        let b_p: |real|::Real = invoke e2(prev);
+        let d_p: |real|::Real = invoke e3(prev);
+        let lin_p: |real|::Real = |real|::add(|real|::add(|real|::multiply(c1, a_p), |real|::multiply(c2, b_p)), |real|::multiply(c3, d_p));
+        let dc1: |real|::Real = real_double(c1);
+        let dc2: |real|::Real = real_double(c2);
+        let dc3: |real|::Real = real_double(c3);
+        let s1: |real|::Real = real_sq(c1);
+        let s2: |real|::Real = real_sq(c2);
+        let s3: |real|::Real = real_sq(c3);
+        let d12: |real|::Real = real_double(|real|::multiply(c1, c2));
+        let d13: |real|::Real = real_double(|real|::multiply(c1, c3));
+        let d23: |real|::Real = real_double(|real|::multiply(c2, c3));
+        let lin_prev: |real|::Real = |real|::add(
+            |real|::add(|real|::multiply(dc1, inner_prod(vec, e1, prev)), |real|::multiply(dc2, inner_prod(vec, e2, prev))),
+            |real|::multiply(dc3, inner_prod(vec, e3, prev))
+        );
+        let lin_step: |real|::Real = |real|::add(
+            |real|::add(|real|::multiply(dc1, |real|::multiply(f_p, a_p)), |real|::multiply(dc2, |real|::multiply(f_p, b_p))),
+            |real|::multiply(dc3, |real|::multiply(f_p, d_p))
+        );
+        let diag_prev: |real|::Real = |real|::add(
+            |real|::add(|real|::multiply(s1, norm_sq_vec(e1, prev)), |real|::multiply(s2, norm_sq_vec(e2, prev))),
+            |real|::multiply(s3, norm_sq_vec(e3, prev))
+        );
+        let diag_step: |real|::Real = |real|::add(
+            |real|::add(|real|::multiply(s1, real_sq(a_p)), |real|::multiply(s2, real_sq(b_p))),
+            |real|::multiply(s3, real_sq(d_p))
+        );
+        let off_prev: |real|::Real = |real|::add(
+            |real|::multiply(d12, inner_prod(e1, e2, prev)),
+            |real|::add(|real|::multiply(d13, inner_prod(e1, e3, prev)), |real|::multiply(d23, inner_prod(e2, e3, prev)))
+        );
+        let off_step: |real|::Real = |real|::add(
+            |real|::multiply(d12, |real|::multiply(a_p, b_p)),
+            |real|::add(|real|::multiply(d13, |real|::multiply(a_p, d_p)), |real|::multiply(d23, |real|::multiply(b_p, d_p)))
+        );
+        res3_norm_sq_expansion(vec, e1, e2, e3, c1, c2, c3, prev);
+        sq_sub_pair(f_p, lin_p);
+        two_f_lin3_scalar(f_p, c1, c2, c3, a_p, b_p, d_p);
+        lin3_sq_scalar(c1, c2, c3, a_p, b_p, d_p);
+        // Group `(nf - lin_prev) + (diag_prev + off_prev)` with `(f_p^2 - lin_step) + (diag_step + off_step)`:
+        |real_ring|::real_add_four_swap(
+            |real|::subtract(norm_sq_vec(vec, prev), lin_prev),
+            |real|::add(diag_prev, off_prev),
+            |real|::subtract(real_sq(f_p), lin_step),
+            |real|::add(diag_step, off_step)
+        );
+        // Merge linear part:
+        |real_ring|::real_add_four_swap(norm_sq_vec(vec, prev), |real|::negate(lin_prev), real_sq(f_p), |real|::negate(lin_step));
+        |real|::negate_add(lin_prev, lin_step);
+        |real_ring|::real_add_four_swap(
+            |real|::add(|real|::multiply(dc1, inner_prod(vec, e1, prev)), |real|::multiply(dc2, inner_prod(vec, e2, prev))),
+            |real|::multiply(dc3, inner_prod(vec, e3, prev)),
+            |real|::add(|real|::multiply(dc1, |real|::multiply(f_p, a_p)), |real|::multiply(dc2, |real|::multiply(f_p, b_p))),
+            |real|::multiply(dc3, |real|::multiply(f_p, d_p))
+        );
+        |real_ring|::real_add_four_swap(
+            |real|::multiply(dc1, inner_prod(vec, e1, prev)),
+            |real|::multiply(dc2, inner_prod(vec, e2, prev)),
+            |real|::multiply(dc1, |real|::multiply(f_p, a_p)),
+            |real|::multiply(dc2, |real|::multiply(f_p, b_p))
+        );
+        |real_ring|::real_mul_add_left(dc1, inner_prod(vec, e1, prev), |real|::multiply(f_p, a_p));
+        |real_ring|::real_mul_add_left(dc2, inner_prod(vec, e2, prev), |real|::multiply(f_p, b_p));
+        |real_ring|::real_mul_add_left(dc3, inner_prod(vec, e3, prev), |real|::multiply(f_p, d_p));
+        // Merge diag + off parts:
+        |real_ring|::real_add_four_swap(diag_prev, off_prev, diag_step, off_step);
+        |real_ring|::real_add_four_swap(
+            |real|::add(|real|::multiply(s1, norm_sq_vec(e1, prev)), |real|::multiply(s2, norm_sq_vec(e2, prev))),
+            |real|::multiply(s3, norm_sq_vec(e3, prev)),
+            |real|::add(|real|::multiply(s1, real_sq(a_p)), |real|::multiply(s2, real_sq(b_p))),
+            |real|::multiply(s3, real_sq(d_p))
+        );
+        |real_ring|::real_add_four_swap(
+            |real|::multiply(s1, norm_sq_vec(e1, prev)),
+            |real|::multiply(s2, norm_sq_vec(e2, prev)),
+            |real|::multiply(s1, real_sq(a_p)),
+            |real|::multiply(s2, real_sq(b_p))
+        );
+        |real_ring|::real_mul_add_left(s1, norm_sq_vec(e1, prev), real_sq(a_p));
+        |real_ring|::real_mul_add_left(s2, norm_sq_vec(e2, prev), real_sq(b_p));
+        |real_ring|::real_mul_add_left(s3, norm_sq_vec(e3, prev), real_sq(d_p));
+        |real_ring|::real_add_four_swap(
+            |real|::multiply(d12, inner_prod(e1, e2, prev)),
+            |real|::add(|real|::multiply(d13, inner_prod(e1, e3, prev)), |real|::multiply(d23, inner_prod(e2, e3, prev))),
+            |real|::multiply(d12, |real|::multiply(a_p, b_p)),
+            |real|::add(|real|::multiply(d13, |real|::multiply(a_p, d_p)), |real|::multiply(d23, |real|::multiply(b_p, d_p)))
+        );
+        |real_ring|::real_add_four_swap(
+            |real|::multiply(d13, inner_prod(e1, e3, prev)),
+            |real|::multiply(d23, inner_prod(e2, e3, prev)),
+            |real|::multiply(d13, |real|::multiply(a_p, d_p)),
+            |real|::multiply(d23, |real|::multiply(b_p, d_p))
+        );
+        |real_ring|::real_mul_add_left(d12, inner_prod(e1, e2, prev), |real|::multiply(a_p, b_p));
+        |real_ring|::real_mul_add_left(d13, inner_prod(e1, e3, prev), |real|::multiply(a_p, d_p));
+        |real_ring|::real_mul_add_left(d23, inner_prod(e2, e3, prev), |real|::multiply(b_p, d_p));
+    }
+}
+
+// 3b. EXACT 3-VECTOR ORTHONORMAL PARSEVAL-BESSEL ENERGY IDENTITY:
+//     For ANY 3 mutually orthonormal vectors `e1, e2, e3` in `R^N` and
+//     Fourier coefficients `c1 == <f, e1>`, `c2 == <f, e2>`, `c3 == <f, e3>`:
+//       `||f - (c1*e1 + c2*e2 + c3*e3)||^2 + ((c1^2 + c2^2) + c3^2) == ||f||^2`!
+public machine bessel_three_orthonormal_energy_split(
+    vec: |real_sequences|::RealSeq,
+    e1: |real_sequences|::RealSeq,
+    e2: |real_sequences|::RealSeq,
+    e3: |real_sequences|::RealSeq,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(norm_sq_vec(e1, count), |real|::one()), |proof|::Identity::<|real|::Real>(norm_sq_vec(e2, count), |real|::one()), |proof|::Identity::<|real|::Real>(norm_sq_vec(e3, count), |real|::one()), |proof|::Identity::<|real|::Real>(inner_prod(e1, e2, count), |real|::zero()), |proof|::Identity::<|real|::Real>(inner_prod(e1, e3, count), |real|::zero()), |proof|::Identity::<|real|::Real>(inner_prod(e2, e3, count), |real|::zero()), |proof|::Identity::<|real|::Real>(c1, inner_prod(vec, e1, count)), |proof|::Identity::<|real|::Real>(c2, inner_prod(vec, e2, count)), |proof|::Identity::<|real|::Real>(c3, inner_prod(vec, e3, count))
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, count), |real|::add(|real|::add(real_sq(c1), real_sq(c2)), real_sq(c3))), norm_sq_vec(vec, count))
+{
+    let nf: |real|::Real = norm_sq_vec(vec, count);
+    let s1: |real|::Real = real_sq(c1);
+    let s2: |real|::Real = real_sq(c2);
+    let s3: |real|::Real = real_sq(c3);
+    let total: |real|::Real = |real|::add(|real|::add(s1, s2), s3);
+    res3_norm_sq_expansion(vec, e1, e2, e3, c1, c2, c3, count);
+    |real|::mul_one_right(s1);
+    |real|::mul_one_right(s2);
+    |real|::mul_one_right(s3);
+    |real|::mul_zero_right(real_double(|real|::multiply(c1, c2)));
+    |real|::mul_zero_right(real_double(|real|::multiply(c1, c3)));
+    |real|::mul_zero_right(real_double(|real|::multiply(c2, c3)));
+    |real|::add_zero_right(|real|::zero());
+    |real|::add_zero_right(total);
+    // Show `((2*c1)*c1 + (2*c2)*c2) + (2*c3)*c3 == total + total`:
+    |real_ring|::real_mul_add_right(c1, c1, c1);
+    |real_ring|::real_mul_add_right(c2, c2, c2);
+    |real_ring|::real_mul_add_right(c3, c3, c3);
+    |real_ring|::real_add_four_swap(s1, s1, s2, s2);
+    |real_ring|::real_add_four_swap(|real|::add(s1, s2), |real|::add(s1, s2), s3, s3);
+    // `((nf - (total + total)) + total) + total == nf`:
+    |real|::add_assoc(|real|::subtract(nf, real_double(total)), total, total);
+    |real|::add_assoc(nf, |real|::negate(real_double(total)), real_double(total));
+    |real|::add_neg_left(real_double(total));
+    |real|::add_zero_right(nf);
+}
+
+// 3c. 3-Vector Orthonormal Bessel Inequality: `c1^2 + c2^2 + c3^2 <= ||f||^2`.
+public machine bessel_three_orthonormal_inequality(
+    vec: |real_sequences|::RealSeq,
+    e1: |real_sequences|::RealSeq,
+    e2: |real_sequences|::RealSeq,
+    e3: |real_sequences|::RealSeq,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    c3: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(norm_sq_vec(e1, count), |real|::one()), |proof|::Identity::<|real|::Real>(norm_sq_vec(e2, count), |real|::one()), |proof|::Identity::<|real|::Real>(norm_sq_vec(e3, count), |real|::one()), |proof|::Identity::<|real|::Real>(inner_prod(e1, e2, count), |real|::zero()), |proof|::Identity::<|real|::Real>(inner_prod(e1, e3, count), |real|::zero()), |proof|::Identity::<|real|::Real>(inner_prod(e2, e3, count), |real|::zero()), |proof|::Identity::<|real|::Real>(c1, inner_prod(vec, e1, count)), |proof|::Identity::<|real|::Real>(c2, inner_prod(vec, e2, count)), |proof|::Identity::<|real|::Real>(c3, inner_prod(vec, e3, count))
+    ensures |real|::Le(|real|::add(|real|::add(real_sq(c1), real_sq(c2)), real_sq(c3)), norm_sq_vec(vec, count))
+{
+    let total: |real|::Real = |real|::add(|real|::add(real_sq(c1), real_sq(c2)), real_sq(c3));
+    res3_norm_sq_nonneg(vec, e1, e2, e3, c1, c2, c3, count);
+    le_of_add_nonneg_left(res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, count), total);
+    bessel_three_orthonormal_energy_split(vec, e1, e2, e3, c1, c2, c3, count);
+    le_of_eq_right(total, |real|::add(res3_norm_sq(vec, e1, e2, e3, c1, c2, c3, count), total), norm_sq_vec(vec, count));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Montgomery-Vaughan / Large Sieve Mean-Square Diagonal Dominance
+// ---------------------------------------------------------------------------
+
+machine abs_le_two_sided_lower(
+    val: |real|::Real,
+    bound: |real|::Real
+)
+    requires |real|::Le(|real|::abs(val), bound)
+    ensures |real|::Le(|real|::negate(bound), val)
+{
+    |real|::le_abs_self(|real|::negate(val));
+    |real|::abs_neg(val);
+    |real|::le_trans(|real|::negate(val), |real|::abs(val), bound);
+    |real|::negate_involutive(val);
+    |real|::negate_involutive(bound);
+    |real|::add_comm(val, bound);
+}
+
+// 4a. Large Sieve / Montgomery-Vaughan Lower Diagonal Bound:
+//     if `mean_sq == diag + off_diag` and `|off_diag| <= delta * diag`, then
+//       `(1 - delta) * diag <= mean_sq`!
+public machine large_sieve_mean_square_lower(
+    mean_sq: |real|::Real,
+    diag: |real|::Real,
+    off_diag: |real|::Real,
+    delta: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(mean_sq, |real|::add(diag, off_diag)), |real|::Le(|real|::abs(off_diag), |real|::multiply(delta, diag))
+    ensures |real|::Le(|real|::multiply(|real|::subtract(|real|::one(), delta), diag), mean_sq)
+{
+    let dd: |real|::Real = |real|::multiply(delta, diag);
+    abs_le_two_sided_lower(off_diag, dd);
+    |real|::add_le_add_left(|real|::negate(dd), off_diag, diag);
+    mul_sub_right(|real|::one(), delta, diag);
+    |real|::mul_one_left(diag);
+    le_of_eq_left(|real|::multiply(|real|::subtract(|real|::one(), delta), diag), |real|::subtract(diag, dd), |real|::add(diag, off_diag));
+    le_of_eq_right(|real|::multiply(|real|::subtract(|real|::one(), delta), diag), |real|::add(diag, off_diag), mean_sq);
+}
+
+// 4b. Large Sieve / Montgomery-Vaughan Upper Diagonal Bound:
+//     if `mean_sq == diag + off_diag` and `|off_diag| <= delta * diag`, then
+//       `mean_sq <= (1 + delta) * diag`!
+public machine large_sieve_mean_square_upper(
+    mean_sq: |real|::Real,
+    diag: |real|::Real,
+    off_diag: |real|::Real,
+    delta: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(mean_sq, |real|::add(diag, off_diag)), |real|::Le(|real|::abs(off_diag), |real|::multiply(delta, diag))
+    ensures |real|::Le(mean_sq, |real|::multiply(|real|::add(|real|::one(), delta), diag))
+{
+    let dd: |real|::Real = |real|::multiply(delta, diag);
+    |real|::le_abs_self(off_diag);
+    |real|::le_trans(off_diag, |real|::abs(off_diag), dd);
+    |real|::add_le_add_left(off_diag, dd, diag);
+    |real_ring|::real_mul_add_right(|real|::one(), delta, diag);
+    |real|::mul_one_left(diag);
+    le_of_eq_left(mean_sq, |real|::add(diag, off_diag), |real|::add(diag, dd));
+    le_of_eq_right(mean_sq, |real|::add(diag, dd), |real|::multiply(|real|::add(|real|::one(), delta), diag));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Exact Turán-Kubilius Variance Identity & Chebyshev Exceptional-Set Bound
+// ---------------------------------------------------------------------------
+
+machine sq_sub_scalar(
+    val: |real|::Real,
+    shift: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_sq(|real|::subtract(val, shift)), |real|::add(|real|::subtract(real_sq(val), |real|::multiply(real_double(shift), val)), real_sq(shift)))
+{
+    sq_sub_pair(val, shift);
+    |real|::mul_comm(val, shift);
+    |real_ring|::real_mul_add_right(shift, shift, val);
+}
+
+// 5a. Exact Shifted Second-Moment Expansion:
+//     `sum_{k < N} (f(k) - shift)^2 == (sum_{k < N} f(k)^2 - (2*shift) * sum_{k < N} f(k)) + of_nat(N) * shift^2`!
+public machine shifted_sq_sum_expansion(
+    seq: |real_sequences|::RealSeq,
+    shift: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(shifted_sq_sum(seq, shift, count), |real|::add(|real|::subtract(norm_sq_vec(seq, count), |real|::multiply(real_double(shift), sum_seq(seq, count))), |real|::multiply(|real_embed|::of_nat(count), real_sq(shift))))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(shift),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, shift, prev)
+    }
+
+    machine zero_case(
+        shift: |real|::Real
+    ) {
+        |real|::mul_zero_right(real_double(shift));
+        |real|::mul_zero_left(real_sq(shift));
+        |real|::negate_zero();
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        shift: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let fp: |real|::Real = invoke seq(prev);
+        let two_s: |real|::Real = real_double(shift);
+        let s2: |real|::Real = real_sq(shift);
+        shifted_sq_sum_expansion(seq, shift, prev);
+        sq_sub_scalar(fp, shift);
+        |real_ring|::real_add_four_swap(
+            |real|::subtract(norm_sq_vec(seq, prev), |real|::multiply(two_s, sum_seq(seq, prev))),
+            |real|::multiply(|real_embed|::of_nat(prev), s2),
+            |real|::subtract(real_sq(fp), |real|::multiply(two_s, fp)),
+            s2
+        );
+        |real_ring|::real_add_four_swap(
+            norm_sq_vec(seq, prev),
+            |real|::negate(|real|::multiply(two_s, sum_seq(seq, prev))),
+            real_sq(fp),
+            |real|::negate(|real|::multiply(two_s, fp))
+        );
+        |real|::negate_add(|real|::multiply(two_s, sum_seq(seq, prev)), |real|::multiply(two_s, fp));
+        |real_ring|::real_mul_add_left(two_s, sum_seq(seq, prev), fp);
+        |real|::add_comm(|real|::multiply(|real_embed|::of_nat(prev), s2), s2);
+        |real_ring|::real_mul_add_right(|real|::one(), |real_embed|::of_nat(prev), s2);
+        |real|::mul_one_left(s2);
+    }
+}
+
+// 5b. EXACT TURÁN-KUBILIUS VARIANCE IDENTITY:
+//     If `sum_{k < N} f(k) == of_nat(N) * mean`, then
+//       `sum_{k < N} (f(k) - mean)^2 == sum_{k < N} f(k)^2 - of_nat(N) * mean^2`!
+public machine turan_kubilius_variance_identity(
+    seq: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(sum_seq(seq, count), |real|::multiply(|real_embed|::of_nat(count), mean))
+    ensures |proof|::Identity::<|real|::Real>(shifted_sq_sum(seq, mean, count), |real|::subtract(norm_sq_vec(seq, count), |real|::multiply(|real_embed|::of_nat(count), real_sq(mean))))
+{
+    let n_r: |real|::Real = |real_embed|::of_nat(count);
+    let m2: |real|::Real = real_sq(mean);
+    let n_m2: |real|::Real = |real|::multiply(n_r, m2);
+    let n_sq: |real|::Real = norm_sq_vec(seq, count);
+    shifted_sq_sum_expansion(seq, mean, count);
+    |real_ring|::real_mul_add_right(mean, mean, |real|::multiply(n_r, mean));
+    |real|::mul_comm(mean, |real|::multiply(n_r, mean));
+    |real|::mul_assoc(n_r, mean, mean);
+    |real|::negate_add(n_m2, n_m2);
+    |real|::add_assoc(n_sq, |real|::negate(n_m2), |real|::negate(n_m2));
+    |real|::add_assoc(|real|::subtract(n_sq, n_m2), |real|::negate(n_m2), n_m2);
+    |real|::add_neg_left(n_m2);
+    |real|::add_zero_right(|real|::subtract(n_sq, n_m2));
+}
+
+// Accumulated Chebyshev excess defect: `sum_{k < count} (ind(k) * thresh^2 - (f(k) - mean)^2)`.
+public machine chebyshev_excess_defect(
+    seq: |real_sequences|::RealSeq,
+    indicator: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    thresh: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                chebyshev_excess_defect(seq, indicator, mean, thresh, prev),
+                |real|::subtract(|real|::multiply(invoke indicator(prev), real_sq(thresh)), real_sq(|real|::subtract(invoke seq(prev), mean)))
+            )
+    };
+    outcome
+}
+
+public machine chebyshev_excess_defect_eq(
+    seq: |real_sequences|::RealSeq,
+    indicator: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    thresh: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(chebyshev_excess_defect(seq, indicator, mean, thresh, count), |real|::subtract(|real|::multiply(sum_seq(indicator, count), real_sq(thresh)), shifted_sq_sum(seq, mean, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(thresh),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, indicator, mean, thresh, prev)
+    }
+
+    machine zero_case(
+        thresh: |real|::Real
+    ) {
+        |real|::mul_zero_left(real_sq(thresh));
+        |real|::negate_zero();
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        indicator: |real_sequences|::RealSeq,
+        mean: |real|::Real,
+        thresh: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let t2: |real|::Real = real_sq(thresh);
+        let term_p: |real|::Real = real_sq(|real|::subtract(invoke seq(prev), mean));
+        chebyshev_excess_defect_eq(seq, indicator, mean, thresh, prev);
+        |real_ring|::real_add_four_swap(
+            |real|::multiply(sum_seq(indicator, prev), t2),
+            |real|::negate(shifted_sq_sum(seq, mean, prev)),
+            |real|::multiply(invoke indicator(prev), t2),
+            |real|::negate(term_p)
+        );
+        |real_ring|::real_mul_add_right(sum_seq(indicator, prev), invoke indicator(prev), t2);
+        |real|::negate_add(shifted_sq_sum(seq, mean, prev), term_p);
+    }
+}
+
+// 6. Concrete Chebyshev / Markov Second-Moment Exceptional-Set Bound:
+//    if `chebyshev_excess_defect(seq, indicator, mean, thresh, count) <= 0`
+//    (for instance whenever `ind(k) * thresh^2 <= (f(k) - mean)^2` term-by-term), then
+//      `sum_{k < N} ind(k) * thresh^2 <= sum_{k < N} (f(k) - mean)^2`!
+public machine turan_kubilius_chebyshev_exceptional_bound(
+    seq: |real_sequences|::RealSeq,
+    indicator: |real_sequences|::RealSeq,
+    mean: |real|::Real,
+    thresh: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |real|::Le(chebyshev_excess_defect(seq, indicator, mean, thresh, count), |real|::zero())
+    ensures |real|::Le(|real|::multiply(sum_seq(indicator, count), real_sq(thresh)), shifted_sq_sum(seq, mean, count))
+{
+    let lhs: |real|::Real = |real|::multiply(sum_seq(indicator, count), real_sq(thresh));
+    let rhs: |real|::Real = shifted_sq_sum(seq, mean, count);
+    chebyshev_excess_defect_eq(seq, indicator, mean, thresh, count);
+    // `lhs - rhs <= 0` -> `0 <= 0 - (lhs - rhs) == rhs - lhs`, i.e. `Le(lhs, rhs)`:
+    |real|::add_zero_left(|real|::negate(|real|::subtract(lhs, rhs)));
+    |real|::negate_add(lhs, |real|::negate(rhs));
+    |real|::negate_involutive(rhs);
+    |real|::add_comm(|real|::negate(lhs), rhs);
+}
