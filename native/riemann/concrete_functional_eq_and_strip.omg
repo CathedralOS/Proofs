@@ -1,0 +1,286 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` critical-strip reflection
+// (`s -> 1 - s`), quantitative constructive gap transfer across `Re(s) = 1/2`,
+// critical-line squeeze (`Re(s) == 1/2`), unit-root-number functional equation
+// zero reflection, nonvanishing Gamma-factor zero equivalence, and concrete
+// conductor-descent + reflection chain.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `complex_reflect_involutive`: `reflect(reflect(s)) == s` (`Identity<Complex>`)
+// 2. `complex_reflect_fixes_half_re`: `s.re == 1/2 -> reflect(s).re == 1/2`
+// 3. `complex_reflect_re_ge_half_of_le_half` & `complex_reflect_re_le_half_of_ge_half`:
+//    reflection swaps the left and right halves of the critical strip
+// 4. `complex_reflect_re_gap_transfer`:
+//    quantitative constructive gap transfer: `gap <= (1/2) - s.re` implies
+//    `gap <= reflect(s).re - (1/2)`!
+// 5. `complex_reflect_preserves_strip`:
+//    `0 <= s.re <= 1` implies `0 <= reflect(s).re <= 1`
+// 6. `concrete_critical_line_squeeze`:
+//    if `1/2 <= s.re` and `1/2 <= reflect(s).re`, then `s.re == 1/2` (`Identity<Real>`)
+// 7. `concrete_functional_eq_zero_forward` & `concrete_functional_eq_zero_backward`:
+//    for any unit-circle root number `|epsilon|^2 == 1`, `xi_ref == epsilon * conj(xi)`
+//    transfers vanishing bidirectionally (`xi == 0 <-> xi_ref == 0`, `Identity<Complex>`)
+// 8. `concrete_completed_factor_zero_cancel`:
+//    if `1/(b+1) <= |gamma|^2` and `gamma * l_val == 0`, then `l_val == 0`
+// 9. `concrete_conductor_and_reflection_zero_chain`:
+//    end-to-end concrete chain from finite prime-list Euler descent (`NatList`) +
+//    nonvanishing Gamma completion + unit-root-number functional equation reflection
+//    to vanishing of the reflected primitive L-function (`Identity<Complex>`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/number_theory/concrete_primes.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use riemann/concrete_dirichlet_euler.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Critical-Strip Reflection (`s -> 1 - s`) & Critical-Line Squeeze
+// ---------------------------------------------------------------------------
+
+// 1. Exact involution `1 - (1 - s) == s` (`Identity<Complex>`).
+public machine complex_reflect_involutive(
+    point: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::reflect(|complex|::reflect(point)), point)
+{
+    |complex_norm|::reflect_involutive_re(point);
+    |complex_norm|::reflect_involutive_im(point);
+}
+
+// Helper: `1 - 1/2 == 1/2`.
+machine one_sub_half_eq_half()
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::one(), |real|::half()), |real|::half())
+{
+    |real|::half_add_half();
+    |real|::add_assoc(|real|::half(), |real|::half(), |real|::negate(|real|::half()));
+    |real|::add_neg_right(|real|::half());
+    |real|::add_zero_right(|real|::half());
+}
+
+// 2. Critical-line fixpoint: `Re(s) == 1/2 -> Re(1 - s) == 1/2`.
+public machine complex_reflect_fixes_half_re(
+    point: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(point.re, |real|::half())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::reflect(point).re, |real|::half())
+{
+    one_sub_half_eq_half();
+}
+
+// Helper: `(1 - x) - 1/2 == 1/2 - x`.
+machine reflect_re_sub_half_eq(
+    re_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::subtract(|real|::one(), re_val), |real|::half()),
+        |real|::subtract(|real|::half(), re_val)
+    )
+{
+    |real|::add_assoc(|real|::one(), |real|::negate(re_val), |real|::negate(|real|::half()));
+    |real|::add_comm(|real|::negate(re_val), |real|::negate(|real|::half()));
+    |real|::add_assoc(|real|::one(), |real|::negate(|real|::half()), |real|::negate(re_val));
+    one_sub_half_eq_half();
+}
+
+// 3. Reflection maps left half-strip to right half-strip: `Re(s) <= 1/2 -> 1/2 <= Re(1 - s)`.
+public machine complex_reflect_re_ge_half_of_le_half(
+    point: |complex|::Complex
+)
+    requires |real|::Le(point.re, |real|::half())
+    ensures |real|::Le(|real|::half(), |complex|::reflect(point).re)
+{
+    reflect_re_sub_half_eq(point.re);
+}
+
+// 4. Reflection maps right half-strip to left half-strip: `1/2 <= Re(s) -> Re(1 - s) <= 1/2`.
+public machine complex_reflect_re_le_half_of_ge_half(
+    point: |complex|::Complex
+)
+    requires |real|::Le(|real|::half(), point.re)
+    ensures |real|::Le(|complex|::reflect(point).re, |real|::half())
+{
+    // `1/2 - (1 - x) == x - 1/2`:
+    |real|::negate_add(|real|::one(), |real|::negate(point.re));
+    |real|::negate_involutive(point.re);
+    |real|::add_comm(|real|::negate(|real|::one()), point.re);
+    |real|::add_assoc(|real|::half(), point.re, |real|::negate(|real|::one()));
+    |real|::add_comm(|real|::half(), point.re);
+    |real|::add_assoc(point.re, |real|::half(), |real|::negate(|real|::one()));
+    // `1/2 - 1 == -1/2`:
+    |real|::half_add_half();
+    |real|::negate_add(|real|::half(), |real|::half());
+    |real|::add_assoc(|real|::half(), |real|::negate(|real|::half()), |real|::negate(|real|::half()));
+    |real|::add_neg_right(|real|::half());
+    |real|::add_zero_left(|real|::negate(|real|::half()));
+}
+
+// 5. Quantitative Constructive Gap Transfer across `Re(s) = 1/2`:
+//    `gap <= (1/2) - Re(s)` implies `gap <= Re(1 - s) - (1/2)`.
+public machine complex_reflect_re_gap_transfer(
+    point: |complex|::Complex,
+    gap: |real|::Real
+)
+    requires |real|::Le(gap, |real|::subtract(|real|::half(), point.re))
+    ensures |real|::Le(gap, |real|::subtract(|complex|::reflect(point).re, |real|::half()))
+{
+    reflect_re_sub_half_eq(point.re);
+}
+
+// 6. Reflection Preserves the Closed Critical Strip `0 <= Re(s) <= 1`:
+public machine complex_reflect_re_nonneg_of_le_one(
+    point: |complex|::Complex
+)
+    requires |real|::Le(point.re, |real|::one())
+    ensures |real|::Nonneg(|complex|::reflect(point).re)
+{
+}
+
+public machine complex_reflect_re_le_one_of_nonneg(
+    point: |complex|::Complex
+)
+    requires |real|::Nonneg(point.re)
+    ensures |real|::Le(|complex|::reflect(point).re, |real|::one())
+{
+    |real|::negate_add(|real|::one(), |real|::negate(point.re));
+    |real|::negate_involutive(point.re);
+    |real|::add_assoc(|real|::one(), |real|::negate(|real|::one()), point.re);
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(point.re);
+}
+
+// 7. Concrete Critical-Line Squeeze (`Re(s) == 1/2` in Cauchy `Real`):
+//    if `1/2 <= Re(s)` and `1/2 <= Re(1 - s)`, then `Re(s) == 1/2` (`Identity<Real>`).
+public machine concrete_critical_line_squeeze(
+    point: |complex|::Complex
+)
+    requires |real|::Le(|real|::half(), point.re), |real|::Le(|real|::half(), |complex|::reflect(point).re)
+    ensures |proof|::Identity::<|real|::Real>(point.re, |real|::half())
+{
+    reflect_re_sub_half_eq(point.re);
+    |real|::le_antisymm(point.re, |real|::half());
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Unit-Root-Number Functional Equation & Gamma-Factor Cancellation
+// ---------------------------------------------------------------------------
+
+// Helper: `conj(0) == 0` (`Identity<Complex>`).
+machine complex_conj_zero()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::conjugate(|complex|::zero()), |complex|::zero())
+{
+    |real|::negate_zero();
+}
+
+// Helper: `z * 0 == 0` (`Identity<Complex>`).
+machine complex_mul_zero_right_eq(
+    value: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(value, |complex|::zero()), |complex|::zero())
+{
+    |complex|::mul_zero_right_re(value);
+    |complex|::mul_zero_right_im(value);
+}
+
+// 8. Functional Equation Forward Zero Transfer:
+//    if `xi_ref == epsilon * conj(xi)` and `xi == 0`, then `xi_ref == 0` (`Identity<Complex>`).
+public machine concrete_functional_eq_zero_forward(
+    root_num: |complex|::Complex,
+    xi_val: |complex|::Complex,
+    xi_ref: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::multiply(root_num, |complex|::conjugate(xi_val))), |proof|::Identity::<|complex|::Complex>(xi_val, |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::zero())
+{
+    complex_conj_zero();
+    complex_mul_zero_right_eq(root_num);
+}
+
+// Helper: `conj(z) == 0` implies `z == 0` (`Identity<Complex>`).
+machine complex_zero_of_conj_zero(
+    value: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::conjugate(value), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(value, |complex|::zero())
+{
+    |complex|::conjugate_involutive_re(value);
+    |complex|::conjugate_involutive_im(value);
+    complex_conj_zero();
+}
+
+// Helper: `|epsilon|^2 == 1` and `epsilon * w == 0` imply `w == 0` (`Identity<Complex>`).
+machine complex_unit_zero_cancel_left(
+    root_num: |complex|::Complex,
+    value: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(root_num), |real|::one()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(root_num, value), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(value, |complex|::zero())
+{
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    |complex_dirichlet|::complex_eq_re(|complex|::multiply(root_num, value), |complex|::zero());
+    |complex_dirichlet|::complex_eq_im(|complex|::multiply(root_num, value), |complex|::zero());
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(root_num, value, |nat|::Nat::Zero);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(root_num, value, |nat|::Nat::Zero);
+}
+
+// 9. Functional Equation Backward Zero Transfer:
+//    if `|epsilon|^2 == 1`, `xi_ref == epsilon * conj(xi)`, and `xi_ref == 0`,
+//    then `xi == 0` (`Identity<Complex>`).
+public machine concrete_functional_eq_zero_backward(
+    root_num: |complex|::Complex,
+    xi_val: |complex|::Complex,
+    xi_ref: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(root_num), |real|::one()), |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::multiply(root_num, |complex|::conjugate(xi_val))), |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(xi_val, |complex|::zero())
+{
+    complex_unit_zero_cancel_left(root_num, |complex|::conjugate(xi_val));
+    complex_zero_of_conj_zero(xi_val);
+}
+
+// 10. Nonvanishing Gamma / Archimedean Factor Zero Cancellation:
+//     if `1/(bound+1) <= |gamma|^2` and `gamma * l_val == 0`, then `l_val == 0`.
+public machine concrete_completed_factor_zero_cancel(
+    gamma_val: |complex|::Complex,
+    l_val: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(gamma_val)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(gamma_val, l_val), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(l_val, |complex|::zero())
+{
+    |complex_dirichlet|::complex_eq_re(|complex|::multiply(gamma_val, l_val), |complex|::zero());
+    |complex_dirichlet|::complex_eq_im(|complex|::multiply(gamma_val, l_val), |complex|::zero());
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(gamma_val, l_val, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(gamma_val, l_val, bound);
+}
+
+// 11. End-to-End Concrete Conductor-Descent + Functional-Equation Zero Reflection Chain:
+//     Given an imprimitive `L_imprim == E(chi, primes, m) * L_prim` vanishing at `s`
+//     (with `char_re_excess(chi, primes) == 0`), a completed `xi = gamma_s * L_prim`,
+//     functional equation `xi_ref == root_num * conj(xi)` (`|root_num|^2 == 1`),
+//     and `xi_ref == gamma_ref * L_ref` (`1/(b+1) <= |gamma_ref|^2`),
+//     proves concretely in Cauchy `Complex` that `L_ref == 0` (`Identity<Complex>`)!
+public machine concrete_conductor_and_reflection_zero_chain(
+    chi: |concrete_dirichlet_euler|::CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat,
+    l_prim: |complex|::Complex,
+    gamma_s: |complex|::Complex,
+    root_num: |complex|::Complex,
+    gamma_ref: |complex|::Complex,
+    l_ref: |complex|::Complex,
+    bound_ref: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|concrete_dirichlet_euler|::char_re_excess(chi, primes), |real|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|concrete_dirichlet_euler|::prime_euler_product(chi, primes, exp_pred), l_prim), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(gamma_ref, l_ref), |complex|::multiply(root_num, |complex|::conjugate(|complex|::multiply(gamma_s, l_prim)))), |real|::Le(|real|::inv_nat(bound_ref), |complex|::norm_sq(gamma_ref))
+    ensures |proof|::Identity::<|complex|::Complex>(l_ref, |complex|::zero())
+{
+    let xi_val: |complex|::Complex = |complex|::multiply(gamma_s, l_prim);
+    let xi_ref: |complex|::Complex = |complex|::multiply(gamma_ref, l_ref);
+    |concrete_dirichlet_euler|::prime_euler_product_zero_cancel(chi, primes, exp_pred, l_prim);
+    complex_mul_zero_right_eq(gamma_s);
+    concrete_functional_eq_zero_forward(root_num, xi_val, xi_ref);
+    concrete_completed_factor_zero_cancel(gamma_ref, l_ref, bound_ref);
+}

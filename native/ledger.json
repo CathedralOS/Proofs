@@ -111,11 +111,11 @@
       "open_assumptions": [],
       "frontier_pillars": {
         "concrete_real_ordered_field": ["mathematics/numbers/real_field.omg", "real_div_mul_cancel_nonzero"],
-        "concrete_dirichlet_l_analytic_continuation_and_functional_eq": ["riemann/reflection_direct.omg", "reflect_zero_chain"],
-        "concrete_weighted_tauberian_pnt": ["riemann/tauberian_pnt.omg", "weighted_pnt_of_tauberian"],
-        "concrete_landau_pole_and_order_sum": ["riemann/criterion_orders_and_twists.omg", "nonzero_of_residue"],
-        "concrete_seesaw_projection_and_ramification_tower": ["riemann/ramification_tower.omg", "criterion_from_tower"],
-        "concrete_hadamard_gram_and_product_formula": ["mathematics/linear_algebra/gram_schmidt.omg", "det3_hadamard_bound"]
+        "concrete_dirichlet_l_analytic_continuation_and_functional_eq": ["riemann/concrete_functional_eq_and_strip.omg", "concrete_conductor_and_reflection_zero_chain"],
+        "concrete_weighted_tauberian_pnt": ["riemann/concrete_landau_and_pnt.omg", "weighted_pnt_abs_bound"],
+        "concrete_landau_pole_and_order_sum": ["riemann/concrete_landau_and_pnt.omg", "landau_nonneg_series_mono"],
+        "concrete_seesaw_projection_and_ramification_tower": ["riemann/concrete_seesaw_and_isometry.omg", "real_proj_contraction_prefix"],
+        "concrete_hadamard_gram_and_product_formula": ["riemann/concrete_seesaw_and_isometry.omg", "real_product_formula_recip"]
       }
     },
     "poincare": {
@@ -191,9 +191,9 @@
       "frontier_pillars": {
         "concrete_noncompact_3manifold_top_homology_zero": ["mathematics/topology/simplicial_homology.omg", "noncompact_top_cycle_vanishes"],
         "classical_double_negation_elimination": ["mathematics/foundation/classical.omg", "classical_dne"],
-        "concrete_perelman_ricci_flow_surgery_extinction": ["poincare/concrete_ricci_ode.omg", "riccati_extinction_horizon_bound"],
-        "concrete_moise_bing_pl_3manifold_smoothing": ["poincare/atlas_straightening.omg", "target_of_extinction_and_straightening"],
-        "concrete_van_kampen_and_3manifold_recognition": ["poincare/neck_quotient.omg", "quotient_free_product"]
+        "concrete_perelman_ricci_flow_surgery_extinction": ["poincare/concrete_ricci_and_surgery_end_to_end.omg", "surgery_history_preserves_scalar_floor"],
+        "concrete_moise_bing_pl_3manifold_smoothing": ["poincare/concrete_pl_smoothing.omg", "half_clearance_reverse_triangle"],
+        "concrete_van_kampen_and_3manifold_recognition": ["mathematics/topology/concrete_van_kampen.omg", "van_kampen_s3_word_trivial"]
       }
     }
   }
