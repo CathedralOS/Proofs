@@ -1,0 +1,654 @@
+// Concrete zero-axiom Cauchy `Complex` sequence analysis, Abel summation
+// (summation by parts), complex geometric series, Dirichlet character
+// orthogonality/unit-circle inversion, and finite complex product norms
+// over `{omega}/language/core/math/real.omg` and `mathematics/numbers/complex*.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+public data ComplexSeq = machine(index: |nat|::Nat) -> |complex|::Complex reaches none;
+
+// Partial sum `sum_{k < count} seq(k)`.
+public machine complex_sum_prefix(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(complex_sum_prefix(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+// Partial product `prod_{k < count} seq(k)`.
+public machine complex_prod_prefix(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::one(),
+        |nat|::Nat::Succ { prev } -> |complex|::multiply(complex_prod_prefix(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+// Partial product of norm-squares `prod_{k < count} |seq(k)|^2`.
+public machine complex_norm_sq_prod_prefix(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(complex_norm_sq_prod_prefix(seq, prev), |complex|::norm_sq(invoke seq(prev)))
+    };
+    outcome
+}
+
+// Telescoping partial sum `sum_{k < count} (seq(k + 1) - seq(k))`.
+public machine complex_diff_sum_prefix(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(
+            complex_diff_sum_prefix(seq, prev),
+            |complex|::subtract(invoke seq(|nat|::Nat::Succ { prev: prev }), invoke seq(prev))
+        )
+    };
+    outcome
+}
+
+// Weighted Dirichlet partial sum `sum_{k < count} coeff(k) * weight(k)`.
+public machine dirichlet_partial_sum(
+    coeff: ComplexSeq,
+    weight: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(
+            dirichlet_partial_sum(coeff, weight, prev),
+            |complex|::multiply(invoke coeff(prev), invoke weight(prev))
+        )
+    };
+    outcome
+}
+
+// Abel summation tail sum: `sum_{k < count} A(k + 1) * (b(k + 1) - b(k))`
+// where `A(m) = complex_sum_prefix(coeff, m)`.
+public machine abel_diff_sum(
+    coeff: ComplexSeq,
+    weight: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(
+            abel_diff_sum(coeff, weight, prev),
+            |complex|::multiply(
+                complex_sum_prefix(coeff, |nat|::Nat::Succ { prev: prev }),
+                |complex|::subtract(invoke weight(|nat|::Nat::Succ { prev: prev }), invoke weight(prev))
+            )
+        )
+    };
+    outcome
+}
+
+// Scaled partial sum `sum_{k < count} factor * seq(k)`.
+public machine complex_scaled_sum_prefix(
+    factor: |complex|::Complex,
+    seq: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(
+            complex_scaled_sum_prefix(factor, seq, prev),
+            |complex|::multiply(factor, invoke seq(prev))
+        )
+    };
+    outcome
+}
+
+// Conjugated partial sum `sum_{k < count} conj(seq(k))`.
+public machine complex_conj_sum_prefix(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(
+            complex_conj_sum_prefix(seq, prev),
+            |complex|::conjugate(invoke seq(prev))
+        )
+    };
+    outcome
+}
+
+// Complex geometric partial sum `1 + z + ... + z^(count - 1)`.
+public machine complex_geom_sum(
+    ratio: |complex|::Complex,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(
+            complex_geom_sum(ratio, prev),
+            |complex_sums|::complex_pow(ratio, prev)
+        )
+    };
+    outcome
+}
+
+// Helper: real telescoping step `(a - b) + (b - c) == a - c`.
+machine real_sub_chain(
+    first: |real|::Real,
+    middle: |real|::Real,
+    last: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::subtract(first, middle), |real|::subtract(middle, last)),
+        |real|::subtract(first, last)
+    )
+{
+    |real|::add_assoc(first, |real|::negate(middle), |real|::subtract(middle, last));
+    |real|::add_assoc(|real|::negate(middle), middle, |real|::negate(last));
+    |real|::add_neg_left(middle);
+    |real|::add_zero_left(|real|::negate(last));
+}
+
+// Helper: complex telescoping step `(a - b) + (b - c) == a - c`.
+public machine complex_sub_chain(
+    first: |complex|::Complex,
+    middle: |complex|::Complex,
+    last: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(|complex|::subtract(first, middle), |complex|::subtract(middle, last)),
+        |complex|::subtract(first, last)
+    )
+{
+    real_sub_chain(first.re, middle.re, last.re);
+    real_sub_chain(first.im, middle.im, last.im);
+}
+
+// Helper: `((a - s) + d) == (a + d) - s` in `Complex`.
+machine complex_sub_add_swap(
+    first: |complex|::Complex,
+    sub_term: |complex|::Complex,
+    add_term: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(|complex|::subtract(first, sub_term), add_term),
+        |complex|::subtract(|complex|::add(first, add_term), sub_term)
+    )
+{
+    |real|::add_assoc(first.re, |real|::negate(sub_term.re), add_term.re);
+    |real|::add_comm(|real|::negate(sub_term.re), add_term.re);
+    |real|::add_assoc(first.re, add_term.re, |real|::negate(sub_term.re));
+    |real|::add_assoc(first.im, |real|::negate(sub_term.im), add_term.im);
+    |real|::add_comm(|real|::negate(sub_term.im), add_term.im);
+    |real|::add_assoc(first.im, add_term.im, |real|::negate(sub_term.im));
+}
+
+// Helper: `(x - y) - z == x - (y + z)` in `Complex`.
+machine complex_sub_sub_right(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::subtract(|complex|::subtract(first, second), third),
+        |complex|::subtract(first, |complex|::add(second, third))
+    )
+{
+    |real_ring|::real_sub_sub_right(first.re, second.re, third.re);
+    |real_ring|::real_sub_sub_right(first.im, second.im, third.im);
+}
+
+// Helper: `a * (b - c) == a * b - a * c` in `Complex`.
+public machine complex_mul_sub_left(
+    factor: |complex|::Complex,
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(factor, |complex|::subtract(left, right)),
+        |complex|::subtract(|complex|::multiply(factor, left), |complex|::multiply(factor, right))
+    )
+{
+    |complex_norm|::mul_add_left_re(factor, left, |complex|::negate(right));
+    |complex_norm|::mul_add_left_im(factor, left, |complex|::negate(right));
+    |complex_norm|::negate_mul_right_re(factor, right);
+    |complex_norm|::negate_mul_right_im(factor, right);
+}
+
+// Helper: `(a - b) * c == a * c - b * c` in `Complex`.
+public machine complex_mul_sub_right(
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    factor: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::subtract(left, right), factor),
+        |complex|::subtract(|complex|::multiply(left, factor), |complex|::multiply(right, factor))
+    )
+{
+    |complex_norm|::mul_add_right_re(left, |complex|::negate(right), factor);
+    |complex_norm|::mul_add_right_im(left, |complex|::negate(right), factor);
+    |complex_norm|::negate_mul_left_re(right, factor);
+    |complex_norm|::negate_mul_left_im(right, factor);
+}
+
+// 1. Concrete Complex Telescoping Sum:
+//    `sum_{k < n} (seq(k + 1) - seq(k)) == seq(n) - seq(0)`.
+public machine complex_telescoping_sum(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(
+        complex_diff_sum_prefix(seq, count),
+        |complex|::subtract(invoke seq(count), invoke seq(|nat|::Nat::Zero))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(seq),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case(
+        seq: ComplexSeq
+    ) {
+        |complex|::sub_self_re(invoke seq(|nat|::Nat::Zero));
+        |complex|::sub_self_im(invoke seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        seq: ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_telescoping_sum(seq, prev);
+        |complex|::add_comm_re(
+            |complex|::subtract(invoke seq(prev), invoke seq(|nat|::Nat::Zero)),
+            |complex|::subtract(invoke seq(|nat|::Nat::Succ { prev: prev }), invoke seq(prev))
+        );
+        |complex|::add_comm_im(
+            |complex|::subtract(invoke seq(prev), invoke seq(|nat|::Nat::Zero)),
+            |complex|::subtract(invoke seq(|nat|::Nat::Succ { prev: prev }), invoke seq(prev))
+        );
+        complex_sub_chain(
+            invoke seq(|nat|::Nat::Succ { prev: prev }),
+            invoke seq(prev),
+            invoke seq(|nat|::Nat::Zero)
+        );
+    }
+}
+
+// 2. Complex scaling distributes over sequence partial sums.
+public machine complex_sum_scale_left(
+    factor: |complex|::Complex,
+    seq: ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(
+        complex_scaled_sum_prefix(factor, seq, count),
+        |complex|::multiply(factor, complex_sum_prefix(seq, count))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(factor),
+        |nat|::Nat::Succ { prev } -> succ_case(factor, seq, prev)
+    }
+
+    machine zero_case(
+        factor: |complex|::Complex
+    ) {
+        |complex|::mul_zero_right_re(factor);
+        |complex|::mul_zero_right_im(factor);
+    }
+
+    machine succ_case(
+        factor: |complex|::Complex,
+        seq: ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_sum_scale_left(factor, seq, prev);
+        |complex_norm|::mul_add_left_re(factor, complex_sum_prefix(seq, prev), invoke seq(prev));
+        |complex_norm|::mul_add_left_im(factor, complex_sum_prefix(seq, prev), invoke seq(prev));
+    }
+}
+
+// 3. Conjugation distributes over sequence partial sums.
+public machine complex_sum_conj(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::conjugate(complex_sum_prefix(seq, count)),
+        complex_conj_sum_prefix(seq, count)
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::negate_zero();
+    }
+
+    machine succ_case(
+        seq: ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_sum_conj(seq, prev);
+        |complex|::conjugate_add_re(complex_sum_prefix(seq, prev), invoke seq(prev));
+        |complex|::conjugate_add_im(complex_sum_prefix(seq, prev), invoke seq(prev));
+    }
+}
+
+// 4. Norm-square multiplicativity for sequence partial products:
+//    `|prod_{k < n} seq(k)|^2 == prod_{k < n} |seq(k)|^2`.
+public machine complex_prod_prefix_norm_sq(
+    seq: ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::norm_sq(complex_prod_prefix(seq, count)),
+        complex_norm_sq_prod_prefix(seq, count)
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine succ_case(
+        seq: ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_prod_prefix_norm_sq(seq, prev);
+        |complex_norm|::norm_sq_mul(complex_prod_prefix(seq, prev), invoke seq(prev));
+    }
+}
+
+// Helper for the inductive step of Abel summation by parts:
+// `(A * b_n - tail_sum) + a_n * b_n == (A + a_n) * b_{n+1} - (tail_sum + (A + a_n) * (b_{n+1} - b_n))`.
+machine abel_step_algebra(
+    partial_prev: |complex|::Complex,
+    coeff_n: |complex|::Complex,
+    weight_n: |complex|::Complex,
+    weight_next: |complex|::Complex,
+    tail_sum: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(
+            |complex|::subtract(|complex|::multiply(partial_prev, weight_n), tail_sum),
+            |complex|::multiply(coeff_n, weight_n)
+        ),
+        |complex|::subtract(
+            |complex|::multiply(|complex|::add(partial_prev, coeff_n), weight_next),
+            |complex|::add(
+                tail_sum,
+                |complex|::multiply(|complex|::add(partial_prev, coeff_n), |complex|::subtract(weight_next, weight_n))
+            )
+        )
+    )
+{
+    let partial_next: |complex|::Complex = |complex|::add(partial_prev, coeff_n);
+    let diff_term: |complex|::Complex = |complex|::multiply(partial_next, |complex|::subtract(weight_next, weight_n));
+    complex_sub_add_swap(|complex|::multiply(partial_prev, weight_n), tail_sum, |complex|::multiply(coeff_n, weight_n));
+    |complex_norm|::mul_add_right_re(partial_prev, coeff_n, weight_n);
+    |complex_norm|::mul_add_right_im(partial_prev, coeff_n, weight_n);
+    complex_mul_sub_left(partial_next, weight_next, weight_n);
+    |real_ring|::real_sub_sub_cancel_left(
+        |complex|::multiply(partial_next, weight_next).re,
+        |complex|::multiply(partial_next, weight_n).re
+    );
+    |real_ring|::real_sub_sub_cancel_left(
+        |complex|::multiply(partial_next, weight_next).im,
+        |complex|::multiply(partial_next, weight_n).im
+    );
+    complex_sub_sub_right(|complex|::multiply(partial_next, weight_next), diff_term, tail_sum);
+    |complex|::add_comm_re(diff_term, tail_sum);
+    |complex|::add_comm_im(diff_term, tail_sum);
+}
+
+// 5. Concrete Abel Summation (Summation by Parts) over Cauchy `Complex`:
+//    `sum_{k < n} a(k) * b(k) == A(n) * b(n) - sum_{k < n} A(k + 1) * (b(k + 1) - b(k))`.
+public machine abel_summation_by_parts(
+    coeff: ComplexSeq,
+    weight: ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(
+        dirichlet_partial_sum(coeff, weight, count),
+        |complex|::subtract(
+            |complex|::multiply(complex_sum_prefix(coeff, count), invoke weight(count)),
+            abel_diff_sum(coeff, weight, count)
+        )
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(weight),
+        |nat|::Nat::Succ { prev } -> succ_case(coeff, weight, prev)
+    }
+
+    machine zero_case(
+        weight: ComplexSeq
+    ) {
+        |complex|::mul_comm_re(|complex|::zero(), invoke weight(|nat|::Nat::Zero));
+        |complex|::mul_comm_im(|complex|::zero(), invoke weight(|nat|::Nat::Zero));
+        |complex|::mul_zero_right_re(invoke weight(|nat|::Nat::Zero));
+        |complex|::mul_zero_right_im(invoke weight(|nat|::Nat::Zero));
+        |complex|::sub_self_re(|complex|::zero());
+        |complex|::sub_self_im(|complex|::zero());
+    }
+
+    machine succ_case(
+        coeff: ComplexSeq,
+        weight: ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        abel_summation_by_parts(coeff, weight, prev);
+        abel_step_algebra(
+            complex_sum_prefix(coeff, prev),
+            invoke coeff(prev),
+            invoke weight(prev),
+            invoke weight(|nat|::Nat::Succ { prev: prev }),
+            abel_diff_sum(coeff, weight, prev)
+        );
+    }
+}
+
+// 6. Concrete Complex Geometric Series Telescoping Identity:
+//    `(1 - z) * (1 + z + ... + z^(n - 1)) == 1 - z^n`.
+public machine complex_geom_sum_telescoping(
+    ratio: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::subtract(|complex|::one(), ratio), complex_geom_sum(ratio, count)),
+        |complex|::subtract(|complex|::one(), |complex_sums|::complex_pow(ratio, count))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(ratio),
+        |nat|::Nat::Succ { prev } -> succ_case(ratio, prev)
+    }
+
+    machine zero_case(
+        ratio: |complex|::Complex
+    ) {
+        |complex|::mul_zero_right_re(|complex|::subtract(|complex|::one(), ratio));
+        |complex|::mul_zero_right_im(|complex|::subtract(|complex|::one(), ratio));
+        |complex|::sub_self_re(|complex|::one());
+        |complex|::sub_self_im(|complex|::one());
+    }
+
+    machine succ_case(
+        ratio: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        let power: |complex|::Complex = |complex_sums|::complex_pow(ratio, prev);
+        let one_sub_z: |complex|::Complex = |complex|::subtract(|complex|::one(), ratio);
+        complex_geom_sum_telescoping(ratio, prev);
+        |complex_norm|::mul_add_left_re(one_sub_z, complex_geom_sum(ratio, prev), power);
+        |complex_norm|::mul_add_left_im(one_sub_z, complex_geom_sum(ratio, prev), power);
+        complex_mul_sub_right(|complex|::one(), ratio, power);
+        |complex|::mul_one_left_re(power);
+        |complex|::mul_one_left_im(power);
+        complex_sub_chain(|complex|::one(), power, |complex|::multiply(ratio, power));
+    }
+}
+
+// 7. Concrete Complex Geometric Series Closed Form:
+//    when `1/(bound+1) <= |1 - z|^2`, `complex_geom_sum(z, n) == (1 - z^n) * inv(1 - z, bound)`.
+public machine complex_geom_sum_closed_form(
+    ratio: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), ratio)))
+    ensures |proof|::Identity::<|complex|::Complex>(
+        complex_geom_sum(ratio, count),
+        |complex|::multiply(
+            |complex|::subtract(|complex|::one(), |complex_sums|::complex_pow(ratio, count)),
+            |complex_field|::inv(|complex|::subtract(|complex|::one(), ratio), bound)
+        )
+    )
+{
+    let one_sub_z: |complex|::Complex = |complex|::subtract(|complex|::one(), ratio);
+    let inv_one_sub_z: |complex|::Complex = |complex_field|::inv(one_sub_z, bound);
+    let diff_pow: |complex|::Complex = |complex|::subtract(|complex|::one(), |complex_sums|::complex_pow(ratio, count));
+    complex_geom_sum_telescoping(ratio, count);
+    |complex_field|::mul_inv_left_re(one_sub_z, bound);
+    |complex_field|::mul_inv_left_im(one_sub_z, bound);
+    |complex_norm|::mul_assoc_re(inv_one_sub_z, one_sub_z, complex_geom_sum(ratio, count));
+    |complex_norm|::mul_assoc_im(inv_one_sub_z, one_sub_z, complex_geom_sum(ratio, count));
+    |complex|::mul_one_left_re(complex_geom_sum(ratio, count));
+    |complex|::mul_one_left_im(complex_geom_sum(ratio, count));
+    |complex|::mul_comm_re(inv_one_sub_z, diff_pow);
+    |complex|::mul_comm_im(inv_one_sub_z, diff_pow);
+}
+
+// 8. Concrete Dirichlet Character Unit-Circle Inversion:
+//    if `|z|^2 == 1`, then `z * conj(z) == 1` and `conj(z) * z == 1`.
+public machine complex_unit_char_mul_conj(
+    value: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(value), |real|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(value, |complex|::conjugate(value)), |complex|::one())
+{
+    |complex_norm|::mul_conjugate_re(value);
+    |complex_norm|::mul_conjugate_im(value);
+}
+
+public machine complex_unit_char_conj_mul(
+    value: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(value), |real|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::conjugate(value), value), |complex|::one())
+{
+    |complex|::mul_comm_re(|complex|::conjugate(value), value);
+    |complex|::mul_comm_im(|complex|::conjugate(value), value);
+    complex_unit_char_mul_conj(value);
+}
+
+public machine complex_eq_re(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(left, right)
+    ensures |proof|::Identity::<|real|::Real>(left.re, right.re)
+{
+}
+
+public machine complex_eq_im(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(left, right)
+    ensures |proof|::Identity::<|real|::Real>(left.im, right.im)
+{
+}
+
+machine complex_mul_sub_one_zero_re(
+    chi_u: |complex|::Complex,
+    total: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(chi_u, total), total)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::subtract(chi_u, |complex|::one()), total).re, |real|::zero())
+{
+    complex_eq_re(|complex|::multiply(chi_u, total), total);
+    |complex_norm|::mul_add_right_re(chi_u, |complex|::negate(|complex|::one()), total);
+    |complex_norm|::negate_mul_left_re(|complex|::one(), total);
+    |complex|::mul_one_left_re(total);
+    |real|::add_neg_right(total.re);
+}
+
+machine complex_mul_sub_one_zero_im(
+    chi_u: |complex|::Complex,
+    total: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(chi_u, total), total)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::subtract(chi_u, |complex|::one()), total).im, |real|::zero())
+{
+    complex_eq_im(|complex|::multiply(chi_u, total), total);
+    |complex_norm|::mul_add_right_im(chi_u, |complex|::negate(|complex|::one()), total);
+    |complex_norm|::negate_mul_left_im(|complex|::one(), total);
+    |complex|::mul_one_left_im(total);
+    |real|::add_neg_right(total.im);
+}
+
+// 9. Concrete Character Orthogonality Vanishing Principle over Cauchy `Complex`:
+//    if a character sum `total` is invariant under multiplying by a character
+//    value `chi_u` (`chi_u * total == total`) and `1/(bound+1) <= |chi_u - 1|^2`
+//    (non-principal witness), then `total == 0`.
+public machine complex_char_orthogonality_zero(
+    chi_u: |complex|::Complex,
+    total: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(chi_u, total), total), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(chi_u, |complex|::one())))
+    ensures |proof|::Identity::<|complex|::Complex>(total, |complex|::zero())
+{
+    complex_mul_sub_one_zero_re(chi_u, total);
+    complex_mul_sub_one_zero_im(chi_u, total);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(|complex|::subtract(chi_u, |complex|::one()), total, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(|complex|::subtract(chi_u, |complex|::one()), total, bound);
+}

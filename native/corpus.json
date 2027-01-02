@@ -12,8 +12,10 @@
     {"path": "mathematics/analysis/real_sums.omg", "check_at_root": false},
     {"path": "mathematics/analysis/real_sequences.omg", "check_at_root": true},
     {"path": "mathematics/analysis/complex_sums.omg", "check_at_root": true},
+    {"path": "mathematics/analysis/complex_dirichlet.omg", "check_at_root": true},
     {"path": "mathematics/analysis/euler_products.omg", "check_at_root": true},
     {"path": "mathematics/linear_algebra/matrices.omg", "check_at_root": true},
+    {"path": "mathematics/linear_algebra/gram_schmidt.omg", "check_at_root": true},
     {"path": "mathematics/combinatorics/finite_lists.omg", "check_at_root": false},
     {"path": "mathematics/numbers/real_embed.omg", "check_at_root": false},
     {"path": "mathematics/numbers/quotient_reals.omg", "check_at_root": true},
@@ -894,6 +896,34 @@
       "source": "mathematics/analysis/real_sequences.omg",
       "old": "    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(|real|::subtract(|real|::one(), ratio)))\n    ensures |proof|::Identity::<|real|::Real>(\n        geom_sum(ratio, count),",
       "new": "    ensures |proof|::Identity::<|real|::Real>(\n        geom_sum(ratio, count),",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "complex_dirichlet_abel_missing_ih",
+      "source": "mathematics/analysis/complex_dirichlet.omg",
+      "old": "        abel_summation_by_parts(coeff, weight, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "complex_dirichlet_char_orth_missing_nonprincipal",
+      "source": "mathematics/analysis/complex_dirichlet.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(chi_u, total), total), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(chi_u, |complex|::one())))\n    ensures |proof|::Identity::<|complex|::Complex>(total, |complex|::zero())",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(chi_u, total), total)\n    ensures |proof|::Identity::<|complex|::Complex>(total, |complex|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "gram_schmidt_orth_missing_norm_bound",
+      "source": "mathematics/linear_algebra/gram_schmidt.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), vec3_norm_sq(basis))\n    ensures |proof|::Identity::<|real|::Real>(vec3_dot(basis, gs_residual(basis, target, bound)), |real|::zero())",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(vec3_dot(basis, gs_residual(basis, target, bound)), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "gram_schmidt_pythagoras_missing_orth_premise",
+      "source": "mathematics/linear_algebra/gram_schmidt.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(vec3_dot(left, right), |real|::zero())\n    ensures |proof|::Identity::<|real|::Real>(vec3_norm_sq(vec3_add(left, right)), |real|::add(vec3_norm_sq(left), vec3_norm_sq(right)))",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(vec3_norm_sq(vec3_add(left, right)), |real|::add(vec3_norm_sq(left), vec3_norm_sq(right)))",
       "expect": "cannot prove"
     }
   ]

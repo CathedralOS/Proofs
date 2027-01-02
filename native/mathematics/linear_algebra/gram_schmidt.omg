@@ -1,0 +1,749 @@
+// Concrete zero-axiom 3D Euclidean geometry, Gram-Schmidt orthogonalization,
+// Bessel's inequality, 3D cross product, Lagrange identity, 3D Cauchy-Schwarz,
+// scalar triple product (3x3 determinant), and concrete 3x3 Hadamard inequality
+// over `{omega}/language/core/math/real.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_ring.omg;
+
+public data Vec3 {
+    x: |real|::Real;
+    y: |real|::Real;
+    z: |real|::Real;
+}
+
+public machine vec3_zero() -> Vec3 {
+    Vec3 { x: |real|::zero(), y: |real|::zero(), z: |real|::zero() }
+}
+
+public machine vec3_add(
+    left: Vec3,
+    right: Vec3
+) -> Vec3 {
+    Vec3 {
+        x: |real|::add(left.x, right.x),
+        y: |real|::add(left.y, right.y),
+        z: |real|::add(left.z, right.z)
+    }
+}
+
+public machine vec3_neg(
+    vec: Vec3
+) -> Vec3 {
+    Vec3 {
+        x: |real|::negate(vec.x),
+        y: |real|::negate(vec.y),
+        z: |real|::negate(vec.z)
+    }
+}
+
+public machine vec3_sub(
+    left: Vec3,
+    right: Vec3
+) -> Vec3 {
+    Vec3 {
+        x: |real|::subtract(left.x, right.x),
+        y: |real|::subtract(left.y, right.y),
+        z: |real|::subtract(left.z, right.z)
+    }
+}
+
+public machine vec3_scale(
+    factor: |real|::Real,
+    vec: Vec3
+) -> Vec3 {
+    Vec3 {
+        x: |real|::multiply(factor, vec.x),
+        y: |real|::multiply(factor, vec.y),
+        z: |real|::multiply(factor, vec.z)
+    }
+}
+
+public machine vec3_dot(
+    left: Vec3,
+    right: Vec3
+) -> |real|::Real {
+    |real|::add(
+        |real|::add(|real|::multiply(left.x, right.x), |real|::multiply(left.y, right.y)),
+        |real|::multiply(left.z, right.z)
+    )
+}
+
+public machine vec3_norm_sq(
+    vec: Vec3
+) -> |real|::Real {
+    vec3_dot(vec, vec)
+}
+
+public machine vec3_cross(
+    left: Vec3,
+    right: Vec3
+) -> Vec3 {
+    Vec3 {
+        x: |real|::subtract(|real|::multiply(left.y, right.z), |real|::multiply(left.z, right.y)),
+        y: |real|::subtract(|real|::multiply(left.z, right.x), |real|::multiply(left.x, right.z)),
+        z: |real|::subtract(|real|::multiply(left.x, right.y), |real|::multiply(left.y, right.x))
+    }
+}
+
+// 3x3 determinant = scalar triple product `u . (v x w)`.
+public machine det3(
+    first: Vec3,
+    second: Vec3,
+    third: Vec3
+) -> |real|::Real {
+    vec3_dot(first, vec3_cross(second, third))
+}
+
+// Gram-Schmidt orthogonal projection coefficient `<u, v> / ||u||^2`.
+public machine gs_coeff(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    |real|::multiply(vec3_dot(basis, target), |real|::inv_clamped(vec3_norm_sq(basis), bound))
+}
+
+// Gram-Schmidt orthogonalized residual `v - (<u, v> / ||u||^2) * u`.
+public machine gs_residual(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+) -> Vec3 {
+    vec3_sub(target, vec3_scale(gs_coeff(basis, target, bound), basis))
+}
+
+// 1. Dot product symmetry: `u . v == v . u`.
+public machine vec3_dot_comm(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(left, right), vec3_dot(right, left))
+{
+    |real|::mul_comm(left.x, right.x);
+    |real|::mul_comm(left.y, right.y);
+    |real|::mul_comm(left.z, right.z);
+}
+
+// 2. Norm-square nonnegativity: `0 <= ||u||^2`.
+public machine vec3_norm_sq_nonneg(
+    vec: Vec3
+)
+    ensures |real|::Nonneg(vec3_norm_sq(vec))
+{
+    |real|::nonneg_sq(vec.x);
+    |real|::nonneg_sq(vec.y);
+    |real|::nonneg_sq(vec.z);
+    |real|::nonneg_add(|real|::multiply(vec.x, vec.x), |real|::multiply(vec.y, vec.y));
+    |real|::nonneg_add(|real|::add(|real|::multiply(vec.x, vec.x), |real|::multiply(vec.y, vec.y)), |real|::multiply(vec.z, vec.z));
+}
+
+// 3. Bilinearity of `vec3_dot`: scaling, addition, subtraction.
+public machine vec3_dot_scale_right(
+    left: Vec3,
+    factor: |real|::Real,
+    right: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(left, vec3_scale(factor, right)), |real|::multiply(factor, vec3_dot(left, right)))
+{
+    |real|::mul_assoc(left.x, factor, right.x);
+    |real|::mul_comm(left.x, factor);
+    |real|::mul_assoc(factor, left.x, right.x);
+    |real|::mul_assoc(left.y, factor, right.y);
+    |real|::mul_comm(left.y, factor);
+    |real|::mul_assoc(factor, left.y, right.y);
+    |real|::mul_assoc(left.z, factor, right.z);
+    |real|::mul_comm(left.z, factor);
+    |real|::mul_assoc(factor, left.z, right.z);
+    |real|::mul_add_left(factor, |real|::multiply(left.x, right.x), |real|::multiply(left.y, right.y));
+    |real|::mul_add_left(factor, |real|::add(|real|::multiply(left.x, right.x), |real|::multiply(left.y, right.y)), |real|::multiply(left.z, right.z));
+}
+
+public machine vec3_dot_sub_right(
+    left: Vec3,
+    first: Vec3,
+    second: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(left, vec3_sub(first, second)), |real|::subtract(vec3_dot(left, first), vec3_dot(left, second)))
+{
+    |real_ring|::real_mul_sub_left(left.x, first.x, second.x);
+    |real_ring|::real_mul_sub_left(left.y, first.y, second.y);
+    |real_ring|::real_mul_sub_left(left.z, first.z, second.z);
+    |real_ring|::real_sub_add_sub(|real|::multiply(left.x, first.x), |real|::multiply(left.x, second.x), |real|::multiply(left.y, first.y), |real|::multiply(left.y, second.y));
+    |real_ring|::real_sub_add_sub(
+        |real|::add(|real|::multiply(left.x, first.x), |real|::multiply(left.y, first.y)),
+        |real|::add(|real|::multiply(left.x, second.x), |real|::multiply(left.y, second.y)),
+        |real|::multiply(left.z, first.z),
+        |real|::multiply(left.z, second.z)
+    );
+}
+
+public machine vec3_dot_add_right(
+    left: Vec3,
+    first: Vec3,
+    second: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(left, vec3_add(first, second)), |real|::add(vec3_dot(left, first), vec3_dot(left, second)))
+{
+    |real|::mul_add_left(left.x, first.x, second.x);
+    |real|::mul_add_left(left.y, first.y, second.y);
+    |real|::mul_add_left(left.z, first.z, second.z);
+    |real_ring|::real_add_four_swap(|real|::multiply(left.x, first.x), |real|::multiply(left.x, second.x), |real|::multiply(left.y, first.y), |real|::multiply(left.y, second.y));
+    |real_ring|::real_add_four_swap(
+        |real|::add(|real|::multiply(left.x, first.x), |real|::multiply(left.y, first.y)),
+        |real|::add(|real|::multiply(left.x, second.x), |real|::multiply(left.y, second.y)),
+        |real|::multiply(left.z, first.z),
+        |real|::multiply(left.z, second.z)
+    );
+}
+
+public machine vec3_dot_add_left(
+    first: Vec3,
+    second: Vec3,
+    right: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(vec3_add(first, second), right), |real|::add(vec3_dot(first, right), vec3_dot(second, right)))
+{
+    vec3_dot_comm(vec3_add(first, second), right);
+    vec3_dot_add_right(right, first, second);
+    vec3_dot_comm(right, first);
+    vec3_dot_comm(right, second);
+}
+
+// 4. Euclidean Pythagorean Theorem in R^3:
+//    if `u . v == 0`, then `||u + v||^2 == ||u||^2 + ||v||^2`.
+public machine vec3_pythagoras(
+    left: Vec3,
+    right: Vec3
+)
+    requires |proof|::Identity::<|real|::Real>(vec3_dot(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(vec3_norm_sq(vec3_add(left, right)), |real|::add(vec3_norm_sq(left), vec3_norm_sq(right)))
+{
+    vec3_dot_add_left(left, right, vec3_add(left, right));
+    vec3_dot_add_right(left, left, right);
+    vec3_dot_add_right(right, left, right);
+    vec3_dot_comm(right, left);
+    |real|::add_zero_right(vec3_norm_sq(left));
+    |real|::add_zero_left(vec3_norm_sq(right));
+}
+
+// 5. Concrete Gram-Schmidt Orthogonality:
+//    when `1/(bound+1) <= ||u||^2`, the residual `w = v - (<u, v> / ||u||^2) * u`
+//    is strictly orthogonal to `u`: `u . w == 0`.
+public machine vec3_gram_schmidt_orth(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), vec3_norm_sq(basis))
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(basis, gs_residual(basis, target, bound)), |real|::zero())
+{
+    let dot_uv: |real|::Real = vec3_dot(basis, target);
+    let norm_u: |real|::Real = vec3_norm_sq(basis);
+    let inv_u: |real|::Real = |real|::inv_clamped(norm_u, bound);
+    vec3_dot_sub_right(basis, target, vec3_scale(gs_coeff(basis, target, bound), basis));
+    vec3_dot_scale_right(basis, gs_coeff(basis, target, bound), basis);
+    |real|::mul_comm(gs_coeff(basis, target, bound), norm_u);
+    |real|::mul_assoc(dot_uv, inv_u, norm_u);
+    |real|::mul_comm(inv_u, norm_u);
+    |real|::mul_inv_clamped_right(norm_u, bound);
+    |real|::mul_one_right(dot_uv);
+    |real|::add_neg_right(dot_uv);
+}
+
+// Helper: `vec3_add(vec3_scale(gs_coeff(...), u), gs_residual(...)) == v`.
+machine vec3_proj_plus_residual(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<Vec3>(
+        vec3_add(vec3_scale(gs_coeff(basis, target, bound), basis), gs_residual(basis, target, bound)),
+        target
+    )
+{
+    let coeff: |real|::Real = gs_coeff(basis, target, bound);
+    let sx: |real|::Real = |real|::multiply(coeff, basis.x);
+    let sy: |real|::Real = |real|::multiply(coeff, basis.y);
+    let sz: |real|::Real = |real|::multiply(coeff, basis.z);
+    |real|::add_comm(sx, |real|::subtract(target.x, sx));
+    |real|::add_assoc(target.x, |real|::negate(sx), sx);
+    |real|::add_neg_left(sx);
+    |real|::add_zero_right(target.x);
+    |real|::add_comm(sy, |real|::subtract(target.y, sy));
+    |real|::add_assoc(target.y, |real|::negate(sy), sy);
+    |real|::add_neg_left(sy);
+    |real|::add_zero_right(target.y);
+    |real|::add_comm(sz, |real|::subtract(target.z, sz));
+    |real|::add_assoc(target.z, |real|::negate(sz), sz);
+    |real|::add_neg_left(sz);
+    |real|::add_zero_right(target.z);
+}
+
+machine vec3_proj_orth_resid(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), vec3_norm_sq(basis))
+    ensures |proof|::Identity::<|real|::Real>(
+        vec3_dot(vec3_scale(gs_coeff(basis, target, bound), basis), gs_residual(basis, target, bound)),
+        |real|::zero()
+    )
+{
+    let coeff: |real|::Real = gs_coeff(basis, target, bound);
+    let resid: Vec3 = gs_residual(basis, target, bound);
+    vec3_gram_schmidt_orth(basis, target, bound);
+    vec3_dot_comm(vec3_scale(coeff, basis), resid);
+    vec3_dot_scale_right(resid, coeff, basis);
+    vec3_dot_comm(resid, basis);
+    |real|::mul_zero_right(coeff);
+}
+
+// 6. Concrete Gram-Schmidt Pythagorean Decomposition:
+//    `||v||^2 == ||proj_u(v)||^2 + ||gs_residual(u, v)||^2`.
+public machine vec3_gram_schmidt_pythagoras(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), vec3_norm_sq(basis))
+    ensures |proof|::Identity::<|real|::Real>(
+        vec3_norm_sq(target),
+        |real|::add(
+            vec3_norm_sq(vec3_scale(gs_coeff(basis, target, bound), basis)),
+            vec3_norm_sq(gs_residual(basis, target, bound))
+        )
+    )
+{
+    let coeff: |real|::Real = gs_coeff(basis, target, bound);
+    let proj: Vec3 = vec3_scale(coeff, basis);
+    let resid: Vec3 = gs_residual(basis, target, bound);
+    vec3_proj_orth_resid(basis, target, bound);
+    vec3_pythagoras(proj, resid);
+    vec3_proj_plus_residual(basis, target, bound);
+}
+
+machine le_add_left_of_nonneg(
+    extra: |real|::Real,
+    base: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(base, |real|::add(extra, base))
+{
+    |real|::add_assoc(extra, base, |real|::negate(base));
+    |real|::add_neg_right(base);
+    |real|::add_zero_right(extra);
+}
+
+// 7. Concrete Bessel's Inequality (Gram-Schmidt contracts norm):
+//    `||gs_residual(u, v)||^2 <= ||v||^2`.
+public machine vec3_bessel_inequality(
+    basis: Vec3,
+    target: Vec3,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), vec3_norm_sq(basis))
+    ensures |real|::Le(vec3_norm_sq(gs_residual(basis, target, bound)), vec3_norm_sq(target))
+{
+    let proj: Vec3 = vec3_scale(gs_coeff(basis, target, bound), basis);
+    let resid: Vec3 = gs_residual(basis, target, bound);
+    vec3_gram_schmidt_pythagoras(basis, target, bound);
+    vec3_norm_sq_nonneg(proj);
+    le_add_left_of_nonneg(vec3_norm_sq(proj), vec3_norm_sq(resid));
+}
+
+// 8. 3D Cross Product Anti-Commutativity: `u x v == -(v x u)`.
+public machine vec3_cross_anticomm(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |proof|::Identity::<Vec3>(vec3_cross(left, right), vec3_neg(vec3_cross(right, left)))
+{
+    |real|::negate_add(|real|::multiply(right.y, left.z), |real|::negate(|real|::multiply(right.z, left.y)));
+    |real|::negate_involutive(|real|::multiply(right.z, left.y));
+    |real|::add_comm(|real|::negate(|real|::multiply(right.y, left.z)), |real|::multiply(right.z, left.y));
+    |real|::mul_comm(right.z, left.y);
+    |real|::mul_comm(right.y, left.z);
+
+    |real|::negate_add(|real|::multiply(right.z, left.x), |real|::negate(|real|::multiply(right.x, left.z)));
+    |real|::negate_involutive(|real|::multiply(right.x, left.z));
+    |real|::add_comm(|real|::negate(|real|::multiply(right.z, left.x)), |real|::multiply(right.x, left.z));
+    |real|::mul_comm(right.x, left.z);
+    |real|::mul_comm(right.z, left.x);
+
+    |real|::negate_add(|real|::multiply(right.x, left.y), |real|::negate(|real|::multiply(right.y, left.x)));
+    |real|::negate_involutive(|real|::multiply(right.y, left.x));
+    |real|::add_comm(|real|::negate(|real|::multiply(right.x, left.y)), |real|::multiply(right.y, left.x));
+    |real|::mul_comm(right.y, left.x);
+    |real|::mul_comm(right.x, left.y);
+}
+
+// Helper: `(p - q) + (q - r) + (r - p) == 0`.
+machine cyclic_three_sub_zero(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(|real|::subtract(first, second), |real|::subtract(second, third)), |real|::subtract(third, first)),
+        |real|::zero()
+    )
+{
+    |real|::add_assoc(first, |real|::negate(second), |real|::subtract(second, third));
+    |real|::add_assoc(|real|::negate(second), second, |real|::negate(third));
+    |real|::add_neg_left(second);
+    |real|::add_zero_left(|real|::negate(third));
+    |real|::add_assoc(first, |real|::negate(third), |real|::subtract(third, first));
+    |real|::add_assoc(|real|::negate(third), third, |real|::negate(first));
+    |real|::add_neg_left(third);
+    |real|::add_zero_left(|real|::negate(first));
+    |real|::add_neg_right(first);
+}
+
+// 9. Cross product orthogonality: `u . (u x v) == 0` and `v . (u x v) == 0`.
+public machine vec3_dot_cross_left(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(left, vec3_cross(left, right)), |real|::zero())
+{
+    |real_ring|::real_mul_sub_left(left.x, |real|::multiply(left.y, right.z), |real|::multiply(left.z, right.y));
+    |real_ring|::real_mul_sub_left(left.y, |real|::multiply(left.z, right.x), |real|::multiply(left.x, right.z));
+    |real_ring|::real_mul_sub_left(left.z, |real|::multiply(left.x, right.y), |real|::multiply(left.y, right.x));
+
+    // Align the 3 cyclic monomials:
+    // t1 = x*(y*z') == y*(x*z') [wait: x*y*z' matches -(y*(x*z'))!]
+    let m_xyz: |real|::Real = |real|::multiply(left.x, |real|::multiply(left.y, right.z));
+    let m_xzy: |real|::Real = |real|::multiply(left.x, |real|::multiply(left.z, right.y));
+    let m_yzx: |real|::Real = |real|::multiply(left.y, |real|::multiply(left.z, right.x));
+
+    // Show y*(x*z') == x*(y*z') = m_xyz
+    |real|::mul_assoc(left.y, left.x, right.z);
+    |real|::mul_comm(left.y, left.x);
+    |real|::mul_assoc(left.x, left.y, right.z);
+    // Show z*(x*y') == x*(z*y') = m_xzy
+    |real|::mul_assoc(left.z, left.x, right.y);
+    |real|::mul_comm(left.z, left.x);
+    |real|::mul_assoc(left.x, left.z, right.y);
+    // Show z*(y*x') == y*(z*x') = m_yzx
+    |real|::mul_assoc(left.z, left.y, right.x);
+    |real|::mul_comm(left.z, left.y);
+    |real|::mul_assoc(left.y, left.z, right.x);
+
+    // Terms are (m_xyz - m_xzy) + (m_yzx - m_xyz) + (m_xzy - m_yzx):
+    |real|::add_comm(|real|::subtract(m_xyz, m_xzy), |real|::subtract(m_yzx, m_xyz));
+    cyclic_three_sub_zero(m_yzx, m_xyz, m_xzy);
+}
+
+public machine vec3_dot_cross_right(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(vec3_dot(right, vec3_cross(left, right)), |real|::zero())
+{
+    vec3_cross_anticomm(left, right);
+    vec3_dot_cross_left(right, left);
+    |real|::negate_mul_right(right.x, vec3_cross(right, left).x);
+    |real|::negate_mul_right(right.y, vec3_cross(right, left).y);
+    |real|::negate_mul_right(right.z, vec3_cross(right, left).z);
+    |real|::negate_add(|real|::multiply(right.x, vec3_cross(right, left).x), |real|::multiply(right.y, vec3_cross(right, left).y));
+    |real|::negate_add(
+        |real|::add(|real|::multiply(right.x, vec3_cross(right, left).x), |real|::multiply(right.y, vec3_cross(right, left).y)),
+        |real|::multiply(right.z, vec3_cross(right, left).z)
+    );
+    |real|::negate_zero();
+}
+
+// Helper: 2-coordinate Lagrange identity `(a*d - b*c)^2 + (a*c + b*d)^2 == (a^2 + b^2)*(c^2 + d^2)`.
+machine lagrange_2d(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real,
+    d_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::multiply(|real|::subtract(|real|::multiply(a_val, d_val), |real|::multiply(b_val, c_val)), |real|::subtract(|real|::multiply(a_val, d_val), |real|::multiply(b_val, c_val))),
+            |real|::multiply(|real|::add(|real|::multiply(a_val, c_val), |real|::multiply(b_val, d_val)), |real|::add(|real|::multiply(a_val, c_val), |real|::multiply(b_val, d_val)))
+        ),
+        |real|::multiply(
+            |real|::add(|real|::multiply(a_val, a_val), |real|::multiply(b_val, b_val)),
+            |real|::add(|real|::multiply(c_val, c_val), |real|::multiply(d_val, d_val))
+        )
+    )
+{
+    let ad: |real|::Real = |real|::multiply(a_val, d_val);
+    let bc: |real|::Real = |real|::multiply(b_val, c_val);
+    let ac: |real|::Real = |real|::multiply(a_val, c_val);
+    let bd: |real|::Real = |real|::multiply(b_val, d_val);
+    let cross: |real|::Real = |real|::multiply(ad, bc);
+    |real_ring|::real_square_sub(ad, bc);
+    |real_ring|::real_square_add(ac, bd);
+    |real_ring|::real_mul_four_swap(a_val, d_val, b_val, c_val);
+    |real_ring|::real_mul_four_swap(a_val, c_val, b_val, d_val);
+    |real|::mul_comm(d_val, c_val);
+    |real_ring|::real_sub_add_cancel_middle(
+        |real|::add(|real|::multiply(ad, ad), |real|::multiply(bc, bc)),
+        |real|::add(|real|::multiply(ac, ac), |real|::multiply(bd, bd)),
+        |real|::add(cross, cross)
+    );
+    |real_ring|::real_mul_four_swap(a_val, d_val, a_val, d_val);
+    |real_ring|::real_mul_four_swap(b_val, c_val, b_val, c_val);
+    |real_ring|::real_mul_four_swap(a_val, c_val, a_val, c_val);
+    |real_ring|::real_mul_four_swap(b_val, d_val, b_val, d_val);
+    let aa: |real|::Real = |real|::multiply(a_val, a_val);
+    let bb: |real|::Real = |real|::multiply(b_val, b_val);
+    let cc: |real|::Real = |real|::multiply(c_val, c_val);
+    let dd: |real|::Real = |real|::multiply(d_val, d_val);
+    |real_ring|::real_add_four_swap(|real|::multiply(aa, dd), |real|::multiply(bb, cc), |real|::multiply(aa, cc), |real|::multiply(bb, dd));
+    |real|::add_comm(|real|::multiply(aa, dd), |real|::multiply(aa, cc));
+    |real|::mul_add_left(aa, cc, dd);
+    |real|::mul_add_left(bb, cc, dd);
+    |real_ring|::real_mul_add_right(aa, bb, |real|::add(cc, dd));
+}
+
+// Helper 1 for 3D Lagrange z-terms: cross-term cancellation over scalars.
+machine lagrange_3d_z_cancel(
+    ux: |real|::Real,
+    uy: |real|::Real,
+    uz: |real|::Real,
+    vx: |real|::Real,
+    vy: |real|::Real,
+    vz: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::subtract(|real|::multiply(uy, vz), |real|::multiply(uz, vy)), |real|::subtract(|real|::multiply(uy, vz), |real|::multiply(uz, vy))),
+                |real|::multiply(|real|::subtract(|real|::multiply(uz, vx), |real|::multiply(ux, vz)), |real|::subtract(|real|::multiply(uz, vx), |real|::multiply(ux, vz)))
+            ),
+            |real|::add(
+                |real|::multiply(|real|::add(|real|::multiply(ux, vx), |real|::multiply(uy, vy)), |real|::multiply(uz, vz)),
+                |real|::multiply(|real|::add(|real|::multiply(ux, vx), |real|::multiply(uy, vy)), |real|::multiply(uz, vz))
+            )
+        ),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::multiply(uy, vz), |real|::multiply(uy, vz)),
+                |real|::multiply(|real|::multiply(uz, vy), |real|::multiply(uz, vy))
+            ),
+            |real|::add(
+                |real|::multiply(|real|::multiply(uz, vx), |real|::multiply(uz, vx)),
+                |real|::multiply(|real|::multiply(ux, vz), |real|::multiply(ux, vz))
+            )
+        )
+    )
+{
+    let uy_vz: |real|::Real = |real|::multiply(uy, vz);
+    let uz_vy: |real|::Real = |real|::multiply(uz, vy);
+    let uz_vx: |real|::Real = |real|::multiply(uz, vx);
+    let ux_vz: |real|::Real = |real|::multiply(ux, vz);
+    let cy: |real|::Real = |real|::multiply(uy_vz, uz_vy);
+    let cx: |real|::Real = |real|::multiply(uz_vx, ux_vz);
+    |real_ring|::real_square_sub(uy_vz, uz_vy);
+    |real_ring|::real_square_sub(uz_vx, ux_vz);
+    |real_ring|::real_sub_add_sub(
+        |real|::add(|real|::multiply(uy_vz, uy_vz), |real|::multiply(uz_vy, uz_vy)),
+        |real|::add(cy, cy),
+        |real|::add(|real|::multiply(uz_vx, uz_vx), |real|::multiply(ux_vz, ux_vz)),
+        |real|::add(cx, cx)
+    );
+    |real_ring|::real_mul_four_swap(uy, vz, uz, vy);
+    |real_ring|::real_mul_four_swap(uy, vy, uz, vz);
+    |real|::mul_comm(vz, vy);
+    |real|::mul_comm(uy, uz);
+    |real_ring|::real_mul_four_swap(uz, vx, ux, vz);
+    |real_ring|::real_mul_four_swap(ux, vx, uz, vz);
+    |real|::mul_comm(uz, ux);
+    |real|::mul_comm(vx, vz);
+    let ux_vx: |real|::Real = |real|::multiply(ux, vx);
+    let uy_vy: |real|::Real = |real|::multiply(uy, vy);
+    let uz_vz: |real|::Real = |real|::multiply(uz, vz);
+    |real_ring|::real_mul_add_right(ux_vx, uy_vy, uz_vz);
+    |real_ring|::real_add_four_swap(cy, cy, cx, cx);
+    |real|::add_comm(cy, cx);
+    let c_sum: |real|::Real = |real|::add(|real|::multiply(ux_vx, uz_vz), |real|::multiply(uy_vy, uz_vz));
+    let sum_sq: |real|::Real = |real|::add(
+        |real|::add(|real|::multiply(uy_vz, uy_vz), |real|::multiply(uz_vy, uz_vy)),
+        |real|::add(|real|::multiply(uz_vx, uz_vx), |real|::multiply(ux_vz, ux_vz))
+    );
+    |real|::add_assoc(sum_sq, |real|::negate(|real|::add(c_sum, c_sum)), |real|::add(c_sum, c_sum));
+    |real|::add_neg_left(|real|::add(c_sum, c_sum));
+    |real|::add_zero_right(sum_sq);
+}
+
+// Helper 2 for 3D Lagrange z-terms: factor four squares into `(ux^2 + uy^2)*vz^2 + uz^2*(vx^2 + vy^2)`.
+machine lagrange_3d_z_factor(
+    ux: |real|::Real,
+    uy: |real|::Real,
+    uz: |real|::Real,
+    vx: |real|::Real,
+    vy: |real|::Real,
+    vz: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::multiply(uy, vz), |real|::multiply(uy, vz)),
+                |real|::multiply(|real|::multiply(uz, vy), |real|::multiply(uz, vy))
+            ),
+            |real|::add(
+                |real|::multiply(|real|::multiply(uz, vx), |real|::multiply(uz, vx)),
+                |real|::multiply(|real|::multiply(ux, vz), |real|::multiply(ux, vz))
+            )
+        ),
+        |real|::add(
+            |real|::multiply(|real|::add(|real|::multiply(ux, ux), |real|::multiply(uy, uy)), |real|::multiply(vz, vz)),
+            |real|::multiply(|real|::multiply(uz, uz), |real|::add(|real|::multiply(vx, vx), |real|::multiply(vy, vy)))
+        )
+    )
+{
+    |real_ring|::real_mul_four_swap(uy, vz, uy, vz);
+    |real_ring|::real_mul_four_swap(uz, vy, uz, vy);
+    |real_ring|::real_mul_four_swap(uz, vx, uz, vx);
+    |real_ring|::real_mul_four_swap(ux, vz, ux, vz);
+    let ux2: |real|::Real = |real|::multiply(ux, ux);
+    let uy2: |real|::Real = |real|::multiply(uy, uy);
+    let uz2: |real|::Real = |real|::multiply(uz, uz);
+    let vx2: |real|::Real = |real|::multiply(vx, vx);
+    let vy2: |real|::Real = |real|::multiply(vy, vy);
+    let vz2: |real|::Real = |real|::multiply(vz, vz);
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(uy2, vz2),
+        |real|::multiply(uz2, vy2),
+        |real|::multiply(ux2, vz2),
+        |real|::multiply(uz2, vx2)
+    );
+    |real|::add_comm(|real|::multiply(uz2, vx2), |real|::multiply(ux2, vz2));
+    |real|::add_comm(|real|::multiply(uy2, vz2), |real|::multiply(ux2, vz2));
+    |real|::add_comm(|real|::multiply(uz2, vy2), |real|::multiply(uz2, vx2));
+    |real_ring|::real_mul_add_right(ux2, uy2, vz2);
+    |real|::mul_add_left(uz2, vx2, vy2);
+}
+
+// Helper 3: `(a + b) * (c + d) == (a*d + b*c) + (a*c + b*d)`.
+machine foil_sum_four(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real,
+    d_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::multiply(a_val, d_val), |real|::multiply(b_val, c_val)),
+            |real|::add(|real|::multiply(a_val, c_val), |real|::multiply(b_val, d_val))
+        ),
+        |real|::multiply(|real|::add(a_val, b_val), |real|::add(c_val, d_val))
+    )
+{
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(a_val, d_val),
+        |real|::multiply(b_val, c_val),
+        |real|::multiply(a_val, c_val),
+        |real|::multiply(b_val, d_val)
+    );
+    |real|::add_comm(|real|::multiply(a_val, d_val), |real|::multiply(a_val, c_val));
+    |real|::mul_add_left(a_val, c_val, d_val);
+    |real|::mul_add_left(b_val, c_val, d_val);
+    |real_ring|::real_mul_add_right(a_val, b_val, |real|::add(c_val, d_val));
+}
+
+// 10. Concrete 3D Lagrange Identity:
+//     `||u x v||^2 + (u . v)^2 == ||u||^2 * ||v||^2`.
+public machine vec3_lagrange_identity(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(vec3_norm_sq(vec3_cross(left, right)), |real|::multiply(vec3_dot(left, right), vec3_dot(left, right))),
+        |real|::multiply(vec3_norm_sq(left), vec3_norm_sq(right))
+    )
+{
+    let dot_xy: |real|::Real = |real|::add(|real|::multiply(left.x, right.x), |real|::multiply(left.y, right.y));
+    let dot_z: |real|::Real = |real|::multiply(left.z, right.z);
+    let n_u_xy: |real|::Real = |real|::add(|real|::multiply(left.x, left.x), |real|::multiply(left.y, left.y));
+    let n_v_xy: |real|::Real = |real|::add(|real|::multiply(right.x, right.x), |real|::multiply(right.y, right.y));
+    let uz2: |real|::Real = |real|::multiply(left.z, left.z);
+    let vz2: |real|::Real = |real|::multiply(right.z, right.z);
+    let cx2: |real|::Real = |real|::multiply(vec3_cross(left, right).x, vec3_cross(left, right).x);
+    let cy2: |real|::Real = |real|::multiply(vec3_cross(left, right).y, vec3_cross(left, right).y);
+    let cz2: |real|::Real = |real|::multiply(vec3_cross(left, right).z, vec3_cross(left, right).z);
+    let cross_mid: |real|::Real = |real|::add(|real|::multiply(dot_xy, dot_z), |real|::multiply(dot_xy, dot_z));
+
+    |real_ring|::real_square_add(dot_xy, dot_z);
+    |real_ring|::real_add_four_swap(
+        |real|::add(cx2, cy2),
+        cz2,
+        cross_mid,
+        |real|::add(|real|::multiply(dot_xy, dot_xy), |real|::multiply(dot_z, dot_z))
+    );
+    |real|::add_comm(|real|::add(|real|::multiply(dot_xy, dot_xy), |real|::multiply(dot_z, dot_z)), cross_mid);
+    |real|::add_assoc(cz2, |real|::multiply(dot_xy, dot_xy), |real|::multiply(dot_z, dot_z));
+    lagrange_3d_z_cancel(left.x, left.y, left.z, right.x, right.y, right.z);
+    lagrange_3d_z_factor(left.x, left.y, left.z, right.x, right.y, right.z);
+    lagrange_2d(left.x, left.y, right.x, right.y);
+    |real_ring|::real_mul_four_swap(left.z, right.z, left.z, right.z);
+    foil_sum_four(n_u_xy, uz2, n_v_xy, vz2);
+}
+
+// 11. Concrete 3D Cauchy-Schwarz Inequality: `(u . v)^2 <= ||u||^2 * ||v||^2`.
+public machine vec3_cauchy_schwarz(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |real|::Le(|real|::multiply(vec3_dot(left, right), vec3_dot(left, right)), |real|::multiply(vec3_norm_sq(left), vec3_norm_sq(right)))
+{
+    let dot_sq: |real|::Real = |real|::multiply(vec3_dot(left, right), vec3_dot(left, right));
+    let cross_sq: |real|::Real = vec3_norm_sq(vec3_cross(left, right));
+    vec3_lagrange_identity(left, right);
+    vec3_norm_sq_nonneg(vec3_cross(left, right));
+    |real|::add_assoc(cross_sq, dot_sq, |real|::negate(dot_sq));
+    |real|::add_neg_right(dot_sq);
+    |real|::add_zero_right(cross_sq);
+}
+
+// 12. Concrete Cross-Product Area Bound: `||v x w||^2 <= ||v||^2 * ||w||^2`.
+public machine vec3_cross_norm_sq_le(
+    left: Vec3,
+    right: Vec3
+)
+    ensures |real|::Le(vec3_norm_sq(vec3_cross(left, right)), |real|::multiply(vec3_norm_sq(left), vec3_norm_sq(right)))
+{
+    let dot_sq: |real|::Real = |real|::multiply(vec3_dot(left, right), vec3_dot(left, right));
+    let cross_sq: |real|::Real = vec3_norm_sq(vec3_cross(left, right));
+    vec3_lagrange_identity(left, right);
+    |real|::nonneg_sq(vec3_dot(left, right));
+    |real|::add_comm(cross_sq, dot_sq);
+    |real|::add_assoc(dot_sq, cross_sq, |real|::negate(cross_sq));
+    |real|::add_neg_right(cross_sq);
+    |real|::add_zero_right(dot_sq);
+}
+
+// 13. Concrete 3x3 Hadamard Inequality over Cauchy `Real`:
+//     `det3(u, v, w)^2 <= ||u||^2 * (||v||^2 * ||w||^2)`.
+public machine det3_hadamard_bound(
+    first: Vec3,
+    second: Vec3,
+    third: Vec3
+)
+    ensures |real|::Le(
+        |real|::multiply(det3(first, second, third), det3(first, second, third)),
+        |real|::multiply(vec3_norm_sq(first), |real|::multiply(vec3_norm_sq(second), vec3_norm_sq(third)))
+    )
+{
+    vec3_cauchy_schwarz(first, vec3_cross(second, third));
+    vec3_norm_sq_nonneg(first);
+    vec3_cross_norm_sq_le(second, third);
+    |real|::mul_le_mul_of_nonneg_left(
+        vec3_norm_sq(first),
+        vec3_norm_sq(vec3_cross(second, third)),
+        |real|::multiply(vec3_norm_sq(second), vec3_norm_sq(third))
+    );
+    |real|::le_trans(
+        |real|::multiply(det3(first, second, third), det3(first, second, third)),
+        |real|::multiply(vec3_norm_sq(first), vec3_norm_sq(vec3_cross(second, third))),
+        |real|::multiply(vec3_norm_sq(first), |real|::multiply(vec3_norm_sq(second), vec3_norm_sq(third)))
+    );
+}
