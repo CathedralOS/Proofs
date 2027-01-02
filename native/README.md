@@ -85,6 +85,15 @@ without legacy baggage.
   identity `complex_cross_sq_identity`, full Hermitian Cauchy-Schwarz
   `hermitian_cauchy_schwarz`, and 2x2 Hermitian Gram determinant nonnegativity
   `hermitian_gram2_det_nonneg`, unlocked by `Omega #31196`).
+- `mathematics/analysis/complex_dirichlet.omg`: 11 concrete zero-axiom Cauchy
+  `Complex` sequence, Abel summation, geometric series, and Dirichlet character
+  theorems over `ComplexSeq = machine(index: Nat) -> Complex reaches none`
+  (`complex_telescoping_sum`, `complex_sum_scale_left`, `complex_sum_conj`,
+  `complex_prod_prefix_norm_sq`, Abel summation by parts
+  `abel_summation_by_parts`, `complex_geom_sum_telescoping`,
+  `complex_geom_sum_closed_form`, unit-circle inversion
+  `complex_unit_char_mul_conj` / `complex_unit_char_conj_mul`, and concrete
+  character orthogonality vanishing `complex_char_orthogonality_zero`).
 - `mathematics/analysis/euler_products.omg`: 11 concrete zero-axiom Cauchy
   `Complex` finite-product and Euler-factor nonvanishing/invertibility theorems
   (`complex_eq_of_parts`, `complex_product_append`, `complex_product_norm_sq`
@@ -102,6 +111,15 @@ without legacy baggage.
   matrix reality, positivity, and Hadamard bound
   `gram2_hermitian_det_im_zero` / `gram2_hermitian_det_nonneg` /
   `gram2_hermitian_hadamard_bound`).
+- `mathematics/linear_algebra/gram_schmidt.omg`: 16 concrete zero-axiom 3D
+  Euclidean geometry, Gram-Schmidt, and 3x3 Hadamard theorems (`vec3_dot_comm`,
+  `vec3_norm_sq_nonneg`, `vec3_dot_scale_right`, `vec3_dot_sub_right`,
+  `vec3_dot_add_right/left`, `vec3_pythagoras`, `vec3_gram_schmidt_orth`,
+  `vec3_gram_schmidt_pythagoras`, Bessel's inequality `vec3_bessel_inequality`,
+  `vec3_cross_anticomm`, `vec3_dot_cross_left/right`, 3D Lagrange identity
+  `vec3_lagrange_identity`, 3D Cauchy-Schwarz `vec3_cauchy_schwarz`,
+  `vec3_cross_norm_sq_le`, and concrete 3x3 Hadamard inequality
+  `det3_hadamard_bound`).
 - `mathematics/combinatorics/finite_lists.omg`: Polymorphic `Items<Element>`,
   `fold`, `map`, `append`, `finite_product`, `finite_sum`, and 5 dependent
   structural induction proofs (`fold_invariant`, `finite_product_nonzero`,
