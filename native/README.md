@@ -707,6 +707,20 @@ without legacy baggage.
   Pólya–Vinogradov character-sum cancellation
   (`polya_vinogradov_character_sum_bound`: `S_abs <= sqrt(q) * C_log`,
   `polya_vinogradov_subtrivial_cancellation_ratio`).
+- `riemann/concrete_hecke_operators_and_ramanujan_petersson.omg`: 6 concrete
+  zero-axiom Cauchy `Complex`/`Real` automorphic `GL(2)` Satake,
+  Ramanujan–Petersson, and Rankin–Selberg theorems: exact `GL(2)` Satake local
+  Euler factor quadratic identity (`satake_local_euler_factor_quadratic`),
+  unit-circle Satake trace reality (`ramanujan_petersson_unit_satake_trace_real`),
+  exact Ramanujan–Petersson Hecke eigenvalue bound
+  (`ramanujan_petersson_hecke_eigenvalue_bound`: `4 - a_p^2 == 4*Im(alpha)^2`
+  and `a_p^2 <= 4`), constructive local `GL(2)` Euler nonvanishing
+  (`satake_euler_factor_nonvanishing_for_re_lt_one`:
+  `eps^4 <= |(1 - alpha*x)*(1 - beta*x)|^2`), inductive squarefree
+  Ramanujan–Petersson divisor bound
+  (`ramanujan_petersson_squarefree_divisor_bound`: `prod |a_k|^2 <= 4^N`), and
+  Rankin–Selberg `GL(2) x GL(2)` local coefficient positivity
+  (`rankin_selberg_local_dirichlet_coeff_positivity`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1053,6 +1067,20 @@ without legacy baggage.
   `W(t_0) - sum drop_k <= W(t_N)`), and Perelman's finite-surgery count theorem
   (`perelman_finite_surgery_volume_lower_bound`,
   `perelman_finite_surgery_count_bound`: `of_nat(N) <= Vol_0 / delta_min`).
+- `poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg`: 8 concrete
+  zero-axiom Cauchy `Real` Hamilton–Ivey pinching, Perelman `epsilon`-neck, and
+  canonical-neighborhood theorems: Hamilton–Ivey 3D pinching dominance
+  (`hamilton_ivey_pinching_curvature_dominance`: `|nu| <= eps * R`), Perelman
+  `epsilon`-neck two-sided curvature & radius-scale sandwiches
+  (`epsilon_neck_scalar_curvature_pinching`, `epsilon_neck_radius_scale_ratio`),
+  exact `epsilon`-neck collar volume identity & lower bound
+  (`epsilon_neck_collar_volume_identity`,
+  `epsilon_neck_collar_volume_lower_bound`), inductive bounded-curvature-at-
+  bounded-distance upper & lower chains
+  (`canonical_neighborhood_upper_curvature_chain`,
+  `canonical_neighborhood_lower_curvature_chain`), and surgery-cap convex-blend
+  positive scalar curvature floor preservation
+  (`surgery_cap_gluing_positive_scalar_floor`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
