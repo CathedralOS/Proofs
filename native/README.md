@@ -479,6 +479,19 @@ without legacy baggage.
   nonvanishing Gamma-factor zero cancellation (`concrete_completed_factor_zero_cancel`),
   and end-to-end finite-prime conductor-descent + reflection chain
   (`concrete_conductor_and_reflection_zero_chain`).
+- `riemann/concrete_complex_zeros_and_twists.omg`: 17 concrete zero-axiom Cauchy
+  `Complex`/`Real` theorems: complex polynomial ring homomorphisms
+  (`eval_cpoly_const`, `eval_cpoly_shift_z`, `eval_cpoly_scale`, `eval_cpoly_add`,
+  `eval_cpoly_mul`), complex Ruffini synthetic division and Factor Theorem
+  (`cpoly_remainder_theorem`, `cpoly_factor_theorem`), complex root peeling
+  (`cpoly_distinct_root_in_quotient`), exact holomorphic vanishing-order
+  additivity (`complex_pow_add`, `complex_pow_norm_sq`,
+  `complex_vanishing_order_add`, `complex_vanishing_leading_nonzero`),
+  Hadamard–de la Vallée Poussin 3-4-1 trigonometric inequality
+  (`de_la_vallee_poussin_identity`, `de_la_vallee_poussin_nonneg`:
+  `3 + 4 Re(z) + Re(z^2) == 2(1 + Re(z))^2 >= 0` for `|z|^2 == 1`), and
+  quadratic-twist nonnegativity (`quad_twist_sq_eq`, `quad_twist_weight_nonneg`,
+  `quad_twist_weighted_sum_nonneg`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -598,6 +611,18 @@ without legacy baggage.
   `round_sphere3_einstein_equality`: `3|Ric|^2 == R^2`), and exact canonical
   `S^2 x R` neck curvature ratio (`canonical_neck_norm_sq_eq`,
   `canonical_neck_scalar_eq`, `canonical_neck_ratio_eq`: `2|Ric|^2 == R^2`).
+- `poincare/concrete_metric_tensor_and_volume.omg`: 12 concrete zero-axiom Cauchy
+  `Real`/`Vec3` 3D Riemannian geometry and PL Pachner-move theorems: symmetric
+  3x3 metric tensor inner-product symmetry (`metric_inner_symm`), quadratic-form
+  scaling (`metric_quad_scale`), exact 3D polarization identity
+  (`metric_polarization_identity`: `g(u+v, u+v) - g(u-v, u-v) == 4 g(u, v)`),
+  principal-frame bi-Lipschitz equivalence (`diag_metric_quad_eq`,
+  `diag_metric_bilipschitz_lower/upper`), exact 3D metric determinant and
+  conformal volume-form scaling (`diag_metric_det_eq`, `sym3_scale_det_eq`:
+  `det(c g) == c^3 det(g)`), `n`-step Ricci-flow bi-Lipschitz metric distortion
+  bounds (`ricci_metric_distortion_lower/upper`), and 3D PL Pachner-move
+  Euler characteristic invariance (`pachner_1_4_preserves_euler_char`,
+  `pachner_2_3_preserves_euler_char`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

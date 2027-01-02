@@ -1,0 +1,1082 @@
+// Concrete zero-axiom Cauchy `Real` 3D Riemannian metric tensor (`Sym3`),
+// quadratic-form symmetry/scaling/polarization, principal-frame bi-Lipschitz
+// equivalence, exact 3D volume-form determinant scaling (`det(c g) == c^3 det(g)`),
+// discrete Ricci-flow metric distortion bounds (`(1-eps)^n g_0 <= g_n <= (1+eps)^n g_0`),
+// and 3D PL Pachner-move (1-4 and 2-3) Euler characteristic invariance.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `metric_inner_symm`, `metric_quad_scale`, `metric_polarization_identity`:
+//    exact 3D symmetric bilinear form & polarization `g(u+v, u+v) - g(u-v, u-v) == 4 g(u, v)`
+// 2. `diag_metric_quad_eq`, `diag_metric_bilipschitz_lower`, `diag_metric_bilipschitz_upper`:
+//    if `m <= l1, l2, l3 <= M`, then `m ||v||^2 <= diag(l1, l2, l3)(v, v) <= M ||v||^2`
+// 3. `diag_metric_det_eq` & `sym3_scale_det_eq`:
+//    `det(diag(l1, l2, l3)) == l1 * l2 * l3` and `det(c * g) == c^3 * det(g)`
+// 4. `ricci_metric_distortion_lower` & `ricci_metric_distortion_upper`:
+//    n-step Ricci-flow bi-Lipschitz metric distortion bounds `(1-a)^n g_0 <= g_n <= (1+a)^n g_0`
+// 5. `pachner_1_4_preserves_euler_char` & `pachner_2_3_preserves_euler_char`:
+//    both 3D PL Pachner bistellar moves preserve the 3-manifold Euler characteristic
+//    `V - E + F - T` identically (`Identity<Real>`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete 3D Riemannian Metric Tensor (`Sym3`) & Polarization Identity
+// ---------------------------------------------------------------------------
+
+public data Sym3 {
+    g11: |real|::Real;
+    g12: |real|::Real;
+    g13: |real|::Real;
+    g22: |real|::Real;
+    g23: |real|::Real;
+    g33: |real|::Real;
+}
+
+public machine sym3_scale(
+    factor: |real|::Real,
+    metric: Sym3
+) -> Sym3 {
+    Sym3 {
+        g11: |real|::multiply(factor, metric.g11),
+        g12: |real|::multiply(factor, metric.g12),
+        g13: |real|::multiply(factor, metric.g13),
+        g22: |real|::multiply(factor, metric.g22),
+        g23: |real|::multiply(factor, metric.g23),
+        g33: |real|::multiply(factor, metric.g33)
+    }
+}
+
+public machine diag_metric(
+    lam1: |real|::Real,
+    lam2: |real|::Real,
+    lam3: |real|::Real
+) -> Sym3 {
+    Sym3 {
+        g11: lam1,
+        g12: |real|::zero(),
+        g13: |real|::zero(),
+        g22: lam2,
+        g23: |real|::zero(),
+        g33: lam3
+    }
+}
+
+// Row-contracted 3D vector `g * v`.
+public machine sym3_mul_vec(
+    metric: Sym3,
+    vec: |gram_schmidt|::Vec3
+) -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::Vec3 {
+        x: |real|::add(
+            |real|::add(|real|::multiply(metric.g11, vec.x), |real|::multiply(metric.g12, vec.y)),
+            |real|::multiply(metric.g13, vec.z)
+        ),
+        y: |real|::add(
+            |real|::add(|real|::multiply(metric.g12, vec.x), |real|::multiply(metric.g22, vec.y)),
+            |real|::multiply(metric.g23, vec.z)
+        ),
+        z: |real|::add(
+            |real|::add(|real|::multiply(metric.g13, vec.x), |real|::multiply(metric.g23, vec.y)),
+            |real|::multiply(metric.g33, vec.z)
+        )
+    }
+}
+
+// Metric inner product `g(u, v) = u . (g * v)` and quadratic form `g(v, v)`.
+public machine metric_inner(
+    metric: Sym3,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3
+) -> |real|::Real {
+    |gram_schmidt|::vec3_dot(u_vec, sym3_mul_vec(metric, v_vec))
+}
+
+public machine metric_quad(
+    metric: Sym3,
+    vec: |gram_schmidt|::Vec3
+) -> |real|::Real {
+    metric_inner(metric, vec, vec)
+}
+
+// Helper: expand a single coordinate product `u_k * ((a * v_x + b * v_y) + c * v_z)`.
+machine row_expand(
+    u_k: |real|::Real,
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real,
+    vx: |real|::Real,
+    vy: |real|::Real,
+    vz: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            u_k,
+            |real|::add(|real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz))
+        ),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(a_val, |real|::multiply(u_k, vx)),
+                |real|::multiply(b_val, |real|::multiply(u_k, vy))
+            ),
+            |real|::multiply(c_val, |real|::multiply(u_k, vz))
+        )
+    )
+{
+    |real_ring|::real_mul_add_left(u_k, |real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz));
+    |real_ring|::real_mul_add_left(u_k, |real|::multiply(a_val, vx), |real|::multiply(b_val, vy));
+    |real_ring|::real_mul_assoc(u_k, a_val, vx);
+    |real|::mul_comm(u_k, a_val);
+    |real_ring|::real_mul_assoc(a_val, u_k, vx);
+    |real_ring|::real_mul_assoc(u_k, b_val, vy);
+    |real|::mul_comm(u_k, b_val);
+    |real_ring|::real_mul_assoc(b_val, u_k, vy);
+    |real_ring|::real_mul_assoc(u_k, c_val, vz);
+    |real|::mul_comm(u_k, c_val);
+    |real_ring|::real_mul_assoc(c_val, u_k, vz);
+}
+
+// Helper: reorder 9-term sum `( (t11+t12)+t13 ) + ( (t21+t22)+t23 ) + ( (t31+t32)+t33 )`
+// into its transpose `( (t11+t21)+t31 ) + ( (t12+t22)+t32 ) + ( (t13+t23)+t33 )`.
+machine add_triple_swap(
+    a1: |real|::Real,
+    a2: |real|::Real,
+    a3: |real|::Real,
+    b1: |real|::Real,
+    b2: |real|::Real,
+    b3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(|real|::add(a1, a2), a3), |real|::add(|real|::add(b1, b2), b3)),
+        |real|::add(|real|::add(|real|::add(a1, b1), |real|::add(a2, b2)), |real|::add(a3, b3))
+    )
+{
+    |real_ring|::real_add_four_swap(|real|::add(a1, a2), a3, |real|::add(b1, b2), b3);
+    |real_ring|::real_add_four_swap(a1, a2, b1, b2);
+}
+
+machine transpose_sum_9(
+    t11: |real|::Real,
+    t12: |real|::Real,
+    t13: |real|::Real,
+    t21: |real|::Real,
+    t22: |real|::Real,
+    t23: |real|::Real,
+    t31: |real|::Real,
+    t32: |real|::Real,
+    t33: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::add(|real|::add(t11, t12), t13), |real|::add(|real|::add(t21, t22), t23)),
+            |real|::add(|real|::add(t31, t32), t33)
+        ),
+        |real|::add(
+            |real|::add(|real|::add(|real|::add(t11, t21), t31), |real|::add(|real|::add(t12, t22), t32)),
+            |real|::add(|real|::add(t13, t23), t33)
+        )
+    )
+{
+    add_triple_swap(t11, t12, t13, t21, t22, t23);
+    add_triple_swap(|real|::add(t11, t21), |real|::add(t12, t22), |real|::add(t13, t23), t31, t32, t33);
+}
+
+// 1. Metric Inner-Product Symmetry: `g(u, v) == g(v, u)` (`Identity<Real>`).
+public machine metric_inner_symm(
+    metric: Sym3,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(metric_inner(metric, u_vec, v_vec), metric_inner(metric, v_vec, u_vec))
+{
+    row_expand(u_vec.x, metric.g11, metric.g12, metric.g13, v_vec.x, v_vec.y, v_vec.z);
+    row_expand(u_vec.y, metric.g12, metric.g22, metric.g23, v_vec.x, v_vec.y, v_vec.z);
+    row_expand(u_vec.z, metric.g13, metric.g23, metric.g33, v_vec.x, v_vec.y, v_vec.z);
+    row_expand(v_vec.x, metric.g11, metric.g12, metric.g13, u_vec.x, u_vec.y, u_vec.z);
+    row_expand(v_vec.y, metric.g12, metric.g22, metric.g23, u_vec.x, u_vec.y, u_vec.z);
+    row_expand(v_vec.z, metric.g13, metric.g23, metric.g33, u_vec.x, u_vec.y, u_vec.z);
+    |real|::mul_comm(u_vec.x, v_vec.x);
+    |real|::mul_comm(u_vec.x, v_vec.y);
+    |real|::mul_comm(u_vec.x, v_vec.z);
+    |real|::mul_comm(u_vec.y, v_vec.x);
+    |real|::mul_comm(u_vec.y, v_vec.y);
+    |real|::mul_comm(u_vec.y, v_vec.z);
+    |real|::mul_comm(u_vec.z, v_vec.x);
+    |real|::mul_comm(u_vec.z, v_vec.y);
+    |real|::mul_comm(u_vec.z, v_vec.z);
+    transpose_sum_9(
+        |real|::multiply(metric.g11, |real|::multiply(u_vec.x, v_vec.x)),
+        |real|::multiply(metric.g12, |real|::multiply(u_vec.x, v_vec.y)),
+        |real|::multiply(metric.g13, |real|::multiply(u_vec.x, v_vec.z)),
+        |real|::multiply(metric.g12, |real|::multiply(u_vec.y, v_vec.x)),
+        |real|::multiply(metric.g22, |real|::multiply(u_vec.y, v_vec.y)),
+        |real|::multiply(metric.g23, |real|::multiply(u_vec.y, v_vec.z)),
+        |real|::multiply(metric.g13, |real|::multiply(u_vec.z, v_vec.x)),
+        |real|::multiply(metric.g23, |real|::multiply(u_vec.z, v_vec.y)),
+        |real|::multiply(metric.g33, |real|::multiply(u_vec.z, v_vec.z))
+    );
+}
+
+// Linearity of `sym3_mul_vec` in scaling and addition/subtraction.
+machine row_scale_eq(
+    scalar: |real|::Real,
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real,
+    vx: |real|::Real,
+    vy: |real|::Real,
+    vz: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::multiply(a_val, |real|::multiply(scalar, vx)), |real|::multiply(b_val, |real|::multiply(scalar, vy))),
+            |real|::multiply(c_val, |real|::multiply(scalar, vz))
+        ),
+        |real|::multiply(
+            scalar,
+            |real|::add(|real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz))
+        )
+    )
+{
+    |real_ring|::real_mul_assoc(a_val, scalar, vx);
+    |real|::mul_comm(a_val, scalar);
+    |real_ring|::real_mul_assoc(scalar, a_val, vx);
+    |real_ring|::real_mul_assoc(b_val, scalar, vy);
+    |real|::mul_comm(b_val, scalar);
+    |real_ring|::real_mul_assoc(scalar, b_val, vy);
+    |real_ring|::real_mul_assoc(c_val, scalar, vz);
+    |real|::mul_comm(c_val, scalar);
+    |real_ring|::real_mul_assoc(scalar, c_val, vz);
+    |real_ring|::real_mul_add_left(scalar, |real|::multiply(a_val, vx), |real|::multiply(b_val, vy));
+    |real_ring|::real_mul_add_left(scalar, |real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz));
+}
+
+machine sym3_mul_vec_scale(
+    metric: Sym3,
+    scalar: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        sym3_mul_vec(metric, |gram_schmidt|::vec3_scale(scalar, vec)),
+        |gram_schmidt|::vec3_scale(scalar, sym3_mul_vec(metric, vec))
+    )
+{
+    row_scale_eq(scalar, metric.g11, metric.g12, metric.g13, vec.x, vec.y, vec.z);
+    row_scale_eq(scalar, metric.g12, metric.g22, metric.g23, vec.x, vec.y, vec.z);
+    row_scale_eq(scalar, metric.g13, metric.g23, metric.g33, vec.x, vec.y, vec.z);
+}
+
+// 2. Quadratic Form Homogeneous Scaling: `g(c * v, c * v) == c^2 * g(v, v)`.
+public machine metric_quad_scale(
+    metric: Sym3,
+    scalar: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        metric_quad(metric, |gram_schmidt|::vec3_scale(scalar, vec)),
+        |real|::multiply(|real|::multiply(scalar, scalar), metric_quad(metric, vec))
+    )
+{
+    let cv: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(scalar, vec);
+    let gv: |gram_schmidt|::Vec3 = sym3_mul_vec(metric, vec);
+    sym3_mul_vec_scale(metric, scalar, vec);
+    |gram_schmidt|::vec3_dot_scale_right(cv, scalar, gv);
+    |gram_schmidt|::vec3_dot_comm(cv, gv);
+    |gram_schmidt|::vec3_dot_scale_right(gv, scalar, vec);
+    |gram_schmidt|::vec3_dot_comm(gv, vec);
+    |real_ring|::real_mul_assoc(scalar, scalar, |gram_schmidt|::vec3_dot(vec, gv));
+}
+
+// Linearity of `sym3_mul_vec` in vector addition and subtraction.
+machine row_add_eq(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real,
+    ux: |real|::Real,
+    uy: |real|::Real,
+    uz: |real|::Real,
+    vx: |real|::Real,
+    vy: |real|::Real,
+    vz: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::multiply(a_val, |real|::add(ux, vx)), |real|::multiply(b_val, |real|::add(uy, vy))),
+            |real|::multiply(c_val, |real|::add(uz, vz))
+        ),
+        |real|::add(
+            |real|::add(|real|::add(|real|::multiply(a_val, ux), |real|::multiply(b_val, uy)), |real|::multiply(c_val, uz)),
+            |real|::add(|real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz))
+        )
+    )
+{
+    |real_ring|::real_mul_add_left(a_val, ux, vx);
+    |real_ring|::real_mul_add_left(b_val, uy, vy);
+    |real_ring|::real_mul_add_left(c_val, uz, vz);
+    add_triple_swap(
+        |real|::multiply(a_val, ux),
+        |real|::multiply(b_val, uy),
+        |real|::multiply(c_val, uz),
+        |real|::multiply(a_val, vx),
+        |real|::multiply(b_val, vy),
+        |real|::multiply(c_val, vz)
+    );
+}
+
+machine sym3_mul_vec_add(
+    metric: Sym3,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        sym3_mul_vec(metric, |gram_schmidt|::vec3_add(u_vec, v_vec)),
+        |gram_schmidt|::vec3_add(sym3_mul_vec(metric, u_vec), sym3_mul_vec(metric, v_vec))
+    )
+{
+    row_add_eq(metric.g11, metric.g12, metric.g13, u_vec.x, u_vec.y, u_vec.z, v_vec.x, v_vec.y, v_vec.z);
+    row_add_eq(metric.g12, metric.g22, metric.g23, u_vec.x, u_vec.y, u_vec.z, v_vec.x, v_vec.y, v_vec.z);
+    row_add_eq(metric.g13, metric.g23, metric.g33, u_vec.x, u_vec.y, u_vec.z, v_vec.x, v_vec.y, v_vec.z);
+}
+
+machine row_sub_eq(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real,
+    ux: |real|::Real,
+    uy: |real|::Real,
+    uz: |real|::Real,
+    vx: |real|::Real,
+    vy: |real|::Real,
+    vz: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::multiply(a_val, |real|::subtract(ux, vx)), |real|::multiply(b_val, |real|::subtract(uy, vy))),
+            |real|::multiply(c_val, |real|::subtract(uz, vz))
+        ),
+        |real|::subtract(
+            |real|::add(|real|::add(|real|::multiply(a_val, ux), |real|::multiply(b_val, uy)), |real|::multiply(c_val, uz)),
+            |real|::add(|real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz))
+        )
+    )
+{
+    let n_vx: |real|::Real = |real|::negate(vx);
+    let n_vy: |real|::Real = |real|::negate(vy);
+    let n_vz: |real|::Real = |real|::negate(vz);
+    row_add_eq(a_val, b_val, c_val, ux, uy, uz, n_vx, n_vy, n_vz);
+    |real|::negate_mul_right(a_val, vx);
+    |real|::negate_mul_right(b_val, vy);
+    |real|::negate_mul_right(c_val, vz);
+    |real|::negate_add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy));
+    |real|::negate_add(|real|::add(|real|::multiply(a_val, vx), |real|::multiply(b_val, vy)), |real|::multiply(c_val, vz));
+}
+
+machine sym3_mul_vec_sub(
+    metric: Sym3,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        sym3_mul_vec(metric, |gram_schmidt|::vec3_sub(u_vec, v_vec)),
+        |gram_schmidt|::vec3_sub(sym3_mul_vec(metric, u_vec), sym3_mul_vec(metric, v_vec))
+    )
+{
+    row_sub_eq(metric.g11, metric.g12, metric.g13, u_vec.x, u_vec.y, u_vec.z, v_vec.x, v_vec.y, v_vec.z);
+    row_sub_eq(metric.g12, metric.g22, metric.g23, u_vec.x, u_vec.y, u_vec.z, v_vec.x, v_vec.y, v_vec.z);
+    row_sub_eq(metric.g13, metric.g23, metric.g33, u_vec.x, u_vec.y, u_vec.z, v_vec.x, v_vec.y, v_vec.z);
+}
+
+// Helper: `((a + b) + (b + c)) - ((a - b) - (b - c)) == (b + b) + (b + b)`.
+machine polarization_scalar_alg(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::add(|real|::add(a_val, b_val), |real|::add(b_val, c_val)),
+            |real|::subtract(|real|::subtract(a_val, b_val), |real|::subtract(b_val, c_val))
+        ),
+        |real|::add(|real|::add(b_val, b_val), |real|::add(b_val, b_val))
+    )
+{
+    let nb: |real|::Real = |real|::negate(b_val);
+    let nc: |real|::Real = |real|::negate(c_val);
+    // `-(b - c) == -b + c`:
+    |real|::negate_add(b_val, nc);
+    |real|::negate_involutive(c_val);
+    // `(a - b) + (-b + c) == (a + c) + (-b + -b)`:
+    |real_ring|::real_add_four_swap(a_val, nb, nb, c_val);
+    |real|::add_comm(nb, c_val);
+    |real_ring|::real_add_four_swap(a_val, nb, c_val, nb);
+    // `(a + b) + (b + c) == (a + c) + (b + b)`:
+    |real|::add_comm(b_val, c_val);
+    |real_ring|::real_add_four_swap(a_val, b_val, c_val, b_val);
+    // `-((a + c) + (-b + -b)) == -(a + c) + (b + b)`:
+    |real|::negate_add(|real|::add(a_val, c_val), |real|::add(nb, nb));
+    |real|::negate_add(nb, nb);
+    |real|::negate_involutive(b_val);
+    // `((a + c) + (b + b)) + (-(a + c) + (b + b)) == (b + b) + (b + b)`:
+    |real_ring|::real_add_four_swap(
+        |real|::add(a_val, c_val),
+        |real|::add(b_val, b_val),
+        |real|::negate(|real|::add(a_val, c_val)),
+        |real|::add(b_val, b_val)
+    );
+    |real|::add_neg_right(|real|::add(a_val, c_val));
+    |real|::add_zero_left(|real|::add(|real|::add(b_val, b_val), |real|::add(b_val, b_val)));
+}
+
+// 3. Exact 3D Metric Polarization Identity:
+//    `g(u+v, u+v) - g(u-v, u-v) == 4 * g(u, v)` (`Identity<Real>`)!
+public machine metric_polarization_identity(
+    metric: Sym3,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            metric_quad(metric, |gram_schmidt|::vec3_add(u_vec, v_vec)),
+            metric_quad(metric, |gram_schmidt|::vec3_sub(u_vec, v_vec))
+        ),
+        |real|::add(
+            |real|::add(metric_inner(metric, u_vec, v_vec), metric_inner(metric, u_vec, v_vec)),
+            |real|::add(metric_inner(metric, u_vec, v_vec), metric_inner(metric, u_vec, v_vec))
+        )
+    )
+{
+    let gu: |gram_schmidt|::Vec3 = sym3_mul_vec(metric, u_vec);
+    let gv: |gram_schmidt|::Vec3 = sym3_mul_vec(metric, v_vec);
+    sym3_mul_vec_add(metric, u_vec, v_vec);
+    sym3_mul_vec_sub(metric, u_vec, v_vec);
+    |gram_schmidt|::vec3_dot_add_left(u_vec, v_vec, |gram_schmidt|::vec3_add(gu, gv));
+    |gram_schmidt|::vec3_dot_add_right(u_vec, gu, gv);
+    |gram_schmidt|::vec3_dot_add_right(v_vec, gu, gv);
+    |gram_schmidt|::vec3_dot_comm(|gram_schmidt|::vec3_sub(u_vec, v_vec), |gram_schmidt|::vec3_sub(gu, gv));
+    |gram_schmidt|::vec3_dot_sub_right(|gram_schmidt|::vec3_sub(gu, gv), u_vec, v_vec);
+    |gram_schmidt|::vec3_dot_comm(|gram_schmidt|::vec3_sub(gu, gv), u_vec);
+    |gram_schmidt|::vec3_dot_comm(|gram_schmidt|::vec3_sub(gu, gv), v_vec);
+    |gram_schmidt|::vec3_dot_sub_right(u_vec, gu, gv);
+    |gram_schmidt|::vec3_dot_sub_right(v_vec, gu, gv);
+    metric_inner_symm(metric, u_vec, v_vec);
+    polarization_scalar_alg(
+        metric_quad(metric, u_vec),
+        metric_inner(metric, u_vec, v_vec),
+        metric_quad(metric, v_vec)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Principal-Frame Bi-Lipschitz Bounds & 3D Volume Determinant Scaling
+// ---------------------------------------------------------------------------
+
+// 4. Diagonal metric quadratic form formula.
+public machine diag_metric_quad_eq(
+    lam1: |real|::Real,
+    lam2: |real|::Real,
+    lam3: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        metric_quad(diag_metric(lam1, lam2, lam3), vec),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(lam1, |real|::multiply(vec.x, vec.x)),
+                |real|::multiply(lam2, |real|::multiply(vec.y, vec.y))
+            ),
+            |real|::multiply(lam3, |real|::multiply(vec.z, vec.z))
+        )
+    )
+{
+    |real|::mul_zero_left(vec.x);
+    |real|::mul_zero_left(vec.y);
+    |real|::mul_zero_left(vec.z);
+    |real|::add_zero_right(|real|::multiply(lam1, vec.x));
+    |real|::add_zero_left(|real|::multiply(lam2, vec.y));
+    |real|::add_zero_right(|real|::multiply(lam2, vec.y));
+    |real|::add_zero_left(|real|::zero());
+    |real|::add_zero_left(|real|::multiply(lam3, vec.z));
+    |real_ring|::real_mul_assoc(vec.x, lam1, vec.x);
+    |real|::mul_comm(vec.x, lam1);
+    |real_ring|::real_mul_assoc(lam1, vec.x, vec.x);
+    |real_ring|::real_mul_assoc(vec.y, lam2, vec.y);
+    |real|::mul_comm(vec.y, lam2);
+    |real_ring|::real_mul_assoc(lam2, vec.y, vec.y);
+    |real_ring|::real_mul_assoc(vec.z, lam3, vec.z);
+    |real|::mul_comm(vec.z, lam3);
+    |real_ring|::real_mul_assoc(lam3, vec.z, vec.z);
+}
+
+machine add_le_add_pair(
+    a_lo: |real|::Real,
+    a_hi: |real|::Real,
+    b_lo: |real|::Real,
+    b_hi: |real|::Real
+)
+    requires |real|::Le(a_lo, a_hi), |real|::Le(b_lo, b_hi)
+    ensures |real|::Le(|real|::add(a_lo, b_lo), |real|::add(a_hi, b_hi))
+{
+    |real|::add_le_add_right(a_lo, a_hi, b_lo);
+    |real|::add_le_add_left(b_lo, b_hi, a_hi);
+    |real|::le_trans(|real|::add(a_lo, b_lo), |real|::add(a_hi, b_lo), |real|::add(a_hi, b_hi));
+}
+
+// 5. Principal-Frame Lower Bi-Lipschitz Equivalence:
+//    if `floor_m <= lam1, lam2, lam3`, then `floor_m * ||v||^2 <= g(v, v)`.
+public machine diag_metric_bilipschitz_lower(
+    floor_m: |real|::Real,
+    lam1: |real|::Real,
+    lam2: |real|::Real,
+    lam3: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    requires |real|::Le(floor_m, lam1), |real|::Le(floor_m, lam2), |real|::Le(floor_m, lam3)
+    ensures |real|::Le(
+        |real|::multiply(floor_m, |gram_schmidt|::vec3_norm_sq(vec)),
+        metric_quad(diag_metric(lam1, lam2, lam3), vec)
+    )
+{
+    let x2: |real|::Real = |real|::multiply(vec.x, vec.x);
+    let y2: |real|::Real = |real|::multiply(vec.y, vec.y);
+    let z2: |real|::Real = |real|::multiply(vec.z, vec.z);
+    diag_metric_quad_eq(lam1, lam2, lam3, vec);
+    |real_order|::real_nonneg_sq(vec.x);
+    |real_order|::real_nonneg_sq(vec.y);
+    |real_order|::real_nonneg_sq(vec.z);
+    |real|::mul_le_mul_of_nonneg_right(floor_m, lam1, x2);
+    |real|::mul_le_mul_of_nonneg_right(floor_m, lam2, y2);
+    |real|::mul_le_mul_of_nonneg_right(floor_m, lam3, z2);
+    add_le_add_pair(|real|::multiply(floor_m, x2), |real|::multiply(lam1, x2), |real|::multiply(floor_m, y2), |real|::multiply(lam2, y2));
+    add_le_add_pair(
+        |real|::add(|real|::multiply(floor_m, x2), |real|::multiply(floor_m, y2)),
+        |real|::add(|real|::multiply(lam1, x2), |real|::multiply(lam2, y2)),
+        |real|::multiply(floor_m, z2),
+        |real|::multiply(lam3, z2)
+    );
+    |real_ring|::real_mul_add_left(floor_m, x2, y2);
+    |real_ring|::real_mul_add_left(floor_m, |real|::add(x2, y2), z2);
+}
+
+// 6. Principal-Frame Upper Bi-Lipschitz Equivalence:
+//    if `lam1, lam2, lam3 <= cap_m`, then `g(v, v) <= cap_m * ||v||^2`.
+public machine diag_metric_bilipschitz_upper(
+    cap_m: |real|::Real,
+    lam1: |real|::Real,
+    lam2: |real|::Real,
+    lam3: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    requires |real|::Le(lam1, cap_m), |real|::Le(lam2, cap_m), |real|::Le(lam3, cap_m)
+    ensures |real|::Le(
+        metric_quad(diag_metric(lam1, lam2, lam3), vec),
+        |real|::multiply(cap_m, |gram_schmidt|::vec3_norm_sq(vec))
+    )
+{
+    let x2: |real|::Real = |real|::multiply(vec.x, vec.x);
+    let y2: |real|::Real = |real|::multiply(vec.y, vec.y);
+    let z2: |real|::Real = |real|::multiply(vec.z, vec.z);
+    diag_metric_quad_eq(lam1, lam2, lam3, vec);
+    |real_order|::real_nonneg_sq(vec.x);
+    |real_order|::real_nonneg_sq(vec.y);
+    |real_order|::real_nonneg_sq(vec.z);
+    |real|::mul_le_mul_of_nonneg_right(lam1, cap_m, x2);
+    |real|::mul_le_mul_of_nonneg_right(lam2, cap_m, y2);
+    |real|::mul_le_mul_of_nonneg_right(lam3, cap_m, z2);
+    add_le_add_pair(|real|::multiply(lam1, x2), |real|::multiply(cap_m, x2), |real|::multiply(lam2, y2), |real|::multiply(cap_m, y2));
+    add_le_add_pair(
+        |real|::add(|real|::multiply(lam1, x2), |real|::multiply(lam2, y2)),
+        |real|::add(|real|::multiply(cap_m, x2), |real|::multiply(cap_m, y2)),
+        |real|::multiply(lam3, z2),
+        |real|::multiply(cap_m, z2)
+    );
+    |real_ring|::real_mul_add_left(cap_m, x2, y2);
+    |real_ring|::real_mul_add_left(cap_m, |real|::add(x2, y2), z2);
+}
+
+// Exact 3x3 symmetric metric determinant (volume-form density squared).
+public machine sym3_det(
+    metric: Sym3
+) -> |real|::Real {
+    |real|::add(
+        |real|::subtract(
+            |real|::multiply(metric.g11, |real|::subtract(|real|::multiply(metric.g22, metric.g33), |real|::multiply(metric.g23, metric.g23))),
+            |real|::multiply(metric.g12, |real|::subtract(|real|::multiply(metric.g12, metric.g33), |real|::multiply(metric.g23, metric.g13)))
+        ),
+        |real|::multiply(metric.g13, |real|::subtract(|real|::multiply(metric.g12, metric.g23), |real|::multiply(metric.g22, metric.g13)))
+    )
+}
+
+// 7. Diagonal Metric Determinant: `det(diag(l1, l2, l3)) == l1 * (l2 * l3)`.
+public machine diag_metric_det_eq(
+    lam1: |real|::Real,
+    lam2: |real|::Real,
+    lam3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        sym3_det(diag_metric(lam1, lam2, lam3)),
+        |real|::multiply(lam1, |real|::multiply(lam2, lam3))
+    )
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::multiply(lam2, lam3));
+    |real|::mul_zero_left(|real|::subtract(|real|::multiply(|real|::zero(), lam3), |real|::multiply(|real|::zero(), |real|::zero())));
+    |real|::mul_zero_left(|real|::subtract(|real|::multiply(|real|::zero(), |real|::zero()), |real|::multiply(lam2, |real|::zero())));
+    |real|::add_zero_right(|real|::multiply(lam1, |real|::multiply(lam2, lam3)));
+}
+
+// Helper: `(c * a) * ((c * b) * (c * d) - (c * e) * (c * f)) == (c * (c * c)) * (a * (b * d - e * f))`.
+machine det_term_scale_eq(
+    factor: |real|::Real,
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    d_val: |real|::Real,
+    e_val: |real|::Real,
+    f_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(factor, a_val),
+            |real|::subtract(
+                |real|::multiply(|real|::multiply(factor, b_val), |real|::multiply(factor, d_val)),
+                |real|::multiply(|real|::multiply(factor, e_val), |real|::multiply(factor, f_val))
+            )
+        ),
+        |real|::multiply(
+            |real|::multiply(factor, |real|::multiply(factor, factor)),
+            |real|::multiply(a_val, |real|::subtract(|real|::multiply(b_val, d_val), |real|::multiply(e_val, f_val)))
+        )
+    )
+{
+    let c2: |real|::Real = |real|::multiply(factor, factor);
+    let bd: |real|::Real = |real|::multiply(b_val, d_val);
+    let ef: |real|::Real = |real|::multiply(e_val, f_val);
+    |real_ring|::real_mul_four_swap(factor, b_val, factor, d_val);
+    |real_ring|::real_mul_four_swap(factor, e_val, factor, f_val);
+    |real_ring|::real_mul_sub_left(c2, bd, ef);
+    |real_ring|::real_mul_four_swap(factor, a_val, c2, |real|::subtract(bd, ef));
+}
+
+// 8. Exact 3D Conformal Volume-Form Determinant Scaling:
+//    `det(c * g) == c^3 * det(g)` (`Identity<Real>`)!
+public machine sym3_scale_det_eq(
+    factor: |real|::Real,
+    metric: Sym3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        sym3_det(sym3_scale(factor, metric)),
+        |real|::multiply(|real|::multiply(factor, |real|::multiply(factor, factor)), sym3_det(metric))
+    )
+{
+    let c3: |real|::Real = |real|::multiply(factor, |real|::multiply(factor, factor));
+    let t1: |real|::Real = |real|::multiply(metric.g11, |real|::subtract(|real|::multiply(metric.g22, metric.g33), |real|::multiply(metric.g23, metric.g23)));
+    let t2: |real|::Real = |real|::multiply(metric.g12, |real|::subtract(|real|::multiply(metric.g12, metric.g33), |real|::multiply(metric.g23, metric.g13)));
+    let t3: |real|::Real = |real|::multiply(metric.g13, |real|::subtract(|real|::multiply(metric.g12, metric.g23), |real|::multiply(metric.g22, metric.g13)));
+    det_term_scale_eq(factor, metric.g11, metric.g22, metric.g33, metric.g23, metric.g23);
+    det_term_scale_eq(factor, metric.g12, metric.g12, metric.g33, metric.g23, metric.g13);
+    det_term_scale_eq(factor, metric.g13, metric.g12, metric.g23, metric.g22, metric.g13);
+    |real_ring|::real_mul_sub_left(c3, t1, t2);
+    |real_ring|::real_mul_add_left(c3, |real|::subtract(t1, t2), t3);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Discrete Ricci-Flow Metric Distortion / Equivalence Bounds
+// ---------------------------------------------------------------------------
+
+// Defect sum enforcing `factor * g(k) <= g(k + 1)` for all `k < steps`.
+public machine metric_lower_defect_sum(
+    g_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            metric_lower_defect_sum(g_seq, factor, prev),
+            |real|::subtract(
+                |real|::abs(|real|::subtract(invoke g_seq(|nat|::Nat::Succ { prev: prev }), |real|::multiply(factor, invoke g_seq(prev)))),
+                |real|::subtract(invoke g_seq(|nat|::Nat::Succ { prev: prev }), |real|::multiply(factor, invoke g_seq(prev)))
+            )
+        )
+    };
+    outcome
+}
+
+// Defect sum enforcing `g(k + 1) <= factor * g(k)` for all `k < steps`.
+public machine metric_upper_defect_sum(
+    g_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            metric_upper_defect_sum(g_seq, factor, prev),
+            |real|::subtract(
+                |real|::abs(|real|::subtract(|real|::multiply(factor, invoke g_seq(prev)), invoke g_seq(|nat|::Nat::Succ { prev: prev }))),
+                |real|::subtract(|real|::multiply(factor, invoke g_seq(prev)), invoke g_seq(|nat|::Nat::Succ { prev: prev }))
+            )
+        )
+    };
+    outcome
+}
+
+machine split_nonneg_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_left(right, left);
+}
+
+machine nonneg_of_defect_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::abs(val), val), |real|::zero())
+    ensures |real|::Nonneg(val)
+{
+    |real|::nonneg_abs(val);
+    |real|::add_assoc(|real|::abs(val), |real|::negate(val), val);
+    |real|::add_neg_left(val);
+    |real|::add_zero_right(|real|::abs(val));
+    |real|::add_zero_left(val);
+}
+
+machine metric_lower_defect_nonneg(
+    g_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(metric_lower_defect_sum(g_seq, factor, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(g_seq, factor, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        g_seq: |real_sequences|::RealSeq,
+        factor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(invoke g_seq(|nat|::Nat::Succ { prev: prev }), |real|::multiply(factor, invoke g_seq(prev)));
+        metric_lower_defect_nonneg(g_seq, factor, prev);
+        |real|::le_abs_self(diff);
+        |real|::nonneg_add(metric_lower_defect_sum(g_seq, factor, prev), |real|::subtract(|real|::abs(diff), diff));
+    }
+}
+
+machine metric_upper_defect_nonneg(
+    g_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(metric_upper_defect_sum(g_seq, factor, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(g_seq, factor, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        g_seq: |real_sequences|::RealSeq,
+        factor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(|real|::multiply(factor, invoke g_seq(prev)), invoke g_seq(|nat|::Nat::Succ { prev: prev }));
+        metric_upper_defect_nonneg(g_seq, factor, prev);
+        |real|::le_abs_self(diff);
+        |real|::nonneg_add(metric_upper_defect_sum(g_seq, factor, prev), |real|::subtract(|real|::abs(diff), diff));
+    }
+}
+
+// 9. Concrete Discrete Ricci-Flow Lower Metric Distortion Bound:
+//    if `0 <= factor` and `factor * g(k) <= g(k + 1)` for all `k < n`,
+//    then `factor^n * g(0) <= g(n)`.
+public machine ricci_metric_distortion_lower(
+    g_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |real|::Nonneg(factor), |proof|::Identity::<|real|::Real>(metric_lower_defect_sum(g_seq, factor, steps), |real|::zero())
+    ensures |real|::Le(|real|::multiply(|real_sums|::pow_real(factor, steps), invoke g_seq(|nat|::Nat::Zero)), invoke g_seq(steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(g_seq),
+        |nat|::Nat::Succ { prev } -> succ_case(g_seq, factor, prev)
+    }
+
+    machine zero_case(
+        g_seq: |real_sequences|::RealSeq
+    ) {
+        |real|::mul_one_left(invoke g_seq(|nat|::Nat::Zero));
+        |real|::le_refl(invoke g_seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        g_seq: |real_sequences|::RealSeq,
+        factor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let g0: |real|::Real = invoke g_seq(|nat|::Nat::Zero);
+        let g_prev: |real|::Real = invoke g_seq(prev);
+        let g_next: |real|::Real = invoke g_seq(|nat|::Nat::Succ { prev: prev });
+        let diff: |real|::Real = |real|::subtract(g_next, |real|::multiply(factor, g_prev));
+        let d_prev: |real|::Real = metric_lower_defect_sum(g_seq, factor, prev);
+        let d_step: |real|::Real = |real|::subtract(|real|::abs(diff), diff);
+        metric_lower_defect_nonneg(g_seq, factor, prev);
+        |real|::le_abs_self(diff);
+        split_nonneg_left(d_prev, d_step);
+        split_nonneg_right(d_prev, d_step);
+        ricci_metric_distortion_lower(g_seq, factor, prev);
+        nonneg_of_defect_zero(diff);
+        |real|::mul_le_mul_of_nonneg_left(factor, |real|::multiply(|real_sums|::pow_real(factor, prev), g0), g_prev);
+        |real_ring|::real_mul_assoc(factor, |real_sums|::pow_real(factor, prev), g0);
+        |real|::le_trans(
+            |real|::multiply(|real|::multiply(factor, |real_sums|::pow_real(factor, prev)), g0),
+            |real|::multiply(factor, g_prev),
+            g_next
+        );
+    }
+}
+
+// 10. Concrete Discrete Ricci-Flow Upper Metric Distortion Bound:
+//     if `0 <= factor` and `g(k + 1) <= factor * g(k)` for all `k < n`,
+//     then `g(n) <= factor^n * g(0)`.
+public machine ricci_metric_distortion_upper(
+    g_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |real|::Nonneg(factor), |proof|::Identity::<|real|::Real>(metric_upper_defect_sum(g_seq, factor, steps), |real|::zero())
+    ensures |real|::Le(invoke g_seq(steps), |real|::multiply(|real_sums|::pow_real(factor, steps), invoke g_seq(|nat|::Nat::Zero)))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(g_seq),
+        |nat|::Nat::Succ { prev } -> succ_case(g_seq, factor, prev)
+    }
+
+    machine zero_case(
+        g_seq: |real_sequences|::RealSeq
+    ) {
+        |real|::mul_one_left(invoke g_seq(|nat|::Nat::Zero));
+        |real|::le_refl(invoke g_seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        g_seq: |real_sequences|::RealSeq,
+        factor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let g0: |real|::Real = invoke g_seq(|nat|::Nat::Zero);
+        let g_prev: |real|::Real = invoke g_seq(prev);
+        let g_next: |real|::Real = invoke g_seq(|nat|::Nat::Succ { prev: prev });
+        let diff: |real|::Real = |real|::subtract(|real|::multiply(factor, g_prev), g_next);
+        let d_prev: |real|::Real = metric_upper_defect_sum(g_seq, factor, prev);
+        let d_step: |real|::Real = |real|::subtract(|real|::abs(diff), diff);
+        metric_upper_defect_nonneg(g_seq, factor, prev);
+        |real|::le_abs_self(diff);
+        split_nonneg_left(d_prev, d_step);
+        split_nonneg_right(d_prev, d_step);
+        ricci_metric_distortion_upper(g_seq, factor, prev);
+        nonneg_of_defect_zero(diff);
+        |real|::mul_le_mul_of_nonneg_left(factor, g_prev, |real|::multiply(|real_sums|::pow_real(factor, prev), g0));
+        |real_ring|::real_mul_assoc(factor, |real_sums|::pow_real(factor, prev), g0);
+        |real|::le_trans(
+            g_next,
+            |real|::multiply(factor, g_prev),
+            |real|::multiply(|real|::multiply(factor, |real_sums|::pow_real(factor, prev)), g0)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete 3D PL Pachner Moves (1-4 & 2-3) Euler Characteristic Invariance
+// ---------------------------------------------------------------------------
+
+public machine euler_char_3d(
+    verts: |real|::Real,
+    edges: |real|::Real,
+    faces: |real|::Real,
+    tets: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::add(|real|::subtract(verts, edges), faces), tets)
+}
+
+// Helper: `((v + dv) - (e + de)) + (f + df) - (t + dt) == ((v - e) + f - t) + (((dv - de) + df) - dt)`.
+machine euler_shift_decompose(
+    verts: |real|::Real,
+    edges: |real|::Real,
+    faces: |real|::Real,
+    tets: |real|::Real,
+    d_v: |real|::Real,
+    d_e: |real|::Real,
+    d_f: |real|::Real,
+    d_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        euler_char_3d(|real|::add(verts, d_v), |real|::add(edges, d_e), |real|::add(faces, d_f), |real|::add(tets, d_t)),
+        |real|::add(euler_char_3d(verts, edges, faces, tets), euler_char_3d(d_v, d_e, d_f, d_t))
+    )
+{
+    |real|::negate_add(edges, d_e);
+    |real|::negate_add(tets, d_t);
+    |real_ring|::real_add_four_swap(verts, d_v, |real|::negate(edges), |real|::negate(d_e));
+    |real_ring|::real_add_four_swap(|real|::subtract(verts, edges), |real|::subtract(d_v, d_e), faces, d_f);
+    |real_ring|::real_add_four_swap(
+        |real|::add(|real|::subtract(verts, edges), faces),
+        |real|::add(|real|::subtract(d_v, d_e), d_f),
+        |real|::negate(tets),
+        |real|::negate(d_t)
+    );
+}
+
+// Helper: `((1 - 4) + 6) - 3 == 0` where `2 = 1+1, 3 = 2+1, 4 = 2+2, 6 = 3+3`.
+machine pachner_1_4_delta_zero()
+    ensures |proof|::Identity::<|real|::Real>(
+        euler_char_3d(
+            |real|::one(),
+            |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one())),
+            |real|::add(
+                |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one()),
+                |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one())
+            ),
+            |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one())
+        ),
+        |real|::zero()
+    )
+{
+    let one: |real|::Real = |real|::one();
+    let two: |real|::Real = |real|::add(one, one);
+    let three: |real|::Real = |real|::add(two, one);
+    let four: |real|::Real = |real|::add(two, two);
+    let six: |real|::Real = |real|::add(three, three);
+    // `(1 - 4) + (3 + 3) - 3 == (1 + 3) - 4 == 0`:
+    |real|::add_assoc(|real|::subtract(one, four), three, three);
+    |real|::add_assoc(|real|::add(|real|::subtract(one, four), three), three, |real|::negate(three));
+    |real|::add_neg_right(three);
+    |real|::add_zero_right(|real|::add(|real|::subtract(one, four), three));
+    |real|::add_assoc(one, |real|::negate(four), three);
+    |real|::add_comm(|real|::negate(four), three);
+    |real|::add_assoc(one, three, |real|::negate(four));
+    // `1 + (2 + 1) == 2 + 2`:
+    |real|::add_comm(one, three);
+    |real|::add_assoc(two, one, one);
+    |real|::add_neg_right(four);
+}
+
+// 11. Concrete 3D PL 1-4 Pachner (Stellar Subdivision) Euler Characteristic Invariance:
+//     subdividing a tetrahedron into 4 tetrahedra preserves `V - E + F - T` identically!
+public machine pachner_1_4_preserves_euler_char(
+    verts: |real|::Real,
+    edges: |real|::Real,
+    faces: |real|::Real,
+    tets: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        euler_char_3d(
+            |real|::add(verts, |real|::one()),
+            |real|::add(edges, |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one()))),
+            |real|::add(
+                faces,
+                |real|::add(
+                    |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one()),
+                    |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one())
+                )
+            ),
+            |real|::add(tets, |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one()))
+        ),
+        euler_char_3d(verts, edges, faces, tets)
+    )
+{
+    let one: |real|::Real = |real|::one();
+    let two: |real|::Real = |real|::add(one, one);
+    let three: |real|::Real = |real|::add(two, one);
+    let four: |real|::Real = |real|::add(two, two);
+    let six: |real|::Real = |real|::add(three, three);
+    euler_shift_decompose(verts, edges, faces, tets, one, four, six, three);
+    pachner_1_4_delta_zero();
+    |real|::add_zero_right(euler_char_3d(verts, edges, faces, tets));
+}
+
+// Helper: `((0 - 1) + 2) - 1 == 0`.
+machine pachner_2_3_delta_zero()
+    ensures |proof|::Identity::<|real|::Real>(
+        euler_char_3d(|real|::zero(), |real|::one(), |real|::add(|real|::one(), |real|::one()), |real|::one()),
+        |real|::zero()
+    )
+{
+    let one: |real|::Real = |real|::one();
+    |real|::add_zero_left(|real|::negate(one));
+    |real|::add_assoc(|real|::negate(one), one, one);
+    |real|::add_neg_left(one);
+    |real|::add_zero_left(one);
+    |real|::add_neg_right(one);
+}
+
+// 12. Concrete 3D PL 2-3 Pachner (Bistellar Flip) Euler Characteristic Invariance:
+//     flipping 2 adjacent tetrahedra into 3 tetrahedra preserves `V - E + F - T` identically!
+public machine pachner_2_3_preserves_euler_char(
+    verts: |real|::Real,
+    edges: |real|::Real,
+    faces: |real|::Real,
+    tets: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        euler_char_3d(
+            verts,
+            |real|::add(edges, |real|::one()),
+            |real|::add(faces, |real|::add(|real|::one(), |real|::one())),
+            |real|::add(tets, |real|::one())
+        ),
+        euler_char_3d(verts, edges, faces, tets)
+    )
+{
+    let one: |real|::Real = |real|::one();
+    let two: |real|::Real = |real|::add(one, one);
+    |real|::add_zero_right(verts);
+    euler_shift_decompose(verts, edges, faces, tets, |real|::zero(), one, two, one);
+    pachner_2_3_delta_zero();
+    |real|::add_zero_right(euler_char_3d(verts, edges, faces, tets));
+}

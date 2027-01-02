@@ -75,6 +75,7 @@
     {"path": "riemann/concrete_landau_and_pnt.omg", "check_at_root": true},
     {"path": "riemann/concrete_seesaw_and_isometry.omg", "check_at_root": true},
     {"path": "riemann/concrete_functional_eq_and_strip.omg", "check_at_root": true},
+    {"path": "riemann/concrete_complex_zeros_and_twists.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -100,6 +101,7 @@
     {"path": "poincare/concrete_pl_smoothing.omg", "check_at_root": true},
     {"path": "poincare/concrete_connected_sum_and_collar.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_and_surgery_end_to_end.omg", "check_at_root": true},
+    {"path": "poincare/concrete_metric_tensor_and_volume.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1187,6 +1189,34 @@
       "source": "poincare/concrete_ricci_and_surgery_end_to_end.omg",
       "old": "    requires |real|::Nonneg(l_min), |real|::Le(l_min, eig1), |real|::Le(l_min, eig2), |real|::Le(l_min, eig3)",
       "new": "    requires |real|::Le(l_min, eig1), |real|::Le(l_min, eig2), |real|::Le(l_min, eig3)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_complex_zeros_poussin_missing_unit_norm",
+      "source": "riemann/concrete_complex_zeros_and_twists.omg",
+      "old": "public machine de_la_vallee_poussin_nonneg(\n    unit_z: |complex|::Complex\n)\n    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(unit_z), |real|::one())",
+      "new": "public machine de_la_vallee_poussin_nonneg(\n    unit_z: |complex|::Complex\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_complex_zeros_root_peeling_missing_sep",
+      "source": "riemann/concrete_complex_zeros_and_twists.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, root), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, point), |complex|::zero()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(point, root)))",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, root), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, point), |complex|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_metric_tensor_bilipschitz_missing_lam3",
+      "source": "poincare/concrete_metric_tensor_and_volume.omg",
+      "old": "    requires |real|::Le(floor_m, lam1), |real|::Le(floor_m, lam2), |real|::Le(floor_m, lam3)",
+      "new": "    requires |real|::Le(floor_m, lam1), |real|::Le(floor_m, lam2)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_metric_tensor_distortion_missing_nonneg_factor",
+      "source": "poincare/concrete_metric_tensor_and_volume.omg",
+      "old": "    requires |real|::Nonneg(factor), |proof|::Identity::<|real|::Real>(metric_lower_defect_sum(g_seq, factor, steps), |real|::zero())",
+      "new": "    requires |proof|::Identity::<|real|::Real>(metric_lower_defect_sum(g_seq, factor, steps), |real|::zero())",
       "expect": "cannot prove"
     }
   ]
