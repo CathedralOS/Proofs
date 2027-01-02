@@ -108,6 +108,7 @@
     {"path": "riemann/concrete_galois_selmer_congruence_and_l_values.omg", "check_at_root": true},
     {"path": "riemann/concrete_theta_mellin_and_poisson_summation.omg", "check_at_root": true},
     {"path": "riemann/concrete_eisenstein_and_cubic_jacobi_sum_mod7.omg", "check_at_root": true},
+    {"path": "riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -165,6 +166,7 @@
     {"path": "poincare/concrete_dehn_surgery_and_alexander_seifert.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_flow_maximum_principle_and_scalar_blowup.omg", "check_at_root": true},
     {"path": "poincare/concrete_bochner_weitzenbock_and_ricci_solitons.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2161,6 +2163,34 @@
       "name": "concrete_soliton_flow_missing_ih",
       "source": "poincare/concrete_bochner_weitzenbock_and_ricci_solitons.omg",
       "old": "        flow_total_gain_nonneg(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_selberg_n_dim_missing_lagrange",
+      "source": "riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg",
+      "old": "    selberg_lagrange_identity(xs);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_rankin_selberg_missing_eps_floor",
+      "source": "riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg",
+      "old": "|real|::Le(|real|::inv_nat(b_eps), eps), ",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_l_length_missing_split",
+      "source": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg",
+      "old": "    perelman_l_length_split(segs);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_bishop_gromov_missing_ih",
+      "source": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg",
+      "old": "        shell_total_ratio_drop_nonneg(tail);\n",
       "new": "",
       "expect": "cannot prove"
     }
