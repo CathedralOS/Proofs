@@ -48,6 +48,13 @@ without legacy baggage.
   `mul_le_mul_of_nonneg_right`, `le_of_mul_le_mul_left`, `one_sub_half_transport`,
   `one_sub_zero_transport`, `complex_one_nonzero`, and concrete zero-axiom
   `signed_complex_one_ne_zero`).
+- `mathematics/algebra/polynomials.omg`: 14 concrete zero-axiom Cauchy `Real`
+  polynomial ring and evaluation theorems (`eval_poly_const`, `eval_poly_linear`,
+  `eval_poly_at_zero`, `eval_poly_shift_x`, `eval_poly_unfold`,
+  `eval_poly_scale`, `eval_poly_neg`, `eval_poly_add`, `eval_poly_sub`,
+  `eval_poly_mul`, Ruffini synthetic division `poly_remainder_theorem`,
+  `poly_factor_theorem`, `poly_linear_factor_vanishes_at_root`, and
+  root-peeling theorem `poly_distinct_root_in_quotient`).
 - `mathematics/analysis/filters.omg`: Predicative `Exists` (`Strict<1>`),
   `ForAllGe`, and `atTop` filter calculus (`EventuallyAtTop`,
   `eventually_of_all`, `eventually_mono`, `eventually_combine2`,
@@ -61,6 +68,14 @@ without legacy baggage.
   `parallelogram_law`, Lagrange sum-of-squares identity `cross_sq_identity`,
   concrete `cauchy_schwarz`, and 2x2 Gram determinant nonnegativity
   `gram2_det_nonneg`, unlocked by `Omega #31196`).
+- `mathematics/analysis/real_sequences.omg`: 17 concrete zero-axiom Cauchy `Real`
+  metric space, sequence limit algebra, telescoping sum, and geometric series
+  theorems (`dist_self`, `dist_nonneg`, `dist_symm`, `eq_of_dist_le_zero`,
+  `dist_triangle`, reverse triangle inequality `abs_sub_abs_le_dist`,
+  `dist_add_le`, `dist_scale`, `dist_neg`, bilinear product continuity bound
+  `dist_mul_le`, `seq_sum_limit_step`, `seq_scale_limit_step`,
+  `seq_cauchy_of_convergent`, `seq_limit_separation`, `telescoping_sum`,
+  `geom_sum_telescoping`, and `geom_sum_closed_form`).
 - `mathematics/analysis/complex_sums.omg`: 12 concrete zero-axiom Cauchy
   `Complex` finite-sum, power, and Hermitian inner-product theorems over
   recursive `ComplexList` and `ComplexPairs` carriers (`complex_sum_scale_re/im`,
