@@ -766,6 +766,18 @@ without legacy baggage.
   local Euler-factor conductor relation (`chi6_euler_factor_conductor_descent_odd`,
   `chi6_euler_factor_at_prime_2`), and exact orthogonality on `Z/3Z` & `Z/6Z`
   (`chi3_orthogonality_sum_zero`, `chi6_orthogonality_sum_zero`).
+- `riemann/concrete_large_sieve_bilinear_and_bombieri_vinogradov.omg`: 8
+  concrete zero-axiom Cauchy `Real` bilinear-form & analytic-number-theory
+  theorems: constructive exact Lagrange cross-term identity and nonnegativity
+  (`lagrange_cross_sq_nonneg`, `lagrange_cross_sq_expansion`), exact inductive
+  constructive Cauchy–Schwarz inequality for arbitrary finite Cauchy-`Real`
+  sequences (`cauchy_schwarz_real_seq`), Bessel / Large-Sieve dual bilinear
+  bound (`bessel_large_sieve_bilinear_duality_bound`), Vaughan Type-I/Type-II
+  triangle bound (`vaughan_identity_bilinear_triangle_bound`),
+  Bombieri–Vinogradov level-of-distribution `1/2` saving envelope
+  (`bombieri_vinogradov_level_of_distribution_half`), and
+  Barban–Davenport–Halberstam inductive variance sum bound
+  (`bdh_slack_eq_cap_sub_var`, `barban_davenport_halberstam_variance_bound`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1176,6 +1188,19 @@ without legacy baggage.
   3-manifold total Betti rank characterization
   (`closed_3manifold_total_betti_rank`,
   `total_betti_two_forces_homology_sphere`).
+- `poincare/concrete_perelman_extinction_width_minmax.omg`: 7 concrete
+  zero-axiom Cauchy `Real` Perelman / Colding–Minicozzi finite-time extinction
+  and homotopy-width min-max decay theorems: negative drift dominance
+  (`colding_minicozzi_width_rate_dominance`), inductive uniform step decay
+  identity (`width_uniform_step_decay_identity`), explicit finite extinction
+  horizon (`perelman_finite_extinction_time_bound`: `T <= W_0 / c_drop`),
+  non-extinction contradiction past the horizon
+  (`non_extinction_contradiction_past_horizon`), inductive surgery-accelerated
+  extinction chain over arbitrary `ExtinctionStepList`
+  (`surgery_width_loss_decomposition`,
+  `surgery_accelerated_extinction_time_bound`), and isoperimetric
+  width-to-volume extinction bridge
+  (`isoperimetric_width_volume_extinction_bridge`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
