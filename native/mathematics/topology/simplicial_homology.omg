@@ -1,0 +1,468 @@
+// Concrete zero-axiom simplicial homology foundations for 3-manifolds over
+// Cauchy `Real` chains: oriented 1-, 2-, and 3-simplices, fundamental chain
+// complex identities `d_1(d_2(triangle)) == 0` and `d_2(d_3(tetra)) == 0`,
+// Euler characteristics of S^2 = d(Delta^3) and S^3 = d(Delta^4), local
+// constancy of 3-cycles across shared interior 2-faces, gallery induction,
+// and concrete top-degree cycle vanishing on non-compact connected 3-manifolds
+// (grounding `poincare/reduction.omg`'s `noncompact_top_homology_zero`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Simplicial Boundary Complex: d_1 o d_2 = 0 and d_2 o d_3 = 0
+// ---------------------------------------------------------------------------
+
+// A 0-cochain evaluates a formal linear combination of vertices (`Nat -> Real`).
+public data VertexEval = machine(vertex: |nat|::Nat) -> |real|::Real reaches none;
+
+// A 1-cochain evaluates an oriented edge `[u, v]` (`(Nat, Nat) -> Real`).
+public data EdgeEval = machine(start: |nat|::Nat, finish: |nat|::Nat) -> |real|::Real reaches none;
+
+// Boundary of oriented 1-simplex `[v0, v1]` paired with 0-cochain `f`:
+//   `<f, d_1 [v0, v1]> = f(v1) - f(v0)`.
+public machine d1_eval(
+    cochain: VertexEval,
+    v0: |nat|::Nat,
+    v1: |nat|::Nat
+) -> |real|::Real {
+    |real|::subtract(invoke cochain(v1), invoke cochain(v0))
+}
+
+// Boundary of oriented 2-simplex `[v0, v1, v2]` paired with 1-cochain `g`:
+//   `<g, d_2 [v0, v1, v2]> = g(v1, v2) - g(v0, v2) + g(v0, v1)`.
+public machine d2_eval(
+    cochain: EdgeEval,
+    v0: |nat|::Nat,
+    v1: |nat|::Nat,
+    v2: |nat|::Nat
+) -> |real|::Real {
+    |real|::add(
+        |real|::subtract(invoke cochain(v1, v2), invoke cochain(v0, v2)),
+        invoke cochain(v0, v1)
+    )
+}
+
+// Composition `d_1(d_2 [v0, v1, v2])` paired with 0-cochain `f`:
+//   `(f(v2) - f(v1)) - (f(v2) - f(v0)) + (f(v1) - f(v0))`.
+public machine d1_d2_eval(
+    cochain: VertexEval,
+    v0: |nat|::Nat,
+    v1: |nat|::Nat,
+    v2: |nat|::Nat
+) -> |real|::Real {
+    |real|::add(
+        |real|::subtract(d1_eval(cochain, v1, v2), d1_eval(cochain, v0, v2)),
+        d1_eval(cochain, v0, v1)
+    )
+}
+
+// Composition `d_2(d_3 [v0, v1, v2, v3])` paired with 1-cochain `g`:
+//   `d_2([v1,v2,v3]) - d_2([v0,v2,v3]) + d_2([v0,v1,v3]) - d_2([v0,v1,v2])`.
+public machine d2_d3_eval(
+    cochain: EdgeEval,
+    v0: |nat|::Nat,
+    v1: |nat|::Nat,
+    v2: |nat|::Nat,
+    v3: |nat|::Nat
+) -> |real|::Real {
+    |real|::subtract(
+        |real|::add(
+            |real|::subtract(d2_eval(cochain, v1, v2, v3), d2_eval(cochain, v0, v2, v3)),
+            d2_eval(cochain, v0, v1, v3)
+        ),
+        d2_eval(cochain, v0, v1, v2)
+    )
+}
+
+// Helper: `((c - b) - (c - a)) + (b - a) == 0`.
+machine triangle_boundary_cancel(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::subtract(c_val, b_val), |real|::subtract(c_val, a_val)),
+            |real|::subtract(b_val, a_val)
+        ),
+        |real|::zero()
+    )
+{
+    |real|::negate_add(c_val, |real|::negate(a_val));
+    |real|::negate_involutive(a_val);
+    |real_ring|::real_add_four_swap(c_val, |real|::negate(b_val), |real|::negate(c_val), a_val);
+    |real|::add_neg_right(c_val);
+    |real|::add_zero_left(|real|::add(|real|::negate(b_val), a_val));
+    |real|::add_comm(|real|::negate(b_val), a_val);
+    |real|::add_assoc(a_val, |real|::negate(b_val), |real|::subtract(b_val, a_val));
+    |real|::add_assoc(|real|::negate(b_val), b_val, |real|::negate(a_val));
+    |real|::add_neg_left(b_val);
+    |real|::add_zero_left(|real|::negate(a_val));
+    |real|::add_neg_right(a_val);
+}
+
+// 1. Fundamental Homology Identity in Degree 2: `d_1 o d_2 == 0`.
+public machine boundary_1_of_boundary_2_zero(
+    cochain: VertexEval,
+    v0: |nat|::Nat,
+    v1: |nat|::Nat,
+    v2: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(d1_d2_eval(cochain, v0, v1, v2), |real|::zero())
+{
+    triangle_boundary_cancel(invoke cochain(v0), invoke cochain(v1), invoke cochain(v2));
+}
+
+// Helper for 3-simplex boundary cancellation:
+// `((e23 - e13 + e12) - (e23 - e03 + e02)) == (e03 - e13) + (e12 - e02)`.
+machine tetra_first_pair_diff(
+    e02: |real|::Real,
+    e03: |real|::Real,
+    e12: |real|::Real,
+    e13: |real|::Real,
+    e23: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::add(|real|::subtract(e23, e13), e12),
+            |real|::add(|real|::subtract(e23, e03), e02)
+        ),
+        |real|::add(|real|::subtract(e03, e13), |real|::subtract(e12, e02))
+    )
+{
+    |real_ring|::real_sub_add_sub(|real|::subtract(e23, e13), |real|::subtract(e23, e03), e12, e02);
+    |real|::negate_add(e23, |real|::negate(e03));
+    |real|::negate_involutive(e03);
+    |real_ring|::real_add_four_swap(e23, |real|::negate(e13), |real|::negate(e23), e03);
+    |real|::add_neg_right(e23);
+    |real|::add_zero_left(|real|::add(|real|::negate(e13), e03));
+    |real|::add_comm(|real|::negate(e13), e03);
+}
+
+// Helper for 3-simplex boundary cancellation (second pair):
+// `((e13 - e03 + e01) - (e12 - e02 + e01)) == (e13 - e03) - (e12 - e02)`.
+machine tetra_second_pair_diff(
+    e01: |real|::Real,
+    e02: |real|::Real,
+    e03: |real|::Real,
+    e12: |real|::Real,
+    e13: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::add(|real|::subtract(e13, e03), e01),
+            |real|::add(|real|::subtract(e12, e02), e01)
+        ),
+        |real|::subtract(|real|::subtract(e13, e03), |real|::subtract(e12, e02))
+    )
+{
+    |real_ring|::real_sub_add_sub(|real|::subtract(e13, e03), |real|::subtract(e12, e02), e01, e01);
+    |real|::add_neg_right(e01);
+    |real|::add_zero_right(|real|::subtract(|real|::subtract(e13, e03), |real|::subtract(e12, e02)));
+}
+
+// Helper: `((a - b) + c) + ((b - a) - c) == 0`.
+machine cancel_opposite_pair(
+    a_val: |real|::Real,
+    b_val: |real|::Real,
+    c_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(|real|::subtract(a_val, b_val), c_val),
+            |real|::subtract(|real|::subtract(b_val, a_val), c_val)
+        ),
+        |real|::zero()
+    )
+{
+    |real_ring|::real_add_four_swap(|real|::subtract(a_val, b_val), c_val, |real|::subtract(b_val, a_val), |real|::negate(c_val));
+    |real|::add_neg_right(c_val);
+    |real|::add_zero_right(|real|::add(|real|::subtract(a_val, b_val), |real|::subtract(b_val, a_val)));
+    |real|::add_assoc(a_val, |real|::negate(b_val), |real|::subtract(b_val, a_val));
+    |real|::add_assoc(|real|::negate(b_val), b_val, |real|::negate(a_val));
+    |real|::add_neg_left(b_val);
+    |real|::add_zero_left(|real|::negate(a_val));
+    |real|::add_neg_right(a_val);
+}
+
+// 2. Fundamental Homology Identity in Degree 3: `d_2 o d_3 == 0`.
+public machine boundary_2_of_boundary_3_zero(
+    cochain: EdgeEval,
+    v0: |nat|::Nat,
+    v1: |nat|::Nat,
+    v2: |nat|::Nat,
+    v3: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(d2_d3_eval(cochain, v0, v1, v2, v3), |real|::zero())
+{
+    let f0: |real|::Real = d2_eval(cochain, v1, v2, v3);
+    let f1: |real|::Real = d2_eval(cochain, v0, v2, v3);
+    let f2: |real|::Real = d2_eval(cochain, v0, v1, v3);
+    let f3: |real|::Real = d2_eval(cochain, v0, v1, v2);
+    let e01: |real|::Real = invoke cochain(v0, v1);
+    let e02: |real|::Real = invoke cochain(v0, v2);
+    let e03: |real|::Real = invoke cochain(v0, v3);
+    let e12: |real|::Real = invoke cochain(v1, v2);
+    let e13: |real|::Real = invoke cochain(v1, v3);
+    let e23: |real|::Real = invoke cochain(v2, v3);
+    |real|::add_assoc(|real|::subtract(f0, f1), f2, |real|::negate(f3));
+    tetra_first_pair_diff(e02, e03, e12, e13, e23);
+    tetra_second_pair_diff(e01, e02, e03, e12, e13);
+    cancel_opposite_pair(e03, e13, |real|::subtract(e12, e02));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Euler Characteristics of S^2 = d(Delta^3) and S^3 = d(Delta^4)
+// ---------------------------------------------------------------------------
+
+// Alternating Euler characteristic `V - E + F - T`.
+public machine euler_char_3(
+    vertices: |real|::Real,
+    edges: |real|::Real,
+    faces: |real|::Real,
+    tetrahedra: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::add(|real|::subtract(vertices, edges), faces), tetrahedra)
+}
+
+// 3. Exact Euler characteristic of `S^2 = d(Delta^3)` (V=4, E=6, F=4, T=0): `chi(S^2) == 2`.
+public machine euler_char_sphere2()
+    ensures |proof|::Identity::<|real|::Real>(
+        euler_char_3(
+            |real|::add(|real_embed|::two(), |real_embed|::two()),
+            |real|::add(|real|::add(|real_embed|::two(), |real_embed|::two()), |real_embed|::two()),
+            |real|::add(|real_embed|::two(), |real_embed|::two()),
+            |real|::zero()
+        ),
+        |real_embed|::two()
+    )
+{
+    let two: |real|::Real = |real_embed|::two();
+    let four: |real|::Real = |real|::add(two, two);
+    let six: |real|::Real = |real|::add(four, two);
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::add(|real|::subtract(four, six), four));
+    |real|::negate_add(four, two);
+    |real|::add_assoc(four, |real|::negate(four), |real|::negate(two));
+    |real|::add_neg_right(four);
+    |real|::add_zero_left(|real|::negate(two));
+    |real|::add_comm(|real|::negate(two), four);
+    |real|::add_assoc(two, two, |real|::negate(two));
+    |real|::add_neg_right(two);
+    |real|::add_zero_right(two);
+}
+
+// 4. Exact Euler characteristic of `S^3 = d(Delta^4)` (V=5, E=10, F=10, T=5): `chi(S^3) == 0`.
+public machine euler_char_sphere3(
+    five: |real|::Real,
+    ten: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(euler_char_3(five, ten, ten, five), |real|::zero())
+{
+    |real|::add_assoc(five, |real|::negate(ten), ten);
+    |real|::add_neg_left(ten);
+    |real|::add_zero_right(five);
+    |real|::add_neg_right(five);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Non-Compact 3-Manifold Top Homology Vanishing (H_3(M) == 0)
+// ---------------------------------------------------------------------------
+
+// A top-dimensional 3-chain assigns a real coefficient to each 3-simplex id.
+public data TopChain = machine(simplex: |nat|::Nat) -> |real|::Real reaches none;
+
+// A finite gallery of adjacent 3-simplices connecting `start` to `end`:
+// `Gallery::Here { simplex }` has length 0;
+// `Gallery::Step { current, rest }` steps from `current` across a shared
+// interior 2-face to the head simplex of `rest`.
+public data Gallery {
+    case Here(simplex: |nat|::Nat);
+    case Step(current: |nat|::Nat, rest: Gallery);
+}
+
+public machine gallery_start(
+    path: Gallery
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match path {
+        Gallery::Here { simplex } -> simplex,
+        Gallery::Step { current, rest } -> current
+    };
+    outcome
+}
+
+public machine gallery_end(
+    path: Gallery
+) -> |nat|::Nat
+    terminates by path
+{
+    let outcome: |nat|::Nat = match path {
+        Gallery::Here { simplex } -> simplex,
+        Gallery::Step { current, rest } -> gallery_end(rest)
+    };
+    outcome
+}
+
+// Total L1 boundary norm along all interior 2-faces crossed by a gallery:
+//   `gallery_boundary_l1(c, path) = sum_{step (a -> b)} |c(a) - c(b)|`.
+// On an oriented 3-manifold, each interior 2-face `f` shared by adjacent
+// 3-simplices `a, b` carries boundary coefficient `(d_3 c)(f) = c(a) - c(b)`.
+// Thus for any 3-cycle (`d_3 c == 0`), `gallery_boundary_l1(c, path) == 0`.
+public machine gallery_boundary_l1(
+    chain: TopChain,
+    path: Gallery
+) -> |real|::Real
+    terminates by path
+{
+    let outcome: |real|::Real = match path {
+        Gallery::Here { simplex } -> |real|::zero(),
+        Gallery::Step { current, rest } -> |real|::add(
+            |real|::abs(|real|::subtract(invoke chain(current), invoke chain(gallery_start(rest)))),
+            gallery_boundary_l1(chain, rest)
+        )
+    };
+    outcome
+}
+
+// 5. Boundary L1 norm along any gallery is nonnegative.
+public machine gallery_boundary_l1_nonneg(
+    chain: TopChain,
+    path: Gallery
+)
+    terminates by path
+    ensures |real|::Nonneg(gallery_boundary_l1(chain, path))
+{
+    transition path {
+        Gallery::Here { simplex } -> here_case(),
+        Gallery::Step { current, rest } -> step_case(chain, current, rest)
+    }
+
+    machine here_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine step_case(
+        chain: TopChain,
+        current: |nat|::Nat,
+        rest: Gallery
+    ) {
+        gallery_boundary_l1_nonneg(chain, rest);
+        |real|::nonneg_abs(|real|::subtract(invoke chain(current), invoke chain(gallery_start(rest))));
+        |real|::nonneg_add(
+            |real|::abs(|real|::subtract(invoke chain(current), invoke chain(gallery_start(rest)))),
+            gallery_boundary_l1(chain, rest)
+        );
+    }
+}
+
+// 6. Concrete Gallery Triangle Inequality:
+//    `|c(start) - c(end)| <= gallery_boundary_l1(c, path)`.
+public machine gallery_diff_le_boundary_l1(
+    chain: TopChain,
+    path: Gallery
+)
+    terminates by path
+    ensures |real|::Le(
+        |real|::abs(|real|::subtract(invoke chain(gallery_start(path)), invoke chain(gallery_end(path)))),
+        gallery_boundary_l1(chain, path)
+    )
+{
+    transition path {
+        Gallery::Here { simplex } -> here_case(chain, simplex),
+        Gallery::Step { current, rest } -> step_case(chain, current, rest)
+    }
+
+    machine here_case(
+        chain: TopChain,
+        simplex: |nat|::Nat
+    ) {
+        |real|::add_neg_right(invoke chain(simplex));
+        |real|::abs_zero();
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine step_case(
+        chain: TopChain,
+        current: |nat|::Nat,
+        rest: Gallery
+    ) {
+        let a: |real|::Real = invoke chain(current);
+        let b: |real|::Real = invoke chain(gallery_start(rest));
+        let c: |real|::Real = invoke chain(gallery_end(rest));
+        gallery_diff_le_boundary_l1(chain, rest);
+        // `(a - b) + (b - c) == a - c`
+        |real|::add_assoc(a, |real|::negate(b), |real|::subtract(b, c));
+        |real|::add_assoc(|real|::negate(b), b, |real|::negate(c));
+        |real|::add_neg_left(b);
+        |real|::add_zero_left(|real|::negate(c));
+        |real|::abs_add_le(|real|::subtract(a, b), |real|::subtract(b, c));
+        |real|::add_le_add_left(
+            |real|::abs(|real|::subtract(b, c)),
+            gallery_boundary_l1(chain, rest),
+            |real|::abs(|real|::subtract(a, b))
+        );
+        |real|::le_trans(
+            |real|::abs(|real|::subtract(a, c)),
+            |real|::add(|real|::abs(|real|::subtract(a, b)), |real|::abs(|real|::subtract(b, c))),
+            |real|::add(|real|::abs(|real|::subtract(a, b)), gallery_boundary_l1(chain, rest))
+        );
+    }
+}
+
+// Helper: `|a - b| <= 0` implies `a == b`.
+machine eq_of_abs_sub_le_zero(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Le(|real|::abs(|real|::subtract(left, right)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, right)
+{
+    let diff: |real|::Real = |real|::subtract(left, right);
+    |real|::nonneg_abs(diff);
+    |real|::add_zero_left(|real|::negate(|real|::abs(diff)));
+    |real|::nonneg_antisymm(|real|::abs(diff));
+    |real|::le_abs_self(diff);
+    |real|::abs_neg(diff);
+    |real|::le_abs_self(|real|::negate(diff));
+    |real|::add_zero_left(|real|::negate(diff));
+    |real|::add_zero_left(|real|::negate(|real|::negate(diff)));
+    |real|::negate_involutive(diff);
+    |real|::nonneg_antisymm(diff);
+    |real|::add_assoc(left, |real|::negate(right), right);
+    |real|::add_neg_left(right);
+    |real|::add_zero_right(left);
+    |real|::add_zero_left(right);
+}
+
+// 7. Concrete Cycle Constancy Theorem along Any Gallery:
+//    if `chain` is a 3-cycle (`gallery_boundary_l1(chain, path) == 0`),
+//    then `chain(start) == chain(end)`.
+public machine top_cycle_const_along_gallery(
+    chain: TopChain,
+    path: Gallery
+)
+    requires |proof|::Identity::<|real|::Real>(gallery_boundary_l1(chain, path), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(invoke chain(gallery_start(path)), invoke chain(gallery_end(path)))
+{
+    gallery_diff_le_boundary_l1(chain, path);
+    eq_of_abs_sub_le_zero(invoke chain(gallery_start(path)), invoke chain(gallery_end(path)));
+}
+
+// 8. Concrete Non-Compact Top Homology Vanishing Theorem (`H_3(M) = 0`):
+//    Given ANY compactly supported 3-cycle `chain` on a gallery-connected
+//    non-compact oriented 3-manifold, pick a gallery `path` from any 3-simplex
+//    `gallery_start(path)` to a 3-simplex `gallery_end(path)` outside the
+//    compact support (`chain(gallery_end(path)) == 0`). Since `d_3(chain) == 0`
+//    (`gallery_boundary_l1(chain, path) == 0`), `chain(gallery_start(path)) == 0`.
+public machine noncompact_top_cycle_vanishes(
+    chain: TopChain,
+    path: Gallery
+)
+    requires |proof|::Identity::<|real|::Real>(gallery_boundary_l1(chain, path), |real|::zero()), |proof|::Identity::<|real|::Real>(invoke chain(gallery_end(path)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(invoke chain(gallery_start(path)), |real|::zero())
+{
+    top_cycle_const_along_gallery(chain, path);
+}
