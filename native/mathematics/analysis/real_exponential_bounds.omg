@@ -1,0 +1,548 @@
+// Concrete zero-axiom Cauchy `Real` natural-number embedding homomorphism,
+// power monotonicity, Bernoulli's inequality `(1 + x)^n >= 1 + n*x`,
+// exponential decay `(1/2)^n <= 1/(n + 1)`, and concrete Taylor exponential
+// partial-sum monotonicity and lower bounds over `{omega}/language/core/math/real.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// Constructive factorial `n!` on `Nat` (`0! = 1`, `(n+1)! = (n+1) * n!`).
+public machine fact_nat(
+    n: |nat|::Nat
+) -> |nat|::Nat
+    terminates by n
+{
+    let outcome: |nat|::Nat = match n {
+        |nat|::Nat::Zero -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        |nat|::Nat::Succ { prev } -> |nat|::mul(|nat|::Nat::Succ { prev: prev }, fact_nat(prev))
+    };
+    outcome
+}
+
+// Constructive real factorial `n!` via `of_nat`.
+public machine fact_real(
+    n: |nat|::Nat
+) -> |real|::Real
+    terminates by n
+{
+    let outcome: |real|::Real = match n {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: prev }), fact_real(prev))
+    };
+    outcome
+}
+
+// Constructive reciprocal `1 / (n + 1)` using `inv_clamped` (since `1 <= of_nat(n + 1)`).
+public machine inv_succ_nat(
+    n: |nat|::Nat
+) -> |real|::Real {
+    |real|::inv_clamped(|real_embed|::of_nat(|nat|::Nat::Succ { prev: n }), |nat|::Nat::Zero)
+}
+
+// Constructive Taylor partial sum `sum_{k < count} x^k / k!` for `exp(x)`.
+public machine taylor_exp_sum(
+    point: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            taylor_exp_sum(point, prev),
+            |real|::multiply(|real_sums|::pow_real(point, prev), |real|::inv_clamped(fact_real(prev), |nat|::Nat::Zero))
+        )
+    };
+    outcome
+}
+
+// 1. `of_nat` preserves addition: `of_nat(m + n) == of_nat(m) + of_nat(n)`.
+public machine of_nat_add(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by left
+    ensures |proof|::Identity::<|real|::Real>(
+        |real_embed|::of_nat(|nat|::add(left, right)),
+        |real|::add(|real_embed|::of_nat(left), |real_embed|::of_nat(right))
+    )
+{
+    transition left {
+        |nat|::Nat::Zero -> zero_case(right),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, right)
+    }
+
+    machine zero_case(
+        right: |nat|::Nat
+    ) {
+        |real|::add_zero_left(|real_embed|::of_nat(right));
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        right: |nat|::Nat
+    ) {
+        of_nat_add(prev, right);
+        |real|::add_assoc(|real|::one(), |real_embed|::of_nat(prev), |real_embed|::of_nat(right));
+    }
+}
+
+// 2. `of_nat` preserves multiplication: `of_nat(m * n) == of_nat(m) * of_nat(n)`.
+public machine of_nat_mul(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by left
+    ensures |proof|::Identity::<|real|::Real>(
+        |real_embed|::of_nat(|nat|::mul(left, right)),
+        |real|::multiply(|real_embed|::of_nat(left), |real_embed|::of_nat(right))
+    )
+{
+    transition left {
+        |nat|::Nat::Zero -> zero_case(right),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, right)
+    }
+
+    machine zero_case(
+        right: |nat|::Nat
+    ) {
+        |real|::mul_zero_left(|real_embed|::of_nat(right));
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        right: |nat|::Nat
+    ) {
+        of_nat_add(right, |nat|::mul(prev, right));
+        of_nat_mul(prev, right);
+        |real_ring|::real_mul_add_right(|real|::one(), |real_embed|::of_nat(prev), |real_embed|::of_nat(right));
+        |real|::mul_one_left(|real_embed|::of_nat(right));
+    }
+}
+
+// 3. `of_nat(n) >= 0` for every natural number `n`.
+public machine of_nat_nonneg(
+    n: |nat|::Nat
+)
+    terminates by n
+    ensures |real|::Nonneg(|real_embed|::of_nat(n))
+{
+    transition n {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        of_nat_nonneg(prev);
+        |real|::nonneg_one();
+        |real|::nonneg_add(|real|::one(), |real_embed|::of_nat(prev));
+    }
+}
+
+// Helper: `0 <= extra` implies `base <= base + extra`.
+machine le_add_right_of_nonneg(
+    base: |real|::Real,
+    extra: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(base, |real|::add(base, extra))
+{
+    |real|::add_comm(base, extra);
+    |real|::add_assoc(extra, base, |real|::negate(base));
+    |real|::add_neg_right(base);
+    |real|::add_zero_right(extra);
+}
+
+// 4. `1 <= of_nat(n + 1)` and `of_nat(n + 1) * inv_succ_nat(n) == 1`.
+public machine one_le_of_nat_succ(
+    n: |nat|::Nat
+)
+    ensures |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), |real_embed|::of_nat(|nat|::Nat::Succ { prev: n }))
+{
+    of_nat_nonneg(n);
+    le_add_right_of_nonneg(|real|::one(), |real_embed|::of_nat(n));
+    |real|::inv_nat_zero();
+}
+
+public machine of_nat_succ_mul_inv(
+    n: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: n }), inv_succ_nat(n)),
+        |real|::one()
+    )
+{
+    one_le_of_nat_succ(n);
+    |real|::mul_inv_clamped_right(|real_embed|::of_nat(|nat|::Nat::Succ { prev: n }), |nat|::Nat::Zero);
+}
+
+// Helper: `0 <= a <= b` and `0 <= c <= d` and `0 <= b` implies `a * c <= b * d`.
+machine mul_le_mul_both_nonneg(
+    left_lo: |real|::Real,
+    left_hi: |real|::Real,
+    right_lo: |real|::Real,
+    right_hi: |real|::Real
+)
+    requires |real|::Nonneg(right_lo), |real|::Nonneg(left_hi), |real|::Le(left_lo, left_hi), |real|::Le(right_lo, right_hi)
+    ensures |real|::Le(|real|::multiply(left_lo, right_lo), |real|::multiply(left_hi, right_hi))
+{
+    |real|::mul_le_mul_of_nonneg_right(left_lo, left_hi, right_lo);
+    |real|::mul_le_mul_of_nonneg_left(left_hi, right_lo, right_hi);
+    |real|::le_trans(
+        |real|::multiply(left_lo, right_lo),
+        |real|::multiply(left_hi, right_lo),
+        |real|::multiply(left_hi, right_hi)
+    );
+}
+
+// Helper: `0 <= a` and `a <= b` implies `0 <= b`.
+machine nonneg_of_le(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Nonneg(lo), |real|::Le(lo, hi)
+    ensures |real|::Nonneg(hi)
+{
+    |real|::nonneg_add(lo, |real|::subtract(hi, lo));
+    |real|::add_comm(lo, |real|::subtract(hi, lo));
+    |real|::add_assoc(hi, |real|::negate(lo), lo);
+    |real|::add_neg_left(lo);
+    |real|::add_zero_right(hi);
+}
+
+// 5. Concrete Power Monotonicity: `0 <= a <= b` implies `a^n <= b^n`.
+public machine pow_real_mono(
+    lo: |real|::Real,
+    hi: |real|::Real,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    requires |real|::Nonneg(lo), |real|::Le(lo, hi)
+    ensures |real|::Le(|real_sums|::pow_real(lo, exponent), |real_sums|::pow_real(hi, exponent))
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(lo, hi, prev)
+    }
+
+    machine zero_case() {
+        |real|::le_refl(|real|::one());
+    }
+
+    machine succ_case(
+        lo: |real|::Real,
+        hi: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        pow_real_mono(lo, hi, prev);
+        nonneg_of_le(lo, hi);
+        |real_sums|::pow_real_nonneg(lo, prev);
+        mul_le_mul_both_nonneg(lo, hi, |real_sums|::pow_real(lo, prev), |real_sums|::pow_real(hi, prev));
+    }
+}
+
+// 6. Concrete Power Product Law: `(a * b)^n == a^n * b^n`.
+public machine pow_real_mul_base(
+    left: |real|::Real,
+    right: |real|::Real,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(
+        |real_sums|::pow_real(|real|::multiply(left, right), exponent),
+        |real|::multiply(|real_sums|::pow_real(left, exponent), |real_sums|::pow_real(right, exponent))
+    )
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(left, right, prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_one_right(|real|::one());
+    }
+
+    machine succ_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        pow_real_mul_base(left, right, prev);
+        |real_ring|::real_mul_four_swap(left, right, |real_sums|::pow_real(left, prev), |real_sums|::pow_real(right, prev));
+    }
+}
+
+// 7. Concrete `1^n == 1`.
+public machine pow_real_one(
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(|real_sums|::pow_real(|real|::one(), exponent), |real|::one())
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {}
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        pow_real_one(prev);
+        |real|::mul_one_right(|real|::one());
+    }
+}
+
+// Helper for Bernoulli inductive step:
+// `(1 + x) * (1 + n*x) == (1 + (1 + n)*x) + n*x^2`.
+machine bernoulli_step_expand(
+    x: |real|::Real,
+    n_real: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(|real|::one(), x), |real|::add(|real|::one(), |real|::multiply(n_real, x))),
+        |real|::add(
+            |real|::add(|real|::one(), |real|::multiply(|real|::add(|real|::one(), n_real), x)),
+            |real|::multiply(n_real, |real|::multiply(x, x))
+        )
+    )
+{
+    |real_ring|::real_mul_add_right(|real|::one(), x, |real|::add(|real|::one(), |real|::multiply(n_real, x)));
+    |real|::mul_one_left(|real|::add(|real|::one(), |real|::multiply(n_real, x)));
+    |real|::mul_add_left(x, |real|::one(), |real|::multiply(n_real, x));
+    |real|::mul_one_right(x);
+    |real|::mul_assoc(x, n_real, x);
+    |real|::mul_comm(x, n_real);
+    |real|::mul_assoc(n_real, x, x);
+    |real_ring|::real_mul_add_right(|real|::one(), n_real, x);
+    |real|::mul_one_left(x);
+    |real|::add_comm(x, |real|::multiply(n_real, x));
+    |real|::add_assoc(|real|::add(|real|::one(), |real|::multiply(n_real, x)), x, |real|::multiply(n_real, |real|::multiply(x, x)));
+    |real|::add_assoc(|real|::one(), |real|::multiply(n_real, x), x);
+}
+
+// 8. Concrete Bernoulli's Inequality over Cauchy `Real`:
+//    for every `x >= 0` and `n : Nat`, `1 + of_nat(n) * x <= (1 + x)^n`.
+public machine bernoulli_inequality(
+    x: |real|::Real,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    requires |real|::Nonneg(x)
+    ensures |real|::Le(
+        |real|::add(|real|::one(), |real|::multiply(|real_embed|::of_nat(exponent), x)),
+        |real_sums|::pow_real(|real|::add(|real|::one(), x), exponent)
+    )
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(x),
+        |nat|::Nat::Succ { prev } -> succ_case(x, prev)
+    }
+
+    machine zero_case(
+        x: |real|::Real
+    ) {
+        |real|::mul_zero_left(x);
+        |real|::add_zero_right(|real|::one());
+        |real|::le_refl(|real|::one());
+    }
+
+    machine succ_case(
+        x: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let one_plus_x: |real|::Real = |real|::add(|real|::one(), x);
+        let n_real: |real|::Real = |real_embed|::of_nat(prev);
+        let next_lin: |real|::Real = |real|::add(|real|::one(), |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: prev }), x));
+        let extra: |real|::Real = |real|::multiply(n_real, |real|::multiply(x, x));
+        bernoulli_inequality(x, prev);
+        |real|::nonneg_one();
+        |real|::nonneg_add(|real|::one(), x);
+        |real|::mul_le_mul_of_nonneg_left(
+            one_plus_x,
+            |real|::add(|real|::one(), |real|::multiply(n_real, x)),
+            |real_sums|::pow_real(one_plus_x, prev)
+        );
+        bernoulli_step_expand(x, n_real);
+        of_nat_nonneg(prev);
+        |real|::nonneg_sq(x);
+        |real|::nonneg_mul(n_real, |real|::multiply(x, x));
+        le_add_right_of_nonneg(next_lin, extra);
+        |real|::le_trans(
+            next_lin,
+            |real|::multiply(one_plus_x, |real|::add(|real|::one(), |real|::multiply(n_real, x))),
+            |real|::multiply(one_plus_x, |real_sums|::pow_real(one_plus_x, prev))
+        );
+    }
+}
+
+// 9. Concrete Exponential Growth Lower Bound: `of_nat(n + 1) <= 2^n`.
+public machine two_pow_ge_succ(
+    n: |nat|::Nat
+)
+    ensures |real|::Le(|real_embed|::of_nat(|nat|::Nat::Succ { prev: n }), |real_sums|::pow_real(|real_embed|::two(), n))
+{
+    |real|::nonneg_one();
+    bernoulli_inequality(|real|::one(), n);
+    |real|::mul_one_right(|real_embed|::of_nat(n));
+}
+
+// 10. Concrete Dual Power Product: `2^n * (1/2)^n == 1`.
+public machine two_pow_mul_half_pow(
+    n: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real_sums|::pow_real(|real_embed|::two(), n), |real_sums|::pow_real(|real|::half(), n)),
+        |real|::one()
+    )
+{
+    pow_real_mul_base(|real_embed|::two(), |real|::half(), n);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), |real|::half());
+    |real|::mul_one_left(|real|::half());
+    |real|::half_add_half();
+    pow_real_one(n);
+}
+
+// 11. Concrete Exponential Decay Rate: `(1/2)^n <= 1/(n + 1)` (`inv_succ_nat(n)`).
+public machine half_pow_le_inv_succ(
+    n: |nat|::Nat
+)
+    ensures |real|::Le(|real_sums|::pow_real(|real|::half(), n), inv_succ_nat(n))
+{
+    let n_plus_one: |real|::Real = |real_embed|::of_nat(|nat|::Nat::Succ { prev: n });
+    let two_n: |real|::Real = |real_sums|::pow_real(|real_embed|::two(), n);
+    let half_n: |real|::Real = |real_sums|::pow_real(|real|::half(), n);
+    let inv_n: |real|::Real = inv_succ_nat(n);
+    let factor: |real|::Real = |real|::multiply(inv_n, half_n);
+    two_pow_ge_succ(n);
+    |real|::inv_clamped_nonneg(n_plus_one, |nat|::Nat::Zero);
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real_sums|::pow_real_nonneg(|real|::half(), n);
+    |real|::nonneg_mul(inv_n, half_n);
+    |real|::mul_le_mul_of_nonneg_right(n_plus_one, two_n, factor);
+    of_nat_succ_mul_inv(n);
+    |real|::mul_assoc(n_plus_one, inv_n, half_n);
+    |real|::mul_one_left(half_n);
+    two_pow_mul_half_pow(n);
+    |real|::mul_comm(inv_n, half_n);
+    |real|::mul_assoc(two_n, half_n, inv_n);
+    |real|::mul_one_left(inv_n);
+}
+
+// 12. Concrete Real Factorial Lower Bound: `1 <= fact_real(n)` for all `n`.
+public machine one_le_fact_real(
+    n: |nat|::Nat
+)
+    terminates by n
+    ensures |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), fact_real(n))
+{
+    transition n {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+        |real|::inv_nat_zero();
+        |real|::le_refl(|real|::one());
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        one_le_fact_real(prev);
+        one_le_of_nat_succ(prev);
+        |real|::inv_nat_zero();
+        |real|::nonneg_one();
+        of_nat_nonneg(|nat|::Nat::Succ { prev: prev });
+        mul_le_mul_both_nonneg(
+            |real|::one(),
+            |real_embed|::of_nat(|nat|::Nat::Succ { prev: prev }),
+            |real|::one(),
+            fact_real(prev)
+        );
+        |real|::mul_one_right(|real|::one());
+    }
+}
+
+// 13. Concrete Taylor Exponential Partial Sum Monotonicity:
+//     for `x >= 0`, `taylor_exp_sum(x, n) <= taylor_exp_sum(x, n + 1)`.
+public machine taylor_exp_sum_mono_step(
+    point: |real|::Real,
+    count: |nat|::Nat
+)
+    requires |real|::Nonneg(point)
+    ensures |real|::Le(taylor_exp_sum(point, count), taylor_exp_sum(point, |nat|::Nat::Succ { prev: count }))
+{
+    |real_sums|::pow_real_nonneg(point, count);
+    |real|::inv_clamped_nonneg(fact_real(count), |nat|::Nat::Zero);
+    |real|::nonneg_mul(|real_sums|::pow_real(point, count), |real|::inv_clamped(fact_real(count), |nat|::Nat::Zero));
+    le_add_right_of_nonneg(
+        taylor_exp_sum(point, count),
+        |real|::multiply(|real_sums|::pow_real(point, count), |real|::inv_clamped(fact_real(count), |nat|::Nat::Zero))
+    );
+}
+
+// 14. Concrete Taylor Exponential Partial Sum Nonnegativity:
+//     for `x >= 0`, `0 <= taylor_exp_sum(x, n)`.
+public machine taylor_exp_sum_nonneg(
+    point: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |real|::Nonneg(point)
+    ensures |real|::Nonneg(taylor_exp_sum(point, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(point, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        point: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        taylor_exp_sum_nonneg(point, prev);
+        |real_sums|::pow_real_nonneg(point, prev);
+        |real|::inv_clamped_nonneg(fact_real(prev), |nat|::Nat::Zero);
+        |real|::nonneg_mul(|real_sums|::pow_real(point, prev), |real|::inv_clamped(fact_real(prev), |nat|::Nat::Zero));
+        |real|::nonneg_add(
+            taylor_exp_sum(point, prev),
+            |real|::multiply(|real_sums|::pow_real(point, prev), |real|::inv_clamped(fact_real(prev), |nat|::Nat::Zero))
+        );
+    }
+}
+
+// 15. Exact value of degree-2 Taylor exponential partial sum:
+//     `taylor_exp_sum(x, 2) == 1 + x`.
+public machine taylor_exp_sum_two(
+    point: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        taylor_exp_sum(point, |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } }),
+        |real|::add(|real|::one(), point)
+    )
+{
+    |real|::add_zero_right(|real|::one());
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    |real|::mul_inv_clamped_right(|real|::one(), |nat|::Nat::Zero);
+    |real|::mul_one_left(|real|::inv_clamped(|real|::one(), |nat|::Nat::Zero));
+    |real|::mul_one_right(|real|::one());
+    |real|::add_zero_left(|real|::one());
+    |real|::mul_one_right(point);
+}
