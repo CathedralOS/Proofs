@@ -72,6 +72,7 @@
     {"path": "riemann/criterion_budgets_and_heights.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_euler.omg", "check_at_root": true},
     {"path": "riemann/concrete_second_moment.omg", "check_at_root": true},
+    {"path": "riemann/concrete_landau_and_pnt.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -94,6 +95,7 @@
     {"path": "poincare/singular_and_shell.omg", "check_at_root": true},
     {"path": "poincare/noncompact_homology.omg", "check_at_root": true},
     {"path": "poincare/concrete_ricci_ode.omg", "check_at_root": true},
+    {"path": "poincare/concrete_pl_smoothing.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1097,6 +1099,34 @@
       "source": "mathematics/topology/concrete_van_kampen.omg",
       "old": "    terminates by word\n    requires |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::NorthChart), |sphere3_geometry|::quat_one()), |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::SouthChart), |sphere3_geometry|::quat_one())",
       "new": "    terminates by word\n    requires |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::NorthChart), |sphere3_geometry|::quat_one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_landau_series_missing_defect_premise",
+      "source": "riemann/concrete_landau_and_pnt.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(landau_diff_defect(coeff, w_lo, w_hi, count), |real|::zero())",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_landau_weighted_pnt_missing_ih",
+      "source": "riemann/concrete_landau_and_pnt.omg",
+      "old": "        weighted_pnt_abs_bound(weight, err, cap, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pl_smoothing_clearance_missing_perturbation_bound",
+      "source": "poincare/concrete_pl_smoothing.omg",
+      "old": "    requires |real|::Le(clearance, |real|::abs(linear_part)), |real|::Le(|real|::abs(perturbation), |real|::multiply(|real|::half(), clearance))",
+      "new": "    requires |real|::Le(clearance, |real|::abs(linear_part))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pl_smoothing_cone_missing_radius_le_one",
+      "source": "poincare/concrete_pl_smoothing.omg",
+      "old": "    requires |real|::Nonneg(radius), |real|::Le(radius, |real|::one()), |real|::Le(|gram_schmidt|::vec3_norm_sq(vec), ball_r2)",
+      "new": "    requires |real|::Nonneg(radius), |real|::Le(|gram_schmidt|::vec3_norm_sq(vec), ball_r2)",
       "expect": "cannot prove"
     }
   ]

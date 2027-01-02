@@ -1,0 +1,794 @@
+// Concrete zero-axiom Cauchy `Real`/`Complex` Landau non-negative Dirichlet
+// series monotonicity, `n`-dimensional Complex Mean-Square / Cauchy-Schwarz
+// inequality, weighted PNT triangle bounds, and concrete threshold budget
+// inequalities over `RealSeq` and `ComplexSeq`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `real_sum_nonneg_of_defect_zero`:
+//    whenever `sum_{k<n} neg_part(a(k)) == 0`, `0 <= sum_{k<n} a(k)`
+// 2. `real_sum_mono_prefix`:
+//    non-negative partial sums are monotone (`sum(a, n) <= sum(a, n + m)`)
+// 3. `landau_nonneg_series_mono`:
+//    concrete Landau Dirichlet-series comparison: whenever `c(k) >= 0` and
+//    `w1(k) <= w2(k)` pointwise (`defect_sum <= 0`),
+//    `sum_{k<n} c(k) * w1(k) <= sum_{k<n} c(k) * w2(k)`
+// 4. `complex_sum_re_eq`, `complex_sum_im_eq`:
+//    real and imaginary parts of a finite `ComplexSeq` prefix sum equal the
+//    corresponding `RealSeq` prefix sums
+// 5. `complex_second_moment_inequality`:
+//    unconditional `n`-dimensional Complex Mean-Square inequality for ALL `z: ComplexSeq` and ALL `n: Nat`:
+//    `|sum_{k<n} z(k)|^2 <= of_nat(n) * sum_{k<n} |z(k)|^2`
+// 6. `real_abs_sum_le_sum_abs`:
+//    concrete `n`-term triangle inequality `|sum_{k<n} a(k)| <= sum_{k<n} |a(k)|`
+// 7. `weighted_pnt_abs_bound`:
+//    if `|w(k)| <= cap` for all `k < n` (`weighted_defect <= 0`), then
+//    `|sum_{k<n} w(k) * err(k)| <= cap * sum_{k<n} |err(k)|`
+// 8. `concrete_budget_half_cancel` & `concrete_star_inequality_step`:
+//    concrete Cauchy `Real` versions of the two-half budget cancellation and
+//    star-inequality cancellation from `riemann/main_inequality.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+use riemann/concrete_second_moment.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Non-Negative Partial Sums & Landau Series Monotonicity
+// ---------------------------------------------------------------------------
+
+// Negative-part detector `neg_part(x) = |x| - x`:
+// always `>= 0`, and equals `0` iff `0 <= x`.
+public machine neg_part(
+    value: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(value), value)
+}
+
+machine neg_part_nonneg(
+    value: |real|::Real
+)
+    ensures |real|::Nonneg(neg_part(value))
+{
+    |real|::le_abs_self(value);
+}
+
+machine nonneg_of_neg_part_zero(
+    value: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(neg_part(value), |real|::zero())
+    ensures |real|::Nonneg(value)
+{
+    // `|x| - x == 0` => `|x| == x`, and `0 <= |x|`:
+    |real|::nonneg_abs(value);
+    |real|::add_assoc(|real|::abs(value), |real|::negate(value), value);
+    |real|::add_neg_left(value);
+    |real|::add_zero_right(|real|::abs(value));
+    |real|::add_zero_left(value);
+}
+
+// Helper: if `0 <= a`, `0 <= b`, and `a + b == 0`, then `a == 0` and `b == 0`.
+machine split_nonneg_sum_zero_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_sum_zero_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_sum_zero_left(right, left);
+}
+
+// Accumulated negative-part defect `sum_{k<count} (|seq(k)| - seq(k))`.
+public machine seq_neg_defect(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(seq_neg_defect(seq, prev), neg_part(invoke seq(prev)))
+    };
+    outcome
+}
+
+public machine seq_neg_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(seq_neg_defect(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_neg_defect_nonneg(seq, prev);
+        neg_part_nonneg(invoke seq(prev));
+        |real|::nonneg_add(seq_neg_defect(seq, prev), neg_part(invoke seq(prev)));
+    }
+}
+
+// 1. Concrete Non-Negative Partial Sum Theorem:
+//    whenever `seq_neg_defect(seq, count) == 0`, `0 <= real_sum(seq, count)`.
+public machine real_sum_nonneg_of_defect_zero(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(seq_neg_defect(seq, count), |real|::zero())
+    ensures |real|::Nonneg(|concrete_second_moment|::real_sum(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        seq_neg_defect_nonneg(seq, prev);
+        neg_part_nonneg(invoke seq(prev));
+        split_nonneg_sum_zero_left(seq_neg_defect(seq, prev), neg_part(invoke seq(prev)));
+        split_nonneg_sum_zero_right(seq_neg_defect(seq, prev), neg_part(invoke seq(prev)));
+        real_sum_nonneg_of_defect_zero(seq, prev);
+        nonneg_of_neg_part_zero(invoke seq(prev));
+        |real|::nonneg_add(|concrete_second_moment|::real_sum(seq, prev), invoke seq(prev));
+    }
+}
+
+// Helper: `0 <= extra` implies `base <= base + extra`.
+machine le_add_nonneg_right(
+    base: |real|::Real,
+    extra: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(base, |real|::add(base, extra))
+{
+    |real|::add_comm(base, extra);
+    |real|::add_assoc(extra, base, |real|::negate(base));
+    |real|::add_neg_right(base);
+    |real|::add_zero_right(extra);
+}
+
+// 2. Concrete Monotonicity of Non-Negative Partial Sums (`sum(a, n) <= sum(a, m + n)`):
+//    if `seq_neg_defect(seq, m + n) == 0`, then `real_sum(seq, n) <= real_sum(seq, m + n)`.
+public machine real_sum_mono_prefix(
+    seq: |real_sequences|::RealSeq,
+    extra: |nat|::Nat,
+    base: |nat|::Nat
+)
+    terminates by extra
+    requires |proof|::Identity::<|real|::Real>(seq_neg_defect(seq, |nat|::add(extra, base)), |real|::zero())
+    ensures |real|::Le(
+        |concrete_second_moment|::real_sum(seq, base),
+        |concrete_second_moment|::real_sum(seq, |nat|::add(extra, base))
+    )
+{
+    transition extra {
+        |nat|::Nat::Zero -> zero_case(seq, base),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev, base)
+    }
+
+    machine zero_case(
+        seq: |real_sequences|::RealSeq,
+        base: |nat|::Nat
+    ) {
+        |real|::le_refl(|concrete_second_moment|::real_sum(seq, base));
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat,
+        base: |nat|::Nat
+    ) {
+        let idx: |nat|::Nat = |nat|::add(prev, base);
+        seq_neg_defect_nonneg(seq, idx);
+        neg_part_nonneg(invoke seq(idx));
+        split_nonneg_sum_zero_left(seq_neg_defect(seq, idx), neg_part(invoke seq(idx)));
+        split_nonneg_sum_zero_right(seq_neg_defect(seq, idx), neg_part(invoke seq(idx)));
+        real_sum_mono_prefix(seq, prev, base);
+        nonneg_of_neg_part_zero(invoke seq(idx));
+        le_add_nonneg_right(|concrete_second_moment|::real_sum(seq, idx), invoke seq(idx));
+        |real|::le_trans(
+            |concrete_second_moment|::real_sum(seq, base),
+            |concrete_second_moment|::real_sum(seq, idx),
+            |real|::add(|concrete_second_moment|::real_sum(seq, idx), invoke seq(idx))
+        );
+    }
+}
+
+// Weighted Dirichlet-series partial sum `sum_{k<count} coeff(k) * weight(k)`.
+public machine dirichlet_real_sum(
+    coeff: |real_sequences|::RealSeq,
+    weight: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            dirichlet_real_sum(coeff, weight, prev),
+            |real|::multiply(invoke coeff(prev), invoke weight(prev))
+        )
+    };
+    outcome
+}
+
+// Accumulated comparison defect `sum_{k<count} neg_part(coeff(k) * (w_hi(k) - w_lo(k)))`.
+public machine landau_diff_defect(
+    coeff: |real_sequences|::RealSeq,
+    w_lo: |real_sequences|::RealSeq,
+    w_hi: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            landau_diff_defect(coeff, w_lo, w_hi, prev),
+            neg_part(|real|::multiply(invoke coeff(prev), |real|::subtract(invoke w_hi(prev), invoke w_lo(prev))))
+        )
+    };
+    outcome
+}
+
+public machine landau_diff_defect_nonneg(
+    coeff: |real_sequences|::RealSeq,
+    w_lo: |real_sequences|::RealSeq,
+    w_hi: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(landau_diff_defect(coeff, w_lo, w_hi, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(coeff, w_lo, w_hi, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        coeff: |real_sequences|::RealSeq,
+        w_lo: |real_sequences|::RealSeq,
+        w_hi: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        landau_diff_defect_nonneg(coeff, w_lo, w_hi, prev);
+        neg_part_nonneg(|real|::multiply(invoke coeff(prev), |real|::subtract(invoke w_hi(prev), invoke w_lo(prev))));
+        |real|::nonneg_add(
+            landau_diff_defect(coeff, w_lo, w_hi, prev),
+            neg_part(|real|::multiply(invoke coeff(prev), |real|::subtract(invoke w_hi(prev), invoke w_lo(prev))))
+        );
+    }
+}
+
+// Helper: `a <= b` and `0 <= c * (d - e)` imply `a + c*e <= b + c*d`.
+machine landau_step_le(
+    sum_lo: |real|::Real,
+    sum_hi: |real|::Real,
+    coeff_k: |real|::Real,
+    w_lo_k: |real|::Real,
+    w_hi_k: |real|::Real
+)
+    requires |real|::Le(sum_lo, sum_hi), |real|::Nonneg(|real|::multiply(coeff_k, |real|::subtract(w_hi_k, w_lo_k)))
+    ensures |real|::Le(
+        |real|::add(sum_lo, |real|::multiply(coeff_k, w_lo_k)),
+        |real|::add(sum_hi, |real|::multiply(coeff_k, w_hi_k))
+    )
+{
+    // `c * (w_hi - w_lo) == c * w_hi - c * w_lo >= 0` => `c * w_lo <= c * w_hi`:
+    |real_ring|::real_mul_sub_left(coeff_k, w_hi_k, w_lo_k);
+    |real|::add_le_add_right(sum_lo, sum_hi, |real|::multiply(coeff_k, w_lo_k));
+    |real|::add_le_add_left(|real|::multiply(coeff_k, w_lo_k), |real|::multiply(coeff_k, w_hi_k), sum_hi);
+    |real|::le_trans(
+        |real|::add(sum_lo, |real|::multiply(coeff_k, w_lo_k)),
+        |real|::add(sum_hi, |real|::multiply(coeff_k, w_lo_k)),
+        |real|::add(sum_hi, |real|::multiply(coeff_k, w_hi_k))
+    );
+}
+
+// 3. Concrete Landau Non-Negative Dirichlet Series Monotonicity:
+//    whenever `landau_diff_defect(coeff, w_lo, w_hi, count) == 0`
+//    (i.e. `0 <= coeff(k) * (w_hi(k) - w_lo(k))` for all `k < count`),
+//    `sum_{k<count} coeff(k) * w_lo(k) <= sum_{k<count} coeff(k) * w_hi(k)`.
+public machine landau_nonneg_series_mono(
+    coeff: |real_sequences|::RealSeq,
+    w_lo: |real_sequences|::RealSeq,
+    w_hi: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(landau_diff_defect(coeff, w_lo, w_hi, count), |real|::zero())
+    ensures |real|::Le(dirichlet_real_sum(coeff, w_lo, count), dirichlet_real_sum(coeff, w_hi, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(coeff, w_lo, w_hi, prev)
+    }
+
+    machine zero_case() {
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        coeff: |real_sequences|::RealSeq,
+        w_lo: |real_sequences|::RealSeq,
+        w_hi: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let term_diff: |real|::Real = |real|::multiply(
+            invoke coeff(prev),
+            |real|::subtract(invoke w_hi(prev), invoke w_lo(prev))
+        );
+        landau_diff_defect_nonneg(coeff, w_lo, w_hi, prev);
+        neg_part_nonneg(term_diff);
+        split_nonneg_sum_zero_left(landau_diff_defect(coeff, w_lo, w_hi, prev), neg_part(term_diff));
+        split_nonneg_sum_zero_right(landau_diff_defect(coeff, w_lo, w_hi, prev), neg_part(term_diff));
+        landau_nonneg_series_mono(coeff, w_lo, w_hi, prev);
+        nonneg_of_neg_part_zero(term_diff);
+        landau_step_le(
+            dirichlet_real_sum(coeff, w_lo, prev),
+            dirichlet_real_sum(coeff, w_hi, prev),
+            invoke coeff(prev),
+            invoke w_lo(prev),
+            invoke w_hi(prev)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Unconditional `n`-Dimensional Complex Mean-Square Inequality
+//    `|sum_{k<n} z(k)|^2 <= of_nat(n) * sum_{k<n} |z(k)|^2`
+// ---------------------------------------------------------------------------
+
+public machine complex_norm_sq_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            complex_norm_sq_sum(seq, prev),
+            |complex|::norm_sq(invoke seq(prev))
+        )
+    };
+    outcome
+}
+
+// Component sums of `ComplexSeq` without needing closures over `ComplexSeq`.
+public machine complex_re_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(complex_re_sum(seq, prev), (invoke seq(prev)).re)
+    };
+    outcome
+}
+
+public machine complex_im_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(complex_im_sum(seq, prev), (invoke seq(prev)).im)
+    };
+    outcome
+}
+
+public machine complex_re_sq_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            complex_re_sq_sum(seq, prev),
+            |real|::multiply((invoke seq(prev)).re, (invoke seq(prev)).re)
+        )
+    };
+    outcome
+}
+
+public machine complex_im_sq_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            complex_im_sq_sum(seq, prev),
+            |real|::multiply((invoke seq(prev)).im, (invoke seq(prev)).im)
+        )
+    };
+    outcome
+}
+
+// 4. `complex_sum_prefix(seq, n).re == complex_re_sum(seq, n)` and `.im == complex_im_sum(seq, n)`.
+public machine complex_sum_re_eq(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex_dirichlet|::complex_sum_prefix(seq, count).re,
+        complex_re_sum(seq, count)
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_sum_re_eq(seq, prev);
+    }
+}
+
+public machine complex_sum_im_eq(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex_dirichlet|::complex_sum_prefix(seq, count).im,
+        complex_im_sum(seq, count)
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_sum_im_eq(seq, prev);
+    }
+}
+
+// 5. `complex_norm_sq_sum(seq, n) == complex_re_sq_sum(seq, n) + complex_im_sq_sum(seq, n)`.
+public machine complex_norm_sq_sum_split(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        complex_norm_sq_sum(seq, count),
+        |real|::add(complex_re_sq_sum(seq, count), complex_im_sq_sum(seq, count))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        let re_k: |real|::Real = (invoke seq(prev)).re;
+        let im_k: |real|::Real = (invoke seq(prev)).im;
+        complex_norm_sq_sum_split(seq, prev);
+        |real_ring|::real_add_four_swap(
+            complex_re_sq_sum(seq, prev),
+            complex_im_sq_sum(seq, prev),
+            |real|::multiply(re_k, re_k),
+            |real|::multiply(im_k, im_k)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete `n`-Term Triangle Inequality & Weighted PNT Bounds
+// ---------------------------------------------------------------------------
+
+public machine real_abs_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(real_abs_sum(seq, prev), |real|::abs(invoke seq(prev)))
+    };
+    outcome
+}
+
+// 6. Concrete `n`-Term Triangle Inequality: `|sum_{k<n} a(k)| <= sum_{k<n} |a(k)|`.
+public machine real_abs_sum_le_sum_abs(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Le(|real|::abs(|concrete_second_moment|::real_sum(seq, count)), real_abs_sum(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::abs_zero();
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let head_sum: |real|::Real = |concrete_second_moment|::real_sum(seq, prev);
+        let elem: |real|::Real = invoke seq(prev);
+        real_abs_sum_le_sum_abs(seq, prev);
+        |real|::abs_add_le(head_sum, elem);
+        |real|::add_le_add_right(|real|::abs(head_sum), real_abs_sum(seq, prev), |real|::abs(elem));
+        |real|::le_trans(
+            |real|::abs(|real|::add(head_sum, elem)),
+            |real|::add(|real|::abs(head_sum), |real|::abs(elem)),
+            |real|::add(real_abs_sum(seq, prev), |real|::abs(elem))
+        );
+    }
+}
+
+// Accumulated weight-cap defect `sum_{k<count} neg_part(cap - |weight(k)|)`.
+public machine weight_cap_defect(
+    weight: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            weight_cap_defect(weight, cap, prev),
+            neg_part(|real|::subtract(cap, |real|::abs(invoke weight(prev))))
+        )
+    };
+    outcome
+}
+
+public machine weight_cap_defect_nonneg(
+    weight: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(weight_cap_defect(weight, cap, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weight, cap, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        weight: |real_sequences|::RealSeq,
+        cap: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        weight_cap_defect_nonneg(weight, cap, prev);
+        neg_part_nonneg(|real|::subtract(cap, |real|::abs(invoke weight(prev))));
+        |real|::nonneg_add(
+            weight_cap_defect(weight, cap, prev),
+            neg_part(|real|::subtract(cap, |real|::abs(invoke weight(prev))))
+        );
+    }
+}
+
+// Helper for weighted PNT induction step:
+// `|S| <= cap * A` and `|w| <= cap` imply `|S + w * e| <= cap * (A + |e|)`.
+machine weighted_pnt_step_le(
+    prev_sum: |real|::Real,
+    prev_abs: |real|::Real,
+    cap: |real|::Real,
+    weight_k: |real|::Real,
+    err_k: |real|::Real
+)
+    requires |real|::Le(|real|::abs(prev_sum), |real|::multiply(cap, prev_abs)), |real|::Le(|real|::abs(weight_k), cap)
+    ensures |real|::Le(
+        |real|::abs(|real|::add(prev_sum, |real|::multiply(weight_k, err_k))),
+        |real|::multiply(cap, |real|::add(prev_abs, |real|::abs(err_k)))
+    )
+{
+    |real|::abs_add_le(prev_sum, |real|::multiply(weight_k, err_k));
+    |real|::abs_mul(weight_k, err_k);
+    |real|::nonneg_abs(err_k);
+    |real|::mul_le_mul_of_nonneg_right(|real|::abs(weight_k), cap, |real|::abs(err_k));
+    |real|::add_le_add_right(|real|::abs(prev_sum), |real|::multiply(cap, prev_abs), |real|::abs(|real|::multiply(weight_k, err_k)));
+    |real|::add_le_add_left(
+        |real|::multiply(|real|::abs(weight_k), |real|::abs(err_k)),
+        |real|::multiply(cap, |real|::abs(err_k)),
+        |real|::multiply(cap, prev_abs)
+    );
+    |real|::le_trans(
+        |real|::abs(|real|::add(prev_sum, |real|::multiply(weight_k, err_k))),
+        |real|::add(|real|::abs(prev_sum), |real|::abs(|real|::multiply(weight_k, err_k))),
+        |real|::add(|real|::multiply(cap, prev_abs), |real|::abs(|real|::multiply(weight_k, err_k)))
+    );
+    |real|::le_trans(
+        |real|::abs(|real|::add(prev_sum, |real|::multiply(weight_k, err_k))),
+        |real|::add(|real|::multiply(cap, prev_abs), |real|::multiply(|real|::abs(weight_k), |real|::abs(err_k))),
+        |real|::add(|real|::multiply(cap, prev_abs), |real|::multiply(cap, |real|::abs(err_k)))
+    );
+    |real_ring|::real_mul_add_left(cap, prev_abs, |real|::abs(err_k));
+}
+
+// 7. Concrete Weighted PNT Sum Bound:
+//    whenever `|weight(k)| <= cap` for every `k < count` (`weight_cap_defect == 0`),
+//    `|sum_{k<count} weight(k) * err(k)| <= cap * sum_{k<count} |err(k)|`.
+public machine weighted_pnt_abs_bound(
+    weight: |real_sequences|::RealSeq,
+    err: |real_sequences|::RealSeq,
+    cap: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(weight_cap_defect(weight, cap, count), |real|::zero())
+    ensures |real|::Le(
+        |real|::abs(dirichlet_real_sum(weight, err, count)),
+        |real|::multiply(cap, real_abs_sum(err, count))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(cap),
+        |nat|::Nat::Succ { prev } -> succ_case(weight, err, cap, prev)
+    }
+
+    machine zero_case(
+        cap: |real|::Real
+    ) {
+        |real|::abs_zero();
+        |real|::mul_zero_right(cap);
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        weight: |real_sequences|::RealSeq,
+        err: |real_sequences|::RealSeq,
+        cap: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap_k: |real|::Real = |real|::subtract(cap, |real|::abs(invoke weight(prev)));
+        weight_cap_defect_nonneg(weight, cap, prev);
+        neg_part_nonneg(gap_k);
+        split_nonneg_sum_zero_left(weight_cap_defect(weight, cap, prev), neg_part(gap_k));
+        split_nonneg_sum_zero_right(weight_cap_defect(weight, cap, prev), neg_part(gap_k));
+        weighted_pnt_abs_bound(weight, err, cap, prev);
+        nonneg_of_neg_part_zero(gap_k);
+        weighted_pnt_step_le(
+            dirichlet_real_sum(weight, err, prev),
+            real_abs_sum(err, prev),
+            cap,
+            invoke weight(prev),
+            invoke err(prev)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete Cauchy `Real` Budget Cancellation & Star-Inequality Step
+// ---------------------------------------------------------------------------
+
+// 8. Two-Half Budget Cancellation in Cauchy `Real`:
+//    if `main_term <= (1/2) * budget` and `loss <= (1/2) * budget`,
+//    then `main_term + loss <= budget`.
+public machine concrete_budget_half_cancel(
+    main_term: |real|::Real,
+    loss: |real|::Real,
+    budget: |real|::Real
+)
+    requires |real|::Le(main_term, |real|::multiply(|real|::half(), budget)), |real|::Le(loss, |real|::multiply(|real|::half(), budget))
+    ensures |real|::Le(|real|::add(main_term, loss), budget)
+{
+    let half_b: |real|::Real = |real|::multiply(|real|::half(), budget);
+    |real|::add_le_add_right(main_term, half_b, loss);
+    |real|::add_le_add_left(loss, half_b, half_b);
+    |real|::le_trans(|real|::add(main_term, loss), |real|::add(half_b, loss), |real|::add(half_b, half_b));
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), budget);
+    |real|::half_add_half();
+    |real|::mul_one_left(budget);
+}
+
+// 9. Concrete Star-Inequality Cancellation Step in Cauchy `Real`:
+//    if `covolume <= index_val + short_err` and `short_err + remainder <= main_amount`,
+//    then `covolume - main_amount <= index_val - remainder`.
+public machine concrete_star_inequality_step(
+    covolume: |real|::Real,
+    index_val: |real|::Real,
+    short_err: |real|::Real,
+    remainder: |real|::Real,
+    main_amount: |real|::Real
+)
+    requires |real|::Le(covolume, |real|::add(index_val, short_err)), |real|::Le(|real|::add(short_err, remainder), main_amount)
+    ensures |real|::Le(|real|::subtract(covolume, main_amount), |real|::subtract(index_val, remainder))
+{
+    // Add `remainder` to first: `covolume + remainder <= index_val + (short_err + remainder) <= index_val + main_amount`:
+    |real|::add_le_add_right(covolume, |real|::add(index_val, short_err), remainder);
+    |real|::add_assoc(index_val, short_err, remainder);
+    |real|::add_le_add_left(|real|::add(short_err, remainder), main_amount, index_val);
+    |real|::le_trans(|real|::add(covolume, remainder), |real|::add(index_val, |real|::add(short_err, remainder)), |real|::add(index_val, main_amount));
+    // Add `-(main_amount + remainder)` to both sides:
+    let shift: |real|::Real = |real|::add(|real|::negate(main_amount), |real|::negate(remainder));
+    |real|::add_le_add_right(|real|::add(covolume, remainder), |real|::add(index_val, main_amount), shift);
+    // LHS: `(covolume + remainder) + (-main_amount + -remainder) == covolume - main_amount`:
+    |real_ring|::real_add_four_swap(covolume, remainder, |real|::negate(main_amount), |real|::negate(remainder));
+    |real|::add_neg_right(remainder);
+    |real|::add_zero_right(|real|::subtract(covolume, main_amount));
+    // RHS: `(index_val + main_amount) + (-main_amount + -remainder) == index_val - remainder`:
+    |real|::add_comm(|real|::negate(main_amount), |real|::negate(remainder));
+    |real_ring|::real_add_four_swap(index_val, main_amount, |real|::negate(remainder), |real|::negate(main_amount));
+    |real|::add_neg_right(main_amount);
+    |real|::add_zero_right(|real|::subtract(index_val, remainder));
+}

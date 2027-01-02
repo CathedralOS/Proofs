@@ -446,9 +446,18 @@ without legacy baggage.
   `lagrange_identity_prefix`), unconditional `n`-dimensional Cauchy–Schwarz
   (`real_cauchy_schwarz_prefix`), exact variance identity
   (`real_variance_identity`), unconditional Second-Moment / Mean-Square
-  inequality (`real_second_moment_identity`, `real_second_moment_inequality`:
+  inequality  (`real_second_moment_identity`, `real_second_moment_inequality`:
   `(sum_{k<n} a_k)^2 <= n * sum_{k<n} a_k^2`), and concrete Markov/Chebyshev
   tail bound (`real_markov_tail_bound`).
+- `riemann/concrete_landau_and_pnt.omg`: 9 concrete zero-axiom Cauchy
+  `Real`/`Complex` theorems: non-negative partial sum nonnegativity and
+  monotonicity (`real_sum_nonneg_of_defect_zero`, `real_sum_mono_prefix`),
+  Landau non-negative Dirichlet series comparison (`landau_nonneg_series_mono`),
+  complex prefix-sum component and norm-squared splitting (`complex_sum_re_eq`,
+  `complex_sum_im_eq`, `complex_norm_sq_sum_split`), `n`-term triangle
+  inequality (`real_abs_sum_le_sum_abs`), weighted PNT sum bound
+  (`weighted_pnt_abs_bound`), and concrete Cauchy `Real` budget/star
+  cancellations (`concrete_budget_half_cancel`, `concrete_star_inequality_step`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -540,6 +549,15 @@ without legacy baggage.
   (`T <= (3/2) / R_min(0)`), exact continuous Perelman barrier difference
   quotient `perelman_barrier_diff_eq`, and convex neck-cap surgery scalar
   barrier preservation `surgery_convex_barrier_preserved`.
+- `poincare/concrete_pl_smoothing.omg`: 10 concrete zero-axiom Cauchy
+  `Real`/`Vec3` PL 3-manifold smoothing theorems: exact 3-simplex barycentric
+  vertex interpolation (`simplex3_eval_v0/v1/v2/v3`) and affine translation
+  equivariance (`simplex3_eval_translate`), 3x3 orientation determinant laws
+  (`det3_scale_first`, `det3_add_first`, `det3_swap_second_third`,
+  `det3_unit_basis_eq_one`, `det3_positive_scale_preserves_floor`), concrete
+  bi-Lipschitz half-clearance perturbation estimate
+  (`half_clearance_reverse_triangle`), and Alexander-cone closed 3-ball
+  contraction (`vec3_norm_sq_scale`, `alexander_cone_ball_contraction`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
