@@ -88,6 +88,8 @@
     {"path": "poincare/descent_and_straighten.omg", "check_at_root": true},
     {"path": "poincare/minmax_and_radial.omg", "check_at_root": true},
     {"path": "poincare/singular_and_shell.omg", "check_at_root": true},
+    {"path": "poincare/noncompact_homology.omg", "check_at_root": true},
+    {"path": "poincare/concrete_ricci_ode.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1014,6 +1016,27 @@
       "source": "mathematics/number_theory/concrete_primes.omg",
       "old": "    requires |real|::Le(chi_p.re, |real|::one())\n    ensures |proof|::Identity::<|complex|::Complex>(",
       "new": "    ensures |proof|::Identity::<|complex|::Complex>(",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "poincare_noncompact_homology_swapped_cycle_and_gallery",
+      "source": "poincare/noncompact_homology.omg",
+      "old": "        class_is_top_cycle(manifold, elem),\n        noncompact_has_exterior_gallery(manifold, not_compact, elem, simplex)",
+      "new": "        noncompact_has_exterior_gallery(manifold, not_compact, elem, simplex),\n        class_is_top_cycle(manifold, elem)",
+      "expect": "ArgumentTypeMismatch"
+    },
+    {
+      "name": "concrete_ricci_ode_horizon_missing_defect_bound",
+      "source": "poincare/concrete_ricci_ode.omg",
+      "old": "    requires |real|::Le(riccati_defect_sum(r_min, bound, delta, steps), |real|::zero())",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_ricci_ode_surgery_missing_weight_le_one",
+      "source": "poincare/concrete_ricci_ode.omg",
+      "old": "    requires |real|::Nonneg(weight), |real|::Le(weight, |real|::one()), |real|::Le(lower_bound, r_thick), |real|::Le(lower_bound, r_cap)",
+      "new": "    requires |real|::Nonneg(weight), |real|::Le(lower_bound, r_thick), |real|::Le(lower_bound, r_cap)",
       "expect": "cannot prove"
     }
   ]

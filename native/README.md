@@ -491,11 +491,27 @@ without legacy baggage.
   `one-tube/{Ends,Puncture,Joint,Annulus,Sides,Direct}.lean` using `#30677`
   dependent records (`SingularChartBundle`, `EuclideanShellBundle`,
   `OneTubeBundle`) with strict `requires` constraints.
-- `poincare/reduction.omg`: Deeper 3D Poincaré reduction spine composing all 19
-  verified reduction theorems and discharging 7 statement-level plus 28
-  reduction-level assumptions (including `dne` via kernel-tracked
-  `boundary let classical_excluded_middle`; 1 open spine assumption:
-  `noncompact_top_homology_zero`; 5 upstream frontier pillars audited in
+- `poincare/noncompact_homology.omg`: Discharges `noncompact_top_homology_zero`
+  in `poincare/reduction.omg` via simplicial gallery-chain top-cycle vanishing
+  (`noncompact_top_homology_zero_of_gallery_chains`,
+  `homotopy_sphere_compact_of_gallery_chains`), backed concretely by
+  `mathematics/topology/simplicial_homology.omg::noncompact_top_cycle_vanishes`.
+- `poincare/concrete_ricci_ode.omg`: 8 concrete zero-axiom Cauchy `Real`
+  3D Ricci-flow theorems: exact 3D Ricci-scalar identity
+  `three_ricci_norm_sq_eq`, trace-norm inequality
+  `scalar_sq_le_three_ricci_norm_sq`, exact Ricci-flow differential inequality
+  source `two_ricci_norm_sq_ge_two_thirds_scalar_sq` (`(2/3) R^2 <= 2 |Ric|^2`),
+  hyperbolic Riccati reciprocal step drop `riccati_reciprocal_step_drop`,
+  `n`-step Riccati telescoping `riccati_defect_telescoping`, concrete
+  finite-time extinction horizon `riccati_extinction_horizon_bound`
+  (`T <= (3/2) / R_min(0)`), exact continuous Perelman barrier difference
+  quotient `perelman_barrier_diff_eq`, and convex neck-cap surgery scalar
+  barrier preservation `surgery_convex_barrier_preserved`.
+- `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
+  discharging all 7 statement-level and 29 reduction-level assumptions
+  (including `dne` via `boundary let classical_excluded_middle` and
+  `noncompact_top_homology_zero` via gallery-chain vanishing; 0 open spine
+  assumptions; 5 deep upstream frontier pillars explicitly audited in
   `ledger.json`).
 - `ledger.json`: Machine-audited open-assumption ledger for `riemann/` and
   `poincare/`.

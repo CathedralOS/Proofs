@@ -1,0 +1,791 @@
+// Concrete zero-axiom Cauchy `Real` 3D Ricci-flow curvature inequality,
+// Perelman Riccati blow-up comparison, finite-time extinction horizon bound,
+// continuous barrier difference quotient, and convex surgery barrier preservation.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// (zero axioms, zero `sorry`):
+// 1. `three_ricci_norm_sq_eq`:
+//    `((l1 - l2)^2 + (l2 - l3)^2 + (l3 - l1)^2) + (l1 + l2 + l3)^2 == 3 * (l1^2 + l2^2 + l3^2)`
+// 2. `scalar_sq_le_three_ricci_norm_sq`: `R^2 <= 3 * |Ric|^2`
+// 3. `two_ricci_norm_sq_ge_two_thirds_scalar_sq`: `(2/3) * R^2 <= 2 * |Ric|^2`
+//    (the exact 3D Ricci-flow differential inequality source `dR/dt = Delta R + 2|Ric|^2 >= Delta R + (2/3) R^2`)
+// 4. `riccati_reciprocal_step_drop`:
+//    if `r_next - r_curr >= step_coeff * r_curr * r_next` and `r_curr, r_next >= 1/(b+1)`,
+//    then `inv(r_next) <= inv(r_curr) - step_coeff`
+// 5. `riccati_defect_telescoping`:
+//    exact telescoping identity for the `n`-step Riccati defect sum over any `RealSeq`
+// 6. `riccati_extinction_horizon_bound`:
+//    concrete finite-time extinction horizon `of_nat(steps) * delta <= inv(r_min(0))`
+//    (i.e. `T <= (3/2) / R_min(0)`) whenever the Riccati defect sum is nonpositive
+// 7. `perelman_barrier_diff_eq`:
+//    exact continuous difference-quotient identity for Perelman's blow-up barrier
+//    `B(t) = 1 / (a - (2/3) t)`: `B(t + h) - B(t) == ((2/3) * h) * B(t) * B(t + h)`
+// 8. `surgery_convex_barrier_preserved`:
+//    convex neck-cap collar interpolation `(1 - w) * r_thick + w * r_cap >= bound`
+//    for every weight `0 <= w <= 1`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_exponential_bounds.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete 3D Ricci Tensor vs Scalar Curvature Inequality (`2|Ric|^2 >= (2/3) R^2`)
+// ---------------------------------------------------------------------------
+
+public machine real_sq(
+    value: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(value, value)
+}
+
+public machine real_double(
+    value: |real|::Real
+) -> |real|::Real {
+    |real|::add(value, value)
+}
+
+public machine real_triple(
+    value: |real|::Real
+) -> |real|::Real {
+    |real|::add(real_double(value), value)
+}
+
+public machine one_third() -> |real|::Real {
+    |real_exponential_bounds|::inv_succ_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } })
+}
+
+public machine two_thirds() -> |real|::Real {
+    real_double(one_third())
+}
+
+// Squared Frobenius norm `|Ric|^2 = l1^2 + l2^2 + l3^2` of a symmetric 3x3 Ricci tensor
+// in its orthonormal eigenbasis `(l1, l2, l3)`.
+public machine ricci_norm_sq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::add(real_sq(eig1), real_sq(eig2)), real_sq(eig3))
+}
+
+// Scalar curvature `R = tr(Ric) = l1 + l2 + l3`.
+public machine scalar_curv(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::add(eig1, eig2), eig3)
+}
+
+// Pairwise eigenvalue gap sum `(l1 - l2)^2 + (l2 - l3)^2 + (l3 - l1)^2`.
+public machine ricci_gap_sq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+) -> |real|::Real {
+    |real|::add(
+        |real|::add(
+            real_sq(|real|::subtract(eig1, eig2)),
+            real_sq(|real|::subtract(eig2, eig3))
+        ),
+        real_sq(|real|::subtract(eig3, eig1))
+    )
+}
+
+// Cross-term sum `l1*l2 + l2*l3 + l3*l1`.
+machine ricci_cross_sum(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+) -> |real|::Real {
+    |real|::add(
+        |real|::add(|real|::multiply(eig1, eig2), |real|::multiply(eig2, eig3)),
+        |real|::multiply(eig3, eig1)
+    )
+}
+
+// Helper: `sq2 + (sq3 + sq1) == (sq1 + sq2) + sq3`.
+machine add_rotate_three(
+    sq1: |real|::Real,
+    sq2: |real|::Real,
+    sq3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(sq2, |real|::add(sq3, sq1)),
+        |real|::add(|real|::add(sq1, sq2), sq3)
+    )
+{
+    |real|::add_comm(sq3, sq1);
+    |real|::add_assoc(sq2, sq1, sq3);
+    |real|::add_comm(sq2, sq1);
+}
+
+// Helper: `(x^2 + y^2) + (y^2 + z^2) + (z^2 + x^2) == 2 * (x^2 + y^2 + z^2)`.
+machine pair_sq_sum_eq_double(
+    sq1: |real|::Real,
+    sq2: |real|::Real,
+    sq3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(|real|::add(sq1, sq2), |real|::add(sq2, sq3)), |real|::add(sq3, sq1)),
+        real_double(|real|::add(|real|::add(sq1, sq2), sq3))
+    )
+{
+    |real|::add_comm(sq2, sq3);
+    |real|::add_assoc(|real|::add(sq1, sq2), sq3, sq2);
+    |real|::add_assoc(|real|::add(|real|::add(sq1, sq2), sq3), sq2, |real|::add(sq3, sq1));
+    add_rotate_three(sq1, sq2, sq3);
+}
+
+// Helper: `2a + 2b + 2c == 2(a + b + c)`.
+machine double_three_add(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(real_double(first), real_double(second)), real_double(third)),
+        real_double(|real|::add(|real|::add(first, second), third))
+    )
+{
+    |real_ring|::real_add_four_swap(first, first, second, second);
+    |real_ring|::real_add_four_swap(|real|::add(first, second), |real|::add(first, second), third, third);
+}
+
+// Helper: `ricci_gap_sq(l1, l2, l3) == 2 * ricci_norm_sq - 2 * ricci_cross_sum`.
+machine expand_ricci_gap_sq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        ricci_gap_sq(eig1, eig2, eig3),
+        |real|::subtract(real_double(ricci_norm_sq(eig1, eig2, eig3)), real_double(ricci_cross_sum(eig1, eig2, eig3)))
+    )
+{
+    let sq1: |real|::Real = real_sq(eig1);
+    let sq2: |real|::Real = real_sq(eig2);
+    let sq3: |real|::Real = real_sq(eig3);
+    let p12: |real|::Real = |real|::multiply(eig1, eig2);
+    let p23: |real|::Real = |real|::multiply(eig2, eig3);
+    let p31: |real|::Real = |real|::multiply(eig3, eig1);
+    |real_ring|::real_square_sub(eig1, eig2);
+    |real_ring|::real_square_sub(eig2, eig3);
+    |real_ring|::real_square_sub(eig3, eig1);
+    |real_ring|::real_sub_add_sub(|real|::add(sq1, sq2), real_double(p12), |real|::add(sq2, sq3), real_double(p23));
+    |real_ring|::real_sub_add_sub(
+        |real|::add(|real|::add(sq1, sq2), |real|::add(sq2, sq3)),
+        |real|::add(real_double(p12), real_double(p23)),
+        |real|::add(sq3, sq1),
+        real_double(p31)
+    );
+    pair_sq_sum_eq_double(sq1, sq2, sq3);
+    double_three_add(p12, p23, p31);
+}
+
+// Helper: `2 * ((eig1 + eig2) * eig3) == 2 * (eig2 * eig3) + 2 * (eig3 * eig1)`.
+machine scalar_cross_term_eq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        real_double(|real|::multiply(|real|::add(eig1, eig2), eig3)),
+        |real|::add(real_double(|real|::multiply(eig2, eig3)), real_double(|real|::multiply(eig3, eig1)))
+    )
+{
+    let p23: |real|::Real = |real|::multiply(eig2, eig3);
+    let p31: |real|::Real = |real|::multiply(eig3, eig1);
+    |real_ring|::real_mul_add_right(eig1, eig2, eig3);
+    |real|::mul_comm(eig1, eig3);
+    |real|::add_comm(p31, p23);
+    |real_ring|::real_add_four_swap(p23, p31, p23, p31);
+}
+
+// Helper: `((a + b) + c) + (d + e) == (a + c) + ((b + d) + e)`.
+machine assoc_norm_cross_merge(
+    sq12: |real|::Real,
+    d12: |real|::Real,
+    sq3: |real|::Real,
+    d23: |real|::Real,
+    d31: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(|real|::add(sq12, d12), sq3), |real|::add(d23, d31)),
+        |real|::add(|real|::add(sq12, sq3), |real|::add(|real|::add(d12, d23), d31))
+    )
+{
+    |real|::add_assoc(|real|::add(sq12, d12), sq3, |real|::add(d23, d31));
+    |real_ring|::real_add_four_swap(sq12, d12, sq3, |real|::add(d23, d31));
+    |real|::add_assoc(d12, d23, d31);
+}
+
+// Helper: `scalar_curv(l1, l2, l3)^2 == ricci_norm_sq + 2 * ricci_cross_sum`.
+machine expand_scalar_sq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        real_sq(scalar_curv(eig1, eig2, eig3)),
+        |real|::add(ricci_norm_sq(eig1, eig2, eig3), real_double(ricci_cross_sum(eig1, eig2, eig3)))
+    )
+{
+    let sq12: |real|::Real = |real|::add(real_sq(eig1), real_sq(eig2));
+    let sq3: |real|::Real = real_sq(eig3);
+    let p12: |real|::Real = |real|::multiply(eig1, eig2);
+    let p23: |real|::Real = |real|::multiply(eig2, eig3);
+    let p31: |real|::Real = |real|::multiply(eig3, eig1);
+    |real_ring|::real_square_add(|real|::add(eig1, eig2), eig3);
+    |real_ring|::real_square_add(eig1, eig2);
+    scalar_cross_term_eq(eig1, eig2, eig3);
+    assoc_norm_cross_merge(sq12, real_double(p12), sq3, real_double(p23), real_double(p31));
+    double_three_add(p12, p23, p31);
+}
+
+// 1. Exact 3D Ricci-scalar algebraic identity:
+//    `((l1 - l2)^2 + (l2 - l3)^2 + (l3 - l1)^2) + (l1 + l2 + l3)^2 == 3 * (l1^2 + l2^2 + l3^2)`.
+public machine three_ricci_norm_sq_eq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(ricci_gap_sq(eig1, eig2, eig3), real_sq(scalar_curv(eig1, eig2, eig3))),
+        real_triple(ricci_norm_sq(eig1, eig2, eig3))
+    )
+{
+    expand_ricci_gap_sq(eig1, eig2, eig3);
+    expand_scalar_sq(eig1, eig2, eig3);
+    |real_ring|::real_sub_add_cancel_middle(
+        real_double(ricci_norm_sq(eig1, eig2, eig3)),
+        ricci_norm_sq(eig1, eig2, eig3),
+        real_double(ricci_cross_sum(eig1, eig2, eig3))
+    );
+}
+
+// Helper: `0 <= x^2`.
+machine sq_nonneg(
+    value: |real|::Real
+)
+    ensures |real|::Nonneg(real_sq(value))
+{
+    |real_order|::real_nonneg_sq(value);
+}
+
+// 2. Concrete 3D Trace-Norm Inequality: `R^2 <= 3 * |Ric|^2`.
+public machine scalar_sq_le_three_ricci_norm_sq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    ensures |real|::Le(real_sq(scalar_curv(eig1, eig2, eig3)), real_triple(ricci_norm_sq(eig1, eig2, eig3)))
+{
+    let gap: |real|::Real = ricci_gap_sq(eig1, eig2, eig3);
+    let r_sq: |real|::Real = real_sq(scalar_curv(eig1, eig2, eig3));
+    sq_nonneg(|real|::subtract(eig1, eig2));
+    sq_nonneg(|real|::subtract(eig2, eig3));
+    sq_nonneg(|real|::subtract(eig3, eig1));
+    |real|::nonneg_add(real_sq(|real|::subtract(eig1, eig2)), real_sq(|real|::subtract(eig2, eig3)));
+    |real|::nonneg_add(
+        |real|::add(real_sq(|real|::subtract(eig1, eig2)), real_sq(|real|::subtract(eig2, eig3))),
+        real_sq(|real|::subtract(eig3, eig1))
+    );
+    three_ricci_norm_sq_eq(eig1, eig2, eig3);
+    |real|::add_assoc(gap, r_sq, |real|::negate(r_sq));
+    |real|::add_neg_right(r_sq);
+    |real|::add_zero_right(gap);
+}
+
+// Helper: `(1/3) * (3 * x) == x`.
+machine one_third_mul_triple(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(one_third(), real_triple(value)), value)
+{
+    let three: |real|::Real = |real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } } });
+    |real|::add_zero_right(|real|::one());
+    |real|::add_comm(|real|::one(), |real|::add(|real|::one(), |real|::one()));
+    |real_ring|::real_mul_add_right(|real|::add(|real|::one(), |real|::one()), |real|::one(), value);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), value);
+    |real|::mul_one_left(value);
+    |real|::mul_comm(one_third(), |real|::multiply(three, value));
+    |real|::mul_comm(three, value);
+    |real|::mul_assoc(value, three, one_third());
+    |real_exponential_bounds|::of_nat_succ_mul_inv(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } });
+    |real|::mul_one_right(value);
+}
+
+// Helper: `x <= y` => `2x <= 2y`.
+machine double_le_double(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Le(left, right)
+    ensures |real|::Le(real_double(left), real_double(right))
+{
+    |real|::add_le_add_left(left, right, left);
+    |real|::add_le_add_right(left, right, right);
+    |real|::le_trans(real_double(left), |real|::add(left, right), real_double(right));
+}
+
+// Helper: `c * lhs <= rhs` => `(c + c) * lhs <= rhs + rhs` (abstract `c` avoids unfolding `one_third`).
+machine double_mul_le_of_mul_le(
+    coeff: |real|::Real,
+    lhs: |real|::Real,
+    rhs: |real|::Real
+)
+    requires |real|::Le(|real|::multiply(coeff, lhs), rhs)
+    ensures |real|::Le(|real|::multiply(real_double(coeff), lhs), real_double(rhs))
+{
+    double_le_double(|real|::multiply(coeff, lhs), rhs);
+    |real_ring|::real_mul_add_right(coeff, coeff, lhs);
+}
+
+// Helper: `lhs <= 3 * rhs` => `(2/3) * lhs <= 2 * rhs`.
+machine two_thirds_le_double_of_le_triple(
+    lhs: |real|::Real,
+    rhs: |real|::Real
+)
+    requires |real|::Le(lhs, real_triple(rhs))
+    ensures |real|::Le(|real|::multiply(two_thirds(), lhs), real_double(rhs))
+{
+    let three: |real|::Real = |real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } } });
+    |real|::inv_clamped_nonneg(three, |nat|::Nat::Zero);
+    |real|::mul_le_mul_of_nonneg_left(one_third(), lhs, real_triple(rhs));
+    one_third_mul_triple(rhs);
+    double_mul_le_of_mul_le(one_third(), lhs, rhs);
+}
+
+// 3. Exact 3D Ricci-Flow Source Inequality (`dR/dt = Delta R + 2|Ric|^2 >= Delta R + (2/3) R^2`):
+//    `(2/3) * R^2 <= 2 * |Ric|^2`.
+public machine two_ricci_norm_sq_ge_two_thirds_scalar_sq(
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real
+)
+    ensures |real|::Le(
+        |real|::multiply(two_thirds(), real_sq(scalar_curv(eig1, eig2, eig3))),
+        real_double(ricci_norm_sq(eig1, eig2, eig3))
+    )
+{
+    scalar_sq_le_three_ricci_norm_sq(eig1, eig2, eig3);
+    two_thirds_le_double_of_le_triple(real_sq(scalar_curv(eig1, eig2, eig3)), ricci_norm_sq(eig1, eig2, eig3));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Hyperbolic Riccati Step & Finite-Time Extinction Horizon
+// ---------------------------------------------------------------------------
+
+// Helper: `(r_next - r_curr) * (inv(r_curr) * inv(r_next)) == inv(r_curr) - inv(r_next)`
+// whenever `1/(b+1) <= r_curr` and `1/(b+1) <= r_next`.
+machine reciprocal_diff_product_eq(
+    r_curr: |real|::Real,
+    r_next: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), r_curr), |real|::Le(|real|::inv_nat(bound), r_next)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::subtract(r_next, r_curr),
+            |real|::multiply(|real|::inv_clamped(r_curr, bound), |real|::inv_clamped(r_next, bound))
+        ),
+        |real|::subtract(|real|::inv_clamped(r_curr, bound), |real|::inv_clamped(r_next, bound))
+    )
+{
+    let inv_c: |real|::Real = |real|::inv_clamped(r_curr, bound);
+    let inv_n: |real|::Real = |real|::inv_clamped(r_next, bound);
+    let prod_inv: |real|::Real = |real|::multiply(inv_c, inv_n);
+    |real_ring|::real_mul_sub_right(r_next, r_curr, prod_inv);
+    |real|::mul_comm(inv_c, inv_n);
+    |real|::mul_assoc(r_next, inv_n, inv_c);
+    |real|::mul_inv_clamped_right(r_next, bound);
+    |real|::mul_one_left(inv_c);
+    |real|::mul_assoc(r_curr, inv_c, inv_n);
+    |real|::mul_inv_clamped_right(r_curr, bound);
+    |real|::mul_one_left(inv_n);
+}
+
+// Helper: `(coeff * (r_curr * r_next)) * (inv(r_curr) * inv(r_next)) == coeff`.
+machine riccati_rhs_product_eq(
+    coeff: |real|::Real,
+    r_curr: |real|::Real,
+    r_next: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), r_curr), |real|::Le(|real|::inv_nat(bound), r_next)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(coeff, |real|::multiply(r_curr, r_next)),
+            |real|::multiply(|real|::inv_clamped(r_curr, bound), |real|::inv_clamped(r_next, bound))
+        ),
+        coeff
+    )
+{
+    let inv_c: |real|::Real = |real|::inv_clamped(r_curr, bound);
+    let inv_n: |real|::Real = |real|::inv_clamped(r_next, bound);
+    |real|::mul_assoc(coeff, |real|::multiply(r_curr, r_next), |real|::multiply(inv_c, inv_n));
+    |real_ring|::real_mul_four_swap(r_curr, r_next, inv_c, inv_n);
+    |real|::mul_inv_clamped_right(r_curr, bound);
+    |real|::mul_inv_clamped_right(r_next, bound);
+    |real|::mul_one_right(|real|::one());
+    |real|::mul_one_right(coeff);
+}
+
+// 4. Concrete Hyperbolic Riccati Step Drop:
+//    If `r_next - r_curr >= step_coeff * (r_curr * r_next)` and both curvatures
+//    satisfy the positive floor `1/(bound+1) <= r_curr, r_next`, then
+//    `inv(r_next) + step_coeff <= inv(r_curr)`.
+public machine riccati_reciprocal_step_drop(
+    r_curr: |real|::Real,
+    r_next: |real|::Real,
+    step_coeff: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), r_curr), |real|::Le(|real|::inv_nat(bound), r_next), |real|::Le(|real|::multiply(step_coeff, |real|::multiply(r_curr, r_next)), |real|::subtract(r_next, r_curr))
+    ensures |real|::Le(|real|::add(|real|::inv_clamped(r_next, bound), step_coeff), |real|::inv_clamped(r_curr, bound))
+{
+    let inv_c: |real|::Real = |real|::inv_clamped(r_curr, bound);
+    let inv_n: |real|::Real = |real|::inv_clamped(r_next, bound);
+    let prod_inv: |real|::Real = |real|::multiply(inv_c, inv_n);
+    |real|::inv_clamped_nonneg(r_curr, bound);
+    |real|::inv_clamped_nonneg(r_next, bound);
+    |real|::nonneg_mul(inv_c, inv_n);
+    |real|::mul_le_mul_of_nonneg_right(
+        |real|::multiply(step_coeff, |real|::multiply(r_curr, r_next)),
+        |real|::subtract(r_next, r_curr),
+        prod_inv
+    );
+    riccati_rhs_product_eq(step_coeff, r_curr, r_next, bound);
+    reciprocal_diff_product_eq(r_curr, r_next, bound);
+    |real|::add_le_add_left(step_coeff, |real|::subtract(inv_c, inv_n), inv_n);
+    |real|::add_comm(inv_n, |real|::subtract(inv_c, inv_n));
+    |real|::add_assoc(inv_c, |real|::negate(inv_n), inv_n);
+    |real|::add_neg_left(inv_n);
+    |real|::add_zero_right(inv_c);
+}
+
+// Accumulated Riccati defect sum over `steps` discrete time steps:
+//   sum_{k=0}^{steps-1} (inv(r_min(k+1)) + delta - inv(r_min(k)))
+public machine riccati_defect_sum(
+    r_min: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    delta: |real|::Real,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            riccati_defect_sum(r_min, bound, delta, prev),
+            |real|::subtract(
+                |real|::add(|real|::inv_clamped(invoke r_min(|nat|::Nat::Succ { prev: prev }), bound), delta),
+                |real|::inv_clamped(invoke r_min(prev), bound)
+            )
+        )
+    };
+    outcome
+}
+
+// Helper for telescoping step:
+// `((a + d1) - r0) + ((b + delta) - a) == (b + (d1 + delta)) - r0`.
+machine riccati_telescope_step(
+    prev_inv: |real|::Real,
+    next_inv: |real|::Real,
+    init_inv: |real|::Real,
+    elapsed: |real|::Real,
+    delta: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::add(prev_inv, elapsed), init_inv),
+            |real|::subtract(|real|::add(next_inv, delta), prev_inv)
+        ),
+        |real|::subtract(|real|::add(next_inv, |real|::add(elapsed, delta)), init_inv)
+    )
+{
+    |real_ring|::real_sub_add_sub(
+        |real|::add(prev_inv, elapsed),
+        init_inv,
+        |real|::add(next_inv, delta),
+        prev_inv
+    );
+    let total: |real|::Real = |real|::add(next_inv, |real|::add(elapsed, delta));
+    |real_ring|::real_add_four_swap(prev_inv, elapsed, next_inv, delta);
+    |real|::add_comm(prev_inv, next_inv);
+    |real|::add_assoc(next_inv, prev_inv, |real|::add(elapsed, delta));
+    |real|::add_comm(prev_inv, |real|::add(elapsed, delta));
+    |real|::add_assoc(next_inv, |real|::add(elapsed, delta), prev_inv);
+    |real|::add_comm(total, prev_inv);
+    |real|::add_comm(init_inv, prev_inv);
+    |real|::negate_add(prev_inv, init_inv);
+    |real_ring|::real_add_four_swap(prev_inv, total, |real|::negate(prev_inv), |real|::negate(init_inv));
+    |real|::add_neg_right(prev_inv);
+    |real|::add_zero_left(|real|::subtract(total, init_inv));
+}
+
+// 5. Exact Telescoping Identity for the `n`-Step Riccati Defect Sum:
+//    `riccati_defect_sum(r_min, b, delta, steps) == (inv(r_min(steps)) + of_nat(steps) * delta) - inv(r_min(0))`.
+public machine riccati_defect_telescoping(
+    r_min: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    delta: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |proof|::Identity::<|real|::Real>(
+        riccati_defect_sum(r_min, bound, delta, steps),
+        |real|::subtract(
+            |real|::add(
+                |real|::inv_clamped(invoke r_min(steps), bound),
+                |real|::multiply(|real_embed|::of_nat(steps), delta)
+            ),
+            |real|::inv_clamped(invoke r_min(|nat|::Nat::Zero), bound)
+        )
+    )
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(r_min, bound, delta),
+        |nat|::Nat::Succ { prev } -> succ_case(r_min, bound, delta, prev)
+    }
+
+    machine zero_case(
+        r_min: |real_sequences|::RealSeq,
+        bound: |nat|::Nat,
+        delta: |real|::Real
+    ) {
+        let init_inv: |real|::Real = |real|::inv_clamped(invoke r_min(|nat|::Nat::Zero), bound);
+        |real|::mul_zero_left(delta);
+        |real|::add_zero_right(init_inv);
+        |real|::add_neg_right(init_inv);
+    }
+
+    machine succ_case(
+        r_min: |real_sequences|::RealSeq,
+        bound: |nat|::Nat,
+        delta: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let prev_inv: |real|::Real = |real|::inv_clamped(invoke r_min(prev), bound);
+        let next_inv: |real|::Real = |real|::inv_clamped(invoke r_min(|nat|::Nat::Succ { prev: prev }), bound);
+        let init_inv: |real|::Real = |real|::inv_clamped(invoke r_min(|nat|::Nat::Zero), bound);
+        let elapsed: |real|::Real = |real|::multiply(|real_embed|::of_nat(prev), delta);
+        riccati_defect_telescoping(r_min, bound, delta, prev);
+        riccati_telescope_step(prev_inv, next_inv, init_inv, elapsed, delta);
+        |real_ring|::real_mul_add_right(|real|::one(), |real_embed|::of_nat(prev), delta);
+        |real|::mul_one_left(delta);
+        |real|::add_comm(delta, elapsed);
+    }
+}
+
+// Helper: `total - init <= 0` implies `total <= init`.
+machine le_of_sub_le_zero(
+    total: |real|::Real,
+    init: |real|::Real
+)
+    requires |real|::Le(|real|::subtract(total, init), |real|::zero())
+    ensures |real|::Le(total, init)
+{
+    |real|::add_zero_left(|real|::negate(|real|::subtract(total, init)));
+    |real|::negate_add(total, |real|::negate(init));
+    |real|::negate_involutive(init);
+    |real|::add_comm(|real|::negate(total), init);
+}
+
+// Helper: `0 <= tail` implies `elapsed <= tail + elapsed`.
+machine le_add_of_nonneg_left(
+    tail: |real|::Real,
+    elapsed: |real|::Real
+)
+    requires |real|::Nonneg(tail)
+    ensures |real|::Le(elapsed, |real|::add(tail, elapsed))
+{
+    |real|::add_assoc(tail, elapsed, |real|::negate(elapsed));
+    |real|::add_neg_right(elapsed);
+    |real|::add_zero_right(tail);
+}
+
+// Helper: `0 <= tail` and `(tail + elapsed) - init <= 0` imply `elapsed <= init`.
+machine le_of_nonneg_add_sub_le_zero(
+    tail: |real|::Real,
+    elapsed: |real|::Real,
+    init: |real|::Real
+)
+    requires |real|::Nonneg(tail), |real|::Le(|real|::subtract(|real|::add(tail, elapsed), init), |real|::zero())
+    ensures |real|::Le(elapsed, init)
+{
+    le_add_of_nonneg_left(tail, elapsed);
+    le_of_sub_le_zero(|real|::add(tail, elapsed), init);
+    |real|::le_trans(elapsed, |real|::add(tail, elapsed), init);
+}
+
+// 6. Concrete Finite-Time Extinction Horizon Bound (`T <= (3/2) / R_min(0)`):
+//    Whenever the `n`-step Riccati defect sum is nonpositive (`<= 0`),
+//    the total elapsed scaled time `of_nat(steps) * delta` is bounded above by `inv(r_min(0))`.
+public machine riccati_extinction_horizon_bound(
+    r_min: |real_sequences|::RealSeq,
+    bound: |nat|::Nat,
+    delta: |real|::Real,
+    steps: |nat|::Nat
+)
+    requires |real|::Le(riccati_defect_sum(r_min, bound, delta, steps), |real|::zero())
+    ensures |real|::Le(
+        |real|::multiply(|real_embed|::of_nat(steps), delta),
+        |real|::inv_clamped(invoke r_min(|nat|::Nat::Zero), bound)
+    )
+{
+    riccati_defect_telescoping(r_min, bound, delta, steps);
+    |real|::inv_clamped_nonneg(invoke r_min(steps), bound);
+    le_of_nonneg_add_sub_le_zero(
+        |real|::inv_clamped(invoke r_min(steps), bound),
+        |real|::multiply(|real_embed|::of_nat(steps), delta),
+        |real|::inv_clamped(invoke r_min(|nat|::Nat::Zero), bound)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Continuous Perelman Blow-up Barrier `B(t) = 1 / (a - (2/3) t)`
+// ---------------------------------------------------------------------------
+
+public machine perelman_denom(
+    init_gap: |real|::Real,
+    time: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(init_gap, |real|::multiply(two_thirds(), time))
+}
+
+public machine perelman_barrier(
+    init_gap: |real|::Real,
+    time: |real|::Real,
+    bound: |nat|::Nat
+) -> |real|::Real {
+    |real|::inv_clamped(perelman_denom(init_gap, time), bound)
+}
+
+// Helper: `(a - k * t) - (a - k * (t + h)) == k * h` (abstract `k: Real` avoids unfolding `two_thirds`).
+machine linear_denom_step_eq(
+    init_gap: |real|::Real,
+    slope: |real|::Real,
+    time: |real|::Real,
+    step_h: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(init_gap, |real|::multiply(slope, time)),
+            |real|::subtract(init_gap, |real|::multiply(slope, |real|::add(time, step_h)))
+        ),
+        |real|::multiply(slope, step_h)
+    )
+{
+    let t_term: |real|::Real = |real|::multiply(slope, time);
+    let h_term: |real|::Real = |real|::multiply(slope, step_h);
+    |real_ring|::real_mul_add_left(slope, time, step_h);
+    |real|::negate_add(init_gap, |real|::negate(|real|::add(t_term, h_term)));
+    |real|::negate_involutive(|real|::add(t_term, h_term));
+    |real_ring|::real_add_four_swap(init_gap, |real|::negate(t_term), |real|::negate(init_gap), |real|::add(t_term, h_term));
+    |real|::add_neg_right(init_gap);
+    |real|::add_zero_left(|real|::add(|real|::negate(t_term), |real|::add(t_term, h_term)));
+    |real|::add_assoc(|real|::negate(t_term), t_term, h_term);
+    |real|::add_neg_left(t_term);
+    |real|::add_zero_left(h_term);
+}
+
+// Helper: if `d0 - d1 == step_val` and `1/(b+1) <= d0, d1`, then `inv(d1) - inv(d0) == step_val * (inv(d0) * inv(d1))`.
+machine barrier_diff_of_denom_diff(
+    d0: |real|::Real,
+    d1: |real|::Real,
+    step_val: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), d0), |real|::Le(|real|::inv_nat(bound), d1), |proof|::Identity::<|real|::Real>(|real|::subtract(d0, d1), step_val)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::inv_clamped(d1, bound), |real|::inv_clamped(d0, bound)),
+        |real|::multiply(
+            step_val,
+            |real|::multiply(|real|::inv_clamped(d0, bound), |real|::inv_clamped(d1, bound))
+        )
+    )
+{
+    reciprocal_diff_product_eq(d1, d0, bound);
+    |real|::mul_comm(|real|::inv_clamped(d1, bound), |real|::inv_clamped(d0, bound));
+}
+
+// 7. Exact Continuous Perelman Barrier Difference-Quotient Identity:
+//    `B(t + h) - B(t) == ((2/3) * h) * B(t) * B(t + h)`
+//    (giving `B'(t) = (2/3) B(t)^2` as `h -> 0`).
+public machine perelman_barrier_diff_eq(
+    init_gap: |real|::Real,
+    time: |real|::Real,
+    step_h: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), perelman_denom(init_gap, time)), |real|::Le(|real|::inv_nat(bound), perelman_denom(init_gap, |real|::add(time, step_h)))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(perelman_barrier(init_gap, |real|::add(time, step_h), bound), perelman_barrier(init_gap, time, bound)),
+        |real|::multiply(
+            |real|::multiply(two_thirds(), step_h),
+            |real|::multiply(perelman_barrier(init_gap, time, bound), perelman_barrier(init_gap, |real|::add(time, step_h), bound))
+        )
+    )
+{
+    linear_denom_step_eq(init_gap, two_thirds(), time, step_h);
+    barrier_diff_of_denom_diff(
+        perelman_denom(init_gap, time),
+        perelman_denom(init_gap, |real|::add(time, step_h)),
+        |real|::multiply(two_thirds(), step_h),
+        bound
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete Convex Neck-Cap Surgery Barrier Preservation
+// ---------------------------------------------------------------------------
+
+// 8. If both the retained thick manifold (`r_thick >= bound`) and the glued
+//    standard cap (`r_cap >= bound`) respect the scalar lower bound `bound`,
+//    then any convex collar blend `(1 - w) * r_thick + w * r_cap` (`0 <= w <= 1`)
+//    preserves `bound <= (1 - w) * r_thick + w * r_cap`.
+public machine surgery_convex_barrier_preserved(
+    lower_bound: |real|::Real,
+    r_thick: |real|::Real,
+    r_cap: |real|::Real,
+    weight: |real|::Real
+)
+    requires |real|::Nonneg(weight), |real|::Le(weight, |real|::one()), |real|::Le(lower_bound, r_thick), |real|::Le(lower_bound, r_cap)
+    ensures |real|::Le(
+        lower_bound,
+        |real|::add(
+            |real|::multiply(|real|::subtract(|real|::one(), weight), r_thick),
+            |real|::multiply(weight, r_cap)
+        )
+    )
+{
+    let one_sub_w: |real|::Real = |real|::subtract(|real|::one(), weight);
+    |real|::mul_le_mul_of_nonneg_left(one_sub_w, lower_bound, r_thick);
+    |real|::mul_le_mul_of_nonneg_left(weight, lower_bound, r_cap);
+    |real|::add_le_add_right(
+        |real|::multiply(one_sub_w, lower_bound),
+        |real|::multiply(one_sub_w, r_thick),
+        |real|::multiply(weight, lower_bound)
+    );
+    |real|::add_le_add_left(
+        |real|::multiply(weight, lower_bound),
+        |real|::multiply(weight, r_cap),
+        |real|::multiply(one_sub_w, r_thick)
+    );
+    |real|::le_trans(
+        |real|::add(|real|::multiply(one_sub_w, lower_bound), |real|::multiply(weight, lower_bound)),
+        |real|::add(|real|::multiply(one_sub_w, r_thick), |real|::multiply(weight, lower_bound)),
+        |real|::add(|real|::multiply(one_sub_w, r_thick), |real|::multiply(weight, r_cap))
+    );
+    |real_ring|::real_mul_add_right(one_sub_w, weight, lower_bound);
+    |real|::add_assoc(|real|::one(), |real|::negate(weight), weight);
+    |real|::add_neg_left(weight);
+    |real|::add_zero_right(|real|::one());
+    |real|::mul_one_left(lower_bound);
+}
