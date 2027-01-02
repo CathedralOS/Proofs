@@ -1,0 +1,480 @@
+// Concrete zero-axiom Cauchy `Real` polynomial ring, Horner evaluation
+// homomorphism, Ruffini synthetic division, Remainder Theorem, Factor Theorem,
+// and root-peeling theorem over `{omega}/language/core/math/real.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/real_field.omg;
+use mathematics/numbers/real_ring.omg;
+
+public machine head_or_zero(
+    coeffs: |real_sums|::RealList
+) -> |real|::Real {
+    let outcome: |real|::Real = match coeffs {
+        |real_sums|::RealList::Empty -> |real|::zero(),
+        |real_sums|::RealList::Cons { head, tail } -> head
+    };
+    outcome
+}
+
+public machine tail_or_empty(
+    coeffs: |real_sums|::RealList
+) -> |real_sums|::RealList {
+    let outcome: |real_sums|::RealList = match coeffs {
+        |real_sums|::RealList::Empty -> |real_sums|::RealList::Empty,
+        |real_sums|::RealList::Cons { head, tail } -> tail
+    };
+    outcome
+}
+
+// Horner evaluation of `a_0 + a_1 x + a_2 x^2 + ...` at `point`.
+public machine eval_poly(
+    coeffs: |real_sums|::RealList,
+    point: |real|::Real
+) -> |real|::Real
+    terminates by coeffs
+{
+    let outcome: |real|::Real = match coeffs {
+        |real_sums|::RealList::Empty -> |real|::zero(),
+        |real_sums|::RealList::Cons { head, tail } -> |real|::add(head, |real|::multiply(point, eval_poly(tail, point)))
+    };
+    outcome
+}
+
+public machine poly_const(
+    value: |real|::Real
+) -> |real_sums|::RealList {
+    |real_sums|::RealList::Cons { head: value, tail: |real_sums|::RealList::Empty }
+}
+
+public machine poly_linear(
+    constant_term: |real|::Real,
+    slope: |real|::Real
+) -> |real_sums|::RealList {
+    |real_sums|::RealList::Cons {
+        head: constant_term,
+        tail: |real_sums|::RealList::Cons { head: slope, tail: |real_sums|::RealList::Empty }
+    }
+}
+
+// Multiply a polynomial by `x`: shifts coefficients up by one degree.
+public machine poly_shift_x(
+    coeffs: |real_sums|::RealList
+) -> |real_sums|::RealList {
+    |real_sums|::RealList::Cons { head: |real|::zero(), tail: coeffs }
+}
+
+// Coefficient-wise polynomial addition.
+public machine poly_add(
+    left: |real_sums|::RealList,
+    right: |real_sums|::RealList
+) -> |real_sums|::RealList
+    terminates by left
+{
+    let outcome: |real_sums|::RealList = match left {
+        |real_sums|::RealList::Empty -> right,
+        |real_sums|::RealList::Cons { head, tail } -> |real_sums|::RealList::Cons {
+            head: |real|::add(head, head_or_zero(right)),
+            tail: poly_add(tail, tail_or_empty(right))
+        }
+    };
+    outcome
+}
+
+public machine poly_sub(
+    left: |real_sums|::RealList,
+    right: |real_sums|::RealList
+) -> |real_sums|::RealList {
+    poly_add(left, |real_sums|::negate_list(right))
+}
+
+// Cauchy-product polynomial multiplication.
+public machine poly_mul(
+    left: |real_sums|::RealList,
+    right: |real_sums|::RealList
+) -> |real_sums|::RealList
+    terminates by left
+{
+    let outcome: |real_sums|::RealList = match left {
+        |real_sums|::RealList::Empty -> |real_sums|::RealList::Empty,
+        |real_sums|::RealList::Cons { head, tail } -> poly_add(
+            |real_sums|::scale_list(head, right),
+            poly_shift_x(poly_mul(tail, right))
+        )
+    };
+    outcome
+}
+
+// Synthetic-division (Ruffini) quotient polynomial `Q` satisfying
+// `P(x) - P(root) == (x - root) * Q(x)`.
+public machine poly_ruffini_quotient(
+    coeffs: |real_sums|::RealList,
+    root: |real|::Real
+) -> |real_sums|::RealList
+    terminates by coeffs
+{
+    let outcome: |real_sums|::RealList = match coeffs {
+        |real_sums|::RealList::Empty -> |real_sums|::RealList::Empty,
+        |real_sums|::RealList::Cons { head, tail } -> poly_add(
+            tail,
+            |real_sums|::scale_list(root, poly_ruffini_quotient(tail, root))
+        )
+    };
+    outcome
+}
+
+// 1. Constant polynomial evaluates to its constant term.
+public machine eval_poly_const(
+    value: |real|::Real,
+    point: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_const(value), point), value)
+{
+    |real|::mul_zero_right(point);
+    |real|::add_zero_right(value);
+}
+
+// 2. Linear polynomial `a + b x` evaluates to `a + b * x`.
+public machine eval_poly_linear(
+    constant_term: |real|::Real,
+    slope: |real|::Real,
+    point: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_linear(constant_term, slope), point), |real|::add(constant_term, |real|::multiply(slope, point)))
+{
+    |real|::mul_zero_right(point);
+    |real|::add_zero_right(slope);
+    |real|::mul_comm(point, slope);
+}
+
+// 3. Evaluating any polynomial at `0` yields its constant coefficient.
+public machine eval_poly_at_zero(
+    coeffs: |real_sums|::RealList
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(coeffs, |real|::zero()), head_or_zero(coeffs))
+{
+    transition coeffs {
+        |real_sums|::RealList::Empty -> empty_case(),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {}
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: |real_sums|::RealList
+    ) {
+        |real|::mul_zero_left(eval_poly(tail, |real|::zero()));
+        |real|::add_zero_right(head);
+    }
+}
+
+// 4. `eval_poly(x * P, point) == point * eval_poly(P, point)`.
+public machine eval_poly_shift_x(
+    coeffs: |real_sums|::RealList,
+    point: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_shift_x(coeffs), point), |real|::multiply(point, eval_poly(coeffs, point)))
+{
+    |real|::add_zero_left(|real|::multiply(point, eval_poly(coeffs, point)));
+}
+
+// 5. Horner unfolding lemma for arbitrary coefficient lists.
+public machine eval_poly_unfold(
+    coeffs: |real_sums|::RealList,
+    point: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(coeffs, point), |real|::add(head_or_zero(coeffs), |real|::multiply(point, eval_poly(tail_or_empty(coeffs), point))))
+{
+    transition coeffs {
+        |real_sums|::RealList::Empty -> empty_case(point),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(head, tail, point)
+    }
+
+    machine empty_case(
+        point: |real|::Real
+    ) {
+        |real|::mul_zero_right(point);
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: |real_sums|::RealList,
+        point: |real|::Real
+    ) {}
+}
+
+// 6. Scalar multiplication distributes through polynomial evaluation.
+public machine eval_poly_scale(
+    factor: |real|::Real,
+    coeffs: |real_sums|::RealList,
+    point: |real|::Real
+)
+    terminates by coeffs
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(|real_sums|::scale_list(factor, coeffs), point), |real|::multiply(factor, eval_poly(coeffs, point)))
+{
+    transition coeffs {
+        |real_sums|::RealList::Empty -> empty_case(factor),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(factor, head, tail, point)
+    }
+
+    machine empty_case(
+        factor: |real|::Real
+    ) {
+        |real|::mul_zero_right(factor);
+    }
+
+    machine cons_case(
+        factor: |real|::Real,
+        head: |real|::Real,
+        tail: |real_sums|::RealList,
+        point: |real|::Real
+    ) {
+        eval_poly_scale(factor, tail, point);
+        |real|::mul_assoc(point, factor, eval_poly(tail, point));
+        |real|::mul_comm(point, factor);
+        |real|::mul_assoc(factor, point, eval_poly(tail, point));
+        |real|::mul_add_left(factor, head, |real|::multiply(point, eval_poly(tail, point)));
+    }
+}
+
+// 7. Negation distributes through polynomial evaluation.
+public machine eval_poly_neg(
+    coeffs: |real_sums|::RealList,
+    point: |real|::Real
+)
+    terminates by coeffs
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(|real_sums|::negate_list(coeffs), point), |real|::negate(eval_poly(coeffs, point)))
+{
+    transition coeffs {
+        |real_sums|::RealList::Empty -> empty_case(),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(head, tail, point)
+    }
+
+    machine empty_case() {
+        |real|::negate_zero();
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: |real_sums|::RealList,
+        point: |real|::Real
+    ) {
+        eval_poly_neg(tail, point);
+        |real|::negate_mul_right(point, eval_poly(tail, point));
+        |real|::negate_add(head, |real|::multiply(point, eval_poly(tail, point)));
+    }
+}
+
+// 8. Polynomial evaluation is an additive homomorphism: `(P + Q)(x) == P(x) + Q(x)`.
+public machine eval_poly_add(
+    left: |real_sums|::RealList,
+    right: |real_sums|::RealList,
+    point: |real|::Real
+)
+    terminates by left
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_add(left, right), point), |real|::add(eval_poly(left, point), eval_poly(right, point)))
+{
+    transition left {
+        |real_sums|::RealList::Empty -> empty_case(right, point),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(head, tail, right, point)
+    }
+
+    machine empty_case(
+        right: |real_sums|::RealList,
+        point: |real|::Real
+    ) {
+        |real|::add_zero_left(eval_poly(right, point));
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: |real_sums|::RealList,
+        right: |real_sums|::RealList,
+        point: |real|::Real
+    ) {
+        eval_poly_add(tail, tail_or_empty(right), point);
+        eval_poly_unfold(right, point);
+        |real|::mul_add_left(point, eval_poly(tail, point), eval_poly(tail_or_empty(right), point));
+        |real_ring|::real_add_four_swap(
+            head,
+            head_or_zero(right),
+            |real|::multiply(point, eval_poly(tail, point)),
+            |real|::multiply(point, eval_poly(tail_or_empty(right), point))
+        );
+    }
+}
+
+// 9. Polynomial evaluation preserves subtraction: `(P - Q)(x) == P(x) - Q(x)`.
+public machine eval_poly_sub(
+    left: |real_sums|::RealList,
+    right: |real_sums|::RealList,
+    point: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_sub(left, right), point), |real|::subtract(eval_poly(left, point), eval_poly(right, point)))
+{
+    eval_poly_add(left, |real_sums|::negate_list(right), point);
+    eval_poly_neg(right, point);
+}
+
+// 10. Polynomial evaluation is a multiplicative homomorphism: `(P * Q)(x) == P(x) * Q(x)`.
+public machine eval_poly_mul(
+    left: |real_sums|::RealList,
+    right: |real_sums|::RealList,
+    point: |real|::Real
+)
+    terminates by left
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_mul(left, right), point), |real|::multiply(eval_poly(left, point), eval_poly(right, point)))
+{
+    transition left {
+        |real_sums|::RealList::Empty -> empty_case(right, point),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(head, tail, right, point)
+    }
+
+    machine empty_case(
+        right: |real_sums|::RealList,
+        point: |real|::Real
+    ) {
+        |real|::mul_zero_left(eval_poly(right, point));
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: |real_sums|::RealList,
+        right: |real_sums|::RealList,
+        point: |real|::Real
+    ) {
+        eval_poly_add(|real_sums|::scale_list(head, right), poly_shift_x(poly_mul(tail, right)), point);
+        eval_poly_scale(head, right, point);
+        eval_poly_shift_x(poly_mul(tail, right), point);
+        eval_poly_mul(tail, right, point);
+        |real|::mul_assoc(point, eval_poly(tail, point), eval_poly(right, point));
+        |real_ring|::real_mul_add_right(head, |real|::multiply(point, eval_poly(tail, point)), eval_poly(right, point));
+    }
+}
+
+// Helper for the inductive step of Ruffini's Remainder Theorem:
+// `a + x*q_x == (a + r*q_r) + (x - r)*(q_x + r*d)` whenever `q_x == q_r + (x - r)*d`.
+machine ruffini_step_algebra(
+    head: |real|::Real,
+    point: |real|::Real,
+    root: |real|::Real,
+    tail_x: |real|::Real,
+    tail_r: |real|::Real,
+    quot_x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(tail_x, |real|::add(tail_r, |real|::multiply(|real|::subtract(point, root), quot_x)))
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(head, |real|::multiply(point, tail_x)), |real|::add(|real|::add(head, |real|::multiply(root, tail_r)), |real|::multiply(|real|::subtract(point, root), |real|::add(tail_x, |real|::multiply(root, quot_x)))))
+{
+    let diff: |real|::Real = |real|::subtract(point, root);
+    let r_q_r: |real|::Real = |real|::multiply(root, tail_r);
+    let r_diff_d: |real|::Real = |real|::multiply(root, |real|::multiply(diff, quot_x));
+    let diff_tx: |real|::Real = |real|::multiply(diff, tail_x);
+    |real|::mul_add_left(diff, tail_x, |real|::multiply(root, quot_x));
+    |real|::mul_assoc(diff, root, quot_x);
+    |real|::mul_comm(diff, root);
+    |real|::mul_assoc(root, diff, quot_x);
+    |real|::mul_add_left(root, tail_r, |real|::multiply(diff, quot_x));
+    |real_ring|::real_mul_sub_right(point, root, tail_x);
+    |real|::add_assoc(r_q_r, diff_tx, r_diff_d);
+    |real|::add_comm(diff_tx, r_diff_d);
+    |real|::add_assoc(r_q_r, r_diff_d, diff_tx);
+    |real|::add_comm(|real|::multiply(root, tail_x), diff_tx);
+    |real|::add_assoc(|real|::multiply(point, tail_x), |real|::negate(|real|::multiply(root, tail_x)), |real|::multiply(root, tail_x));
+    |real|::add_neg_left(|real|::multiply(root, tail_x));
+    |real|::add_zero_right(|real|::multiply(point, tail_x));
+    |real|::add_assoc(head, r_q_r, |real|::multiply(diff, |real|::add(tail_x, |real|::multiply(root, quot_x))));
+}
+
+// 11. Concrete Polynomial Remainder Theorem over Cauchy `Real`:
+//     `P(x) == P(r) + (x - r) * Q(x)` where `Q = poly_ruffini_quotient(P, r)`.
+public machine poly_remainder_theorem(
+    coeffs: |real_sums|::RealList,
+    root: |real|::Real,
+    point: |real|::Real
+)
+    terminates by coeffs
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(coeffs, point), |real|::add(eval_poly(coeffs, root), |real|::multiply(|real|::subtract(point, root), eval_poly(poly_ruffini_quotient(coeffs, root), point))))
+{
+    transition coeffs {
+        |real_sums|::RealList::Empty -> empty_case(root, point),
+        |real_sums|::RealList::Cons { head, tail } -> cons_case(head, tail, root, point)
+    }
+
+    machine empty_case(
+        root: |real|::Real,
+        point: |real|::Real
+    ) {
+        |real|::mul_zero_right(|real|::subtract(point, root));
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: |real_sums|::RealList,
+        root: |real|::Real,
+        point: |real|::Real
+    ) {
+        poly_remainder_theorem(tail, root, point);
+        eval_poly_add(tail, |real_sums|::scale_list(root, poly_ruffini_quotient(tail, root)), point);
+        eval_poly_scale(root, poly_ruffini_quotient(tail, root), point);
+        ruffini_step_algebra(
+            head,
+            point,
+            root,
+            eval_poly(tail, point),
+            eval_poly(tail, root),
+            eval_poly(poly_ruffini_quotient(tail, root), point)
+        );
+    }
+}
+
+// 12. Concrete Polynomial Factor Theorem over Cauchy `Real`:
+//     if `P(r) == 0`, then `P(x) == (x - r) * Q(x)`.
+public machine poly_factor_theorem(
+    coeffs: |real_sums|::RealList,
+    root: |real|::Real,
+    point: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(eval_poly(coeffs, root), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(coeffs, point), |real|::multiply(|real|::subtract(point, root), eval_poly(poly_ruffini_quotient(coeffs, root), point)))
+{
+    poly_remainder_theorem(coeffs, root, point);
+    |real|::add_zero_left(|real|::multiply(|real|::subtract(point, root), eval_poly(poly_ruffini_quotient(coeffs, root), point)));
+}
+
+// 13. Converse of the Factor Theorem: `(-r + x) * Q(x)` vanishes at `r`.
+public machine poly_linear_factor_vanishes_at_root(
+    coeffs: |real_sums|::RealList,
+    root: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_mul(poly_linear(|real|::negate(root), |real|::one()), coeffs), root), |real|::zero())
+{
+    eval_poly_mul(poly_linear(|real|::negate(root), |real|::one()), coeffs, root);
+    eval_poly_linear(|real|::negate(root), |real|::one(), root);
+    |real|::mul_one_left(root);
+    |real|::add_neg_left(root);
+    |real|::mul_zero_left(eval_poly(coeffs, root));
+}
+
+// 14. Concrete root-peeling theorem (key step for "degree d has at most d roots"):
+//     if `P(root) == 0`, `P(point) == 0`, and `1/(bound+1) <= |point - root|`,
+//     then the lower-degree Ruffini quotient also vanishes at `point`: `Q(point) == 0`.
+public machine poly_distinct_root_in_quotient(
+    coeffs: |real_sums|::RealList,
+    root: |real|::Real,
+    point: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(eval_poly(coeffs, root), |real|::zero()), |proof|::Identity::<|real|::Real>(eval_poly(coeffs, point), |real|::zero()), |real|::Le(|real|::inv_nat(bound), |real|::abs(|real|::subtract(point, root)))
+    ensures |proof|::Identity::<|real|::Real>(eval_poly(poly_ruffini_quotient(coeffs, root), point), |real|::zero())
+{
+    poly_factor_theorem(coeffs, root, point);
+    |real_field|::real_eq_zero_of_mul_eq_zero_left(
+        |real|::subtract(point, root),
+        eval_poly(poly_ruffini_quotient(coeffs, root), point),
+        bound
+    );
+}

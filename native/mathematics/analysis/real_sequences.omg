@@ -1,0 +1,421 @@
+// Concrete zero-axiom Cauchy `Real` metric space, sequence limit algebra,
+// telescoping sums, and geometric series identities over
+// `{omega}/language/core/math/real.omg` and `{omega}/language/core/math/nat.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+public data RealSeq = machine(index: |nat|::Nat) -> |real|::Real reaches none;
+
+// Euclidean metric `d(x, y) = |x - y|` on concrete Cauchy `Real`.
+public machine dist(
+    left: |real|::Real,
+    right: |real|::Real
+) -> |real|::Real {
+    |real|::abs(|real|::subtract(left, right))
+}
+
+// Partial sum of the first `count` terms of a sequence `seq: RealSeq`:
+// `sum_prefix(seq, 0) = 0`, `sum_prefix(seq, n + 1) = sum_prefix(seq, n) + seq(n)`.
+public machine sum_prefix(
+    seq: RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(sum_prefix(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+// Telescoping partial sum `sum_{k < count} (seq(k + 1) - seq(k))`.
+public machine diff_sum_prefix(
+    seq: RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            diff_sum_prefix(seq, prev),
+            |real|::subtract(invoke seq(|nat|::Nat::Succ { prev: prev }), invoke seq(prev))
+        )
+    };
+    outcome
+}
+
+// Geometric partial sum `1 + ratio + ... + ratio^(count - 1)`.
+public machine geom_sum(
+    ratio: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(geom_sum(ratio, prev), |real_sums|::pow_real(ratio, prev))
+    };
+    outcome
+}
+
+// 1. Metric zero-distance law: `d(x, x) == 0`.
+public machine dist_self(
+    value: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dist(value, value), |real|::zero())
+{
+    |real|::add_neg_right(value);
+    |real|::abs_zero();
+}
+
+// 2. Metric nonnegativity: `0 <= d(x, y)`.
+public machine dist_nonneg(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |real|::Nonneg(dist(left, right))
+{
+    |real|::nonneg_abs(|real|::subtract(left, right));
+}
+
+// 3. Metric symmetry: `d(x, y) == d(y, x)`.
+public machine dist_symm(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dist(left, right), dist(right, left))
+{
+    |real_order|::real_abs_sub_comm(left, right);
+}
+
+// 4. Metric separation: `d(x, y) <= 0` implies `x == y`.
+public machine eq_of_dist_le_zero(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Le(dist(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, right)
+{
+    |real|::nonneg_abs(|real|::subtract(left, right));
+    |real|::add_zero_left(|real|::negate(dist(left, right)));
+    |real|::nonneg_antisymm(dist(left, right));
+    |real|::le_abs_self(|real|::subtract(left, right));
+    |real|::abs_neg(|real|::subtract(left, right));
+    |real|::le_abs_self(|real|::negate(|real|::subtract(left, right)));
+    |real|::add_zero_left(|real|::negate(|real|::subtract(left, right)));
+    |real|::add_zero_left(|real|::negate(|real|::negate(|real|::subtract(left, right))));
+    |real|::negate_involutive(|real|::subtract(left, right));
+    |real|::nonneg_antisymm(|real|::subtract(left, right));
+    |real|::add_assoc(left, |real|::negate(right), right);
+    |real|::add_neg_left(right);
+    |real|::add_zero_right(left);
+    |real|::add_zero_left(right);
+}
+
+// Helper: `(a - b) + (b - c) == a - c`.
+machine sub_chain(
+    first: |real|::Real,
+    middle: |real|::Real,
+    last: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::subtract(first, middle), |real|::subtract(middle, last)),
+        |real|::subtract(first, last)
+    )
+{
+    |real|::add_assoc(first, |real|::negate(middle), |real|::subtract(middle, last));
+    |real|::add_assoc(|real|::negate(middle), middle, |real|::negate(last));
+    |real|::add_neg_left(middle);
+    |real|::add_zero_left(|real|::negate(last));
+}
+
+// 5. Metric triangle inequality: `d(x, z) <= d(x, y) + d(y, z)`.
+public machine dist_triangle(
+    first: |real|::Real,
+    middle: |real|::Real,
+    last: |real|::Real
+)
+    ensures |real|::Le(dist(first, last), |real|::add(dist(first, middle), dist(middle, last)))
+{
+    sub_chain(first, middle, last);
+    |real|::abs_add_le(|real|::subtract(first, middle), |real|::subtract(middle, last));
+}
+
+// 6. Reverse triangle inequality: `|x| - |y| <= d(x, y)`.
+public machine abs_sub_abs_le_dist(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |real|::Le(|real|::subtract(|real|::abs(left), |real|::abs(right)), dist(left, right))
+{
+    |real|::add_assoc(left, |real|::negate(right), right);
+    |real|::add_neg_left(right);
+    |real|::add_zero_right(left);
+    |real|::abs_add_le(|real|::subtract(left, right), right);
+    |real|::add_le_add_right(|real|::abs(left), |real|::add(dist(left, right), |real|::abs(right)), |real|::negate(|real|::abs(right)));
+    |real|::add_assoc(dist(left, right), |real|::abs(right), |real|::negate(|real|::abs(right)));
+    |real|::add_neg_right(|real|::abs(right));
+    |real|::add_zero_right(dist(left, right));
+}
+
+// 7. Distance of sums: `d(a1 + a2, b1 + b2) <= d(a1, b1) + d(a2, b2)`.
+public machine dist_add_le(
+    left_a: |real|::Real,
+    right_a: |real|::Real,
+    left_b: |real|::Real,
+    right_b: |real|::Real
+)
+    ensures |real|::Le(dist(|real|::add(left_a, left_b), |real|::add(right_a, right_b)), |real|::add(dist(left_a, right_a), dist(left_b, right_b)))
+{
+    |real_ring|::real_sub_add_sub(left_a, right_a, left_b, right_b);
+    |real|::abs_add_le(|real|::subtract(left_a, right_a), |real|::subtract(left_b, right_b));
+}
+
+// 8. Distance scaling: `d(c * x, c * y) == |c| * d(x, y)`.
+public machine dist_scale(
+    factor: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dist(|real|::multiply(factor, left), |real|::multiply(factor, right)), |real|::multiply(|real|::abs(factor), dist(left, right)))
+{
+    |real_ring|::real_mul_sub_left(factor, left, right);
+    |real|::abs_mul(factor, |real|::subtract(left, right));
+}
+
+// 9. Distance negation invariance: `d(-x, -y) == d(x, y)`.
+public machine dist_neg(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dist(|real|::negate(left), |real|::negate(right)), dist(left, right))
+{
+    |real|::negate_add(left, |real|::negate(right));
+    |real|::abs_neg(|real|::subtract(left, right));
+}
+
+// Helper: `a <= b` and `c <= d` implies `a + c <= b + d`.
+machine add_le_add_both(
+    left_lo: |real|::Real,
+    left_hi: |real|::Real,
+    right_lo: |real|::Real,
+    right_hi: |real|::Real
+)
+    requires |real|::Le(left_lo, left_hi), |real|::Le(right_lo, right_hi)
+    ensures |real|::Le(|real|::add(left_lo, right_lo), |real|::add(left_hi, right_hi))
+{
+    |real|::add_le_add_right(left_lo, left_hi, right_lo);
+    |real|::add_le_add_left(right_lo, right_hi, left_hi);
+    |real|::le_trans(
+        |real|::add(left_lo, right_lo),
+        |real|::add(left_hi, right_lo),
+        |real|::add(left_hi, right_hi)
+    );
+}
+
+// 10. Bilinear product distance bound:
+//     `d(a1 * b1, a2 * b2) <= |a1| * d(b1, b2) + d(a1, a2) * |b2|`.
+public machine dist_mul_le(
+    left_a: |real|::Real,
+    right_a: |real|::Real,
+    left_b: |real|::Real,
+    right_b: |real|::Real
+)
+    ensures |real|::Le(
+        dist(|real|::multiply(left_a, left_b), |real|::multiply(right_a, right_b)),
+        |real|::add(
+            |real|::multiply(|real|::abs(left_a), dist(left_b, right_b)),
+            |real|::multiply(dist(left_a, right_a), |real|::abs(right_b))
+        )
+    )
+{
+    let cross: |real|::Real = |real|::multiply(left_a, right_b);
+    dist_triangle(|real|::multiply(left_a, left_b), cross, |real|::multiply(right_a, right_b));
+    dist_scale(left_a, left_b, right_b);
+    |real_ring|::real_mul_sub_right(left_a, right_a, right_b);
+    |real|::abs_mul(|real|::subtract(left_a, right_a), right_b);
+}
+
+// 11. Sequence sum-limit step:
+//     if `d(a(n), L_a) <= eps_a` and `d(b(n), L_b) <= eps_b`,
+//     then `d(a(n) + b(n), L_a + L_b) <= eps_a + eps_b`.
+public machine seq_sum_limit_step(
+    seq_a: RealSeq,
+    seq_b: RealSeq,
+    lim_a: |real|::Real,
+    lim_b: |real|::Real,
+    eps_a: |real|::Real,
+    eps_b: |real|::Real,
+    index: |nat|::Nat
+)
+    requires |real|::Le(dist(invoke seq_a(index), lim_a), eps_a), |real|::Le(dist(invoke seq_b(index), lim_b), eps_b)
+    ensures |real|::Le(dist(|real|::add(invoke seq_a(index), invoke seq_b(index)), |real|::add(lim_a, lim_b)), |real|::add(eps_a, eps_b))
+{
+    dist_add_le(invoke seq_a(index), lim_a, invoke seq_b(index), lim_b);
+    add_le_add_both(dist(invoke seq_a(index), lim_a), eps_a, dist(invoke seq_b(index), lim_b), eps_b);
+    |real|::le_trans(
+        dist(|real|::add(invoke seq_a(index), invoke seq_b(index)), |real|::add(lim_a, lim_b)),
+        |real|::add(dist(invoke seq_a(index), lim_a), dist(invoke seq_b(index), lim_b)),
+        |real|::add(eps_a, eps_b)
+    );
+}
+
+// 12. Sequence scaling-limit step:
+//     if `d(a(n), L) <= eps`, then `d(c * a(n), c * L) <= |c| * eps`.
+public machine seq_scale_limit_step(
+    seq: RealSeq,
+    factor: |real|::Real,
+    limit: |real|::Real,
+    eps: |real|::Real,
+    index: |nat|::Nat
+)
+    requires |real|::Le(dist(invoke seq(index), limit), eps)
+    ensures |real|::Le(dist(|real|::multiply(factor, invoke seq(index)), |real|::multiply(factor, limit)), |real|::multiply(|real|::abs(factor), eps))
+{
+    dist_scale(factor, invoke seq(index), limit);
+    |real|::nonneg_abs(factor);
+    |real|::mul_le_mul_of_nonneg_left(|real|::abs(factor), dist(invoke seq(index), limit), eps);
+}
+
+// 13. Convergent sequences are Cauchy:
+//     if `d(a(i), L) <= eps` and `d(a(j), L) <= eps`, then `d(a(i), a(j)) <= eps + eps`.
+public machine seq_cauchy_of_convergent(
+    seq: RealSeq,
+    limit: |real|::Real,
+    eps: |real|::Real,
+    first: |nat|::Nat,
+    second: |nat|::Nat
+)
+    requires |real|::Le(dist(invoke seq(first), limit), eps), |real|::Le(dist(invoke seq(second), limit), eps)
+    ensures |real|::Le(dist(invoke seq(first), invoke seq(second)), |real|::add(eps, eps))
+{
+    dist_triangle(invoke seq(first), limit, invoke seq(second));
+    dist_symm(limit, invoke seq(second));
+    add_le_add_both(dist(invoke seq(first), limit), eps, dist(invoke seq(second), limit), eps);
+    |real|::le_trans(
+        dist(invoke seq(first), invoke seq(second)),
+        |real|::add(dist(invoke seq(first), limit), dist(invoke seq(second), limit)),
+        |real|::add(eps, eps)
+    );
+}
+
+// 14. Limit-uniqueness separation bound:
+//     if `d(a(n), L1) <= eps` and `d(a(n), L2) <= eps`, then `d(L1, L2) <= eps + eps`.
+public machine seq_limit_separation(
+    seq: RealSeq,
+    lim_a: |real|::Real,
+    lim_b: |real|::Real,
+    eps: |real|::Real,
+    index: |nat|::Nat
+)
+    requires |real|::Le(dist(invoke seq(index), lim_a), eps), |real|::Le(dist(invoke seq(index), lim_b), eps)
+    ensures |real|::Le(dist(lim_a, lim_b), |real|::add(eps, eps))
+{
+    dist_triangle(lim_a, invoke seq(index), lim_b);
+    dist_symm(lim_a, invoke seq(index));
+    add_le_add_both(dist(invoke seq(index), lim_a), eps, dist(invoke seq(index), lim_b), eps);
+    |real|::le_trans(
+        dist(lim_a, lim_b),
+        |real|::add(dist(invoke seq(index), lim_a), dist(invoke seq(index), lim_b)),
+        |real|::add(eps, eps)
+    );
+}
+
+// 15. Concrete Telescoping Sum Theorem for arbitrary `seq: RealSeq`:
+//     `sum_{k < n} (seq(k + 1) - seq(k)) == seq(n) - seq(0)`.
+public machine telescoping_sum(
+    seq: RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(diff_sum_prefix(seq, count), |real|::subtract(invoke seq(count), invoke seq(|nat|::Nat::Zero)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(seq),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case(
+        seq: RealSeq
+    ) {
+        |real|::add_neg_right(invoke seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        seq: RealSeq,
+        prev: |nat|::Nat
+    ) {
+        telescoping_sum(seq, prev);
+        |real|::add_comm(
+            |real|::subtract(invoke seq(prev), invoke seq(|nat|::Nat::Zero)),
+            |real|::subtract(invoke seq(|nat|::Nat::Succ { prev: prev }), invoke seq(prev))
+        );
+        sub_chain(invoke seq(|nat|::Nat::Succ { prev: prev }), invoke seq(prev), invoke seq(|nat|::Nat::Zero));
+    }
+}
+
+// 16. Concrete Geometric Series Telescoping Identity over Cauchy `Real`:
+//     `(1 - r) * (1 + r + ... + r^(n - 1)) == 1 - r^n`.
+public machine geom_sum_telescoping(
+    ratio: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::subtract(|real|::one(), ratio), geom_sum(ratio, count)),
+        |real|::subtract(|real|::one(), |real_sums|::pow_real(ratio, count))
+    )
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(ratio),
+        |nat|::Nat::Succ { prev } -> succ_case(ratio, prev)
+    }
+
+    machine zero_case(
+        ratio: |real|::Real
+    ) {
+        |real|::mul_zero_right(|real|::subtract(|real|::one(), ratio));
+        |real|::add_neg_right(|real|::one());
+    }
+
+    machine succ_case(
+        ratio: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let power: |real|::Real = |real_sums|::pow_real(ratio, prev);
+        geom_sum_telescoping(ratio, prev);
+        |real|::mul_add_left(|real|::subtract(|real|::one(), ratio), geom_sum(ratio, prev), power);
+        |real_ring|::real_mul_sub_right(|real|::one(), ratio, power);
+        |real|::mul_one_left(power);
+        sub_chain(|real|::one(), power, |real|::multiply(ratio, power));
+    }
+}
+
+// 17. Concrete Geometric Series Closed Form via `|real|::inv_nonzero`:
+//     when `1/(bound+1) <= |1 - ratio|`,
+//     `geom_sum(ratio, n) == (1 - ratio^n) * inv_nonzero(1 - ratio, bound)`.
+public machine geom_sum_closed_form(
+    ratio: |real|::Real,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(|real|::subtract(|real|::one(), ratio)))
+    ensures |proof|::Identity::<|real|::Real>(
+        geom_sum(ratio, count),
+        |real|::multiply(|real|::subtract(|real|::one(), |real_sums|::pow_real(ratio, count)), |real|::inv_nonzero(|real|::subtract(|real|::one(), ratio), bound))
+    )
+{
+    let one_sub_r: |real|::Real = |real|::subtract(|real|::one(), ratio);
+    let inv_one_sub_r: |real|::Real = |real|::inv_nonzero(one_sub_r, bound);
+    geom_sum_telescoping(ratio, count);
+    |real|::mul_inv_nonzero_left(one_sub_r, bound);
+    |real|::mul_assoc(inv_one_sub_r, one_sub_r, geom_sum(ratio, count));
+    |real|::mul_one_left(geom_sum(ratio, count));
+    |real|::mul_comm(inv_one_sub_r, |real|::subtract(|real|::one(), |real_sums|::pow_real(ratio, count)));
+}

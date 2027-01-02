@@ -7,8 +7,10 @@
     {"path": "mathematics/algebra/ordered.omg", "check_at_root": true},
     {"path": "mathematics/algebra/ordered_laws.omg", "check_at_root": true},
     {"path": "mathematics/algebra/ordered_ring_laws.omg", "check_at_root": true},
+    {"path": "mathematics/algebra/polynomials.omg", "check_at_root": true},
     {"path": "mathematics/analysis/filters.omg", "check_at_root": false},
     {"path": "mathematics/analysis/real_sums.omg", "check_at_root": false},
+    {"path": "mathematics/analysis/real_sequences.omg", "check_at_root": true},
     {"path": "mathematics/analysis/complex_sums.omg", "check_at_root": true},
     {"path": "mathematics/analysis/euler_products.omg", "check_at_root": true},
     {"path": "mathematics/linear_algebra/matrices.omg", "check_at_root": true},
@@ -864,6 +866,34 @@
       "source": "mathematics/analysis/euler_products.omg",
       "old": "    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound)))\n    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), |complex_field|::inv(euler_factor(term), |real|::sq_bound(bound))).re, |real|::one())",
       "new": "    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), |complex_field|::inv(euler_factor(term), |real|::sq_bound(bound))).re, |real|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "polynomials_remainder_missing_ih",
+      "source": "mathematics/algebra/polynomials.omg",
+      "old": "        poly_remainder_theorem(tail, root, point);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "polynomials_factor_missing_root_premise",
+      "source": "mathematics/algebra/polynomials.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(eval_poly(coeffs, root), |real|::zero())\n    ensures |proof|::Identity::<|real|::Real>(eval_poly(coeffs, point), |real|::multiply(|real|::subtract(point, root), eval_poly(poly_ruffini_quotient(coeffs, root), point)))",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(eval_poly(coeffs, point), |real|::multiply(|real|::subtract(point, root), eval_poly(poly_ruffini_quotient(coeffs, root), point)))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_sequences_telescoping_missing_ih",
+      "source": "mathematics/analysis/real_sequences.omg",
+      "old": "        telescoping_sum(seq, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_sequences_geom_closed_missing_bound",
+      "source": "mathematics/analysis/real_sequences.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(|real|::subtract(|real|::one(), ratio)))\n    ensures |proof|::Identity::<|real|::Real>(\n        geom_sum(ratio, count),",
+      "new": "    ensures |proof|::Identity::<|real|::Real>(\n        geom_sum(ratio, count),",
       "expect": "cannot prove"
     }
   ]
