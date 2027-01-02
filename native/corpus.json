@@ -91,6 +91,7 @@
     {"path": "riemann/concrete_euler_maclaurin_and_zeta_continuation.omg", "check_at_root": true},
     {"path": "riemann/concrete_hilbert_polya_and_weil_positivity.omg", "check_at_root": true},
     {"path": "riemann/concrete_dedekind_zeta_factorization.omg", "check_at_root": true},
+    {"path": "riemann/concrete_selberg_orthogonality_and_mertens.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -132,6 +133,7 @@
     {"path": "poincare/concrete_kneser_milnor_prime_decomp.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg", "check_at_root": true},
     {"path": "poincare/concrete_spherical_space_forms_and_quaternions.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1667,6 +1669,34 @@
       "source": "poincare/concrete_spherical_space_forms_and_quaternions.omg",
       "old": "    requires |proof|::Identity::<|real|::Real>(vol_s3, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: order_minus_two } }), vol_quot)), |real|::Nonneg(vol_quot)",
       "new": "    requires |proof|::Identity::<|real|::Real>(vol_s3, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: order_minus_two } }), vol_quot))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mertens_prime_sum_missing_ih",
+      "source": "riemann/concrete_selberg_orthogonality_and_mertens.omg",
+      "old": "        mertens_prime_power_sum_nonneg(weights, phases, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mertens_dlvp_missing_lower_bound",
+      "source": "riemann/concrete_selberg_orthogonality_and_mertens.omg",
+      "old": "    requires |real|::Nonneg(z0), |real|::Nonneg(z1), |real|::Nonneg(z2), |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(z0, |real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), |real|::Le(z1, |real|::multiply(c1, eps)), |real|::Le(z2, c2), |real|::Le(|real|::one(), |real|::multiply(|real|::multiply(real_cube(z0), real_fourth(z1)), z2))",
+      "new": "    requires |real|::Nonneg(z0), |real|::Nonneg(z1), |real|::Nonneg(z2), |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(z0, |real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), |real|::Le(z1, |real|::multiply(c1, eps)), |real|::Le(z2, c2)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pseudolocality_missing_rm_bound",
+      "source": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(b_a), alpha), |real|::Le(|real|::inv_nat(b_er), eps_r0_sq), |real|::Le(|real|::inv_nat(b_aer), |real|::multiply(alpha, eps_r0_sq)), |real|::Le(rm_norm, |real|::add(|real|::inv_clamped(|real|::multiply(alpha, eps_r0_sq), b_aer), |real|::inv_clamped(eps_r0_sq, b_er)))",
+      "new": "    requires |real|::Le(|real|::inv_nat(b_a), alpha), |real|::Le(|real|::inv_nat(b_er), eps_r0_sq), |real|::Le(|real|::inv_nat(b_aer), |real|::multiply(alpha, eps_r0_sq))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_extinction_collapse_missing_blowup",
+      "source": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg",
+      "old": "    requires |real|::Nonneg(diam_sq), |real|::Le(|real|::inv_nat(b_c), c_pinch), |real|::Le(|real|::inv_nat(b_rem), time_rem), |real|::Le(|real|::inv_clamped(time_rem, b_rem), scalar_r), |real|::Le(|real|::multiply(|real|::multiply(c_pinch, scalar_r), diam_sq), |real|::multiply(real_two(), pi_sq))",
+      "new": "    requires |real|::Nonneg(diam_sq), |real|::Le(|real|::inv_nat(b_c), c_pinch), |real|::Le(|real|::inv_nat(b_rem), time_rem), |real|::Le(|real|::multiply(|real|::multiply(c_pinch, scalar_r), diam_sq), |real|::multiply(real_two(), pi_sq))",
       "expect": "cannot prove"
     }
   ]
