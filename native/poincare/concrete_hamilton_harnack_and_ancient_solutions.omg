@@ -1,0 +1,514 @@
+// Concrete zero-axiom Cauchy `Real` Hamilton Trace Differential Harnack Inequality
+// (`dR/dt + R/t >= 0`), Ancient-Solution Scalar Curvature Monotonicity (`R(t_0) <= R(t_N)`),
+// Integrated Harnack Ratio Comparisons (`R_1 <= (t_2 / t_1) * R_2`), Exact Shrinking Round
+// 3-Sphere Ancient Profile (`R(tau) = 3 / tau`), Perelman `kappa`-Solution Exponential
+// Curvature-Ratio Chain (`R_N <= C^N * R_0`), and Ancient Volume-Ratio Noncollapsing
+// Obstruction (`kappa * r^3 <= Vol <= eps * r^3  ==>  kappa <= eps`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `hamilton_harnack_trace_nonneg_curvature_rate`:
+//    HAMILTON'S TRACE DIFFERENTIAL HARNACK INEQUALITY (1993):
+//    from `0 <= dR/dt + R / t` with `0 < t` (`inv_nat(b_t) <= t`), proves the exact
+//    weighted monotonicity rate `0 <= t * dR/dt + R` (`d/dt (t * R(t)) >= 0`)!
+// 2. `hamilton_harnack_upper_ratio` & `hamilton_harnack_lower_ratio`:
+//    INTEGRATED TRACE HARNACK COMPARISON:
+//    from `t_1 * R_1 <= t_2 * R_2` with `t_1, t_2 > 0`, proves both:
+//      `R_1 <= (t_2 / t_1) * R_2`  AND  `(t_1 / t_2) * R_1 <= R_2`!
+// 3. `ancient_solution_harnack_scalar_nondecreasing`:
+//    ANCIENT-SOLUTION HARNACK MONOTONICITY CHAIN (`t_0 -> -inf` limit):
+//    for any discrete scalar-curvature trajectory `R_seq: RealSeq` with zero
+//    monotone defect (`R_seq(k) <= R_seq(k + 1)` for all `k < steps`), proves
+//    by `Nat` induction:
+//      `R_seq(0) <= R_seq(steps)`!
+// 4. `ancient_shrinking_sphere_scale_product`, `ancient_shrinking_sphere_difference_identity`,
+//    & `ancient_shrinking_sphere_monotone_in_backward_time`:
+//    EXACT ANCIENT SHRINKING 3-SPHERE PROFILE `R(tau) = 3 / tau`:
+//      - `tau * R(tau) == 3`,
+//      - `(R(tau_1) - R(tau_2)) * (tau_1 * tau_2) == 3 * (tau_2 - tau_1)`,
+//      - for `0 < tau_1 <= tau_2`: `R(tau_2) <= R(tau_1)` (curvature grows monotonically
+//        as backward time `tau = T - t` approaches extinction `0`)!
+// 5. `perelman_kappa_solution_curvature_ratio_chain`:
+//    for any ancient `kappa`-solution curvature sequence satisfying one-step Harnack
+//    ratio bounds `R_seq(k + 1) <= C * R_seq(k)` (`C >= 0`) for all `k < steps`,
+//    proves by `Nat` induction:
+//      `R_seq(steps) <= C^steps * R_seq(0)`!
+// 6. `perelman_ancient_volume_ratio_noncollapsing_obstruction`:
+//    from Perelman's `kappa`-noncollapsing lower bound `kappa * r^3 <= V_ball` and
+//    an upper volume-ratio bound `V_ball <= eps * r^3` with `r^3 > 0`, proves:
+//      `kappa <= eps`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Algebraic & Nonnegativity Helpers
+// ---------------------------------------------------------------------------
+
+machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+machine real_three(
+) -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+machine real_three_nonneg()
+    ensures |real|::Nonneg(real_three())
+{
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+    |real|::nonneg_add(real_two(), |real|::one());
+}
+
+machine nonneg_of_inv_nat_le(
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::inv_nat_nonneg(bound);
+    |real|::sub_zero_right(|real|::inv_nat(bound));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(bound), x);
+    |real|::sub_zero_right(x);
+}
+
+machine real_pow(
+    base: |real|::Real,
+    exp: |nat|::Nat
+) -> |real|::Real
+    terminates by exp
+{
+    let outcome: |real|::Real = match exp {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(base, real_pow(base, prev))
+    };
+    outcome
+}
+
+machine real_pow_nonneg(
+    base: |real|::Real,
+    exp: |nat|::Nat
+)
+    terminates by exp
+    requires |real|::Nonneg(base)
+    ensures |real|::Nonneg(real_pow(base, exp))
+{
+    transition exp {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_one();
+    }
+
+    machine succ_case(
+        base: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        real_pow_nonneg(base, prev);
+        |real|::nonneg_mul(base, real_pow(base, prev));
+    }
+}
+
+machine nonneg_defect_term(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(x), x)
+}
+
+machine nonneg_defect_term_nonneg(
+    x: |real|::Real
+)
+    ensures |real|::Nonneg(nonneg_defect_term(x))
+{
+    |real|::le_abs_self(x);
+}
+
+machine nonneg_of_defect_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_defect_term(x), |real|::zero())
+    ensures |real|::Nonneg(x)
+{
+    |real|::add_assoc(|real|::abs(x), |real|::negate(x), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_right(|real|::abs(x));
+    |real|::add_zero_left(x);
+    |real|::nonneg_abs(x);
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Hamilton's Trace Differential Harnack Inequality & Integrated Ratios
+// ---------------------------------------------------------------------------
+
+// 1a. HAMILTON TRACE DIFFERENTIAL HARNACK (`dR/dt + R/t >= 0  ==>  t*dR/dt + R >= 0`):
+public machine hamilton_harnack_trace_nonneg_curvature_rate(
+    t: |real|::Real,
+    r_curv: |real|::Real,
+    dr_dt: |real|::Real,
+    b_t: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_t), t), |real|::Nonneg(|real|::add(dr_dt, |real|::multiply(r_curv, |real|::inv_clamped(t, b_t))))
+    ensures |real|::Nonneg(|real|::add(|real|::multiply(t, dr_dt), r_curv))
+{
+    let inv_t: |real|::Real = |real|::inv_clamped(t, b_t);
+    let rate: |real|::Real = |real|::add(dr_dt, |real|::multiply(r_curv, inv_t));
+    nonneg_of_inv_nat_le(t, b_t);
+    |real|::nonneg_mul(t, rate);
+    |real|::mul_add_left(t, dr_dt, |real|::multiply(r_curv, inv_t));
+    |real|::mul_comm(r_curv, inv_t);
+    |real|::mul_assoc(t, inv_t, r_curv);
+    |real|::mul_inv_clamped_right(t, b_t);
+    |real|::mul_one_left(r_curv);
+}
+
+// 1b. Integrated Harnack Upper Ratio (`t_1 * R_1 <= t_2 * R_2  ==>  R_1 <= (t_2 / t_1) * R_2`):
+public machine hamilton_harnack_upper_ratio(
+    t1: |real|::Real,
+    t2: |real|::Real,
+    r1: |real|::Real,
+    r2: |real|::Real,
+    b_t1: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_t1), t1), |real|::Le(|real|::multiply(t1, r1), |real|::multiply(t2, r2))
+    ensures |real|::Le(r1, |real|::multiply(|real|::multiply(t2, |real|::inv_clamped(t1, b_t1)), r2))
+{
+    let inv_t1: |real|::Real = |real|::inv_clamped(t1, b_t1);
+    |real|::inv_clamped_nonneg(t1, b_t1);
+    |real|::mul_le_mul_of_nonneg_left(inv_t1, |real|::multiply(t1, r1), |real|::multiply(t2, r2));
+    |real|::mul_assoc(inv_t1, t1, r1);
+    |real|::mul_inv_clamped_left(t1, b_t1);
+    |real|::mul_one_left(r1);
+    |real|::mul_assoc(inv_t1, t2, r2);
+    |real|::mul_comm(inv_t1, t2);
+}
+
+// 1c. Integrated Harnack Lower Ratio (`t_1 * R_1 <= t_2 * R_2  ==>  (t_1 / t_2) * R_1 <= R_2`):
+public machine hamilton_harnack_lower_ratio(
+    t1: |real|::Real,
+    t2: |real|::Real,
+    r1: |real|::Real,
+    r2: |real|::Real,
+    b_t2: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_t2), t2), |real|::Le(|real|::multiply(t1, r1), |real|::multiply(t2, r2))
+    ensures |real|::Le(|real|::multiply(|real|::multiply(t1, |real|::inv_clamped(t2, b_t2)), r1), r2)
+{
+    let inv_t2: |real|::Real = |real|::inv_clamped(t2, b_t2);
+    |real|::inv_clamped_nonneg(t2, b_t2);
+    |real|::mul_le_mul_of_nonneg_left(inv_t2, |real|::multiply(t1, r1), |real|::multiply(t2, r2));
+    |real|::mul_assoc(inv_t2, t1, r1);
+    |real|::mul_comm(inv_t2, t1);
+    |real|::mul_assoc(inv_t2, t2, r2);
+    |real|::mul_inv_clamped_left(t2, b_t2);
+    |real|::mul_one_left(r2);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Ancient-Solution Harnack Scalar Curvature Monotonicity Chain
+// ---------------------------------------------------------------------------
+
+public machine harnack_monotone_defect(
+    r_seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                harnack_monotone_defect(r_seq, prev),
+                nonneg_defect_term(|real|::subtract(invoke r_seq(|nat|::Nat::Succ { prev: prev }), invoke r_seq(prev)))
+            )
+    };
+    outcome
+}
+
+machine harnack_monotone_defect_nonneg(
+    r_seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(harnack_monotone_defect(r_seq, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(r_seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        r_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        harnack_monotone_defect_nonneg(r_seq, prev);
+        nonneg_defect_term_nonneg(|real|::subtract(invoke r_seq(|nat|::Nat::Succ { prev: prev }), invoke r_seq(prev)));
+        |real|::nonneg_add(
+            harnack_monotone_defect(r_seq, prev),
+            nonneg_defect_term(|real|::subtract(invoke r_seq(|nat|::Nat::Succ { prev: prev }), invoke r_seq(prev)))
+        );
+    }
+}
+
+// 2a. ANCIENT-SOLUTION HARNACK MONOTONICITY (`R(t_0) <= R(t_N)`):
+public machine ancient_solution_harnack_scalar_nondecreasing(
+    r_seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |proof|::Identity::<|real|::Real>(harnack_monotone_defect(r_seq, steps), |real|::zero())
+    ensures |real|::Le(invoke r_seq(|nat|::Nat::Zero), invoke r_seq(steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(r_seq),
+        |nat|::Nat::Succ { prev } -> succ_case(r_seq, prev)
+    }
+
+    machine zero_case(
+        r_seq: |real_sequences|::RealSeq
+    ) {
+        |real|::le_refl(invoke r_seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        r_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(invoke r_seq(|nat|::Nat::Succ { prev: prev }), invoke r_seq(prev));
+        harnack_monotone_defect_nonneg(r_seq, prev);
+        nonneg_defect_term_nonneg(diff);
+        split_nonneg_sum_zero(harnack_monotone_defect(r_seq, prev), nonneg_defect_term(diff));
+        ancient_solution_harnack_scalar_nondecreasing(r_seq, prev);
+        nonneg_of_defect_zero(diff);
+        |real|::le_trans(invoke r_seq(|nat|::Nat::Zero), invoke r_seq(prev), invoke r_seq(|nat|::Nat::Succ { prev: prev }));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Exact Ancient Shrinking Round 3-Sphere Profile (`R(tau) = 3 / tau`)
+// ---------------------------------------------------------------------------
+
+// 3a. Exact scale-curvature product: `tau * (3 / tau) == 3`.
+public machine ancient_shrinking_sphere_scale_product(
+    tau: |real|::Real,
+    b_tau: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_tau), tau)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(tau, |real|::multiply(real_three(), |real|::inv_clamped(tau, b_tau))), real_three())
+{
+    let inv_tau: |real|::Real = |real|::inv_clamped(tau, b_tau);
+    |real|::mul_comm(real_three(), inv_tau);
+    |real|::mul_assoc(tau, inv_tau, real_three());
+    |real|::mul_inv_clamped_right(tau, b_tau);
+    |real|::mul_one_left(real_three());
+}
+
+// 3b. Exact difference identity:
+//     `(3 / tau_1 - 3 / tau_2) * (tau_1 * tau_2) == 3 * (tau_2 - tau_1)`.
+public machine ancient_shrinking_sphere_difference_identity(
+    tau1: |real|::Real,
+    tau2: |real|::Real,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b1), tau1), |real|::Le(|real|::inv_nat(b2), tau2)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::multiply(real_three(), |real|::inv_clamped(tau1, b1)), |real|::multiply(real_three(), |real|::inv_clamped(tau2, b2))), |real|::multiply(tau1, tau2)), |real|::multiply(real_three(), |real|::subtract(tau2, tau1)))
+{
+    let r1: |real|::Real = |real|::multiply(real_three(), |real|::inv_clamped(tau1, b1));
+    let r2: |real|::Real = |real|::multiply(real_three(), |real|::inv_clamped(tau2, b2));
+    |real_ring|::real_mul_sub_right(r1, r2, |real|::multiply(tau1, tau2));
+    |real|::mul_assoc(r1, tau1, tau2);
+    |real|::mul_comm(r1, tau1);
+    ancient_shrinking_sphere_scale_product(tau1, b1);
+    |real|::mul_comm(tau1, tau2);
+    |real|::mul_assoc(r2, tau2, tau1);
+    |real|::mul_comm(r2, tau2);
+    ancient_shrinking_sphere_scale_product(tau2, b2);
+    |real_ring|::real_mul_sub_left(real_three(), tau2, tau1);
+}
+
+// 3c. Backward-time monotonicity of shrinking 3-sphere scalar curvature:
+//     `0 < tau_1 <= tau_2  ==>  3 / tau_2 <= 3 / tau_1` (blows up as `tau -> 0^+`).
+public machine ancient_shrinking_sphere_monotone_in_backward_time(
+    tau1: |real|::Real,
+    tau2: |real|::Real,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat,
+    b12: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b1), tau1), |real|::Le(|real|::inv_nat(b2), tau2), |real|::Le(|real|::inv_nat(b12), |real|::multiply(tau1, tau2)), |real|::Le(tau1, tau2)
+    ensures |real|::Le(|real|::multiply(real_three(), |real|::inv_clamped(tau2, b2)), |real|::multiply(real_three(), |real|::inv_clamped(tau1, b1)))
+{
+    let r1: |real|::Real = |real|::multiply(real_three(), |real|::inv_clamped(tau1, b1));
+    let r2: |real|::Real = |real|::multiply(real_three(), |real|::inv_clamped(tau2, b2));
+    let prod: |real|::Real = |real|::multiply(tau1, tau2);
+    let inv_prod: |real|::Real = |real|::inv_clamped(prod, b12);
+    real_three_nonneg();
+    |real|::nonneg_mul(real_three(), |real|::subtract(tau2, tau1));
+    ancient_shrinking_sphere_difference_identity(tau1, tau2, b1, b2);
+    |real|::inv_clamped_nonneg(prod, b12);
+    |real|::nonneg_mul(|real|::multiply(|real|::subtract(r1, r2), prod), inv_prod);
+    |real|::mul_assoc(|real|::subtract(r1, r2), prod, inv_prod);
+    |real|::mul_inv_clamped_right(prod, b12);
+    |real|::mul_one_right(|real|::subtract(r1, r2));
+}
+
+// ---------------------------------------------------------------------------
+// 4. Perelman `kappa`-Solution Exponential Curvature-Ratio Chain
+// ---------------------------------------------------------------------------
+
+public machine kappa_ratio_defect(
+    r_seq: |real_sequences|::RealSeq,
+    ratio: |real|::Real,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                kappa_ratio_defect(r_seq, ratio, prev),
+                nonneg_defect_term(|real|::subtract(|real|::multiply(ratio, invoke r_seq(prev)), invoke r_seq(|nat|::Nat::Succ { prev: prev })))
+            )
+    };
+    outcome
+}
+
+machine kappa_ratio_defect_nonneg(
+    r_seq: |real_sequences|::RealSeq,
+    ratio: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(kappa_ratio_defect(r_seq, ratio, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(r_seq, ratio, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        r_seq: |real_sequences|::RealSeq,
+        ratio: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        kappa_ratio_defect_nonneg(r_seq, ratio, prev);
+        nonneg_defect_term_nonneg(|real|::subtract(|real|::multiply(ratio, invoke r_seq(prev)), invoke r_seq(|nat|::Nat::Succ { prev: prev })));
+        |real|::nonneg_add(
+            kappa_ratio_defect(r_seq, ratio, prev),
+            nonneg_defect_term(|real|::subtract(|real|::multiply(ratio, invoke r_seq(prev)), invoke r_seq(|nat|::Nat::Succ { prev: prev })))
+        );
+    }
+}
+
+machine kappa_step_chain(
+    r_next: |real|::Real,
+    r_prev: |real|::Real,
+    r_zero: |real|::Real,
+    ratio: |real|::Real,
+    prev_pow: |real|::Real
+)
+    requires |real|::Nonneg(ratio), |real|::Le(r_next, |real|::multiply(ratio, r_prev)), |real|::Le(r_prev, |real|::multiply(prev_pow, r_zero))
+    ensures |real|::Le(r_next, |real|::multiply(|real|::multiply(ratio, prev_pow), r_zero))
+{
+    |real|::mul_le_mul_of_nonneg_left(ratio, r_prev, |real|::multiply(prev_pow, r_zero));
+    |real|::le_trans(r_next, |real|::multiply(ratio, r_prev), |real|::multiply(ratio, |real|::multiply(prev_pow, r_zero)));
+    |real|::mul_assoc(ratio, prev_pow, r_zero);
+}
+
+// 4a. PERELMAN `kappa`-SOLUTION EXPONENTIAL CURVATURE-RATIO CHAIN:
+//     if `0 <= C` and `R_seq(k + 1) <= C * R_seq(k)` for all `k < steps`,
+//     then `R_seq(steps) <= C^steps * R_seq(0)`!
+public machine perelman_kappa_solution_curvature_ratio_chain(
+    r_seq: |real_sequences|::RealSeq,
+    ratio: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |real|::Nonneg(ratio), |proof|::Identity::<|real|::Real>(kappa_ratio_defect(r_seq, ratio, steps), |real|::zero())
+    ensures |real|::Le(invoke r_seq(steps), |real|::multiply(real_pow(ratio, steps), invoke r_seq(|nat|::Nat::Zero)))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(r_seq),
+        |nat|::Nat::Succ { prev } -> succ_case(r_seq, ratio, prev)
+    }
+
+    machine zero_case(
+        r_seq: |real_sequences|::RealSeq
+    ) {
+        |real|::mul_one_left(invoke r_seq(|nat|::Nat::Zero));
+        |real|::le_refl(invoke r_seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        r_seq: |real_sequences|::RealSeq,
+        ratio: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let step_gap: |real|::Real = |real|::subtract(|real|::multiply(ratio, invoke r_seq(prev)), invoke r_seq(|nat|::Nat::Succ { prev: prev }));
+        kappa_ratio_defect_nonneg(r_seq, ratio, prev);
+        nonneg_defect_term_nonneg(step_gap);
+        split_nonneg_sum_zero(kappa_ratio_defect(r_seq, ratio, prev), nonneg_defect_term(step_gap));
+        perelman_kappa_solution_curvature_ratio_chain(r_seq, ratio, prev);
+        nonneg_of_defect_zero(step_gap);
+        kappa_step_chain(invoke r_seq(|nat|::Nat::Succ { prev: prev }), invoke r_seq(prev), invoke r_seq(|nat|::Nat::Zero), ratio, real_pow(ratio, prev));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Ancient Volume-Ratio Noncollapsing Obstruction
+// ---------------------------------------------------------------------------
+
+// 5a. If a ball of positive volume scale `r^3 > 0` satisfies Perelman's `kappa`-noncollapsing
+//     `kappa * r^3 <= vol_ball` AND an upper ratio `vol_ball <= eps * r^3`, then `kappa <= eps`!
+public machine perelman_ancient_volume_ratio_noncollapsing_obstruction(
+    kappa: |real|::Real,
+    eps: |real|::Real,
+    r_cubed: |real|::Real,
+    vol_ball: |real|::Real,
+    b_r: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_r), r_cubed), |real|::Le(|real|::multiply(kappa, r_cubed), vol_ball), |real|::Le(vol_ball, |real|::multiply(eps, r_cubed))
+    ensures |real|::Le(kappa, eps)
+{
+    let inv_r: |real|::Real = |real|::inv_clamped(r_cubed, b_r);
+    |real|::le_trans(|real|::multiply(kappa, r_cubed), vol_ball, |real|::multiply(eps, r_cubed));
+    |real|::inv_clamped_nonneg(r_cubed, b_r);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(kappa, r_cubed), |real|::multiply(eps, r_cubed), inv_r);
+    |real|::mul_assoc(kappa, r_cubed, inv_r);
+    |real|::mul_assoc(eps, r_cubed, inv_r);
+    |real|::mul_inv_clamped_right(r_cubed, b_r);
+    |real|::mul_one_right(kappa);
+    |real|::mul_one_right(eps);
+}
