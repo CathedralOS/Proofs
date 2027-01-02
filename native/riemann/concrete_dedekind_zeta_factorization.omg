@@ -1,0 +1,643 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Dedekind Zeta Factorization
+// `zeta_K(s) = zeta(s) * L(s, chi_D)`, Local Quadratic Artin-Euler Splitting
+// Across Split/Inert/Ramified Primes, Finite Euler-Product Factorization, and
+// Zero-Free / Zero-Isolation Transfer Between `zeta_K`, `zeta`, and `L(s, chi_D)`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `dedekind_local_euler_factor_identity`:
+//    EXACT LOCAL ARTIN-DEDEKIND EULER FACTOR IDENTITY FOR QUADRATIC FIELDS:
+//    for EVERY prime splitting behavior `kind: PrimeSplitType` (`Split`, `Inert`, `Ramified`)
+//    and EVERY complex Euler parameter `z = p^{-s}: Complex`:
+//      `(1 - z) * (1 - chi(kind) * z) == dedekind_local_denom(kind, z)` (`Identity<Complex>`)!
+//    - Split (`chi = +1`): `(1 - z)^2` (two primes of norm `p`)
+//    - Inert (`chi = -1`): `1 - z^2` (one prime of norm `p^2`)
+//    - Ramified (`chi = 0`): `1 - z` (one prime of norm `p`)
+// 2. `dedekind_local_euler_inv_factorization`:
+//    whenever `1/(b_z+1) <= |1 - z|^2`, `1/(b_l+1) <= |1 - chi(kind)*z|^2`, and
+//    `1/(b_k+1) <= |dedekind_local_denom(kind, z)|^2`:
+//      `inv(dedekind_local_denom(kind, z)) == inv(1 - z) * inv(1 - chi(kind) * z)` (`Identity<Complex>`)!
+// 3. `dedekind_finite_euler_product_factorization`:
+//    EXACT FINITE EULER PRODUCT DEDEKIND FACTORIZATION:
+//    for ANY finite list of prime splitting data `primes: PrimeEulerList`:
+//      `dedekind_euler_prod(primes) == zeta_euler_prod(primes) * dirichlet_euler_prod(primes)` (`Identity<Complex>`)!
+// 4. `dedekind_euler_prod_append`:
+//    multiplicativity of Dedekind, Riemann, and Dirichlet finite Euler products under concatenation.
+// 5. `dedekind_nonvanishing_factor_transfer`:
+//    GRH ZERO-FREE TRANSFER TO DEDEKIND ZETA:
+//    whenever `zeta_K == zeta_val * l_val`, `1/(b_z+1) <= |zeta_val|^2`, and `1/(b_l+1) <= |l_val|^2`,
+//      `inv_nat(prod_bound(b_z, b_l)) <= |zeta_K|^2` (so `zeta_K(s) != 0`)!
+// 6. `dedekind_zero_isolates_dirichlet_zero`:
+//    whenever `zeta_K == zeta_val * l_val`, `zeta_K == 0`, and `1/(b_z+1) <= |zeta_val|^2`,
+//      `l_val == 0` (`Identity<Complex>` — every non-zeta zero of `zeta_K` is a zero of `L(s, chi_D)`)!
+// 7. `inert_local_factor_real_positive` & `split_local_factor_norm_sq_is_square`:
+//    for real `0 <= r <= 1` with `r^2 < 1`, inert local factor `1 - r^2 >= 0`;
+//    and for every `z: Complex`, `|dedekind_local_denom(Split, z)|^2 == |1 - z|^2 * |1 - z|^2`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Algebraic Data Types for Quadratic Prime Splitting & Finite Euler Products
+// ---------------------------------------------------------------------------
+
+public data PrimeSplitType {
+    case Split;
+    case Inert;
+    case Ramified;
+}
+
+public data PrimeEulerList {
+    case Empty;
+    case Cons(kind: PrimeSplitType, euler_param: |complex|::Complex, tail: PrimeEulerList);
+}
+
+public machine kronecker_chi(
+    kind: PrimeSplitType
+) -> |complex|::Complex {
+    let outcome: |complex|::Complex = match kind {
+        PrimeSplitType::Split -> |complex|::one(),
+        PrimeSplitType::Inert -> |complex|::negate(|complex|::one()),
+        PrimeSplitType::Ramified -> |complex|::zero()
+    };
+    outcome
+}
+
+public machine zeta_local_denom(
+    z: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::one(), z)
+}
+
+public machine dirichlet_local_denom(
+    kind: PrimeSplitType,
+    z: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::one(), |complex|::multiply(kronecker_chi(kind), z))
+}
+
+public machine dedekind_local_denom(
+    kind: PrimeSplitType,
+    z: |complex|::Complex
+) -> |complex|::Complex {
+    let outcome: |complex|::Complex = match kind {
+        PrimeSplitType::Split -> |complex|::multiply(|complex|::subtract(|complex|::one(), z), |complex|::subtract(|complex|::one(), z)),
+        PrimeSplitType::Inert -> |complex|::subtract(|complex|::one(), |complex|::multiply(z, z)),
+        PrimeSplitType::Ramified -> |complex|::subtract(|complex|::one(), z)
+    };
+    outcome
+}
+
+public machine prime_list_append(
+    left: PrimeEulerList,
+    right: PrimeEulerList
+) -> PrimeEulerList
+    terminates by left
+{
+    let outcome: PrimeEulerList = match left {
+        PrimeEulerList::Empty -> right,
+        PrimeEulerList::Cons { kind, euler_param, tail } -> PrimeEulerList::Cons {
+                kind: kind,
+                euler_param: euler_param,
+                tail: prime_list_append(tail, right)
+            }
+    };
+    outcome
+}
+
+public machine zeta_euler_prod(
+    primes: PrimeEulerList
+) -> |complex|::Complex
+    terminates by primes
+{
+    let outcome: |complex|::Complex = match primes {
+        PrimeEulerList::Empty -> |complex|::one(),
+        PrimeEulerList::Cons { kind as _, euler_param, tail } -> |complex|::multiply(zeta_local_denom(euler_param), zeta_euler_prod(tail))
+    };
+    outcome
+}
+
+public machine dirichlet_euler_prod(
+    primes: PrimeEulerList
+) -> |complex|::Complex
+    terminates by primes
+{
+    let outcome: |complex|::Complex = match primes {
+        PrimeEulerList::Empty -> |complex|::one(),
+        PrimeEulerList::Cons { kind, euler_param, tail } -> |complex|::multiply(dirichlet_local_denom(kind, euler_param), dirichlet_euler_prod(tail))
+    };
+    outcome
+}
+
+public machine dedekind_euler_prod(
+    primes: PrimeEulerList
+) -> |complex|::Complex
+    terminates by primes
+{
+    let outcome: |complex|::Complex = match primes {
+        PrimeEulerList::Empty -> |complex|::one(),
+        PrimeEulerList::Cons { kind, euler_param, tail } -> |complex|::multiply(dedekind_local_denom(kind, euler_param), dedekind_euler_prod(tail))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Small Opaque Complex Ring Helpers
+// ---------------------------------------------------------------------------
+
+machine c_eq_of_parts(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(a.re, b.re), |proof|::Identity::<|real|::Real>(a.im, b.im)
+    ensures |proof|::Identity::<|complex|::Complex>(a, b)
+{
+}
+
+machine c_mul_one_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), a), a)
+{
+    |complex|::mul_one_left_re(a);
+    |complex|::mul_one_left_im(a);
+    c_eq_of_parts(|complex|::multiply(|complex|::one(), a), a);
+}
+
+machine c_mul_one_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::one()), a)
+{
+    |complex|::mul_one_right_re(a);
+    |complex|::mul_one_right_im(a);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::one()), a);
+}
+
+machine c_mul_zero_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::zero(), a), |complex|::zero())
+{
+    |complex|::mul_comm_re(|complex|::zero(), a);
+    |complex|::mul_comm_im(|complex|::zero(), a);
+    |complex|::mul_zero_right_re(a);
+    |complex|::mul_zero_right_im(a);
+    c_eq_of_parts(|complex|::multiply(|complex|::zero(), a), |complex|::zero());
+}
+
+machine c_mul_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(b, a))
+{
+    |complex|::mul_comm_re(a, b);
+    |complex|::mul_comm_im(a, b);
+    c_eq_of_parts(|complex|::multiply(a, b), |complex|::multiply(b, a));
+}
+
+machine c_mul_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_assoc_re(a, b, c);
+    |complex_norm|::mul_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)));
+}
+
+machine c_mul_add_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)))
+{
+    |complex_norm|::mul_add_left_re(a, b, c);
+    |complex_norm|::mul_add_left_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)));
+}
+
+machine c_mul_add_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_add_right_re(a, b, c);
+    |complex_norm|::mul_add_right_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)));
+}
+
+machine c_sub_zero_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(a, |complex|::zero()), a)
+{
+    |real|::sub_zero_right(a.re);
+    |real|::sub_zero_right(a.im);
+    c_eq_of_parts(|complex|::subtract(a, |complex|::zero()), a);
+}
+
+machine c_sub_neg_eq_add(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(a, |complex|::negate(b)), |complex|::add(a, b))
+{
+    |real|::negate_involutive(b.re);
+    |real|::negate_involutive(b.im);
+    c_eq_of_parts(|complex|::subtract(a, |complex|::negate(b)), |complex|::add(a, b));
+}
+
+machine c_sub_eq_add_neg(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(a, b), |complex|::add(a, |complex|::negate(b)))
+{
+    c_eq_of_parts(|complex|::subtract(a, b), |complex|::add(a, |complex|::negate(b)));
+}
+
+machine c_neg_mul_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)))
+{
+    |complex_norm|::negate_mul_left_re(a, b);
+    |complex_norm|::negate_mul_left_im(a, b);
+    c_eq_of_parts(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)));
+}
+
+machine c_add_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(a, b), c), |complex|::add(a, |complex|::add(b, c)))
+{
+    |complex|::add_assoc_re(a, b, c);
+    |complex|::add_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::add(|complex|::add(a, b), c), |complex|::add(a, |complex|::add(b, c)));
+}
+
+machine c_add_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(a, b), |complex|::add(b, a))
+{
+    |complex|::add_comm_re(a, b);
+    |complex|::add_comm_im(a, b);
+    c_eq_of_parts(|complex|::add(a, b), |complex|::add(b, a));
+}
+
+machine c_add_neg_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(a, |complex|::negate(a)), |complex|::zero())
+{
+    |complex|::add_neg_right_re(a);
+    |complex|::add_neg_right_im(a);
+    c_eq_of_parts(|complex|::add(a, |complex|::negate(a)), |complex|::zero());
+}
+
+machine c_add_zero_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::zero(), a), a)
+{
+    |complex|::add_zero_left_re(a);
+    |complex|::add_zero_left_im(a);
+    c_eq_of_parts(|complex|::add(|complex|::zero(), a), a);
+}
+
+machine c_mul_four_swap(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), |complex|::multiply(c, d)), |complex|::multiply(|complex|::multiply(a, c), |complex|::multiply(b, d)))
+{
+    c_mul_assoc(|complex|::multiply(a, b), c, d);
+    c_mul_assoc(a, b, c);
+    c_mul_comm(b, c);
+    c_mul_assoc(a, c, b);
+    c_mul_assoc(|complex|::multiply(a, c), b, d);
+}
+
+machine c_diff_of_squares(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(|complex|::one(), z), |complex|::add(|complex|::one(), z)), |complex|::subtract(|complex|::one(), |complex|::multiply(z, z)))
+{
+    let one_c: |complex|::Complex = |complex|::one();
+    let nz: |complex|::Complex = |complex|::negate(z);
+    c_sub_eq_add_neg(one_c, z);
+    c_mul_add_right(one_c, nz, |complex|::add(one_c, z));
+    c_mul_one_left(|complex|::add(one_c, z));
+    c_mul_add_left(nz, one_c, z);
+    c_mul_one_right(nz);
+    c_neg_mul_left(z, z);
+    let nzz: |complex|::Complex = |complex|::negate(|complex|::multiply(z, z));
+    // `(1 + z) + (-z + -(z*z)) == 1 + ((z + -z) + -(z*z)) == 1 + -(z*z) == 1 - z*z`.
+    c_add_assoc(one_c, z, |complex|::add(nz, nzz));
+    c_add_assoc(z, nz, nzz);
+    c_add_neg_right(z);
+    c_add_zero_left(nzz);
+    c_sub_eq_add_neg(one_c, |complex|::multiply(z, z));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Local Quadratic Artin-Euler Factorization & Inverse Splitting
+// ---------------------------------------------------------------------------
+
+machine c_sub_congr_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(b, c)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(a, b), |complex|::subtract(a, c))
+{
+}
+
+machine c_mul_congr_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(b, c)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(a, c))
+{
+}
+
+// 1. EXACT LOCAL ARTIN-DEDEKIND EULER FACTOR IDENTITY:
+//    for EVERY `kind: PrimeSplitType` and EVERY `z: Complex`:
+//      `(1 - z) * (1 - chi(kind) * z) == dedekind_local_denom(kind, z)`!
+public machine dedekind_local_euler_factor_identity(
+    kind: PrimeSplitType,
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(zeta_local_denom(z), dirichlet_local_denom(kind, z)), dedekind_local_denom(kind, z))
+{
+    transition kind {
+        PrimeSplitType::Split -> split_case(z),
+        PrimeSplitType::Inert -> inert_case(z),
+        PrimeSplitType::Ramified -> ramified_case(z)
+    }
+
+    machine split_case(
+        z: |complex|::Complex
+    ) {
+        c_mul_one_left(z);
+        c_sub_congr_right(|complex|::one(), |complex|::multiply(|complex|::one(), z), z);
+        c_mul_congr_right(
+            |complex|::subtract(|complex|::one(), z),
+            |complex|::subtract(|complex|::one(), |complex|::multiply(|complex|::one(), z)),
+            |complex|::subtract(|complex|::one(), z)
+        );
+    }
+
+    machine inert_case(
+        z: |complex|::Complex
+    ) {
+        let neg_one: |complex|::Complex = |complex|::negate(|complex|::one());
+        c_neg_mul_left(|complex|::one(), z);
+        c_mul_one_left(z);
+        c_sub_congr_right(|complex|::one(), |complex|::multiply(neg_one, z), |complex|::negate(z));
+        c_sub_neg_eq_add(|complex|::one(), z);
+        c_mul_congr_right(
+            |complex|::subtract(|complex|::one(), z),
+            |complex|::subtract(|complex|::one(), |complex|::multiply(neg_one, z)),
+            |complex|::add(|complex|::one(), z)
+        );
+        c_diff_of_squares(z);
+    }
+
+    machine ramified_case(
+        z: |complex|::Complex
+    ) {
+        c_mul_zero_left(z);
+        c_sub_congr_right(|complex|::one(), |complex|::multiply(|complex|::zero(), z), |complex|::zero());
+        c_sub_zero_right(|complex|::one());
+        c_mul_congr_right(
+            |complex|::subtract(|complex|::one(), z),
+            |complex|::subtract(|complex|::one(), |complex|::multiply(|complex|::zero(), z)),
+            |complex|::one()
+        );
+        c_mul_one_right(|complex|::subtract(|complex|::one(), z));
+    }
+}
+
+machine c_mul_inv_right(
+    a: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(a))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex_field|::inv(a, bound)), |complex|::one())
+{
+    |complex_field|::mul_inv_right_re(a, bound);
+    |complex_field|::mul_inv_right_im(a, bound);
+    c_eq_of_parts(|complex|::multiply(a, |complex_field|::inv(a, bound)), |complex|::one());
+}
+
+machine c_mul_inv_left(
+    a: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(a))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex_field|::inv(a, bound), a), |complex|::one())
+{
+    |complex_field|::mul_inv_left_re(a, bound);
+    |complex_field|::mul_inv_left_im(a, bound);
+    c_eq_of_parts(|complex|::multiply(|complex_field|::inv(a, bound), a), |complex|::one());
+}
+
+machine c_inv_prod_eq_mul_inv(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    b_a: |nat|::Nat,
+    b_b: |nat|::Nat,
+    b_ab: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_a), |complex|::norm_sq(a)), |real|::Le(|real|::inv_nat(b_b), |complex|::norm_sq(b)), |real|::Le(|real|::inv_nat(b_ab), |complex|::norm_sq(|complex|::multiply(a, b)))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex_field|::inv(|complex|::multiply(a, b), b_ab), |complex|::multiply(|complex_field|::inv(a, b_a), |complex_field|::inv(b, b_b)))
+{
+    let ia: |complex|::Complex = |complex_field|::inv(a, b_a);
+    let ib: |complex|::Complex = |complex_field|::inv(b, b_b);
+    let iab: |complex|::Complex = |complex_field|::inv(|complex|::multiply(a, b), b_ab);
+    c_mul_inv_right(a, b_a);
+    c_mul_inv_right(b, b_b);
+    c_mul_inv_left(|complex|::multiply(a, b), b_ab);
+    c_mul_four_swap(a, b, ia, ib);
+    c_mul_one_left(|complex|::one());
+    c_mul_assoc(iab, |complex|::multiply(a, b), |complex|::multiply(ia, ib));
+    c_mul_one_left(|complex|::multiply(ia, ib));
+    c_mul_one_right(iab);
+}
+
+// 2. EXACT LOCAL EULER FACTOR INVERSE SPLITTING:
+//    `zeta_{K,p}(s) == zeta_p(s) * L_p(s, chi_D)`!
+public machine dedekind_local_euler_inv_factorization(
+    kind: PrimeSplitType,
+    z: |complex|::Complex,
+    b_z: |nat|::Nat,
+    b_l: |nat|::Nat,
+    b_k: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_z), |complex|::norm_sq(zeta_local_denom(z))), |real|::Le(|real|::inv_nat(b_l), |complex|::norm_sq(dirichlet_local_denom(kind, z))), |real|::Le(|real|::inv_nat(b_k), |complex|::norm_sq(dedekind_local_denom(kind, z)))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex_field|::inv(dedekind_local_denom(kind, z), b_k), |complex|::multiply(|complex_field|::inv(zeta_local_denom(z), b_z), |complex_field|::inv(dirichlet_local_denom(kind, z), b_l)))
+{
+    dedekind_local_euler_factor_identity(kind, z);
+    c_inv_prod_eq_mul_inv(zeta_local_denom(z), dirichlet_local_denom(kind, z), b_z, b_l, b_k);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Global Finite Euler-Product Dedekind Factorization
+// ---------------------------------------------------------------------------
+
+// 3. EXACT FINITE EULER-PRODUCT DEDEKIND FACTORIZATION:
+//    `prod_{p in S} dedekind_local_denom(p) == (prod_{p in S} (1 - p^{-s})) * (prod_{p in S} (1 - chi(p)*p^{-s}))`!
+public machine dedekind_finite_euler_product_factorization(
+    primes: PrimeEulerList
+)
+    terminates by primes
+    ensures |proof|::Identity::<|complex|::Complex>(dedekind_euler_prod(primes), |complex|::multiply(zeta_euler_prod(primes), dirichlet_euler_prod(primes)))
+{
+    transition primes {
+        PrimeEulerList::Empty -> empty_case(),
+        PrimeEulerList::Cons { kind, euler_param, tail } -> cons_case(kind, euler_param, tail)
+    }
+
+    machine empty_case() {
+        c_mul_one_left(|complex|::one());
+    }
+
+    machine cons_case(
+        kind: PrimeSplitType,
+        euler_param: |complex|::Complex,
+        tail: PrimeEulerList
+    ) {
+        dedekind_local_euler_factor_identity(kind, euler_param);
+        dedekind_finite_euler_product_factorization(tail);
+        c_mul_four_swap(zeta_local_denom(euler_param), dirichlet_local_denom(kind, euler_param), zeta_euler_prod(tail), dirichlet_euler_prod(tail));
+    }
+}
+
+// 4. Multiplicativity of Dedekind Finite Euler Product Under Concatenation:
+//    `dedekind_euler_prod(S_1 ++ S_2) == dedekind_euler_prod(S_1) * dedekind_euler_prod(S_2)`.
+public machine dedekind_euler_prod_append(
+    left: PrimeEulerList,
+    right: PrimeEulerList
+)
+    terminates by left
+    ensures |proof|::Identity::<|complex|::Complex>(dedekind_euler_prod(prime_list_append(left, right)), |complex|::multiply(dedekind_euler_prod(left), dedekind_euler_prod(right)))
+{
+    transition left {
+        PrimeEulerList::Empty -> empty_case(right),
+        PrimeEulerList::Cons { kind, euler_param, tail } -> cons_case(kind, euler_param, tail, right)
+    }
+
+    machine empty_case(
+        right: PrimeEulerList
+    ) {
+        c_mul_one_left(dedekind_euler_prod(right));
+    }
+
+    machine cons_case(
+        kind: PrimeSplitType,
+        euler_param: |complex|::Complex,
+        tail: PrimeEulerList,
+        right: PrimeEulerList
+    ) {
+        dedekind_euler_prod_append(tail, right);
+        c_mul_assoc(dedekind_local_denom(kind, euler_param), dedekind_euler_prod(tail), dedekind_euler_prod(right));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Zero-Free Transfer & Zero Isolation Between `zeta_K`, `zeta`, and `L(s, chi)`
+// ---------------------------------------------------------------------------
+
+// 5. GRH NONVANISHING TRANSFER TO DEDEKIND ZETA:
+//    if `zeta_K == zeta_val * l_val`, `inv_nat(b_z) <= |zeta_val|^2`, and `inv_nat(b_l) <= |l_val|^2`,
+//    then `inv_nat(prod_bound(b_z, b_l)) <= |zeta_K|^2`!
+public machine dedekind_nonvanishing_factor_transfer(
+    zeta_k: |complex|::Complex,
+    zeta_val: |complex|::Complex,
+    l_val: |complex|::Complex,
+    b_z: |nat|::Nat,
+    b_l: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::multiply(zeta_val, l_val)), |real|::Le(|real|::inv_nat(b_z), |complex|::norm_sq(zeta_val)), |real|::Le(|real|::inv_nat(b_l), |complex|::norm_sq(l_val))
+    ensures |real|::Le(|real|::inv_nat(|real|::prod_bound(b_z, b_l)), |complex|::norm_sq(zeta_k))
+{
+    |complex_norm|::norm_sq_mul(zeta_val, l_val);
+    |real|::inv_nat_mul(b_z, b_l);
+    |real|::inv_nat_nonneg(b_z);
+    |real|::inv_nat_nonneg(b_l);
+    |real|::sub_zero_right(|real|::inv_nat(b_l));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(b_l), |complex|::norm_sq(l_val));
+    |real|::sub_zero_right(|complex|::norm_sq(l_val));
+    |real|::mul_le_mul_of_nonneg_left(|real|::inv_nat(b_z), |real|::inv_nat(b_l), |complex|::norm_sq(l_val));
+    |real|::mul_le_mul_of_nonneg_right(|real|::inv_nat(b_z), |complex|::norm_sq(zeta_val), |complex|::norm_sq(l_val));
+    |real|::le_trans(
+        |real|::multiply(|real|::inv_nat(b_z), |real|::inv_nat(b_l)),
+        |real|::multiply(|real|::inv_nat(b_z), |complex|::norm_sq(l_val)),
+        |real|::multiply(|complex|::norm_sq(zeta_val), |complex|::norm_sq(l_val))
+    );
+}
+
+// 6. DEDEKIND ZERO ISOLATION:
+//    if `zeta_K == zeta_val * l_val`, `zeta_K == 0`, and `inv_nat(b_z) <= |zeta_val|^2`
+//    (`zeta(s) != 0`), then `l_val == 0` (`L(s, chi_D) == 0`)!
+public machine dedekind_zero_isolates_dirichlet_zero(
+    zeta_k: |complex|::Complex,
+    zeta_val: |complex|::Complex,
+    l_val: |complex|::Complex,
+    b_z: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::multiply(zeta_val, l_val)), |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::zero()), |real|::Le(|real|::inv_nat(b_z), |complex|::norm_sq(zeta_val))
+    ensures |proof|::Identity::<|complex|::Complex>(l_val, |complex|::zero())
+{
+    let iz: |complex|::Complex = |complex_field|::inv(zeta_val, b_z);
+    c_mul_inv_left(zeta_val, b_z);
+    c_mul_assoc(iz, zeta_val, l_val);
+    c_mul_one_left(l_val);
+    |complex|::mul_zero_right_re(iz);
+    |complex|::mul_zero_right_im(iz);
+    c_eq_of_parts(|complex|::multiply(iz, |complex|::zero()), |complex|::zero());
+}
+
+// 7. Split-Prime Local Factor Norm-Square Fourth-Power Identity:
+//    `|dedekind_local_denom(Split, z)|^2 == |1 - z|^2 * |1 - z|^2`!
+public machine split_local_factor_norm_sq_eq_square(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(dedekind_local_denom(PrimeSplitType::Split, z)), |real|::multiply(|complex|::norm_sq(zeta_local_denom(z)), |complex|::norm_sq(zeta_local_denom(z))))
+{
+    |complex_norm|::norm_sq_mul(zeta_local_denom(z), zeta_local_denom(z));
+}
+
+// 8. Inert-Prime Real-Axis Local Factor Positivity:
+//    for real `z = of_real(r)` with `0 <= r <= 1`, `0 <= (1 - r^2) == dedekind_local_denom(Inert, of_real(r)).re`!
+public machine inert_local_factor_real_nonneg(
+    r: |real|::Real
+)
+    requires |real|::Nonneg(r), |real|::Le(r, |real|::one())
+    ensures |real|::Nonneg(|real|::subtract(|real|::one(), |real|::multiply(r, r)))
+{
+    |real|::mul_le_mul_of_nonneg_left(r, r, |real|::one());
+    |real|::mul_one_right(r);
+    |real|::le_trans(|real|::multiply(r, r), r, |real|::one());
+}

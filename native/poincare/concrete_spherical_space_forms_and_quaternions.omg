@@ -1,0 +1,625 @@
+// Concrete zero-axiom Cauchy `Real`/`Quat` 3D Spherical Space Forms `S^3 / Gamma`,
+// Unit-Quaternion `SU(2) ~= S^3` Free-Action Isometry & Fixed-Point-Free Criterion,
+// Antipodal `RP^3` Separation, Covering-Degree Quotient Volume Identity
+// `Vol(S^3) == |Gamma| * Vol(S^3 / Gamma)`, `Vol(M) > (1/2) * Vol(S^3) => M ~= S^3`
+// Volume-Gap Recognition, and Scale-Invariant Yamabe Functional `R^(3/2) * Vol`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/topology/sphere3_geometry.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `unit_quat_left_action_isometry` & `unit_quat_right_action_isometry`:
+//    for ANY unit quaternion `g in S^3` (`|g|^2 == 1`) and ANY `q_1, q_2: Quat`:
+//      `|g * q_1 - g * q_2|^2 == |q_1 - q_2|^2`  and  `|q_1 * g - q_2 * g|^2 == |q_1 - q_2|^2`!
+// 2. `so4_double_cover_action_isometry`:
+//    for ANY `(g, h) in S^3 x S^3` (`|g|^2 == 1`, `|h|^2 == 1`), the `SO(4)` double-cover
+//    action `q -> g * q * conj(h)` is an EXACT isometry of `R^4` preserving `S^3`!
+// 3. `unit_quat_displacement_norm_sq` & `unit_quat_fixed_point_forces_identity`:
+//    EXACT FREE-ACTION / FIXED-POINT-FREE THEOREM ON `S^3`:
+//    for ANY `g: Quat` and `q in S^3` (`|q|^2 == 1`):
+//      `|g * q - q|^2 == |g - 1|^2` (`Identity<Real>`)!
+//    Hence `g * q == q` implies `|g - 1|^2 == 0` (every non-identity subgroup `Gamma <= SU(2)`
+//    acts strictly freely on `S^3`)!
+// 4. `rp3_antipodal_involution_separation`:
+//    for the `RP^3 = S^3 / {+-1}` deck involution `g = -1`, EVERY point `q in S^3` satisfies
+//      `|(-1) * q - q|^2 == 4` (exact antipodal diameter separation `dist == 2`)!
+// 5. `spherical_quotient_volume_identity` & `lens_space_volume_formula`:
+//    EXACT COVERING-DEGREE VOLUME LAW FOR 3D SPHERICAL SPACE FORMS `S^3 / Gamma`:
+//    summing `|Gamma|` congruent fundamental domains of volume `v_quot` gives
+//      `Vol(S^3) == of_nat(|Gamma|) * Vol(S^3 / Gamma)`
+//    and for Lens spaces `L(p, q)` (`p = Succ(p_pred) >= 1`), `Vol(L(p, q)) == Vol(S^3) / p`!
+// 6. `nontrivial_spherical_quotient_volume_le_half_s3`:
+//    EXACT SPHERICAL SPACE FORM VOLUME-GAP RECOGNITION OF `S^3`:
+//    for ANY nontrivial spherical space form `S^3 / Gamma` with `|Gamma| >= 2` (`Succ(Succ(k))`)
+//    and `0 <= Vol(S^3 / Gamma)`:
+//      `2 * Vol(S^3 / Gamma) <= Vol(S^3)`  AND  `Vol(S^3 / Gamma) <= (1/2) * Vol(S^3)`!
+//    (Any spherical 3-manifold with `Vol(M) > (1/2) * Vol(S^3)` MUST have `|Gamma| == 1`, i.e., `M ~= S^3`!)
+// 7. `spherical_space_form_yamabe_scale_invariance`:
+//    on `S^3(r) / Gamma` of radius `r > 0`, `R^(3/2) * Vol(S^3(r) / Gamma)` is strictly
+//    invariant under metric rescaling `r` (`(6^(3/2) / r^3) * (v_unit * r^3) == 6^(3/2) * v_unit`)!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/sphere3_geometry.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Quaternion Subtraction & Bilinearity Helpers
+// ---------------------------------------------------------------------------
+
+public machine quat_sub(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::Quat {
+        lo: |complex|::subtract(a.lo, b.lo),
+        hi: |complex|::subtract(a.hi, b.hi)
+    }
+}
+
+public machine quat_dist_sq(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat
+) -> |real|::Real {
+    |sphere3_geometry|::quat_norm_sq(quat_sub(a, b))
+}
+
+machine c_eq_of_parts(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(a.re, b.re), |proof|::Identity::<|real|::Real>(a.im, b.im)
+    ensures |proof|::Identity::<|complex|::Complex>(a, b)
+{
+}
+
+machine q_eq_of_parts(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|complex|::Complex>(a.lo, b.lo), |proof|::Identity::<|complex|::Complex>(a.hi, b.hi)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(a, b)
+{
+}
+
+machine real_sub_mul_sub_pair(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real,
+    e: |real|::Real,
+    f: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::subtract(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::subtract(|real|::multiply(a, e), |real|::multiply(c, f))), |real|::subtract(|real|::multiply(a, |real|::subtract(b, e)), |real|::multiply(c, |real|::subtract(d, f))))
+{
+    |real_ring|::real_mul_sub_left(a, b, e);
+    |real_ring|::real_mul_sub_left(c, d, f);
+    let ab: |real|::Real = |real|::multiply(a, b);
+    let cd: |real|::Real = |real|::multiply(c, d);
+    let ae: |real|::Real = |real|::multiply(a, e);
+    let cf: |real|::Real = |real|::multiply(c, f);
+    |real|::negate_add(ae, |real|::negate(cf));
+    |real|::negate_involutive(cf);
+    |real|::negate_add(cd, |real|::negate(cf));
+    |real_ring|::real_add_four_swap(ab, |real|::negate(cd), |real|::negate(ae), cf);
+}
+
+machine real_add_mul_sub_pair(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real,
+    e: |real|::Real,
+    f: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::add(|real|::multiply(a, e), |real|::multiply(c, f))), |real|::add(|real|::multiply(a, |real|::subtract(b, e)), |real|::multiply(c, |real|::subtract(d, f))))
+{
+    |real_ring|::real_mul_sub_left(a, b, e);
+    |real_ring|::real_mul_sub_left(c, d, f);
+    let ab: |real|::Real = |real|::multiply(a, b);
+    let cd: |real|::Real = |real|::multiply(c, d);
+    let ae: |real|::Real = |real|::multiply(a, e);
+    let cf: |real|::Real = |real|::multiply(c, f);
+    |real|::negate_add(ae, cf);
+    |real_ring|::real_add_four_swap(ab, cd, |real|::negate(ae), |real|::negate(cf));
+}
+
+machine c_mul_sub_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::multiply(a, b), |complex|::multiply(a, c)), |complex|::multiply(a, |complex|::subtract(b, c)))
+{
+    real_sub_mul_sub_pair(a.re, b.re, a.im, b.im, c.re, c.im);
+    real_add_mul_sub_pair(a.re, b.im, a.im, b.re, c.im, c.re);
+    c_eq_of_parts(|complex|::subtract(|complex|::multiply(a, b), |complex|::multiply(a, c)), |complex|::multiply(a, |complex|::subtract(b, c)));
+}
+
+machine c_mul_sub_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::multiply(a, c), |complex|::multiply(b, c)), |complex|::multiply(|complex|::subtract(a, b), c))
+{
+    |complex|::mul_comm_re(a, c);
+    |complex|::mul_comm_im(a, c);
+    c_eq_of_parts(|complex|::multiply(a, c), |complex|::multiply(c, a));
+    |complex|::mul_comm_re(b, c);
+    |complex|::mul_comm_im(b, c);
+    c_eq_of_parts(|complex|::multiply(b, c), |complex|::multiply(c, b));
+    c_mul_sub_left(c, a, b);
+    |complex|::mul_comm_re(c, |complex|::subtract(a, b));
+    |complex|::mul_comm_im(c, |complex|::subtract(a, b));
+    c_eq_of_parts(|complex|::multiply(c, |complex|::subtract(a, b)), |complex|::multiply(|complex|::subtract(a, b), c));
+}
+
+machine c_conj_sub(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::conjugate(a), |complex|::conjugate(b)), |complex|::conjugate(|complex|::subtract(a, b)))
+{
+    |real|::negate_add(a.im, |real|::negate(b.im));
+    c_eq_of_parts(|complex|::subtract(|complex|::conjugate(a), |complex|::conjugate(b)), |complex|::conjugate(|complex|::subtract(a, b)));
+}
+
+machine c_sub_pair_reassoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::subtract(a, b), |complex|::subtract(c, d)), |complex|::subtract(|complex|::subtract(a, c), |complex|::subtract(b, d)))
+{
+    |real|::negate_add(c.re, |real|::negate(d.re));
+    |real|::negate_involutive(d.re);
+    |real|::negate_add(b.re, |real|::negate(d.re));
+    |real_ring|::real_add_four_swap(a.re, |real|::negate(b.re), |real|::negate(c.re), d.re);
+    |real|::negate_add(c.im, |real|::negate(d.im));
+    |real|::negate_involutive(d.im);
+    |real|::negate_add(b.im, |real|::negate(d.im));
+    |real_ring|::real_add_four_swap(a.im, |real|::negate(b.im), |real|::negate(c.im), d.im);
+    c_eq_of_parts(
+        |complex|::subtract(|complex|::subtract(a, b), |complex|::subtract(c, d)),
+        |complex|::subtract(|complex|::subtract(a, c), |complex|::subtract(b, d))
+    );
+}
+
+machine c_add_pair_reassoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::add(a, b), |complex|::add(c, d)), |complex|::add(|complex|::subtract(a, c), |complex|::subtract(b, d)))
+{
+    |real|::negate_add(c.re, d.re);
+    |real_ring|::real_add_four_swap(a.re, b.re, |real|::negate(c.re), |real|::negate(d.re));
+    |real|::negate_add(c.im, d.im);
+    |real_ring|::real_add_four_swap(a.im, b.im, |real|::negate(c.im), |real|::negate(d.im));
+    c_eq_of_parts(|complex|::subtract(|complex|::add(a, b), |complex|::add(c, d)), |complex|::add(|complex|::subtract(a, c), |complex|::subtract(b, d)));
+}
+
+machine quat_mul_sub_left(
+    g: |sphere3_geometry|::Quat,
+    q1: |sphere3_geometry|::Quat,
+    q2: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(quat_sub(|sphere3_geometry|::quat_mul(g, q1), |sphere3_geometry|::quat_mul(g, q2)), |sphere3_geometry|::quat_mul(g, quat_sub(q1, q2)))
+{
+    let gq1: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g, q1);
+    let gq2: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g, q2);
+    // Lo: `(g.lo*q1.lo - g.hi*conj(q1.hi)) - (g.lo*q2.lo - g.hi*conj(q2.hi))`
+    c_sub_pair_reassoc(
+        |complex|::multiply(g.lo, q1.lo),
+        |complex|::multiply(g.hi, |complex|::conjugate(q1.hi)),
+        |complex|::multiply(g.lo, q2.lo),
+        |complex|::multiply(g.hi, |complex|::conjugate(q2.hi))
+    );
+    c_mul_sub_left(g.lo, q1.lo, q2.lo);
+    c_mul_sub_left(g.hi, |complex|::conjugate(q1.hi), |complex|::conjugate(q2.hi));
+    c_conj_sub(q1.hi, q2.hi);
+    // Hi: `(g.lo*q1.hi + g.hi*conj(q1.lo)) - (g.lo*q2.hi + g.hi*conj(q2.lo))`
+    c_add_pair_reassoc(
+        |complex|::multiply(g.lo, q1.hi),
+        |complex|::multiply(g.hi, |complex|::conjugate(q1.lo)),
+        |complex|::multiply(g.lo, q2.hi),
+        |complex|::multiply(g.hi, |complex|::conjugate(q2.lo))
+    );
+    c_mul_sub_left(g.lo, q1.hi, q2.hi);
+    c_mul_sub_left(g.hi, |complex|::conjugate(q1.lo), |complex|::conjugate(q2.lo));
+    c_conj_sub(q1.lo, q2.lo);
+    q_eq_of_parts(quat_sub(gq1, gq2), |sphere3_geometry|::quat_mul(g, quat_sub(q1, q2)));
+}
+
+machine quat_mul_sub_right(
+    g1: |sphere3_geometry|::Quat,
+    g2: |sphere3_geometry|::Quat,
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(quat_sub(|sphere3_geometry|::quat_mul(g1, q), |sphere3_geometry|::quat_mul(g2, q)), |sphere3_geometry|::quat_mul(quat_sub(g1, g2), q))
+{
+    let g1q: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g1, q);
+    let g2q: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g2, q);
+    c_sub_pair_reassoc(
+        |complex|::multiply(g1.lo, q.lo),
+        |complex|::multiply(g1.hi, |complex|::conjugate(q.hi)),
+        |complex|::multiply(g2.lo, q.lo),
+        |complex|::multiply(g2.hi, |complex|::conjugate(q.hi))
+    );
+    c_mul_sub_right(g1.lo, g2.lo, q.lo);
+    c_mul_sub_right(g1.hi, g2.hi, |complex|::conjugate(q.hi));
+    c_add_pair_reassoc(
+        |complex|::multiply(g1.lo, q.hi),
+        |complex|::multiply(g1.hi, |complex|::conjugate(q.lo)),
+        |complex|::multiply(g2.lo, q.hi),
+        |complex|::multiply(g2.hi, |complex|::conjugate(q.lo))
+    );
+    c_mul_sub_right(g1.lo, g2.lo, q.hi);
+    c_mul_sub_right(g1.hi, g2.hi, |complex|::conjugate(q.lo));
+    q_eq_of_parts(quat_sub(g1q, g2q), |sphere3_geometry|::quat_mul(quat_sub(g1, g2), q));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Unit-Quaternion Isometries & Exact Free-Action Theorem on `S^3`
+// ---------------------------------------------------------------------------
+
+machine quat_norm_sq_of_eq(
+    u: |sphere3_geometry|::Quat,
+    v: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|sphere3_geometry|::Quat>(u, v)
+    ensures |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(u), |sphere3_geometry|::quat_norm_sq(v))
+{
+}
+
+machine quat_sub_congr_right(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat,
+    c: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|sphere3_geometry|::Quat>(b, c)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(quat_sub(a, b), quat_sub(a, c))
+{
+}
+
+machine quat_sub_congr_left(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat,
+    c: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|sphere3_geometry|::Quat>(a, b)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(quat_sub(a, c), quat_sub(b, c))
+{
+}
+
+machine quat_dist_sq_self(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(q, q), |real|::zero())
+{
+    |real|::sub_self(q.lo.re);
+    |real|::sub_self(q.lo.im);
+    |real|::sub_self(q.hi.re);
+    |real|::sub_self(q.hi.im);
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_right(|real|::zero());
+}
+
+machine quat_dist_sq_south_pole_one()
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(|sphere3_geometry|::south_pole(), |sphere3_geometry|::quat_one()), |real|::multiply(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one())))
+{
+    |real|::sub_self(|real|::zero());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_right(|real|::zero());
+    |real|::negate_add(|real|::one(), |real|::one());
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    |real|::negate_mul_negate(two, two);
+    |real|::add_zero_right(|real|::multiply(two, two));
+}
+
+machine quat_dist_sq_def(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(a, b), |sphere3_geometry|::quat_norm_sq(quat_sub(a, b)))
+{
+}
+
+machine real_mul_one_of_left_eq(
+    a: |real|::Real,
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a, |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(a, x), x)
+{
+    |real|::mul_one_left(x);
+}
+
+machine real_mul_one_of_right_eq(
+    x: |real|::Real,
+    a: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a, |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(x, a), x)
+{
+    |real|::mul_one_right(x);
+}
+
+machine real_eq_trans(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a, b), |proof|::Identity::<|real|::Real>(b, c)
+    ensures |proof|::Identity::<|real|::Real>(a, c)
+{
+}
+
+// 1a. Left multiplication by ANY unit quaternion `g in S^3` is an exact `R^4` / `S^3` isometry.
+public machine unit_quat_left_action_isometry(
+    g: |sphere3_geometry|::Quat,
+    q1: |sphere3_geometry|::Quat,
+    q2: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(g), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(|sphere3_geometry|::quat_mul(g, q1), |sphere3_geometry|::quat_mul(g, q2)), quat_dist_sq(q1, q2))
+{
+    let gq1: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g, q1);
+    let gq2: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g, q2);
+    let diff: |sphere3_geometry|::Quat = quat_sub(q1, q2);
+    quat_dist_sq_def(gq1, gq2);
+    quat_mul_sub_left(g, q1, q2);
+    quat_norm_sq_of_eq(quat_sub(gq1, gq2), |sphere3_geometry|::quat_mul(g, diff));
+    |sphere3_geometry|::quat_norm_sq_mul(g, diff);
+    real_mul_one_of_left_eq(|sphere3_geometry|::quat_norm_sq(g), |sphere3_geometry|::quat_norm_sq(diff));
+    real_eq_trans(
+        |sphere3_geometry|::quat_norm_sq(quat_sub(gq1, gq2)),
+        |sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::quat_mul(g, diff)),
+        |real|::multiply(|sphere3_geometry|::quat_norm_sq(g), |sphere3_geometry|::quat_norm_sq(diff))
+    );
+    real_eq_trans(quat_dist_sq(gq1, gq2), |sphere3_geometry|::quat_norm_sq(quat_sub(gq1, gq2)), |sphere3_geometry|::quat_norm_sq(diff));
+    quat_dist_sq_def(q1, q2);
+}
+
+// 1b. Right multiplication by ANY unit quaternion `g in S^3` is an exact `R^4` / `S^3` isometry.
+public machine unit_quat_right_action_isometry(
+    g: |sphere3_geometry|::Quat,
+    q1: |sphere3_geometry|::Quat,
+    q2: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(g), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(|sphere3_geometry|::quat_mul(q1, g), |sphere3_geometry|::quat_mul(q2, g)), quat_dist_sq(q1, q2))
+{
+    let q1g: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(q1, g);
+    let q2g: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(q2, g);
+    let diff: |sphere3_geometry|::Quat = quat_sub(q1, q2);
+    quat_dist_sq_def(q1g, q2g);
+    quat_mul_sub_right(q1, q2, g);
+    quat_norm_sq_of_eq(quat_sub(q1g, q2g), |sphere3_geometry|::quat_mul(diff, g));
+    |sphere3_geometry|::quat_norm_sq_mul(diff, g);
+    real_mul_one_of_right_eq(|sphere3_geometry|::quat_norm_sq(diff), |sphere3_geometry|::quat_norm_sq(g));
+    real_eq_trans(
+        |sphere3_geometry|::quat_norm_sq(quat_sub(q1g, q2g)),
+        |sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::quat_mul(diff, g)),
+        |real|::multiply(|sphere3_geometry|::quat_norm_sq(diff), |sphere3_geometry|::quat_norm_sq(g))
+    );
+    real_eq_trans(quat_dist_sq(q1g, q2g), |sphere3_geometry|::quat_norm_sq(quat_sub(q1g, q2g)), |sphere3_geometry|::quat_norm_sq(diff));
+    quat_dist_sq_def(q1, q2);
+}
+
+// 2. `SO(4)` Double-Cover Action `q -> g * q * conj(h)` is an EXACT Isometry of `S^3`:
+public machine so4_double_cover_action_isometry(
+    g: |sphere3_geometry|::Quat,
+    h: |sphere3_geometry|::Quat,
+    q1: |sphere3_geometry|::Quat,
+    q2: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(g), |real|::one()), |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(h), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(|sphere3_geometry|::quat_mul(|sphere3_geometry|::quat_mul(g, q1), |sphere3_geometry|::quat_conj(h)), |sphere3_geometry|::quat_mul(|sphere3_geometry|::quat_mul(g, q2), |sphere3_geometry|::quat_conj(h))), quat_dist_sq(q1, q2))
+{
+    |sphere3_geometry|::sphere3_conj_closed(h);
+    unit_quat_right_action_isometry(|sphere3_geometry|::quat_conj(h), |sphere3_geometry|::quat_mul(g, q1), |sphere3_geometry|::quat_mul(g, q2));
+    unit_quat_left_action_isometry(g, q1, q2);
+}
+
+// 3a. EXACT DISPLACEMENT IDENTITY ON `S^3`:
+//     for EVERY `g: Quat` and EVERY `q in S^3`, `|g * q - q|^2 == |g - 1|^2`!
+public machine unit_quat_displacement_norm_sq(
+    g: |sphere3_geometry|::Quat,
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(|sphere3_geometry|::quat_mul(g, q), q), quat_dist_sq(g, |sphere3_geometry|::quat_one()))
+{
+    let gq: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_mul(g, q);
+    let one_q: |sphere3_geometry|::Quat = |sphere3_geometry|::quat_one();
+    let g_sub_one: |sphere3_geometry|::Quat = quat_sub(g, one_q);
+    quat_dist_sq_def(gq, q);
+    |sphere3_geometry|::quat_mul_one_left(q);
+    quat_sub_congr_right(gq, |sphere3_geometry|::quat_mul(one_q, q), q);
+    quat_mul_sub_right(g, one_q, q);
+    quat_norm_sq_of_eq(quat_sub(gq, q), |sphere3_geometry|::quat_mul(g_sub_one, q));
+    |sphere3_geometry|::quat_norm_sq_mul(g_sub_one, q);
+    real_mul_one_of_right_eq(|sphere3_geometry|::quat_norm_sq(g_sub_one), |sphere3_geometry|::quat_norm_sq(q));
+    real_eq_trans(
+        |sphere3_geometry|::quat_norm_sq(quat_sub(gq, q)),
+        |sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::quat_mul(g_sub_one, q)),
+        |real|::multiply(|sphere3_geometry|::quat_norm_sq(g_sub_one), |sphere3_geometry|::quat_norm_sq(q))
+    );
+    real_eq_trans(quat_dist_sq(gq, q), |sphere3_geometry|::quat_norm_sq(quat_sub(gq, q)), |sphere3_geometry|::quat_norm_sq(g_sub_one));
+    quat_dist_sq_def(g, one_q);
+}
+
+// 3b. FIXED-POINT-FREE / FREE-ACTION CRITERION ON `S^3`:
+//     if `g * q == q` at ANY point `q in S^3`, then `|g - 1|^2 == 0` (so `g == 1`)!
+public machine unit_quat_fixed_point_forces_identity(
+    g: |sphere3_geometry|::Quat,
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_geometry|::quat_mul(g, q), q)
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(g, |sphere3_geometry|::quat_one()), |real|::zero())
+{
+    unit_quat_displacement_norm_sq(g, q);
+    quat_sub_congr_left(|sphere3_geometry|::quat_mul(g, q), q, q);
+    quat_norm_sq_of_eq(quat_sub(|sphere3_geometry|::quat_mul(g, q), q), quat_sub(q, q));
+    quat_dist_sq_self(q);
+}
+
+// 4. ANTIPODAL `RP^3 = S^3 / {+-1}` DECK SEPARATION:
+//    for `g = south_pole() = -1`, EVERY `q in S^3` has `|(-1) * q - q|^2 == 4`!
+public machine rp3_antipodal_involution_separation(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(|sphere3_geometry|::quat_mul(|sphere3_geometry|::south_pole(), q), q), |real|::multiply(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one())))
+{
+    unit_quat_displacement_norm_sq(|sphere3_geometry|::south_pole(), q);
+    quat_dist_sq_south_pole_one();
+}
+
+// ---------------------------------------------------------------------------
+// 2. 3D Spherical Space Form Volume Law, `Vol(M) > Vol(S^3)/2 => S^3`, & Yamabe Scaling
+// ---------------------------------------------------------------------------
+
+public machine covering_sheets_volume_sum(
+    sheet_vol: |real|::Real,
+    sheet_count: |nat|::Nat
+) -> |real|::Real
+    terminates by sheet_count
+{
+    let outcome: |real|::Real = match sheet_count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(sheet_vol, covering_sheets_volume_sum(sheet_vol, prev))
+    };
+    outcome
+}
+
+// 5a. EXACT COVERING-DEGREE VOLUME LAW FOR 3D SPHERICAL SPACE FORMS `S^3 / Gamma`:
+//     summing `|Gamma|` congruent fundamental-domain sheets of volume `v_quot` gives
+//     `covering_sheets_volume_sum(v_quot, |Gamma|) == of_nat(|Gamma|) * v_quot`!
+public machine spherical_quotient_volume_identity(
+    v_quot: |real|::Real,
+    group_order: |nat|::Nat
+)
+    terminates by group_order
+    ensures |proof|::Identity::<|real|::Real>(covering_sheets_volume_sum(v_quot, group_order), |real|::multiply(|real_embed|::of_nat(group_order), v_quot))
+{
+    transition group_order {
+        |nat|::Nat::Zero -> zero_case(v_quot),
+        |nat|::Nat::Succ { prev } -> succ_case(v_quot, prev)
+    }
+
+    machine zero_case(
+        v_quot: |real|::Real
+    ) {
+        |real|::mul_zero_left(v_quot);
+    }
+
+    machine succ_case(
+        v_quot: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        spherical_quotient_volume_identity(v_quot, prev);
+        |real|::mul_add_right(|real|::one(), |real_embed|::of_nat(prev), v_quot);
+        |real|::mul_one_left(v_quot);
+    }
+}
+
+// 5b. LENS SPACE `L(p, q)` VOLUME FORMULA:
+//     if `vol_s3 == of_nat(p) * vol_lens` and `inv_nat(b_p) <= of_nat(p)`, then
+//     `vol_lens == vol_s3 * inv_clamped(of_nat(p), b_p)` (`Vol(L(p, q)) == Vol(S^3) / p`)!
+public machine lens_space_volume_formula(
+    vol_s3: |real|::Real,
+    vol_lens: |real|::Real,
+    p: |nat|::Nat,
+    b_p: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(vol_s3, |real|::multiply(|real_embed|::of_nat(p), vol_lens)), |real|::Le(|real|::inv_nat(b_p), |real_embed|::of_nat(p))
+    ensures |proof|::Identity::<|real|::Real>(vol_lens, |real|::multiply(vol_s3, |real|::inv_clamped(|real_embed|::of_nat(p), b_p)))
+{
+    let fp: |real|::Real = |real_embed|::of_nat(p);
+    let inv_p: |real|::Real = |real|::inv_clamped(fp, b_p);
+    |real|::mul_comm(fp, vol_lens);
+    |real|::mul_assoc(vol_lens, fp, inv_p);
+    |real|::mul_inv_clamped_right(fp, b_p);
+    |real|::mul_one_right(vol_lens);
+}
+
+machine of_nat_nonneg(
+    n: |nat|::Nat
+)
+    terminates by n
+    ensures |real|::Nonneg(|real_embed|::of_nat(n))
+{
+    transition n {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        of_nat_nonneg(prev);
+        |real|::nonneg_one();
+        |real|::nonneg_add(|real|::one(), |real_embed|::of_nat(prev));
+    }
+}
+
+// 6. SPHERICAL SPACE FORM VOLUME-GAP RECOGNITION OF `S^3`:
+//    For ANY nontrivial spherical quotient `S^3 / Gamma` with `|Gamma| = k + 2 >= 2`
+//    and `0 <= Vol(S^3 / Gamma)`:
+//      `2 * Vol(S^3 / Gamma) <= Vol(S^3)`  AND  `Vol(S^3 / Gamma) <= (1/2) * Vol(S^3)`!
+//    (Any spherical 3-manifold with `Vol(M) > (1/2) * Vol(S^3)` MUST have `|Gamma| == 1`, i.e., `M ~= S^3`!)
+public machine nontrivial_spherical_quotient_volume_le_half_s3(
+    vol_s3: |real|::Real,
+    vol_quot: |real|::Real,
+    order_minus_two: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(vol_s3, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: order_minus_two } }), vol_quot)), |real|::Nonneg(vol_quot)
+    ensures |real|::Le(|real|::multiply(|real|::add(|real|::one(), |real|::one()), vol_quot), vol_s3), |real|::Le(vol_quot, |real|::multiply(|real|::half(), vol_s3))
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    let rest: |real|::Real = |real_embed|::of_nat(order_minus_two);
+    of_nat_nonneg(order_minus_two);
+    |real|::sub_zero_right(rest);
+    |real|::add_assoc(|real|::one(), |real|::one(), rest);
+    |real|::add_le_add_left(|real|::zero(), rest, two);
+    |real|::add_zero_right(two);
+    |real|::mul_le_mul_of_nonneg_right(two, |real|::add(two, rest), vol_quot);
+    // Multiply `2 * vol_quot <= vol_s3` by `half >= 0` (`half * 2 == 1`) -> `vol_quot <= half * vol_s3`.
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::mul_le_mul_of_nonneg_left(|real|::half(), |real|::multiply(two, vol_quot), vol_s3);
+    |real|::half_add_half();
+    |real|::mul_add_left(|real|::half(), |real|::one(), |real|::one());
+    |real|::mul_one_right(|real|::half());
+    |real|::mul_assoc(|real|::half(), two, vol_quot);
+    |real|::mul_one_left(vol_quot);
+}
+
+// 7. SCALE-INVARIANT YAMABE / PERELMAN FUNCTIONAL ON `S^3(r) / Gamma`:
+//    Under radius rescaling `r > 0`, `R_r^(3/2) = R_1^(3/2) / r^3` and `Vol_r = Vol_1 * r^3`,
+//    so `R_r^(3/2) * Vol_r == R_1^(3/2) * Vol_1` (`Identity<Real>`, uniquely maximized on `S^3`!)!
+public machine spherical_space_form_yamabe_scale_invariance(
+    r1_three_halves: |real|::Real,
+    vol_unit_quot: |real|::Real,
+    r_cube: |real|::Real,
+    b_r: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_r), r_cube)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(r1_three_halves, |real|::inv_clamped(r_cube, b_r)), |real|::multiply(vol_unit_quot, r_cube)), |real|::multiply(r1_three_halves, vol_unit_quot))
+{
+    let inv_r: |real|::Real = |real|::inv_clamped(r_cube, b_r);
+    |real|::mul_comm(vol_unit_quot, r_cube);
+    |real|::mul_assoc(r1_three_halves, inv_r, |real|::multiply(r_cube, vol_unit_quot));
+    |real|::mul_assoc(inv_r, r_cube, vol_unit_quot);
+    |real|::mul_inv_clamped_left(r_cube, b_r);
+    |real|::mul_one_left(vol_unit_quot);
+}

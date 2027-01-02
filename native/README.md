@@ -640,6 +640,19 @@ without legacy baggage.
   critical-line Li positivity `li_criterion_unit_circle_positivity`, and Weil
   Gram positivity `weil_gram_quadratic_form_nonneg` /
   `weil_positivity_forbids_negative_mode`).
+- `riemann/concrete_dedekind_zeta_factorization.omg`: 8 concrete zero-axiom
+  Cauchy `Complex`/`Real` Dedekind zeta factorization theorems across
+  `PrimeSplitType` (`Split`, `Inert`, `Ramified`): local Artin–Dedekind Euler
+  factor identity (`dedekind_local_euler_factor_identity`:
+  `(1 - z) * (1 - chi(kind) * z) == dedekind_local_denom(kind, z)`), local
+  inverse Euler splitting (`dedekind_local_euler_inv_factorization`), global
+  finite Euler-product factorization
+  (`dedekind_finite_euler_product_factorization`), concatenation
+  multiplicativity (`dedekind_euler_prod_append`), GRH nonvanishing transfer
+  (`dedekind_nonvanishing_factor_transfer`), zero isolation
+  (`dedekind_zero_isolates_dirichlet_zero`), split fourth-power modulus
+  (`split_local_factor_norm_sq_eq_square`), and inert real-axis positivity
+  (`inert_local_factor_real_nonneg`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -922,6 +935,17 @@ without legacy baggage.
   constructive Perelman `kappa`-noncollapsing
   `perelman_kappa_noncollapsing_from_reduced_volume` /
   `perelman_monotone_noncollapsing_budget`).
+- `poincare/concrete_spherical_space_forms_and_quaternions.omg`: 10 concrete
+  zero-axiom Cauchy `Real`/`Quat` 3D spherical space form `S^3 / Gamma` and
+  `SU(2)`/`SO(4)` theorems (`unit_quat_left_action_isometry`,
+  `unit_quat_right_action_isometry`, `so4_double_cover_action_isometry`, exact
+  free-action fixed-point-free theorem on `S^3`:
+  `unit_quat_displacement_norm_sq` / `unit_quat_fixed_point_forces_identity`,
+  antipodal `RP^3` separation `rp3_antipodal_involution_separation`, covering
+  volume law `spherical_quotient_volume_identity` / `lens_space_volume_formula`,
+  volume-gap `S^3` recognition `nontrivial_spherical_quotient_volume_le_half_s3`:
+  `Vol(S^3 / Gamma) <= (1/2) * Vol(S^3)` for `|Gamma| >= 2`, and Yamabe scale
+  invariance `spherical_space_form_yamabe_scale_invariance`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
