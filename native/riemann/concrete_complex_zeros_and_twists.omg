@@ -1,0 +1,1125 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` polynomial ring, Ruffini
+// synthetic division, Factor Theorem, root-peeling, holomorphic vanishing-order
+// additivity (`(z - z_0)^m * g(z)`), Hadamard-de la Vallee Poussin 3-4-1
+// trigonometric nonnegativity (`3 + 4 Re(z) + Re(z^2) == 2(1 + Re(z))^2 >= 0`),
+// and quadratic-twist character nonnegativity over `{omega}/language/core/math/real.omg`.
+//
+// Proves directly in Omega's mathematical proof kernel with ZERO axioms:
+// 1. `eval_cpoly_const`, `eval_cpoly_shift_z`, `eval_cpoly_scale`, `eval_cpoly_add`,
+//    `eval_cpoly_mul`: full `Identity<Complex>` complex polynomial ring homomorphisms
+// 2. `cpoly_remainder_theorem` & `cpoly_factor_theorem`:
+//    exact complex Ruffini synthetic division `P(z) == P(r) + (z - r) * Q(z)`
+// 3. `cpoly_distinct_root_in_quotient`:
+//    complex root peeling: `P(r) == 0`, `P(z) == 0`, `1/(b+1) <= |z - r|^2` => `Q(z) == 0`
+// 4. `complex_pow_add`, `complex_pow_norm_sq`, `complex_vanishing_order_add`,
+//    `complex_vanishing_leading_nonzero`: exact additivity of holomorphic vanishing
+//    orders `(z - z_0)^m * g * (z - z_0)^k * h == (z - z_0)^(m + k) * (g * h)`
+// 5. `de_la_vallee_poussin_identity` & `de_la_vallee_poussin_nonneg`:
+//    for any unit-circle `z` (`|z|^2 == 1`), `3 + 4 Re(z) + Re(z^2) == 2(1 + Re(z))^2 >= 0`
+// 6. `quad_twist_weight_nonneg` & `quad_twist_weighted_sum_nonneg`:
+//    for any real quadratic twist `eta^2 == 1`, `0 <= 1 + eta` and nonnegative
+//    prefix sums preserve `0 <= sum_{k < n} (1 + eta(k)) * a(k)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Complex Polynomial Ring & Ruffini Root Peeling (`ComplexList`)
+// ---------------------------------------------------------------------------
+
+public machine chead_or_zero(
+    coeffs: |complex_sums|::ComplexList
+) -> |complex|::Complex {
+    let outcome: |complex|::Complex = match coeffs {
+        |complex_sums|::ComplexList::Empty -> |complex|::zero(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> head
+    };
+    outcome
+}
+
+public machine ctail_or_empty(
+    coeffs: |complex_sums|::ComplexList
+) -> |complex_sums|::ComplexList {
+    let outcome: |complex_sums|::ComplexList = match coeffs {
+        |complex_sums|::ComplexList::Empty -> |complex_sums|::ComplexList::Empty,
+        |complex_sums|::ComplexList::Cons { head, tail } -> tail
+    };
+    outcome
+}
+
+public machine eval_cpoly(
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex
+) -> |complex|::Complex
+    terminates by coeffs
+{
+    let outcome: |complex|::Complex = match coeffs {
+        |complex_sums|::ComplexList::Empty -> |complex|::zero(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> |complex|::add(
+            head,
+            |complex|::multiply(point, eval_cpoly(tail, point))
+        )
+    };
+    outcome
+}
+
+public machine cpoly_const(
+    value: |complex|::Complex
+) -> |complex_sums|::ComplexList {
+    |complex_sums|::ComplexList::Cons { head: value, tail: |complex_sums|::ComplexList::Empty }
+}
+
+public machine cpoly_shift_z(
+    coeffs: |complex_sums|::ComplexList
+) -> |complex_sums|::ComplexList {
+    |complex_sums|::ComplexList::Cons { head: |complex|::zero(), tail: coeffs }
+}
+
+public machine cpoly_add(
+    left: |complex_sums|::ComplexList,
+    right: |complex_sums|::ComplexList
+) -> |complex_sums|::ComplexList
+    terminates by left
+{
+    let outcome: |complex_sums|::ComplexList = match left {
+        |complex_sums|::ComplexList::Empty -> right,
+        |complex_sums|::ComplexList::Cons { head, tail } -> |complex_sums|::ComplexList::Cons {
+            head: |complex|::add(head, chead_or_zero(right)),
+            tail: cpoly_add(tail, ctail_or_empty(right))
+        }
+    };
+    outcome
+}
+
+public machine cpoly_mul(
+    left: |complex_sums|::ComplexList,
+    right: |complex_sums|::ComplexList
+) -> |complex_sums|::ComplexList
+    terminates by left
+{
+    let outcome: |complex_sums|::ComplexList = match left {
+        |complex_sums|::ComplexList::Empty -> |complex_sums|::ComplexList::Empty,
+        |complex_sums|::ComplexList::Cons { head, tail } -> cpoly_add(
+            |complex_sums|::complex_scale_list(head, right),
+            cpoly_shift_z(cpoly_mul(tail, right))
+        )
+    };
+    outcome
+}
+
+public machine cpoly_ruffini_quotient(
+    coeffs: |complex_sums|::ComplexList,
+    root: |complex|::Complex
+) -> |complex_sums|::ComplexList
+    terminates by coeffs
+{
+    let outcome: |complex_sums|::ComplexList = match coeffs {
+        |complex_sums|::ComplexList::Empty -> |complex_sums|::ComplexList::Empty,
+        |complex_sums|::ComplexList::Cons { head, tail } -> cpoly_add(
+            tail,
+            |complex_sums|::complex_scale_list(root, cpoly_ruffini_quotient(tail, root))
+        )
+    };
+    outcome
+}
+
+// Complex ring helper lemmas (`Identity<Complex>`).
+machine c_add_zero_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::zero(), val), val)
+{
+    |complex|::add_zero_left_re(val);
+    |complex|::add_zero_left_im(val);
+}
+
+machine c_add_zero_right(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(val, |complex|::zero()), val)
+{
+    |complex|::add_zero_right_re(val);
+    |complex|::add_zero_right_im(val);
+}
+
+machine c_add_comm(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(left, right), |complex|::add(right, left))
+{
+    |complex|::add_comm_re(left, right);
+    |complex|::add_comm_im(left, right);
+}
+
+machine c_add_assoc(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(|complex|::add(first, second), third),
+        |complex|::add(first, |complex|::add(second, third))
+    )
+{
+    |complex|::add_assoc_re(first, second, third);
+    |complex|::add_assoc_im(first, second, third);
+}
+
+machine c_add_four_swap(
+    a_val: |complex|::Complex,
+    b_val: |complex|::Complex,
+    c_val: |complex|::Complex,
+    d_val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(|complex|::add(a_val, b_val), |complex|::add(c_val, d_val)),
+        |complex|::add(|complex|::add(a_val, c_val), |complex|::add(b_val, d_val))
+    )
+{
+    c_add_assoc(a_val, b_val, |complex|::add(c_val, d_val));
+    c_add_assoc(b_val, c_val, d_val);
+    c_add_comm(b_val, c_val);
+    c_add_assoc(c_val, b_val, d_val);
+    c_add_assoc(a_val, c_val, |complex|::add(b_val, d_val));
+}
+
+machine c_mul_zero_right(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(val, |complex|::zero()), |complex|::zero())
+{
+    |complex|::mul_zero_right_re(val);
+    |complex|::mul_zero_right_im(val);
+}
+
+machine c_mul_zero_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::zero(), val), |complex|::zero())
+{
+    |complex|::mul_comm_re(|complex|::zero(), val);
+    |complex|::mul_comm_im(|complex|::zero(), val);
+    |complex|::mul_zero_right_re(val);
+    |complex|::mul_zero_right_im(val);
+}
+
+machine c_mul_one_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), val), val)
+{
+    |complex|::mul_one_left_re(val);
+    |complex|::mul_one_left_im(val);
+}
+
+machine c_mul_comm(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(left, right), |complex|::multiply(right, left))
+{
+    |complex|::mul_comm_re(left, right);
+    |complex|::mul_comm_im(left, right);
+}
+
+machine c_mul_assoc(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(first, second), third),
+        |complex|::multiply(first, |complex|::multiply(second, third))
+    )
+{
+    |complex_norm|::mul_assoc_re(first, second, third);
+    |complex_norm|::mul_assoc_im(first, second, third);
+}
+
+machine c_mul_add_left(
+    factor: |complex|::Complex,
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(factor, |complex|::add(left, right)),
+        |complex|::add(|complex|::multiply(factor, left), |complex|::multiply(factor, right))
+    )
+{
+    |complex_norm|::mul_add_left_re(factor, left, right);
+    |complex_norm|::mul_add_left_im(factor, left, right);
+}
+
+machine c_mul_add_right(
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    factor: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::add(left, right), factor),
+        |complex|::add(|complex|::multiply(left, factor), |complex|::multiply(right, factor))
+    )
+{
+    |complex_norm|::mul_add_right_re(left, right, factor);
+    |complex_norm|::mul_add_right_im(left, right, factor);
+}
+
+machine c_neg_mul_left(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::negate(left), right),
+        |complex|::negate(|complex|::multiply(left, right))
+    )
+{
+    |complex_norm|::negate_mul_left_re(left, right);
+    |complex_norm|::negate_mul_left_im(left, right);
+}
+
+machine c_add_neg_right(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(val, |complex|::negate(val)), |complex|::zero())
+{
+    |complex|::add_neg_right_re(val);
+    |complex|::add_neg_right_im(val);
+}
+
+// 1. Constant evaluation.
+public machine eval_cpoly_const(
+    value: |complex|::Complex,
+    point: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(eval_cpoly(cpoly_const(value), point), value)
+{
+    c_mul_zero_right(point);
+    c_add_zero_right(value);
+}
+
+// 2. Shift-by-`z` evaluation.
+public machine eval_cpoly_shift_z(
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(cpoly_shift_z(coeffs), point),
+        |complex|::multiply(point, eval_cpoly(coeffs, point))
+    )
+{
+    c_add_zero_left(|complex|::multiply(point, eval_cpoly(coeffs, point)));
+}
+
+// 3. Unfolding any complex polynomial via `chead_or_zero` and `ctail_or_empty`.
+public machine eval_cpoly_unfold(
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(coeffs, point),
+        |complex|::add(chead_or_zero(coeffs), |complex|::multiply(point, eval_cpoly(ctail_or_empty(coeffs), point)))
+    )
+{
+    transition coeffs {
+        |complex_sums|::ComplexList::Empty -> empty_case(point),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case()
+    }
+
+    machine empty_case(
+        point: |complex|::Complex
+    ) {
+        c_mul_zero_right(point);
+        c_add_zero_left(|complex|::zero());
+    }
+
+    machine cons_case() {
+    }
+}
+
+// 4. Scalar multiplication homomorphism.
+public machine eval_cpoly_scale(
+    factor: |complex|::Complex,
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex
+)
+    terminates by coeffs
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(|complex_sums|::complex_scale_list(factor, coeffs), point),
+        |complex|::multiply(factor, eval_cpoly(coeffs, point))
+    )
+{
+    transition coeffs {
+        |complex_sums|::ComplexList::Empty -> empty_case(factor),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(factor, head, tail, point)
+    }
+
+    machine empty_case(
+        factor: |complex|::Complex
+    ) {
+        c_mul_zero_right(factor);
+    }
+
+    machine cons_case(
+        factor: |complex|::Complex,
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        point: |complex|::Complex
+    ) {
+        let eval_tail: |complex|::Complex = eval_cpoly(tail, point);
+        eval_cpoly_scale(factor, tail, point);
+        c_mul_assoc(point, factor, eval_tail);
+        c_mul_comm(point, factor);
+        c_mul_assoc(factor, point, eval_tail);
+        c_mul_add_left(factor, head, |complex|::multiply(point, eval_tail));
+    }
+}
+
+// 5. Addition homomorphism.
+public machine eval_cpoly_add(
+    left: |complex_sums|::ComplexList,
+    right: |complex_sums|::ComplexList,
+    point: |complex|::Complex
+)
+    terminates by left
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(cpoly_add(left, right), point),
+        |complex|::add(eval_cpoly(left, point), eval_cpoly(right, point))
+    )
+{
+    transition left {
+        |complex_sums|::ComplexList::Empty -> empty_case(right, point),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail, right, point)
+    }
+
+    machine empty_case(
+        right: |complex_sums|::ComplexList,
+        point: |complex|::Complex
+    ) {
+        c_add_zero_left(eval_cpoly(right, point));
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        right: |complex_sums|::ComplexList,
+        point: |complex|::Complex
+    ) {
+        let r_head: |complex|::Complex = chead_or_zero(right);
+        let r_tail_eval: |complex|::Complex = eval_cpoly(ctail_or_empty(right), point);
+        let l_tail_eval: |complex|::Complex = eval_cpoly(tail, point);
+        eval_cpoly_add(tail, ctail_or_empty(right), point);
+        c_mul_add_left(point, l_tail_eval, r_tail_eval);
+        c_add_four_swap(head, r_head, |complex|::multiply(point, l_tail_eval), |complex|::multiply(point, r_tail_eval));
+        eval_cpoly_unfold(right, point);
+    }
+}
+
+// 6. Multiplication homomorphism.
+public machine eval_cpoly_mul(
+    left: |complex_sums|::ComplexList,
+    right: |complex_sums|::ComplexList,
+    point: |complex|::Complex
+)
+    terminates by left
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(cpoly_mul(left, right), point),
+        |complex|::multiply(eval_cpoly(left, point), eval_cpoly(right, point))
+    )
+{
+    transition left {
+        |complex_sums|::ComplexList::Empty -> empty_case(right, point),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail, right, point)
+    }
+
+    machine empty_case(
+        right: |complex_sums|::ComplexList,
+        point: |complex|::Complex
+    ) {
+        c_mul_zero_left(eval_cpoly(right, point));
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        right: |complex_sums|::ComplexList,
+        point: |complex|::Complex
+    ) {
+        let eval_r: |complex|::Complex = eval_cpoly(right, point);
+        let eval_t: |complex|::Complex = eval_cpoly(tail, point);
+        eval_cpoly_add(
+            |complex_sums|::complex_scale_list(head, right),
+            cpoly_shift_z(cpoly_mul(tail, right)),
+            point
+        );
+        eval_cpoly_scale(head, right, point);
+        eval_cpoly_shift_z(cpoly_mul(tail, right), point);
+        eval_cpoly_mul(tail, right, point);
+        c_mul_assoc(point, eval_t, eval_r);
+        c_mul_add_right(head, |complex|::multiply(point, eval_t), eval_r);
+    }
+}
+
+machine c_sub_mul_right(
+    left: |complex|::Complex,
+    right: |complex|::Complex,
+    factor: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::subtract(left, right), factor),
+        |complex|::add(|complex|::multiply(left, factor), |complex|::negate(|complex|::multiply(right, factor)))
+    )
+{
+    c_mul_add_right(left, |complex|::negate(right), factor);
+    c_neg_mul_left(right, factor);
+}
+
+machine c_mul_swap_left(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(first, |complex|::multiply(second, third)),
+        |complex|::multiply(second, |complex|::multiply(first, third))
+    )
+{
+    c_mul_assoc(first, second, third);
+    c_mul_comm(first, second);
+    c_mul_assoc(second, first, third);
+}
+
+machine c_add_cancel_neg(
+    target: |complex|::Complex,
+    cancel: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(cancel, |complex|::add(target, |complex|::negate(cancel))),
+        target
+    )
+{
+    c_add_comm(cancel, |complex|::add(target, |complex|::negate(cancel)));
+    c_add_assoc(target, |complex|::negate(cancel), cancel);
+    c_add_comm(|complex|::negate(cancel), cancel);
+    c_add_neg_right(cancel);
+    c_add_zero_right(target);
+}
+
+// Algebraic helper for Ruffini step:
+// `(z - r) * (t_z + r * q) == z * t_z - r * t_r` when `t_z == t_r + (z - r) * q`.
+machine ruffini_complex_step_alg(
+    point: |complex|::Complex,
+    root: |complex|::Complex,
+    tail_z: |complex|::Complex,
+    tail_r: |complex|::Complex,
+    quot_z: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(
+        tail_z,
+        |complex|::add(tail_r, |complex|::multiply(|complex|::subtract(point, root), quot_z))
+    )
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(point, tail_z),
+        |complex|::add(
+            |complex|::multiply(root, tail_r),
+            |complex|::multiply(|complex|::subtract(point, root), |complex|::add(tail_z, |complex|::multiply(root, quot_z)))
+        )
+    )
+{
+    let diff: |complex|::Complex = |complex|::subtract(point, root);
+    let r_tz: |complex|::Complex = |complex|::multiply(root, tail_z);
+    c_sub_mul_right(point, root, tail_z);
+    c_mul_add_left(root, tail_r, |complex|::multiply(diff, quot_z));
+    c_mul_swap_left(diff, root, quot_z);
+    c_mul_add_left(diff, tail_z, |complex|::multiply(root, quot_z));
+    c_add_comm(|complex|::multiply(diff, tail_z), |complex|::multiply(diff, |complex|::multiply(root, quot_z)));
+    c_add_assoc(|complex|::multiply(root, tail_r), |complex|::multiply(root, |complex|::multiply(diff, quot_z)), |complex|::multiply(diff, tail_z));
+    c_add_cancel_neg(|complex|::multiply(point, tail_z), r_tz);
+}
+
+// 7. Complex Ruffini Remainder Theorem:
+//    `eval_cpoly(p, z) == eval_cpoly(p, root) + (z - root) * eval_cpoly(Q, z)`.
+public machine cpoly_remainder_theorem(
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex,
+    root: |complex|::Complex
+)
+    terminates by coeffs
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(coeffs, point),
+        |complex|::add(
+            eval_cpoly(coeffs, root),
+            |complex|::multiply(|complex|::subtract(point, root), eval_cpoly(cpoly_ruffini_quotient(coeffs, root), point))
+        )
+    )
+{
+    transition coeffs {
+        |complex_sums|::ComplexList::Empty -> empty_case(point, root),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail, point, root)
+    }
+
+    machine empty_case(
+        point: |complex|::Complex,
+        root: |complex|::Complex
+    ) {
+        c_mul_zero_right(|complex|::subtract(point, root));
+        c_add_zero_left(|complex|::zero());
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        point: |complex|::Complex,
+        root: |complex|::Complex
+    ) {
+        let q_tail: |complex_sums|::ComplexList = cpoly_ruffini_quotient(tail, root);
+        let q_eval: |complex|::Complex = eval_cpoly(q_tail, point);
+        let t_z: |complex|::Complex = eval_cpoly(tail, point);
+        let t_r: |complex|::Complex = eval_cpoly(tail, root);
+        cpoly_remainder_theorem(tail, point, root);
+        eval_cpoly_add(tail, |complex_sums|::complex_scale_list(root, q_tail), point);
+        eval_cpoly_scale(root, q_tail, point);
+        ruffini_complex_step_alg(point, root, t_z, t_r, q_eval);
+        c_add_assoc(
+            head,
+            |complex|::multiply(root, t_r),
+            |complex|::multiply(|complex|::subtract(point, root), |complex|::add(t_z, |complex|::multiply(root, q_eval)))
+        );
+    }
+}
+
+// 8. Complex Factor Theorem:
+//    if `P(root) == 0`, then `P(z) == (z - root) * Q(z)` (`Identity<Complex>`).
+public machine cpoly_factor_theorem(
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex,
+    root: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, root), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        eval_cpoly(coeffs, point),
+        |complex|::multiply(|complex|::subtract(point, root), eval_cpoly(cpoly_ruffini_quotient(coeffs, root), point))
+    )
+{
+    cpoly_remainder_theorem(coeffs, point, root);
+    c_add_zero_left(
+        |complex|::multiply(|complex|::subtract(point, root), eval_cpoly(cpoly_ruffini_quotient(coeffs, root), point))
+    );
+}
+
+// 9. Concrete Complex Root Peeling:
+//    if `P(root) == 0`, `P(point) == 0`, and `1/(bound+1) <= |point - root|^2`,
+//    then `Q(point) == 0` (`Identity<Complex>`).
+public machine cpoly_distinct_root_in_quotient(
+    coeffs: |complex_sums|::ComplexList,
+    point: |complex|::Complex,
+    root: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, root), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(eval_cpoly(coeffs, point), |complex|::zero()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(point, root)))
+    ensures |proof|::Identity::<|complex|::Complex>(eval_cpoly(cpoly_ruffini_quotient(coeffs, root), point), |complex|::zero())
+{
+    let diff: |complex|::Complex = |complex|::subtract(point, root);
+    let q_val: |complex|::Complex = eval_cpoly(cpoly_ruffini_quotient(coeffs, root), point);
+    cpoly_factor_theorem(coeffs, point, root);
+    |complex_dirichlet|::complex_eq_re(|complex|::multiply(diff, q_val), |complex|::zero());
+    |complex_dirichlet|::complex_eq_im(|complex|::multiply(diff, q_val), |complex|::zero());
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(diff, q_val, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(diff, q_val, bound);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Holomorphic Vanishing-Order Additivity (`(z - z_0)^m * g(z)`)
+// ---------------------------------------------------------------------------
+
+// 10. Complex power additivity: `z^(m + k) == z^m * z^k` (`Identity<Complex>`).
+public machine complex_pow_add(
+    base: |complex|::Complex,
+    left_exp: |nat|::Nat,
+    right_exp: |nat|::Nat
+)
+    terminates by left_exp
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex_sums|::complex_pow(base, |nat|::add(left_exp, right_exp)),
+        |complex|::multiply(|complex_sums|::complex_pow(base, left_exp), |complex_sums|::complex_pow(base, right_exp))
+    )
+{
+    transition left_exp {
+        |nat|::Nat::Zero -> zero_case(base, right_exp),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev, right_exp)
+    }
+
+    machine zero_case(
+        base: |complex|::Complex,
+        right_exp: |nat|::Nat
+    ) {
+        c_mul_one_left(|complex_sums|::complex_pow(base, right_exp));
+    }
+
+    machine succ_case(
+        base: |complex|::Complex,
+        prev: |nat|::Nat,
+        right_exp: |nat|::Nat
+    ) {
+        complex_pow_add(base, prev, right_exp);
+        c_mul_assoc(base, |complex_sums|::complex_pow(base, prev), |complex_sums|::complex_pow(base, right_exp));
+    }
+}
+
+// 11. Norm-square of complex power: `|z^m|^2 == (|z|^2)^m` (`Identity<Real>`).
+public machine complex_pow_norm_sq(
+    base: |complex|::Complex,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::norm_sq(|complex_sums|::complex_pow(base, exponent)),
+        |real_sums|::pow_real(|complex|::norm_sq(base), exponent)
+    )
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev)
+    }
+
+    machine zero_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine succ_case(
+        base: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        |complex_norm|::norm_sq_mul(base, |complex_sums|::complex_pow(base, prev));
+        complex_pow_norm_sq(base, prev);
+    }
+}
+
+// 12. Exact Additivity of Vanishing Orders for Factored Analytic Germs:
+//     if `f == (z - z_0)^m * g` and `h == (z - z_0)^k * q`,
+//     then `f * h == (z - z_0)^(m + k) * (g * q)` (`Identity<Complex>`).
+public machine complex_vanishing_order_add(
+    diff: |complex|::Complex,
+    ord_f: |nat|::Nat,
+    ord_h: |nat|::Nat,
+    f_val: |complex|::Complex,
+    g_val: |complex|::Complex,
+    h_val: |complex|::Complex,
+    q_val: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(f_val, |complex|::multiply(|complex_sums|::complex_pow(diff, ord_f), g_val)), |proof|::Identity::<|complex|::Complex>(h_val, |complex|::multiply(|complex_sums|::complex_pow(diff, ord_h), q_val))
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(f_val, h_val),
+        |complex|::multiply(|complex_sums|::complex_pow(diff, |nat|::add(ord_f, ord_h)), |complex|::multiply(g_val, q_val))
+    )
+{
+    let pm: |complex|::Complex = |complex_sums|::complex_pow(diff, ord_f);
+    let pk: |complex|::Complex = |complex_sums|::complex_pow(diff, ord_h);
+    complex_pow_add(diff, ord_f, ord_h);
+    c_mul_assoc(pm, g_val, |complex|::multiply(pk, q_val));
+    c_mul_assoc(g_val, pk, q_val);
+    c_mul_comm(g_val, pk);
+    c_mul_assoc(pk, g_val, q_val);
+    c_mul_assoc(pm, pk, |complex|::multiply(g_val, q_val));
+}
+
+// 13. Nonvanishing Leading Coefficient Product Preservation:
+//     if `1/(b1+1) <= |g_0|^2` and `1/(b2+1) <= |q_0|^2`, then
+//     `1/(b1+1) * 1/(b2+1) <= |g_0 * q_0|^2` (order is exact, not larger!).
+public machine complex_vanishing_leading_nonzero(
+    g_lead: |complex|::Complex,
+    q_lead: |complex|::Complex,
+    bound_g: |nat|::Nat,
+    bound_q: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_g), |complex|::norm_sq(g_lead)), |real|::Le(|real|::inv_nat(bound_q), |complex|::norm_sq(q_lead))
+    ensures |real|::Le(
+        |real|::multiply(|real|::inv_nat(bound_g), |real|::inv_nat(bound_q)),
+        |complex|::norm_sq(|complex|::multiply(g_lead, q_lead))
+    )
+{
+    let lo_g: |real|::Real = |real|::inv_nat(bound_g);
+    let lo_q: |real|::Real = |real|::inv_nat(bound_q);
+    |real|::inv_nat_nonneg(bound_g);
+    |real|::inv_nat_nonneg(bound_q);
+    |real|::nonneg_add(|real|::subtract(|complex|::norm_sq(q_lead), lo_q), lo_q);
+    |real|::add_assoc(|complex|::norm_sq(q_lead), |real|::negate(lo_q), lo_q);
+    |real|::add_neg_left(lo_q);
+    |real|::add_zero_right(|complex|::norm_sq(q_lead));
+    |real|::mul_le_mul_of_nonneg_left(lo_g, lo_q, |complex|::norm_sq(q_lead));
+    |real|::mul_le_mul_of_nonneg_right(lo_g, |complex|::norm_sq(g_lead), |complex|::norm_sq(q_lead));
+    |real|::le_trans(
+        |real|::multiply(lo_g, lo_q),
+        |real|::multiply(lo_g, |complex|::norm_sq(q_lead)),
+        |real|::multiply(|complex|::norm_sq(g_lead), |complex|::norm_sq(q_lead))
+    );
+    |complex_norm|::norm_sq_mul(g_lead, q_lead);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Hadamard-de la Vallee Poussin 3-4-1 Inequality & Quadratic Twists
+// ---------------------------------------------------------------------------
+
+public machine real_two() -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+public machine real_three() -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+public machine real_four() -> |real|::Real {
+    |real|::add(real_two(), real_two())
+}
+
+machine sq_one_add_expand(
+    x_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(|real|::one(), x_val), |real|::add(|real|::one(), x_val)),
+        |real|::add(|real|::add(|real|::one(), |real|::multiply(real_two(), x_val)), |real|::multiply(x_val, x_val))
+    )
+{
+    let one_add_x: |real|::Real = |real|::add(|real|::one(), x_val);
+    let x_sq: |real|::Real = |real|::multiply(x_val, x_val);
+    |real_ring|::real_mul_add_right(|real|::one(), x_val, one_add_x);
+    |real|::mul_one_left(one_add_x);
+    |real_ring|::real_mul_add_left(x_val, |real|::one(), x_val);
+    |real|::mul_one_right(x_val);
+    |real|::add_assoc(|real|::one(), x_val, |real|::add(x_val, x_sq));
+    |real|::add_assoc(x_val, x_val, x_sq);
+    |real|::add_assoc(|real|::one(), |real|::add(x_val, x_val), x_sq);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), x_val);
+    |real|::mul_one_left(x_val);
+}
+
+machine two_mul_two_eq_four()
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), real_two()), real_four())
+{
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), real_two());
+    |real|::mul_one_left(real_two());
+}
+
+// Helper: `2 * (1 + x)^2 == (2 + 4x) + 2 x^2`.
+machine two_sq_one_add_expand(
+    x_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(real_two(), |real|::multiply(|real|::add(|real|::one(), x_val), |real|::add(|real|::one(), x_val))),
+        |real|::add(
+            |real|::add(real_two(), |real|::multiply(real_four(), x_val)),
+            |real|::multiply(real_two(), |real|::multiply(x_val, x_val))
+        )
+    )
+{
+    let x_sq: |real|::Real = |real|::multiply(x_val, x_val);
+    let two_x: |real|::Real = |real|::multiply(real_two(), x_val);
+    sq_one_add_expand(x_val);
+    |real_ring|::real_mul_add_left(real_two(), |real|::add(|real|::one(), two_x), x_sq);
+    |real_ring|::real_mul_add_left(real_two(), |real|::one(), two_x);
+    |real|::mul_one_right(real_two());
+    |real_ring|::real_mul_assoc(real_two(), real_two(), x_val);
+    two_mul_two_eq_four();
+}
+
+// Helper: for `x^2 + y^2 == 1`, `(x^2 - y^2) == 2 x^2 - 1`.
+machine unit_circle_re_sq_eq(
+    x_val: |real|::Real,
+    y_val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::multiply(x_val, x_val), |real|::multiply(y_val, y_val)),
+        |real|::one()
+    )
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::multiply(x_val, x_val), |real|::multiply(y_val, y_val)),
+        |real|::subtract(|real|::multiply(real_two(), |real|::multiply(x_val, x_val)), |real|::one())
+    )
+{
+    let x_sq: |real|::Real = |real|::multiply(x_val, x_val);
+    let y_sq: |real|::Real = |real|::multiply(y_val, y_val);
+    // `2 x^2 - (x^2 + y^2) == x^2 - y^2`:
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), x_sq);
+    |real|::mul_one_left(x_sq);
+    |real|::negate_add(x_sq, y_sq);
+    |real|::add_assoc(x_sq, x_sq, |real|::add(|real|::negate(x_sq), |real|::negate(y_sq)));
+    |real|::add_assoc(x_sq, |real|::negate(x_sq), |real|::negate(y_sq));
+    |real|::add_neg_right(x_sq);
+    |real|::add_zero_left(|real|::negate(y_sq));
+}
+
+// 14. Exact Hadamard-de la Vallee Poussin 3-4-1 Trigonometric Identity:
+//     for any `z: Complex` on the unit circle (`|z|^2 == 1`),
+//     `3 + 4 * Re(z) + Re(z^2) == 2 * (1 + Re(z))^2` (`Identity<Real>`)!
+public machine de_la_vallee_poussin_identity(
+    unit_z: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(unit_z), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(real_three(), |real|::multiply(real_four(), unit_z.re)),
+            |complex|::multiply(unit_z, unit_z).re
+        ),
+        |real|::multiply(real_two(), |real|::multiply(|real|::add(|real|::one(), unit_z.re), |real|::add(|real|::one(), unit_z.re)))
+    )
+{
+    let x_val: |real|::Real = unit_z.re;
+    let two_x_sq: |real|::Real = |real|::multiply(real_two(), |real|::multiply(x_val, x_val));
+    let four_x: |real|::Real = |real|::multiply(real_four(), x_val);
+    unit_circle_re_sq_eq(unit_z.re, unit_z.im);
+    two_sq_one_add_expand(x_val);
+    // `((2 + 1) + 4x) + (2 x^2 - 1) == (2 + 4x) + 2 x^2`:
+    |real|::add_assoc(real_two(), |real|::one(), four_x);
+    |real|::add_comm(|real|::one(), four_x);
+    |real|::add_assoc(real_two(), four_x, |real|::one());
+    |real|::add_assoc(|real|::add(real_two(), four_x), |real|::one(), |real|::subtract(two_x_sq, |real|::one()));
+    |real|::add_comm(two_x_sq, |real|::negate(|real|::one()));
+    |real|::add_assoc(|real|::one(), |real|::negate(|real|::one()), two_x_sq);
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(two_x_sq);
+}
+
+// 15. Hadamard-de la Vallee Poussin 3-4-1 Nonnegativity:
+//     for any unit-circle `z` (`|z|^2 == 1`), `0 <= 3 + 4 * Re(z) + Re(z^2)`!
+public machine de_la_vallee_poussin_nonneg(
+    unit_z: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(unit_z), |real|::one())
+    ensures |real|::Nonneg(
+        |real|::add(
+            |real|::add(real_three(), |real|::multiply(real_four(), unit_z.re)),
+            |complex|::multiply(unit_z, unit_z).re
+        )
+    )
+{
+    de_la_vallee_poussin_identity(unit_z);
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+    |real_order|::real_nonneg_sq(|real|::add(|real|::one(), unit_z.re));
+    |real|::nonneg_mul(
+        real_two(),
+        |real|::multiply(|real|::add(|real|::one(), unit_z.re), |real|::add(|real|::one(), unit_z.re))
+    );
+}
+
+// 16. Quadratic-Twist Weight Nonnegativity:
+//     if `eta^2 == 1`, then `(1 + eta)^2 == 2 * (1 + eta)` and `0 <= 1 + eta`!
+public machine quad_twist_sq_eq(
+    eta: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(eta, eta), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(|real|::one(), eta), |real|::add(|real|::one(), eta)),
+        |real|::multiply(real_two(), |real|::add(|real|::one(), eta))
+    )
+{
+    let one_add_eta: |real|::Real = |real|::add(|real|::one(), eta);
+    |real_ring|::real_mul_add_right(|real|::one(), eta, one_add_eta);
+    |real|::mul_one_left(one_add_eta);
+    |real_ring|::real_mul_add_left(eta, |real|::one(), eta);
+    |real|::mul_one_right(eta);
+    |real|::add_comm(eta, |real|::one());
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), one_add_eta);
+}
+
+public machine quad_twist_weight_nonneg(
+    eta: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(eta, eta), |real|::one())
+    ensures |real|::Nonneg(|real|::add(|real|::one(), eta))
+{
+    let weight: |real|::Real = |real|::add(|real|::one(), eta);
+    quad_twist_sq_eq(eta);
+    |real_order|::real_nonneg_sq(weight);
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::nonneg_mul(|real|::half(), |real|::multiply(weight, weight));
+    |real_ring|::real_mul_assoc(|real|::half(), real_two(), weight);
+    |real_ring|::real_mul_add_left(|real|::half(), |real|::one(), |real|::one());
+    |real|::mul_one_right(|real|::half());
+    |real|::half_add_half();
+    |real|::mul_one_left(weight);
+}
+
+// Quadratic-twist prefix sum `sum_{k < n} (1 + eta(k)) * a(k)`.
+public machine quad_twist_sum(
+    eta: |real_sequences|::RealSeq,
+    coeff: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            quad_twist_sum(eta, coeff, prev),
+            |real|::multiply(|real|::add(|real|::one(), invoke eta(prev)), invoke coeff(prev))
+        )
+    };
+    outcome
+}
+
+// Pointwise defect for `eta(k)^2 == 1` and `0 <= coeff(k)`:
+// `|eta(k)^2 - 1| + (|coeff(k)| - coeff(k))`.
+public machine quad_twist_defect_sum(
+    eta: |real_sequences|::RealSeq,
+    coeff: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            quad_twist_defect_sum(eta, coeff, prev),
+            |real|::add(
+                |real|::abs(|real|::subtract(|real|::multiply(invoke eta(prev), invoke eta(prev)), |real|::one())),
+                |real|::subtract(|real|::abs(invoke coeff(prev)), invoke coeff(prev))
+            )
+        )
+    };
+    outcome
+}
+
+machine quad_twist_defect_nonneg(
+    eta: |real_sequences|::RealSeq,
+    coeff: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(quad_twist_defect_sum(eta, coeff, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(eta, coeff, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        eta: |real_sequences|::RealSeq,
+        coeff: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let e_val: |real|::Real = invoke eta(prev);
+        let c_val: |real|::Real = invoke coeff(prev);
+        quad_twist_defect_nonneg(eta, coeff, prev);
+        |real|::nonneg_abs(|real|::subtract(|real|::multiply(e_val, e_val), |real|::one()));
+        |real|::le_abs_self(c_val);
+        |real|::nonneg_add(
+            |real|::abs(|real|::subtract(|real|::multiply(e_val, e_val), |real|::one())),
+            |real|::subtract(|real|::abs(c_val), c_val)
+        );
+        |real|::nonneg_add(
+            quad_twist_defect_sum(eta, coeff, prev),
+            |real|::add(
+                |real|::abs(|real|::subtract(|real|::multiply(e_val, e_val), |real|::one())),
+                |real|::subtract(|real|::abs(c_val), c_val)
+            )
+        );
+    }
+}
+
+machine split_nonneg_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_zero_l(right, left);
+}
+
+machine nonneg_of_abs_sub_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::abs(val), val), |real|::zero())
+    ensures |real|::Nonneg(val)
+{
+    |real|::nonneg_abs(val);
+    |real|::add_assoc(|real|::abs(val), |real|::negate(val), val);
+    |real|::add_neg_left(val);
+    |real|::add_zero_right(|real|::abs(val));
+    |real|::add_zero_left(val);
+}
+
+// 17. Concrete Quadratic-Twist Nonnegative Prefix Sum:
+//     for any `n`-term quadratic twist `eta(k)^2 == 1` and `coeff(k) >= 0`,
+//     `0 <= sum_{k < n} (1 + eta(k)) * coeff(k)`.
+public machine quad_twist_weighted_sum_nonneg(
+    eta: |real_sequences|::RealSeq,
+    coeff: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(quad_twist_defect_sum(eta, coeff, count), |real|::zero())
+    ensures |real|::Nonneg(quad_twist_sum(eta, coeff, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(eta, coeff, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        eta: |real_sequences|::RealSeq,
+        coeff: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let e_val: |real|::Real = invoke eta(prev);
+        let c_val: |real|::Real = invoke coeff(prev);
+        let d_eta: |real|::Real = |real|::abs(|real|::subtract(|real|::multiply(e_val, e_val), |real|::one()));
+        let d_coeff: |real|::Real = |real|::subtract(|real|::abs(c_val), c_val);
+        let d_step: |real|::Real = |real|::add(d_eta, d_coeff);
+        let d_prev: |real|::Real = quad_twist_defect_sum(eta, coeff, prev);
+        quad_twist_defect_nonneg(eta, coeff, prev);
+        |real|::nonneg_abs(|real|::subtract(|real|::multiply(e_val, e_val), |real|::one()));
+        |real|::le_abs_self(c_val);
+        |real|::nonneg_add(d_eta, d_coeff);
+        split_nonneg_zero_l(d_prev, d_step);
+        split_nonneg_zero_r(d_prev, d_step);
+        split_nonneg_zero_l(d_eta, d_coeff);
+        split_nonneg_zero_r(d_eta, d_coeff);
+        |real|::le_refl(|real|::zero());
+        |real_sequences|::eq_of_dist_le_zero(|real|::multiply(e_val, e_val), |real|::one());
+        quad_twist_weight_nonneg(e_val);
+        nonneg_of_abs_sub_zero(c_val);
+        |real|::nonneg_mul(|real|::add(|real|::one(), e_val), c_val);
+        quad_twist_weighted_sum_nonneg(eta, coeff, prev);
+        |real|::nonneg_add(
+            quad_twist_sum(eta, coeff, prev),
+            |real|::multiply(|real|::add(|real|::one(), e_val), c_val)
+        );
+    }
+}
