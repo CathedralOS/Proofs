@@ -502,6 +502,15 @@ without legacy baggage.
   `real_prod_ge_one`), global Weil height submultiplicativity
   (`weil_height_submultiplicative`: `H(x*y) <= H(x) * H(y)`), and concrete
   Liouville/Northcott product-formula lower bound (`liouville_place_lower_bound`).
+- `riemann/concrete_gauss_sums_and_characters.omg`: 8 concrete zero-axiom Cauchy
+  `Complex`/`Real` character-sum, Parseval, and Gauss-sum theorems: root-of-unity
+  orthogonality (`root_of_unity_geom_sum_zero`), unit-circle character power
+  closure (`unit_char_pow_norm_sq_one`), conjugate multiplicativity
+  (`conj_preserves_mul`), 2-point and 4-point complex DFT Parseval identities
+  (`complex_parseval_two_point`, `complex_parseval_four_point`), explicit
+  primitive mod-4 Dirichlet character Gauss sum (`chi4_gauss_sum_eq_two_i`,
+  `chi4_gauss_sum_norm_sq_eq_four`: `|tau(chi_4)|^2 == 4`), and general
+  unit root-number normalization (`gauss_sum_root_number_unit_norm`: `|epsilon|^2 == 1`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -643,6 +652,15 @@ without legacy baggage.
   curvature gap (`canonical_neck_ricci_gap_eq`), Hamilton 3D curvature-pinching
   gap bound (`pinched_eigenvalues_gap_bound`), and surgical collar bi-Lipschitz
   composition (`collar_bilipschitz_compose_lower/upper`).
+- `poincare/concrete_diffeo_and_morse_surgery.omg`: 8 concrete zero-axiom Cauchy
+  `Real`/`Complex`/`Quat`/`Vec3` Hopf-fibration, Reeb-height, and `S^3`-isometry
+  theorems: exact Hopf norm identity (`hopf_norm_sq_eq`: `||hopf(q)||^2 == ||q||^4`),
+  `S^3 -> S^2` Hopf projection (`hopf_lands_on_s2`), `U(1) = S^1` principal-bundle
+  fiber invariance (`hopf_fiber_u1_invariance`), antipodal `RP^3` descent
+  (`hopf_antipodal_invariance`), Reeb height-function level-set 2-sphere radius
+  and pole tangent-square vanishing (`s3_height_level_radius_sq`,
+  `s3_pole_tangent_sq_vanish_im/hi`), and exact `S^3` left-translation Riemannian
+  isometry (`quat_mul_sub_left`, `s3_left_translation_isometry`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

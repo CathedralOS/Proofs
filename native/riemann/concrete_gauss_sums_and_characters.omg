@@ -1,0 +1,379 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` root-of-unity orthogonality,
+// multiplicative Dirichlet character closure, 2-point & 4-point complex
+// Parseval / Plancherel identities, explicit primitive mod-4 Dirichlet character
+// Gauss sum (`tau(chi_4) == 2i`, `|tau(chi_4)|^2 == 4`), and general unit
+// root-number normalization (`|epsilon|^2 == 1`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `root_of_unity_geom_sum_zero`:
+//    for ANY `omega: Complex` with `omega^n == 1` and `1/(b+1) <= |1 - omega|^2`,
+//    `sum_{k < n} omega^k == 0` (`Identity<Complex>`)!
+// 2. `unit_char_pow_norm_sq_one` & `conj_preserves_mul`:
+//    unit-circle character powers stay on `S^1` and conjugation is multiplicative
+// 3. `complex_parseval_two_point`:
+//    `|f_0 + f_1|^2 + |f_0 - f_1|^2 == 2 * (|f_0|^2 + |f_1|^2)` (`Identity<Real>`)
+// 4. `complex_parseval_four_point`:
+//    exact 4-point DFT (`1, i, -1, -i`) Parseval identity
+//    `|F_0|^2 + |F_1|^2 + |F_2|^2 + |F_3|^2 == 4 * (|f_0|^2 + |f_1|^2 + |f_2|^2 + |f_3|^2)`!
+// 5. `chi4_gauss_sum_eq_two_i` & `chi4_gauss_sum_norm_sq_eq_four`:
+//    explicit primitive mod-4 Dirichlet character `chi_4` (`chi_4(1)=1, chi_4(3)=-1`)
+//    has exact Gauss sum `tau(chi_4) == 2i` and `|tau(chi_4)|^2 == 4 == q`!
+// 6. `gauss_sum_root_number_unit_norm`:
+//    for ANY primitive Gauss sum `tau` with `|tau|^2 == q` and `sqrt_q^2 == q`
+//    (`1/(b+1) <= sqrt_q`), the root number `epsilon = tau * inv_clamped(sqrt_q, b)`
+//    satisfies `|epsilon|^2 == 1` (`Identity<Real>`), feeding directly into
+//    `riemann/concrete_functional_eq_and_strip.omg`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Root-of-Unity Orthogonality & Unit Character Algebra
+// ---------------------------------------------------------------------------
+
+// 1. Concrete Root-of-Unity Geometric-Sum Orthogonality:
+//    for ANY `omega: Complex` with `omega^count == 1` and
+//    `1/(bound+1) <= |1 - omega|^2`, `sum_{k < count} omega^k == 0` (`Identity<Complex>`)!
+public machine root_of_unity_geom_sum_zero(
+    omega: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex_sums|::complex_pow(omega, count), |complex|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), omega)))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex_dirichlet|::complex_geom_sum(omega, count), |complex|::zero())
+{
+    let one_sub_w: |complex|::Complex = |complex|::subtract(|complex|::one(), omega);
+    let geom_s: |complex|::Complex = |complex_dirichlet|::complex_geom_sum(omega, count);
+    |complex_dirichlet|::complex_geom_sum_telescoping(omega, count);
+    |complex|::sub_self_re(|complex|::one());
+    |complex|::sub_self_im(|complex|::one());
+    |complex_dirichlet|::complex_eq_re(|complex|::multiply(one_sub_w, geom_s), |complex|::zero());
+    |complex_dirichlet|::complex_eq_im(|complex|::multiply(one_sub_w, geom_s), |complex|::zero());
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(one_sub_w, geom_s, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(one_sub_w, geom_s, bound);
+}
+
+// 2. Unit-Circle Character Power Closure: `|chi|^2 == 1` implies `|chi^k|^2 == 1`.
+public machine unit_char_pow_norm_sq_one(
+    chi_val: |complex|::Complex,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(chi_val), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex_sums|::complex_pow(chi_val, exponent)), |real|::one())
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(chi_val, prev)
+    }
+
+    machine zero_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine succ_case(
+        chi_val: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        |complex_norm|::norm_sq_mul(chi_val, |complex_sums|::complex_pow(chi_val, prev));
+        unit_char_pow_norm_sq_one(chi_val, prev);
+        |real|::mul_one_left(|real|::one());
+    }
+}
+
+// 3. Conjugate Character Multiplicativity: `conj(z * w) == conj(z) * conj(w)` (`Identity<Complex>`).
+public machine conj_preserves_mul(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::conjugate(|complex|::multiply(left, right)),
+        |complex|::multiply(|complex|::conjugate(left), |complex|::conjugate(right))
+    )
+{
+    |complex_norm|::conjugate_mul_re(left, right);
+    |complex_norm|::conjugate_mul_im(left, right);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete 2-Point & 4-Point Complex Parseval / Plancherel Identities
+// ---------------------------------------------------------------------------
+
+public machine real_two() -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+public machine real_four() -> |real|::Real {
+    |real|::add(real_two(), real_two())
+}
+
+machine two_mul_eq_add(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), val), |real|::add(val, val))
+{
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), val);
+    |real|::mul_one_left(val);
+}
+
+machine parallelogram_cancel_alg(
+    sum_sq: |real|::Real,
+    cross: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(sum_sq, cross), |real|::subtract(sum_sq, cross)),
+        |real|::add(sum_sq, sum_sq)
+    )
+{
+    |real_ring|::real_add_four_swap(sum_sq, cross, sum_sq, |real|::negate(cross));
+    |real|::add_neg_right(cross);
+    |real|::add_zero_right(|real|::add(sum_sq, sum_sq));
+}
+
+// Helper: `(a + b)^2 + (a - b)^2 == 2 * (a^2 + b^2)` in Cauchy `Real`.
+machine real_parallelogram_two(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::multiply(|real|::add(left, right), |real|::add(left, right)),
+            |real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right))
+        ),
+        |real|::multiply(real_two(), |real|::add(|real|::multiply(left, left), |real|::multiply(right, right)))
+    )
+{
+    let sum_sq: |real|::Real = |real|::add(|real|::multiply(left, left), |real|::multiply(right, right));
+    let ab: |real|::Real = |real|::multiply(left, right);
+    |real_ring|::real_square_add(left, right);
+    |real_ring|::real_square_sub(left, right);
+    parallelogram_cancel_alg(sum_sq, |real|::add(ab, ab));
+    two_mul_eq_add(sum_sq);
+}
+
+// 4. Concrete 2-Point Complex Parseval / Walsh-Hadamard Identity:
+//    `|f_0 + f_1|^2 + |f_0 - f_1|^2 == 2 * (|f_0|^2 + |f_1|^2)` (`Identity<Real>`)!
+public machine complex_parseval_two_point(
+    f0: |complex|::Complex,
+    f1: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|complex|::norm_sq(|complex|::add(f0, f1)), |complex|::norm_sq(|complex|::subtract(f0, f1))),
+        |real|::multiply(real_two(), |real|::add(|complex|::norm_sq(f0), |complex|::norm_sq(f1)))
+    )
+{
+    let re_add_sq: |real|::Real = |real|::multiply(|real|::add(f0.re, f1.re), |real|::add(f0.re, f1.re));
+    let im_add_sq: |real|::Real = |real|::multiply(|real|::add(f0.im, f1.im), |real|::add(f0.im, f1.im));
+    let re_sub_sq: |real|::Real = |real|::multiply(|real|::subtract(f0.re, f1.re), |real|::subtract(f0.re, f1.re));
+    let im_sub_sq: |real|::Real = |real|::multiply(|real|::subtract(f0.im, f1.im), |real|::subtract(f0.im, f1.im));
+    |real_ring|::real_add_four_swap(re_add_sq, im_add_sq, re_sub_sq, im_sub_sq);
+    real_parallelogram_two(f0.re, f1.re);
+    real_parallelogram_two(f0.im, f1.im);
+    |real_ring|::real_mul_add_left(
+        real_two(),
+        |real|::add(|real|::multiply(f0.re, f0.re), |real|::multiply(f1.re, f1.re)),
+        |real|::add(|real|::multiply(f0.im, f0.im), |real|::multiply(f1.im, f1.im))
+    );
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(f0.re, f0.re),
+        |real|::multiply(f1.re, f1.re),
+        |real|::multiply(f0.im, f0.im),
+        |real|::multiply(f1.im, f1.im)
+    );
+}
+
+// Helper: `|i * z|^2 == |z|^2`.
+machine norm_sq_mul_i(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::multiply(|complex|::imaginary_unit(), val)), |complex|::norm_sq(val))
+{
+    |complex_norm|::norm_sq_mul(|complex|::imaginary_unit(), val);
+    |complex|::norm_sq_i();
+    |real|::mul_one_left(|complex|::norm_sq(val));
+}
+
+// Helper: `2 * (2 * x) == 4 * x`.
+machine two_mul_two_mul_eq_four(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(real_two(), |real|::multiply(real_two(), val)),
+        |real|::multiply(real_four(), val)
+    )
+{
+    |real_ring|::real_mul_assoc(real_two(), real_two(), val);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), real_two());
+    |real|::mul_one_left(real_two());
+}
+
+// 5. Concrete 4-Point DFT (`1, i, -1, -i`) Parseval / Plancherel Identity:
+//    using the Cooley-Tukey butterfly `e_plus = f0 + f2`, `e_minus = f0 - f2`,
+//    `o_plus = f1 + f3`, `o_minus = f1 - f3`:
+//    `|e_plus + o_plus|^2 + |e_plus - o_plus|^2 + |e_minus + i*o_minus|^2 + |e_minus - i*o_minus|^2
+//     == 4 * (|f0|^2 + |f1|^2 + |f2|^2 + |f3|^2)`!
+public machine complex_parseval_four_point(
+    f0: |complex|::Complex,
+    f1: |complex|::Complex,
+    f2: |complex|::Complex,
+    f3: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |complex|::norm_sq(|complex|::add(|complex|::add(f0, f2), |complex|::add(f1, f3))),
+                |complex|::norm_sq(|complex|::subtract(|complex|::add(f0, f2), |complex|::add(f1, f3)))
+            ),
+            |real|::add(
+                |complex|::norm_sq(|complex|::add(|complex|::subtract(f0, f2), |complex|::multiply(|complex|::imaginary_unit(), |complex|::subtract(f1, f3)))),
+                |complex|::norm_sq(|complex|::subtract(|complex|::subtract(f0, f2), |complex|::multiply(|complex|::imaginary_unit(), |complex|::subtract(f1, f3))))
+            )
+        ),
+        |real|::multiply(
+            real_four(),
+            |real|::add(|real|::add(|complex|::norm_sq(f0), |complex|::norm_sq(f2)), |real|::add(|complex|::norm_sq(f1), |complex|::norm_sq(f3)))
+        )
+    )
+{
+    let ep: |complex|::Complex = |complex|::add(f0, f2);
+    let em: |complex|::Complex = |complex|::subtract(f0, f2);
+    let op: |complex|::Complex = |complex|::add(f1, f3);
+    let om: |complex|::Complex = |complex|::subtract(f1, f3);
+    let i_om: |complex|::Complex = |complex|::multiply(|complex|::imaginary_unit(), om);
+    complex_parseval_two_point(ep, op);
+    complex_parseval_two_point(em, i_om);
+    norm_sq_mul_i(om);
+    |real_ring|::real_mul_add_left(
+        real_two(),
+        |real|::add(|complex|::norm_sq(ep), |complex|::norm_sq(op)),
+        |real|::add(|complex|::norm_sq(em), |complex|::norm_sq(om))
+    );
+    |real_ring|::real_add_four_swap(|complex|::norm_sq(ep), |complex|::norm_sq(op), |complex|::norm_sq(em), |complex|::norm_sq(om));
+    complex_parseval_two_point(f0, f2);
+    complex_parseval_two_point(f1, f3);
+    |real_ring|::real_mul_add_left(
+        real_two(),
+        |real|::add(|complex|::norm_sq(f0), |complex|::norm_sq(f2)),
+        |real|::add(|complex|::norm_sq(f1), |complex|::norm_sq(f3))
+    );
+    two_mul_two_mul_eq_four(
+        |real|::add(|real|::add(|complex|::norm_sq(f0), |complex|::norm_sq(f2)), |real|::add(|complex|::norm_sq(f1), |complex|::norm_sq(f3)))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Explicit Primitive Mod-4 Character `chi_4` Gauss Sum & Unit Root Number
+// ---------------------------------------------------------------------------
+
+// Primitive non-principal mod-4 Dirichlet character `chi_4`:
+// `chi_4(1) = +1`, `chi_4(3) = -1`, `chi_4(0) = chi_4(2) = 0`.
+// Its Gauss sum with primitive 4th root of unity `i` is:
+// `tau(chi_4) = chi_4(1) * i^1 + chi_4(3) * i^3 = 1 * i + (-1) * (i * i * i)`.
+public machine chi4_gauss_sum() -> |complex|::Complex {
+    let i_unit: |complex|::Complex = |complex|::imaginary_unit();
+    let i_cubed: |complex|::Complex = |complex|::multiply(i_unit, |complex|::multiply(i_unit, i_unit));
+    |complex|::add(
+        |complex|::multiply(|complex|::one(), i_unit),
+        |complex|::multiply(|complex|::negate(|complex|::one()), i_cubed)
+    )
+}
+
+machine mul_i_i_eq_neg_one()
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::imaginary_unit(), |complex|::imaginary_unit()),
+        |complex|::negate(|complex|::one())
+    )
+{
+    |complex|::mul_i_i_re();
+    |complex|::mul_i_i_im();
+    |real|::negate_zero();
+}
+
+// Helper: `i^3 == -i` (`Identity<Complex>`).
+machine i_cubed_eq_neg_i()
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::imaginary_unit(), |complex|::multiply(|complex|::imaginary_unit(), |complex|::imaginary_unit())),
+        |complex|::negate(|complex|::imaginary_unit())
+    )
+{
+    let i_unit: |complex|::Complex = |complex|::imaginary_unit();
+    mul_i_i_eq_neg_one();
+    |complex_norm|::negate_mul_right_re(i_unit, |complex|::one());
+    |complex_norm|::negate_mul_right_im(i_unit, |complex|::one());
+    |complex|::mul_one_right_re(i_unit);
+    |complex|::mul_one_right_im(i_unit);
+}
+
+// 6. Explicit Mod-4 Gauss Sum Value: `tau(chi_4) == i + i == 2i` (`Identity<Complex>`)!
+public machine chi4_gauss_sum_eq_two_i()
+    ensures |proof|::Identity::<|complex|::Complex>(
+        chi4_gauss_sum(),
+        |complex|::add(|complex|::imaginary_unit(), |complex|::imaginary_unit())
+    )
+{
+    let i_unit: |complex|::Complex = |complex|::imaginary_unit();
+    i_cubed_eq_neg_i();
+    |complex|::mul_one_left_re(i_unit);
+    |complex|::mul_one_left_im(i_unit);
+    |complex_norm|::negate_mul_left_re(|complex|::one(), |complex|::negate(i_unit));
+    |complex_norm|::negate_mul_left_im(|complex|::one(), |complex|::negate(i_unit));
+    |complex|::mul_one_left_re(|complex|::negate(i_unit));
+    |complex|::mul_one_left_im(|complex|::negate(i_unit));
+    |complex|::negate_involutive_re(i_unit);
+    |complex|::negate_involutive_im(i_unit);
+}
+
+machine norm_sq_two_i()
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::norm_sq(|complex|::add(|complex|::imaginary_unit(), |complex|::imaginary_unit())),
+        real_four()
+    )
+{
+    |real|::add_zero_right(|real|::zero());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_left(|real|::multiply(real_two(), real_two()));
+    two_mul_eq_add(real_two());
+}
+
+// 7. Explicit Mod-4 Gauss Sum Norm-Square: `|tau(chi_4)|^2 == 4 == q` (`Identity<Real>`)!
+public machine chi4_gauss_sum_norm_sq_eq_four()
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(chi4_gauss_sum()), real_four())
+{
+    chi4_gauss_sum_eq_two_i();
+    norm_sq_two_i();
+}
+
+// 8. General Primitive Gauss-Sum Unit Root-Number Normalization:
+//    for ANY primitive Gauss sum `tau` with `|tau|^2 == conductor_q` and
+//    `sqrt_q^2 == conductor_q` (`1/(bound+1) <= sqrt_q`),
+//    the normalized root number `epsilon = scale(inv_clamped(sqrt_q, bound), tau)`
+//    satisfies `|epsilon|^2 == 1` (`Identity<Real>`)!
+public machine gauss_sum_root_number_unit_norm(
+    tau: |complex|::Complex,
+    conductor_q: |real|::Real,
+    sqrt_q: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(tau), conductor_q), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_q, sqrt_q), conductor_q), |real|::Le(|real|::inv_nat(bound), sqrt_q)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::norm_sq(|complex_field|::scale(|real|::inv_clamped(sqrt_q, bound), tau)),
+        |real|::one()
+    )
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(sqrt_q, bound);
+    // `|scale(inv_s, tau)|^2 == inv_s^2 * |tau|^2 == (inv_s * sqrt_q) * (inv_s * sqrt_q) == 1`:
+    |real_ring|::real_mul_four_swap(inv_s, tau.re, inv_s, tau.re);
+    |real_ring|::real_mul_four_swap(inv_s, tau.im, inv_s, tau.im);
+    |real_ring|::real_mul_add_left(|real|::multiply(inv_s, inv_s), |real|::multiply(tau.re, tau.re), |real|::multiply(tau.im, tau.im));
+    |real_ring|::real_mul_four_swap(inv_s, inv_s, sqrt_q, sqrt_q);
+    |real|::mul_comm(inv_s, sqrt_q);
+    |real|::mul_inv_clamped_right(sqrt_q, bound);
+    |real|::mul_one_left(|real|::one());
+}

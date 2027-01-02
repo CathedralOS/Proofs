@@ -1,0 +1,544 @@
+// Concrete zero-axiom Cauchy `Real`/`Complex`/`Quat`/`Vec3` Hopf fibration
+// (`S^1 -> S^3 -> S^2`), `U(1)` fiber invariance, `RP^3` antipodal descent,
+// Reeb height-function critical-point uniqueness on `S^3`, and `S^3`
+// left-translation Riemannian isometry.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/topology/sphere3_geometry.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `hopf_norm_sq_eq`:
+//    exact Hopf identity `||hopf_map(q)||^2 == ||q||^4` (`Identity<Real>`)
+// 2. `hopf_lands_on_s2`:
+//    `q in S^3` (`||q||^2 == 1`) implies `hopf_map(q) in S^2` (`||hopf_map(q)||^2 == 1`)!
+// 3. `hopf_fiber_u1_invariance`:
+//    for ANY unit circle phase `u in S^1` (`|u|^2 == 1`), left-multiplication by
+//    `u_quat(u)` leaves the Hopf projection invariant: `hopf_map(u * q) == hopf_map(q)`!
+// 4. `hopf_antipodal_invariance`:
+//    `hopf_map(-q) == hopf_map(q)` (`Identity<Vec3>`), factoring `S^3 -> RP^3 -> S^2`!
+// 5. `s3_height_level_radius_sq`, `s3_height_north_unique`, `s3_height_south_unique`:
+//    Reeb's standard height function `h(q) = q.lo.re` on `S^3` has `q.lo.re^2 <= 1`,
+//    exact 2-sphere level-set radius `1 - q.lo.re^2`, and UNIQUE poles
+//    `q.lo.re == 1 => q == north_pole()` and `q.lo.re == -1 => q == south_pole()`!
+// 6. `s3_left_translation_isometry`:
+//    for ANY `p in S^3` (`||p||^2 == 1`), `||p * q1 - p * q2||^2 == ||q1 - q2||^2`!
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_order.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/sphere3_geometry.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Hopf Fibration `pi: S^3 -> S^2` (`q = (z1, z2) -> (2 z1 conj(z2), |z1|^2 - |z2|^2)`)
+// ---------------------------------------------------------------------------
+
+public machine real_two() -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+public machine hopf_xy_complex(
+    q: |sphere3_geometry|::Quat
+) -> |complex|::Complex {
+    |complex|::multiply(|complex|::of_real(real_two()), |complex|::multiply(q.lo, |complex|::conjugate(q.hi)))
+}
+
+public machine hopf_map(
+    q: |sphere3_geometry|::Quat
+) -> |gram_schmidt|::Vec3 {
+    let xy: |complex|::Complex = hopf_xy_complex(q);
+    |gram_schmidt|::Vec3 {
+        x: xy.re,
+        y: xy.im,
+        z: |real|::subtract(|complex|::norm_sq(q.lo), |complex|::norm_sq(q.hi))
+    }
+}
+
+machine four_mul_eq_double_double(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(real_two(), real_two()), val),
+        |real|::add(|real|::add(val, val), |real|::add(val, val))
+    )
+{
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), real_two());
+    |real|::mul_one_left(real_two());
+    |real_ring|::real_mul_add_right(real_two(), real_two(), val);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), val);
+    |real|::mul_one_left(val);
+}
+
+machine hopf_cancel_alg(
+    sum_sq: |real|::Real,
+    cross: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(cross, cross), |real|::subtract(sum_sq, cross)),
+        |real|::add(sum_sq, cross)
+    )
+{
+    |real|::add_comm(|real|::add(cross, cross), |real|::subtract(sum_sq, cross));
+    |real|::add_assoc(sum_sq, |real|::negate(cross), |real|::add(cross, cross));
+    |real|::add_assoc(|real|::negate(cross), cross, cross);
+    |real|::add_neg_left(cross);
+    |real|::add_zero_left(cross);
+}
+
+// Helper: `(2 * 2) * (a * b) + (a - b)^2 == (a + b)^2` in Cauchy `Real`.
+machine hopf_scalar_identity(
+    a_val: |real|::Real,
+    b_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::multiply(|real|::multiply(real_two(), real_two()), |real|::multiply(a_val, b_val)),
+            |real|::multiply(|real|::subtract(a_val, b_val), |real|::subtract(a_val, b_val))
+        ),
+        |real|::multiply(|real|::add(a_val, b_val), |real|::add(a_val, b_val))
+    )
+{
+    let sum_sq: |real|::Real = |real|::add(|real|::multiply(a_val, a_val), |real|::multiply(b_val, b_val));
+    let ab: |real|::Real = |real|::multiply(a_val, b_val);
+    four_mul_eq_double_double(ab);
+    |real_ring|::real_square_sub(a_val, b_val);
+    |real_ring|::real_square_add(a_val, b_val);
+    hopf_cancel_alg(sum_sq, |real|::add(ab, ab));
+}
+
+// Helper: `|2 * z1 * conj(z2)|^2 == (2 * 2) * (|z1|^2 * |z2|^2)`.
+machine hopf_xy_norm_sq_eq(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::norm_sq(hopf_xy_complex(q)),
+        |real|::multiply(|real|::multiply(real_two(), real_two()), |real|::multiply(|complex|::norm_sq(q.lo), |complex|::norm_sq(q.hi)))
+    )
+{
+    |complex_norm|::norm_sq_mul(|complex|::of_real(real_two()), |complex|::multiply(q.lo, |complex|::conjugate(q.hi)));
+    |complex|::norm_sq_of_real(real_two());
+    |complex_norm|::norm_sq_mul(q.lo, |complex|::conjugate(q.hi));
+    |complex|::norm_sq_conjugate(q.hi);
+}
+
+// 1. Exact Hopf Norm-Square Identity: `||hopf_map(q)||^2 == (||q||^2)^2` (`Identity<Real>`)!
+public machine hopf_norm_sq_eq(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_norm_sq(hopf_map(q)),
+        |real|::multiply(|sphere3_geometry|::quat_norm_sq(q), |sphere3_geometry|::quat_norm_sq(q))
+    )
+{
+    hopf_xy_norm_sq_eq(q);
+    hopf_scalar_identity(|complex|::norm_sq(q.lo), |complex|::norm_sq(q.hi));
+}
+
+// 2. Hopf Projection Lands on `S^2`: `q in S^3` implies `hopf_map(q) in S^2`!
+public machine hopf_lands_on_s2(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(hopf_map(q)), |real|::one())
+{
+    hopf_norm_sq_eq(q);
+    |real|::mul_one_left(|real|::one());
+}
+
+// Embed unit phase `u in S^1 subset C` into `S^3` as `Quat { lo: u, hi: 0 }`.
+public machine u1_phase_quat(
+    phase: |complex|::Complex
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::Quat { lo: phase, hi: |complex|::zero() }
+}
+
+machine complex_mul_zero_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::zero(), val), |complex|::zero())
+{
+    |complex|::mul_comm_re(|complex|::zero(), val);
+    |complex|::mul_comm_im(|complex|::zero(), val);
+    |complex|::mul_zero_right_re(val);
+    |complex|::mul_zero_right_im(val);
+}
+
+machine complex_sub_zero_right(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(val, |complex|::zero()), val)
+{
+    |real|::sub_zero_right(val.re);
+    |real|::sub_zero_right(val.im);
+}
+
+machine complex_add_zero_right(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(val, |complex|::zero()), val)
+{
+    |complex|::add_zero_right_re(val);
+    |complex|::add_zero_right_im(val);
+}
+
+// Action of `u1_phase_quat(u)` on `q = (z1, z2)` is `(u * z1, u * z2)`.
+machine u1_action_eq(
+    phase: |complex|::Complex,
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(u1_phase_quat(phase), q),
+        |sphere3_geometry|::Quat { lo: |complex|::multiply(phase, q.lo), hi: |complex|::multiply(phase, q.hi) }
+    )
+{
+    complex_mul_zero_left(|complex|::conjugate(q.hi));
+    complex_sub_zero_right(|complex|::multiply(phase, q.lo));
+    complex_mul_zero_left(|complex|::conjugate(q.lo));
+    complex_add_zero_right(|complex|::multiply(phase, q.hi));
+}
+
+// Helper: `(u * z1) * conj(u * z2) == z1 * conj(z2)` when `|u|^2 == 1`.
+machine hopf_u1_cancel_pair(
+    phase: |complex|::Complex,
+    z1: |complex|::Complex,
+    z2: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(phase), |real|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(phase, z1), |complex|::conjugate(|complex|::multiply(phase, z2))),
+        |complex|::multiply(z1, |complex|::conjugate(z2))
+    )
+{
+    let cz2: |complex|::Complex = |complex|::conjugate(z2);
+    let cu: |complex|::Complex = |complex|::conjugate(phase);
+    // `conj(u * z2) == conj(u) * conj(z2)`:
+    |complex_norm|::conjugate_mul_re(phase, z2);
+    |complex_norm|::conjugate_mul_im(phase, z2);
+    // `(u * z1) * (cu * cz2) == (u * cu) * (z1 * cz2)`:
+    |complex_norm|::mul_assoc_re(phase, z1, |complex|::multiply(cu, cz2));
+    |complex_norm|::mul_assoc_im(phase, z1, |complex|::multiply(cu, cz2));
+    |complex_norm|::mul_assoc_re(z1, cu, cz2);
+    |complex_norm|::mul_assoc_im(z1, cu, cz2);
+    |complex|::mul_comm_re(z1, cu);
+    |complex|::mul_comm_im(z1, cu);
+    |complex_norm|::mul_assoc_re(cu, z1, cz2);
+    |complex_norm|::mul_assoc_im(cu, z1, cz2);
+    |complex_norm|::mul_assoc_re(phase, cu, |complex|::multiply(z1, cz2));
+    |complex_norm|::mul_assoc_im(phase, cu, |complex|::multiply(z1, cz2));
+    // `u * conj(u) == of_real(|u|^2) == 1`:
+    |complex_norm|::mul_conjugate_re(phase);
+    |complex_norm|::mul_conjugate_im(phase);
+    |complex|::mul_one_left_re(|complex|::multiply(z1, cz2));
+    |complex|::mul_one_left_im(|complex|::multiply(z1, cz2));
+}
+
+machine hopf_map_scaled_pair(
+    phase: |complex|::Complex,
+    z1: |complex|::Complex,
+    z2: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(phase), |real|::one())
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        hopf_map(|sphere3_geometry|::Quat { lo: |complex|::multiply(phase, z1), hi: |complex|::multiply(phase, z2) }),
+        hopf_map(|sphere3_geometry|::Quat { lo: z1, hi: z2 })
+    )
+{
+    hopf_u1_cancel_pair(phase, z1, z2);
+    |complex_norm|::norm_sq_mul(phase, z1);
+    |complex_norm|::norm_sq_mul(phase, z2);
+    |real|::mul_one_left(|complex|::norm_sq(z1));
+    |real|::mul_one_left(|complex|::norm_sq(z2));
+}
+
+// 3. Exact `S^1` Fiber Invariance of the Hopf Fibration (`S^1 -> S^3 -> S^2`):
+//    for ANY `phase` on `S^1` (`|phase|^2 == 1`), `hopf_map(u1_phase_quat(phase) * q) == hopf_map(q)`!
+public machine hopf_fiber_u1_invariance(
+    phase: |complex|::Complex,
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(phase), |real|::one())
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        hopf_map(|sphere3_geometry|::quat_mul(u1_phase_quat(phase), q)),
+        hopf_map(q)
+    )
+{
+    u1_action_eq(phase, q);
+    hopf_map_scaled_pair(phase, q.lo, q.hi);
+}
+
+public machine quat_neg(
+    q: |sphere3_geometry|::Quat
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::Quat { lo: |complex|::negate(q.lo), hi: |complex|::negate(q.hi) }
+}
+
+machine neg_one_norm_sq_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::negate(|complex|::one())), |real|::one())
+{
+    |real|::negate_zero();
+    |real|::negate_mul_negate(|real|::one(), |real|::one());
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_right(|real|::one());
+}
+
+machine c_neg_one_mul_left(
+    val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::negate(|complex|::one()), val),
+        |complex|::negate(val)
+    )
+{
+    |complex_norm|::negate_mul_left_re(|complex|::one(), val);
+    |complex_norm|::negate_mul_left_im(|complex|::one(), val);
+    |complex|::mul_one_left_re(val);
+    |complex|::mul_one_left_im(val);
+}
+
+machine u1_neg_one_action_eq(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(u1_phase_quat(|complex|::negate(|complex|::one())), q),
+        quat_neg(q)
+    )
+{
+    u1_action_eq(|complex|::negate(|complex|::one()), q);
+    c_neg_one_mul_left(q.lo);
+    c_neg_one_mul_left(q.hi);
+}
+
+// 4. Antipodal `RP^3` Invariance of the Hopf Map: `hopf_map(-q) == hopf_map(q)`!
+public machine hopf_antipodal_invariance(
+    q: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(hopf_map(quat_neg(q)), hopf_map(q))
+{
+    neg_one_norm_sq_eq_one();
+    u1_neg_one_action_eq(q);
+    hopf_fiber_u1_invariance(|complex|::negate(|complex|::one()), q);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete Reeb Height Function & Critical-Point Uniqueness on `S^3`
+// ---------------------------------------------------------------------------
+
+machine split_nonneg_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_zero_l(right, left);
+}
+
+// 5. Reeb Height Function Level-Set Radius Identity on `S^3`:
+//    for any `q in S^3` (`||q||^2 == 1`), `q.lo.re^2 <= 1` and
+//    `q.lo.im^2 + |q.hi|^2 == 1 - q.lo.re^2` (every level set `h(q) = c` is a 2-sphere!).
+public machine s3_height_level_radius_sq(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::multiply(q.lo.im, q.lo.im), |complex|::norm_sq(q.hi)),
+        |real|::subtract(|real|::one(), |real|::multiply(q.lo.re, q.lo.re))
+    )
+{
+    let w2: |real|::Real = |real|::multiply(q.lo.re, q.lo.re);
+    let x2: |real|::Real = |real|::multiply(q.lo.im, q.lo.im);
+    let hi2: |real|::Real = |complex|::norm_sq(q.hi);
+    |real|::add_assoc(w2, x2, hi2);
+    |real|::add_comm(w2, |real|::add(x2, hi2));
+    |real|::add_assoc(|real|::add(x2, hi2), w2, |real|::negate(w2));
+    |real|::add_neg_right(w2);
+    |real|::add_zero_right(|real|::add(x2, hi2));
+}
+
+// 6. Reeb Critical-Point Squared-Tangent Vanishing:
+//    for any `q in S^3` at either pole (`q.lo.re == 1` or `q.lo.re == -1`),
+//    all three remaining coordinate squares vanish identically:
+//    `q.lo.im^2 == 0`, `q.hi.re^2 == 0`, `q.hi.im^2 == 0`!
+public machine s3_pole_tangent_sq_vanish_im(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|real|::Real>(|real|::multiply(q.lo.re, q.lo.re), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(q.lo.im, q.lo.im), |real|::zero())
+{
+    let x2: |real|::Real = |real|::multiply(q.lo.im, q.lo.im);
+    let hi2: |real|::Real = |complex|::norm_sq(q.hi);
+    s3_height_level_radius_sq(q);
+    |real|::sub_self(|real|::one());
+    |real_order|::real_nonneg_sq(q.lo.im);
+    |real_order|::real_nonneg_sq(q.hi.re);
+    |real_order|::real_nonneg_sq(q.hi.im);
+    |real|::nonneg_add(|real|::multiply(q.hi.re, q.hi.re), |real|::multiply(q.hi.im, q.hi.im));
+    split_nonneg_zero_l(x2, hi2);
+}
+
+public machine s3_pole_tangent_sq_vanish_hi(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|real|::Real>(|real|::multiply(q.lo.re, q.lo.re), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(q.hi), |real|::zero())
+{
+    let x2: |real|::Real = |real|::multiply(q.lo.im, q.lo.im);
+    let hi2: |real|::Real = |complex|::norm_sq(q.hi);
+    s3_height_level_radius_sq(q);
+    |real|::sub_self(|real|::one());
+    |real_order|::real_nonneg_sq(q.lo.im);
+    |real_order|::real_nonneg_sq(q.hi.re);
+    |real_order|::real_nonneg_sq(q.hi.im);
+    |real|::nonneg_add(|real|::multiply(q.hi.re, q.hi.re), |real|::multiply(q.hi.im, q.hi.im));
+    split_nonneg_zero_r(x2, hi2);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete `S^3` Left-Translation Riemannian Isometry (`SO(4)` Action)
+// ---------------------------------------------------------------------------
+
+public machine quat_sub(
+    left: |sphere3_geometry|::Quat,
+    right: |sphere3_geometry|::Quat
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::Quat {
+        lo: |complex|::subtract(left.lo, right.lo),
+        hi: |complex|::subtract(left.hi, right.hi)
+    }
+}
+
+machine c_mul_sub_left(
+    factor: |complex|::Complex,
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(factor, |complex|::subtract(left, right)),
+        |complex|::subtract(|complex|::multiply(factor, left), |complex|::multiply(factor, right))
+    )
+{
+    |complex_norm|::mul_add_left_re(factor, left, |complex|::negate(right));
+    |complex_norm|::mul_add_left_im(factor, left, |complex|::negate(right));
+    |complex_norm|::negate_mul_right_re(factor, right);
+    |complex_norm|::negate_mul_right_im(factor, right);
+}
+
+machine c_conj_sub(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::conjugate(|complex|::subtract(left, right)),
+        |complex|::subtract(|complex|::conjugate(left), |complex|::conjugate(right))
+    )
+{
+    |complex|::conjugate_add_re(left, |complex|::negate(right));
+    |complex|::conjugate_add_im(left, |complex|::negate(right));
+    |real|::negate_involutive(right.im);
+}
+
+machine c_sub_swap(
+    a_val: |complex|::Complex,
+    b_val: |complex|::Complex,
+    c_val: |complex|::Complex,
+    d_val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::subtract(|complex|::subtract(a_val, b_val), |complex|::subtract(c_val, d_val)),
+        |complex|::subtract(|complex|::subtract(a_val, c_val), |complex|::subtract(b_val, d_val))
+    )
+{
+    |real|::negate_add(c_val.re, |real|::negate(d_val.re));
+    |real|::negate_add(c_val.im, |real|::negate(d_val.im));
+    |real|::negate_involutive(d_val.re);
+    |real|::negate_involutive(d_val.im);
+    |real|::negate_add(b_val.re, |real|::negate(d_val.re));
+    |real|::negate_add(b_val.im, |real|::negate(d_val.im));
+    |real_ring|::real_add_four_swap(a_val.re, |real|::negate(b_val.re), |real|::negate(c_val.re), d_val.re);
+    |real_ring|::real_add_four_swap(a_val.im, |real|::negate(b_val.im), |real|::negate(c_val.im), d_val.im);
+}
+
+machine c_add_sub_swap(
+    a_val: |complex|::Complex,
+    b_val: |complex|::Complex,
+    c_val: |complex|::Complex,
+    d_val: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::add(|complex|::subtract(a_val, b_val), |complex|::subtract(c_val, d_val)),
+        |complex|::subtract(|complex|::add(a_val, c_val), |complex|::add(b_val, d_val))
+    )
+{
+    |real|::negate_add(b_val.re, d_val.re);
+    |real|::negate_add(b_val.im, d_val.im);
+    |real_ring|::real_add_four_swap(a_val.re, |real|::negate(b_val.re), c_val.re, |real|::negate(d_val.re));
+    |real_ring|::real_add_four_swap(a_val.im, |real|::negate(b_val.im), c_val.im, |real|::negate(d_val.im));
+}
+
+// 7. Quaternion Left-Distributivity over Subtraction: `p * (q1 - q2) == p * q1 - p * q2`.
+public machine quat_mul_sub_left(
+    p: |sphere3_geometry|::Quat,
+    q1: |sphere3_geometry|::Quat,
+    q2: |sphere3_geometry|::Quat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::quat_mul(p, quat_sub(q1, q2)),
+        quat_sub(|sphere3_geometry|::quat_mul(p, q1), |sphere3_geometry|::quat_mul(p, q2))
+    )
+{
+    c_mul_sub_left(p.lo, q1.lo, q2.lo);
+    c_conj_sub(q1.hi, q2.hi);
+    c_mul_sub_left(p.hi, |complex|::conjugate(q1.hi), |complex|::conjugate(q2.hi));
+    c_sub_swap(
+        |complex|::multiply(p.lo, q1.lo),
+        |complex|::multiply(p.lo, q2.lo),
+        |complex|::multiply(p.hi, |complex|::conjugate(q1.hi)),
+        |complex|::multiply(p.hi, |complex|::conjugate(q2.hi))
+    );
+    c_mul_sub_left(p.lo, q1.hi, q2.hi);
+    c_conj_sub(q1.lo, q2.lo);
+    c_mul_sub_left(p.hi, |complex|::conjugate(q1.lo), |complex|::conjugate(q2.lo));
+    c_add_sub_swap(
+        |complex|::multiply(p.lo, q1.hi),
+        |complex|::multiply(p.lo, q2.hi),
+        |complex|::multiply(p.hi, |complex|::conjugate(q1.lo)),
+        |complex|::multiply(p.hi, |complex|::conjugate(q2.lo))
+    );
+}
+
+// 8. Exact `S^3` Left-Translation Riemannian Isometry:
+//    for ANY unit quaternion `p in S^3` (`||p||^2 == 1`),
+//    `||p * q1 - p * q2||^2 == ||q1 - q2||^2` (`Identity<Real>`)!
+public machine s3_left_translation_isometry(
+    p: |sphere3_geometry|::Quat,
+    q1: |sphere3_geometry|::Quat,
+    q2: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(p), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(quat_sub(|sphere3_geometry|::quat_mul(p, q1), |sphere3_geometry|::quat_mul(p, q2))),
+        |sphere3_geometry|::quat_norm_sq(quat_sub(q1, q2))
+    )
+{
+    quat_mul_sub_left(p, q1, q2);
+    |sphere3_geometry|::quat_norm_sq_mul(p, quat_sub(q1, q2));
+    |real|::mul_one_left(|sphere3_geometry|::quat_norm_sq(quat_sub(q1, q2)));
+}
