@@ -1,0 +1,415 @@
+// Concrete zero-axiom completion of the two-chart smooth manifold atlas of S^3:
+// right inverse `stereo_north_inv(stereo_north_fwd(q, b)) == q` on S^3 \ {N},
+// South stereographic chart `stereo_south_inv : R^3 -> S^3 \ {S}` and
+// `stereo_south_fwd : S^3 \ {S} -> R^3`, overlap radial reciprocal law
+// `||sigma_N(q)||^2 * ||sigma_S(q)||^2 == 1`, and exact sphere-inversion
+// chart transition law `||sigma_N(q)||^2 * sigma_S(q) == sigma_N(q)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/sphere3_geometry.omg;
+
+// South stereographic inverse `sigma_S^-1 : R^3 -> S^3 \ {S}`:
+//   sigma_S^-1(x, y, z) = ((1 - r^2)/(1 + r^2), 2x/(1 + r^2), 2y/(1 + r^2), 2z/(1 + r^2)).
+public machine stereo_south_inv(
+    v: |gram_schmidt|::Vec3
+) -> |sphere3_geometry|::Quat {
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(v);
+    let inv_d: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), r2), |nat|::Nat::Zero);
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    |sphere3_geometry|::Quat {
+        lo: |complex|::Complex {
+            re: |real|::multiply(|real|::subtract(|real|::one(), r2), inv_d),
+            im: |real|::multiply(|real|::multiply(two, v.x), inv_d)
+        },
+        hi: |complex|::Complex {
+            re: |real|::multiply(|real|::multiply(two, v.y), inv_d),
+            im: |real|::multiply(|real|::multiply(two, v.z), inv_d)
+        }
+    }
+}
+
+// Forward stereographic projection from South pole `S = (-1, 0, 0, 0)` on `S^3 \ {S}`:
+//   sigma_S(w, x, y, z) = (x / (1 + w), y / (1 + w), z / (1 + w))
+// witnessed by `1/(bound+1) <= 1 + w`.
+public machine stereo_south_fwd(
+    q: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+) -> |gram_schmidt|::Vec3 {
+    let inv_gap: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), q.lo.re), bound);
+    |gram_schmidt|::Vec3 {
+        x: |real|::multiply(q.lo.im, inv_gap),
+        y: |real|::multiply(q.hi.re, inv_gap),
+        z: |real|::multiply(q.hi.im, inv_gap)
+    }
+}
+
+// 1. South inverse stereographic chart lands strictly on concrete S^3:
+//    `||stereo_south_inv(v)||^2 == 1`.
+public machine stereo_south_inv_on_s3(
+    v: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(stereo_south_inv(v)), |real|::one())
+{
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(v);
+    let inv_d: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), r2), |nat|::Nat::Zero);
+    |sphere3_geometry|::stereo_north_inv_on_s3(v);
+    |real|::negate_add(r2, |real|::negate(|real|::one()));
+    |real|::negate_involutive(|real|::one());
+    |real|::add_comm(|real|::negate(r2), |real|::one());
+    |real|::negate_mul_left(|real|::subtract(r2, |real|::one()), inv_d);
+    |real|::negate_mul_negate(|real|::multiply(|real|::subtract(r2, |real|::one()), inv_d), |real|::multiply(|real|::subtract(r2, |real|::one()), inv_d));
+}
+
+// Helper: `x^2 + y^2 + z^2 == 1 - w^2` whenever `||q||^2 == 1`.
+machine s3_spatial_norm_sq(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(|real|::multiply(q.lo.im, q.lo.im), |real|::multiply(q.hi.re, q.hi.re)), |real|::multiply(q.hi.im, q.hi.im)),
+        |real|::subtract(|real|::one(), |real|::multiply(q.lo.re, q.lo.re))
+    )
+{
+    let w2: |real|::Real = |real|::multiply(q.lo.re, q.lo.re);
+    let x2: |real|::Real = |real|::multiply(q.lo.im, q.lo.im);
+    let y2: |real|::Real = |real|::multiply(q.hi.re, q.hi.re);
+    let z2: |real|::Real = |real|::multiply(q.hi.im, q.hi.im);
+    let xyz: |real|::Real = |real|::add(|real|::add(x2, y2), z2);
+    |real|::add_assoc(w2, x2, |real|::add(y2, z2));
+    |real|::add_assoc(x2, y2, z2);
+    |real|::add_comm(w2, xyz);
+    |real|::add_assoc(xyz, w2, |real|::negate(w2));
+    |real|::add_neg_right(w2);
+    |real|::add_zero_right(xyz);
+}
+
+// Helper: `1 - w^2 == (1 - w) * (1 + w)`.
+machine one_sub_sq_factor(
+    w: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::one(), |real|::multiply(w, w)),
+        |real|::multiply(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w))
+    )
+{
+    |real_ring|::real_mul_sub_right(|real|::one(), w, |real|::add(|real|::one(), w));
+    |real|::mul_one_left(|real|::add(|real|::one(), w));
+    |real|::mul_add_left(w, |real|::one(), w);
+    |real|::mul_one_right(w);
+    |real_ring|::real_sub_sub_right(|real|::add(|real|::one(), w), w, |real|::multiply(w, w));
+    |real|::add_assoc(|real|::one(), w, |real|::negate(w));
+    |real|::add_neg_right(w);
+    |real|::add_zero_right(|real|::one());
+}
+
+// Helper: `(x*u)^2 + (y*u)^2 + (z*u)^2 == (x^2 + y^2 + z^2) * u^2`.
+machine factor_three_sq_scale(
+    x: |real|::Real,
+    y: |real|::Real,
+    z: |real|::Real,
+    u: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::multiply(x, u), |real|::multiply(x, u)),
+                |real|::multiply(|real|::multiply(y, u), |real|::multiply(y, u))
+            ),
+            |real|::multiply(|real|::multiply(z, u), |real|::multiply(z, u))
+        ),
+        |real|::multiply(
+            |real|::add(|real|::add(|real|::multiply(x, x), |real|::multiply(y, y)), |real|::multiply(z, z)),
+            |real|::multiply(u, u)
+        )
+    )
+{
+    let u2: |real|::Real = |real|::multiply(u, u);
+    |real_ring|::real_mul_four_swap(x, u, x, u);
+    |real_ring|::real_mul_four_swap(y, u, y, u);
+    |real_ring|::real_mul_four_swap(z, u, z, u);
+    |real_ring|::real_mul_add_right(|real|::multiply(x, x), |real|::multiply(y, y), u2);
+    |real_ring|::real_mul_add_right(|real|::add(|real|::multiply(x, x), |real|::multiply(y, y)), |real|::multiply(z, z), u2);
+}
+
+// Helper: `((1 - w) * (1 + w)) * (u * u) == (1 + w) * u` when `(1 - w) * u == 1`.
+machine cancel_one_sub_w_u(
+    w: |real|::Real,
+    u: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::one(), w), u), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w)), |real|::multiply(u, u)),
+        |real|::multiply(|real|::add(|real|::one(), w), u)
+    )
+{
+    |real_ring|::real_mul_four_swap(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w), u, u);
+    |real|::mul_one_left(|real|::multiply(|real|::add(|real|::one(), w), u));
+}
+
+// Helper: `((1 - w) * (1 + w)) * (u * u) == (1 - w) * u` when `(1 + w) * u == 1`.
+machine cancel_one_add_w_u(
+    w: |real|::Real,
+    u: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(|real|::one(), w), u), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w)), |real|::multiply(u, u)),
+        |real|::multiply(|real|::subtract(|real|::one(), w), u)
+    )
+{
+    |real_ring|::real_mul_four_swap(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w), u, u);
+    |real|::mul_one_right(|real|::multiply(|real|::subtract(|real|::one(), w), u));
+}
+
+// 2. Exact norm-square of North stereographic image on S^3:
+//    `||sigma_N(q, b)||^2 == (1 + w) / (1 - w)`.
+public machine stereo_north_fwd_norm_sq(
+    q: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), q.lo.re))
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_norm_sq(|sphere3_geometry|::stereo_north_fwd(q, bound)),
+        |real|::multiply(|real|::add(|real|::one(), q.lo.re), |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound))
+    )
+{
+    let u: |real|::Real = |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound);
+    factor_three_sq_scale(q.lo.im, q.hi.re, q.hi.im, u);
+    s3_spatial_norm_sq(q);
+    one_sub_sq_factor(q.lo.re);
+    |real|::mul_inv_clamped_right(|real|::subtract(|real|::one(), q.lo.re), bound);
+    cancel_one_sub_w_u(q.lo.re, u);
+}
+
+// 3. Exact norm-square of South stereographic image on S^3:
+//    `||sigma_S(q, b)||^2 == (1 - w) / (1 + w)`.
+public machine stereo_south_fwd_norm_sq(
+    q: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::add(|real|::one(), q.lo.re))
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_norm_sq(stereo_south_fwd(q, bound)),
+        |real|::multiply(|real|::subtract(|real|::one(), q.lo.re), |real|::inv_clamped(|real|::add(|real|::one(), q.lo.re), bound))
+    )
+{
+    let u: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), q.lo.re), bound);
+    factor_three_sq_scale(q.lo.im, q.hi.re, q.hi.im, u);
+    s3_spatial_norm_sq(q);
+    one_sub_sq_factor(q.lo.re);
+    |real|::mul_inv_clamped_right(|real|::add(|real|::one(), q.lo.re), bound);
+    cancel_one_add_w_u(q.lo.re, u);
+}
+
+// Helper: `1 + (1 + w)*u == 2*u` when `(1 - w)*u == 1`.
+machine one_plus_r2_eq_two_u(
+    w: |real|::Real,
+    u: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::one(), w), u), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::one(), |real|::multiply(|real|::add(|real|::one(), w), u)),
+        |real|::multiply(|real|::add(|real|::one(), |real|::one()), u)
+    )
+{
+    |real_ring|::real_mul_add_right(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w), u);
+    |real_ring|::real_add_four_swap(|real|::one(), |real|::negate(w), |real|::one(), w);
+    |real|::add_neg_left(w);
+    |real|::add_zero_right(|real|::add(|real|::one(), |real|::one()));
+}
+
+// Helper: `(1 + w)*u - 1 == (2*w)*u` when `(1 - w)*u == 1`.
+machine r2_sub_one_eq_two_w_u(
+    w: |real|::Real,
+    u: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::one(), w), u), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::multiply(|real|::add(|real|::one(), w), u), |real|::one()),
+        |real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), w), u)
+    )
+{
+    |real_ring|::real_mul_sub_right(|real|::add(|real|::one(), w), |real|::subtract(|real|::one(), w), u);
+    |real|::negate_add(|real|::one(), |real|::negate(w));
+    |real|::negate_involutive(w);
+    |real_ring|::real_add_four_swap(|real|::one(), w, |real|::negate(|real|::one()), w);
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(|real|::add(w, w));
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), w);
+    |real|::mul_one_left(w);
+}
+
+// Helper: `((2 * c) * u) * d == c` when `(2 * u) * d == 1`.
+machine cancel_two_u_d_right(
+    coord: |real|::Real,
+    u: |real|::Real,
+    d: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), u), d), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), |real|::multiply(coord, u)), d),
+        coord
+    )
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    |real|::mul_assoc(two, coord, u);
+    |real|::mul_comm(two, coord);
+    |real|::mul_assoc(coord, two, u);
+    |real|::mul_assoc(coord, |real|::multiply(two, u), d);
+    |real|::mul_one_right(coord);
+}
+
+// Helper: `((2 * w) * u) * d == w` when `(2 * u) * d == 1`.
+machine cancel_two_w_u_d(
+    w: |real|::Real,
+    u: |real|::Real,
+    d: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), u), d), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), w), u), d),
+        w
+    )
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    |real|::mul_comm(two, w);
+    |real|::mul_assoc(w, two, u);
+    |real|::mul_assoc(w, |real|::multiply(two, u), d);
+    |real|::mul_one_right(w);
+}
+
+machine one_le_one_plus_r2_fwd(
+    v: |gram_schmidt|::Vec3
+)
+    ensures |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), |real|::add(|real|::one(), |gram_schmidt|::vec3_norm_sq(v)))
+{
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(v);
+    |gram_schmidt|::vec3_norm_sq_nonneg(v);
+    |real|::inv_nat_zero();
+    |real|::add_comm(|real|::one(), r2);
+    |real|::add_assoc(r2, |real|::one(), |real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_right(r2);
+}
+
+machine stereo_right_inv_two_u_d(
+    q: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), q.lo.re))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(|real|::add(|real|::one(), |real|::one()), |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound)),
+            |real|::inv_clamped(|real|::add(|real|::one(), |gram_schmidt|::vec3_norm_sq(|sphere3_geometry|::stereo_north_fwd(q, bound))), |nat|::Nat::Zero)
+        ),
+        |real|::one()
+    )
+{
+    let v: |gram_schmidt|::Vec3 = |sphere3_geometry|::stereo_north_fwd(q, bound);
+    let u: |real|::Real = |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound);
+    stereo_north_fwd_norm_sq(q, bound);
+    |real|::mul_inv_clamped_right(|real|::subtract(|real|::one(), q.lo.re), bound);
+    one_plus_r2_eq_two_u(q.lo.re, u);
+    one_le_one_plus_r2_fwd(v);
+    |real|::mul_inv_clamped_right(|real|::add(|real|::one(), |gram_schmidt|::vec3_norm_sq(v)), |nat|::Nat::Zero);
+}
+
+// 4. Concrete Stereographic Chart Right Inverse on S^3 \ {N}:
+//    for every `q in S^3` with `1/(bound+1) <= 1 - w`,
+//    `sigma_N^-1(sigma_N(q, bound)) == q` (exact `Identity<Quat>`).
+public machine stereo_north_right_inv(
+    q: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), q.lo.re))
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_geometry|::stereo_north_inv(|sphere3_geometry|::stereo_north_fwd(q, bound)), q)
+{
+    let v: |gram_schmidt|::Vec3 = |sphere3_geometry|::stereo_north_fwd(q, bound);
+    let u: |real|::Real = |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound);
+    let d: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), |gram_schmidt|::vec3_norm_sq(v)), |nat|::Nat::Zero);
+    stereo_right_inv_two_u_d(q, bound);
+    stereo_north_fwd_norm_sq(q, bound);
+    |real|::mul_inv_clamped_right(|real|::subtract(|real|::one(), q.lo.re), bound);
+    r2_sub_one_eq_two_w_u(q.lo.re, u);
+    cancel_two_w_u_d(q.lo.re, u, d);
+    cancel_two_u_d_right(q.lo.im, u, d);
+    cancel_two_u_d_right(q.hi.re, u, d);
+    cancel_two_u_d_right(q.hi.im, u, d);
+}
+
+// 5. Concrete Two-Chart Overlap Radial Reciprocal Identity:
+//    on `S^3 \ {N, S}`, `||sigma_N(q)||^2 * ||sigma_S(q)||^2 == 1`.
+public machine stereo_overlap_norm_sq_mul(
+    q: |sphere3_geometry|::Quat,
+    bound_n: |nat|::Nat,
+    bound_s: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound_n), |real|::subtract(|real|::one(), q.lo.re)), |real|::Le(|real|::inv_nat(bound_s), |real|::add(|real|::one(), q.lo.re))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |gram_schmidt|::vec3_norm_sq(|sphere3_geometry|::stereo_north_fwd(q, bound_n)),
+            |gram_schmidt|::vec3_norm_sq(stereo_south_fwd(q, bound_s))
+        ),
+        |real|::one()
+    )
+{
+    let u_n: |real|::Real = |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound_n);
+    let u_s: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), q.lo.re), bound_s);
+    stereo_north_fwd_norm_sq(q, bound_n);
+    stereo_south_fwd_norm_sq(q, bound_s);
+    |real|::mul_inv_clamped_right(|real|::subtract(|real|::one(), q.lo.re), bound_n);
+    |real|::mul_inv_clamped_right(|real|::add(|real|::one(), q.lo.re), bound_s);
+    |real_ring|::real_mul_four_swap(|real|::add(|real|::one(), q.lo.re), u_n, |real|::subtract(|real|::one(), q.lo.re), u_s);
+    |real|::mul_comm(|real|::add(|real|::one(), q.lo.re), |real|::subtract(|real|::one(), q.lo.re));
+    |real_ring|::real_mul_four_swap(|real|::subtract(|real|::one(), q.lo.re), |real|::add(|real|::one(), q.lo.re), u_n, u_s);
+    |real|::mul_one_right(|real|::one());
+}
+
+// Helper for coordinate sphere inversion: `((1 + w) * u_n) * (c * u_s) == c * u_n` when `(1 + w) * u_s == 1`.
+machine invert_coord(
+    w: |real|::Real,
+    coord: |real|::Real,
+    u_n: |real|::Real,
+    u_s: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(|real|::one(), w), u_s), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(|real|::add(|real|::one(), w), u_n), |real|::multiply(coord, u_s)),
+        |real|::multiply(coord, u_n)
+    )
+{
+    |real_ring|::real_mul_four_swap(|real|::add(|real|::one(), w), u_n, coord, u_s);
+    |real|::mul_comm(|real|::add(|real|::one(), w), coord);
+    |real_ring|::real_mul_four_swap(coord, |real|::add(|real|::one(), w), u_n, u_s);
+    |real|::mul_one_right(|real|::multiply(coord, u_n));
+}
+
+// 6. Concrete Smooth Two-Chart Transition Law (Sphere Inversion in R^3):
+//    on `S^3 \ {N, S}`, `||sigma_N(q)||^2 * sigma_S(q) == sigma_N(q)`
+//    (i.e. `sigma_S(q) == sigma_N(q) / ||sigma_N(q)||^2`, exact `Identity<Vec3>`).
+public machine stereo_transition_inversion(
+    q: |sphere3_geometry|::Quat,
+    bound_n: |nat|::Nat,
+    bound_s: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound_n), |real|::subtract(|real|::one(), q.lo.re)), |real|::Le(|real|::inv_nat(bound_s), |real|::add(|real|::one(), q.lo.re))
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        |gram_schmidt|::vec3_scale(
+            |gram_schmidt|::vec3_norm_sq(|sphere3_geometry|::stereo_north_fwd(q, bound_n)),
+            stereo_south_fwd(q, bound_s)
+        ),
+        |sphere3_geometry|::stereo_north_fwd(q, bound_n)
+    )
+{
+    let u_n: |real|::Real = |real|::inv_clamped(|real|::subtract(|real|::one(), q.lo.re), bound_n);
+    let u_s: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), q.lo.re), bound_s);
+    stereo_north_fwd_norm_sq(q, bound_n);
+    |real|::mul_inv_clamped_right(|real|::add(|real|::one(), q.lo.re), bound_s);
+    invert_coord(q.lo.re, q.lo.im, u_n, u_s);
+    invert_coord(q.lo.re, q.hi.re, u_n, u_s);
+    invert_coord(q.lo.re, q.hi.im, u_n, u_s);
+}

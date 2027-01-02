@@ -1,0 +1,518 @@
+// Concrete zero-axiom Cauchy `Real` and `Complex` differential calculus
+// (Caratheodory / Fréchet first-order remainder identities and error bounds):
+// linearity, scaling, Leibniz product rule, chain rule, power rule,
+// derivative separation, complex holomorphicity algebra, and the
+// Cauchy-Riemann equations over `{omega}/language/core/math/real.omg`.
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+public data RealFn = machine(point: |real|::Real) -> |real|::Real reaches none;
+public data ComplexFn = machine(point: |complex|::Complex) -> |complex|::Complex reaches none;
+
+// First-order Taylor remainder `R_f(x0, slope, h) = (f(x0 + h) - f(x0)) - slope * h`.
+public machine real_deriv_rem(
+    func: RealFn,
+    point: |real|::Real,
+    slope: |real|::Real,
+    step: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(
+        |real|::subtract(invoke func(|real|::add(point, step)), invoke func(point)),
+        |real|::multiply(slope, step)
+    )
+}
+
+// Complex first-order Taylor remainder `(f(z0 + h) - f(z0)) - slope * h`.
+public machine complex_deriv_rem(
+    func: ComplexFn,
+    point: |complex|::Complex,
+    slope: |complex|::Complex,
+    step: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(
+        |complex|::subtract(invoke func(|complex|::add(point, step)), invoke func(point)),
+        |complex|::multiply(slope, step)
+    )
+}
+
+// 1. Constant function remainder vanishes identically.
+public machine real_deriv_const(
+    value: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::subtract(value, value), |real|::multiply(|real|::zero(), step)),
+        |real|::zero()
+    )
+{
+    |real|::add_neg_right(value);
+    |real|::mul_zero_left(step);
+    |real|::add_neg_right(|real|::zero());
+}
+
+// 2. Identity function derivative is 1: `((x + h) - x) - 1*h == 0`.
+public machine real_deriv_id(
+    point: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::subtract(|real|::add(point, step), point), |real|::multiply(|real|::one(), step)),
+        |real|::zero()
+    )
+{
+    |real|::add_comm(point, step);
+    |real|::add_assoc(step, point, |real|::negate(point));
+    |real|::add_neg_right(point);
+    |real|::add_zero_right(step);
+    |real|::mul_one_left(step);
+    |real|::add_neg_right(step);
+}
+
+machine two_point_step(
+    point: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), point), step),
+        |real|::add(|real|::multiply(point, step), |real|::multiply(point, step))
+    )
+{
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), point);
+    |real|::mul_one_left(point);
+    |real_ring|::real_mul_add_right(point, point, step);
+}
+
+machine add_cancel_two_sub(
+    first: |real|::Real,
+    second: |real|::Real,
+    rem: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::subtract(|real|::add(|real|::add(first, rem), second), first), second),
+        rem
+    )
+{
+    |real|::add_comm(|real|::add(first, rem), second);
+    |real|::add_comm(first, rem);
+    |real|::add_assoc(second, rem, first);
+    |real|::add_assoc(|real|::add(second, rem), first, |real|::negate(first));
+    |real|::add_neg_right(first);
+    |real|::add_zero_right(|real|::add(second, rem));
+    |real|::add_comm(second, rem);
+    |real|::add_assoc(rem, second, |real|::negate(second));
+    |real|::add_neg_right(second);
+    |real|::add_zero_right(rem);
+}
+
+// 3. Concrete Quadratic Derivative Rule:
+//    `((x + h)^2 - x^2) - (2*x)*h == h^2`.
+public machine real_deriv_sq(
+    point: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(|real|::multiply(|real|::add(point, step), |real|::add(point, step)), |real|::multiply(point, point)),
+            |real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), point), step)
+        ),
+        |real|::multiply(step, step)
+    )
+{
+    let x2: |real|::Real = |real|::multiply(point, point);
+    let h2: |real|::Real = |real|::multiply(step, step);
+    let xh: |real|::Real = |real|::multiply(point, step);
+    |real_ring|::real_square_add(point, step);
+    two_point_step(point, step);
+    add_cancel_two_sub(x2, |real|::add(xh, xh), h2);
+}
+
+// 4. Concrete Sum Rule Remainder Identity:
+//    `((f(x+h)+g(x+h)) - (f(x)+g(x))) - (df+dg)*h == R_f + R_g`.
+public machine real_deriv_add_rem(
+    func_f: RealFn,
+    func_g: RealFn,
+    point: |real|::Real,
+    df: |real|::Real,
+    dg: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(
+                |real|::add(invoke func_f(|real|::add(point, step)), invoke func_g(|real|::add(point, step))),
+                |real|::add(invoke func_f(point), invoke func_g(point))
+            ),
+            |real|::multiply(|real|::add(df, dg), step)
+        ),
+        |real|::add(real_deriv_rem(func_f, point, df, step), real_deriv_rem(func_g, point, dg, step))
+    )
+{
+    let fx1: |real|::Real = invoke func_f(|real|::add(point, step));
+    let gx1: |real|::Real = invoke func_g(|real|::add(point, step));
+    let fx0: |real|::Real = invoke func_f(point);
+    let gx0: |real|::Real = invoke func_g(point);
+    |real_ring|::real_sub_add_sub(fx1, fx0, gx1, gx0);
+    |real_ring|::real_mul_add_right(df, dg, step);
+    |real_ring|::real_sub_add_sub(
+        |real|::subtract(fx1, fx0),
+        |real|::multiply(df, step),
+        |real|::subtract(gx1, gx0),
+        |real|::multiply(dg, step)
+    );
+}
+
+// 5. Concrete Scaling Rule Remainder Identity:
+//    `(c*f(x+h) - c*f(x)) - (c*df)*h == c * R_f`.
+public machine real_deriv_scale_rem(
+    factor: |real|::Real,
+    func: RealFn,
+    point: |real|::Real,
+    slope: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(|real|::multiply(factor, invoke func(|real|::add(point, step))), |real|::multiply(factor, invoke func(point))),
+            |real|::multiply(|real|::multiply(factor, slope), step)
+        ),
+        |real|::multiply(factor, real_deriv_rem(func, point, slope, step))
+    )
+{
+    let fx1: |real|::Real = invoke func(|real|::add(point, step));
+    let fx0: |real|::Real = invoke func(point);
+    |real_ring|::real_mul_sub_left(factor, fx1, fx0);
+    |real|::mul_assoc(factor, slope, step);
+    |real_ring|::real_mul_sub_left(factor, |real|::subtract(fx1, fx0), |real|::multiply(slope, step));
+}
+
+// Helper for Leibniz product rule algebraic identity over scalars:
+// `(f1*g1 - f0*g0) - (df*g0 + f0*dg)*h == ((f1 - f0) - df*h)*g1 + f0*((g1 - g0) - dg*h) + (df*h)*(g1 - g0)`.
+machine leibniz_scalar_rem(
+    f0: |real|::Real,
+    f1: |real|::Real,
+    g0: |real|::Real,
+    g1: |real|::Real,
+    df: |real|::Real,
+    dg: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(|real|::multiply(f1, g1), |real|::multiply(f0, g0)),
+            |real|::multiply(|real|::add(|real|::multiply(df, g0), |real|::multiply(f0, dg)), step)
+        ),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(|real|::subtract(|real|::subtract(f1, f0), |real|::multiply(df, step)), g1),
+                |real|::multiply(f0, |real|::subtract(|real|::subtract(g1, g0), |real|::multiply(dg, step)))
+            ),
+            |real|::multiply(|real|::multiply(df, step), |real|::subtract(g1, g0))
+        )
+    )
+{
+    let df_h: |real|::Real = |real|::multiply(df, step);
+    let dg_h: |real|::Real = |real|::multiply(dg, step);
+    // First combine `((f1 - f0) - df*h)*g1 + (df*h)*(g1 - g0) == (f1 - f0)*g1 - (df*h)*g0`:
+    |real_ring|::real_mul_sub_right(|real|::subtract(f1, f0), df_h, g1);
+    |real_ring|::real_mul_sub_left(df_h, g1, g0);
+    |real|::add_comm(
+        |real|::multiply(|real|::subtract(|real|::subtract(f1, f0), df_h), g1),
+        |real|::multiply(f0, |real|::subtract(|real|::subtract(g1, g0), dg_h))
+    );
+    |real|::add_assoc(
+        |real|::multiply(f0, |real|::subtract(|real|::subtract(g1, g0), dg_h)),
+        |real|::subtract(|real|::multiply(|real|::subtract(f1, f0), g1), |real|::multiply(df_h, g1)),
+        |real|::subtract(|real|::multiply(df_h, g1), |real|::multiply(df_h, g0))
+    );
+    |real|::add_assoc(
+        |real|::multiply(|real|::subtract(f1, f0), g1),
+        |real|::negate(|real|::multiply(df_h, g1)),
+        |real|::subtract(|real|::multiply(df_h, g1), |real|::multiply(df_h, g0))
+    );
+    |real|::add_assoc(|real|::negate(|real|::multiply(df_h, g1)), |real|::multiply(df_h, g1), |real|::negate(|real|::multiply(df_h, g0)));
+    |real|::add_neg_left(|real|::multiply(df_h, g1));
+    |real|::add_zero_left(|real|::negate(|real|::multiply(df_h, g0)));
+
+    // Now combine `f0*((g1 - g0) - dg*h) + ((f1 - f0)*g1 - df_h*g0)`:
+    |real_ring|::real_mul_sub_left(f0, |real|::subtract(g1, g0), dg_h);
+    |real_ring|::real_sub_add_sub(
+        |real|::multiply(f0, |real|::subtract(g1, g0)),
+        |real|::multiply(f0, dg_h),
+        |real|::multiply(|real|::subtract(f1, f0), g1),
+        |real|::multiply(df_h, g0)
+    );
+    |real_ring|::real_mul_sub_left(f0, g1, g0);
+    |real_ring|::real_mul_sub_right(f1, f0, g1);
+    |real|::add_comm(|real|::subtract(|real|::multiply(f0, g1), |real|::multiply(f0, g0)), |real|::subtract(|real|::multiply(f1, g1), |real|::multiply(f0, g1)));
+    |real|::add_assoc(|real|::multiply(f1, g1), |real|::negate(|real|::multiply(f0, g1)), |real|::subtract(|real|::multiply(f0, g1), |real|::multiply(f0, g0)));
+    |real|::add_assoc(|real|::negate(|real|::multiply(f0, g1)), |real|::multiply(f0, g1), |real|::negate(|real|::multiply(f0, g0)));
+    |real|::add_neg_left(|real|::multiply(f0, g1));
+    |real|::add_zero_left(|real|::negate(|real|::multiply(f0, g0)));
+
+    // Align `(df*g0 + f0*dg)*h == f0*(dg*h) + (df*h)*g0`:
+    |real_ring|::real_mul_add_right(|real|::multiply(df, g0), |real|::multiply(f0, dg), step);
+    |real|::mul_assoc(f0, dg, step);
+    |real|::mul_assoc(df, g0, step);
+    |real|::mul_comm(g0, step);
+    |real|::mul_assoc(df, step, g0);
+    |real|::add_comm(|real|::multiply(f0, dg_h), |real|::multiply(df_h, g0));
+}
+
+// 6. Concrete Leibniz Product Rule Remainder Identity:
+//    `R_{f*g}(x0, df*g(x0) + f(x0)*dg, h) == R_f*g(x0+h) + f(x0)*R_g + (df*h)*(g(x0+h) - g(x0))`.
+public machine real_deriv_mul_rem(
+    func_f: RealFn,
+    func_g: RealFn,
+    point: |real|::Real,
+    df: |real|::Real,
+    dg: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(
+                |real|::multiply(invoke func_f(|real|::add(point, step)), invoke func_g(|real|::add(point, step))),
+                |real|::multiply(invoke func_f(point), invoke func_g(point))
+            ),
+            |real|::multiply(|real|::add(|real|::multiply(df, invoke func_g(point)), |real|::multiply(invoke func_f(point), dg)), step)
+        ),
+        |real|::add(
+            |real|::add(
+                |real|::multiply(real_deriv_rem(func_f, point, df, step), invoke func_g(|real|::add(point, step))),
+                |real|::multiply(invoke func_f(point), real_deriv_rem(func_g, point, dg, step))
+            ),
+            |real|::multiply(|real|::multiply(df, step), |real|::subtract(invoke func_g(|real|::add(point, step)), invoke func_g(point)))
+        )
+    )
+{
+    leibniz_scalar_rem(
+        invoke func_f(point),
+        invoke func_f(|real|::add(point, step)),
+        invoke func_g(point),
+        invoke func_g(|real|::add(point, step)),
+        df,
+        dg,
+        step
+    );
+}
+
+// 7. Concrete Chain Rule Remainder Identity:
+//    Let `k = g(x0 + h) - g(x0)`. Then
+//    `(f(g(x0 + h)) - f(g(x0))) - (df * dg) * h == R_f(g(x0), df, k) + df * R_g(x0, dg, h)`.
+public machine real_deriv_comp_rem(
+    outer: RealFn,
+    inner: RealFn,
+    point: |real|::Real,
+    df: |real|::Real,
+    dg: |real|::Real,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::subtract(invoke outer(invoke inner(|real|::add(point, step))), invoke outer(invoke inner(point))),
+            |real|::multiply(|real|::multiply(df, dg), step)
+        ),
+        |real|::add(
+            real_deriv_rem(outer, invoke inner(point), df, |real|::subtract(invoke inner(|real|::add(point, step)), invoke inner(point))),
+            |real|::multiply(df, real_deriv_rem(inner, point, dg, step))
+        )
+    )
+{
+    let g0: |real|::Real = invoke inner(point);
+    let g1: |real|::Real = invoke inner(|real|::add(point, step));
+    let k: |real|::Real = |real|::subtract(g1, g0);
+    // `g0 + k == g1`
+    |real|::add_comm(g0, k);
+    |real|::add_assoc(g1, |real|::negate(g0), g0);
+    |real|::add_neg_left(g0);
+    |real|::add_zero_right(g1);
+    // `(f(g1) - f(g0) - df*k) + (df*k - df*(dg*h)) == (f(g1) - f(g0)) - (df*dg)*h`
+    |real_ring|::real_mul_sub_left(df, k, |real|::multiply(dg, step));
+    |real|::mul_assoc(df, dg, step);
+    let fg_diff: |real|::Real = |real|::subtract(invoke outer(g1), invoke outer(g0));
+    let df_k: |real|::Real = |real|::multiply(df, k);
+    let df_dg_h: |real|::Real = |real|::multiply(df, |real|::multiply(dg, step));
+    |real|::add_assoc(fg_diff, |real|::negate(df_k), |real|::subtract(df_k, df_dg_h));
+    |real|::add_assoc(|real|::negate(df_k), df_k, |real|::negate(df_dg_h));
+    |real|::add_neg_left(df_k);
+    |real|::add_zero_left(|real|::negate(df_dg_h));
+}
+
+// 8. Concrete Derivative Uniqueness Separation Bound:
+//    if `|R_f(x0, L1, h)| <= eps` and `|R_f(x0, L2, h)| <= eps`,
+//    then `|(L1 - L2) * h| <= eps + eps`.
+public machine real_deriv_unique_sep(
+    func: RealFn,
+    point: |real|::Real,
+    slope_a: |real|::Real,
+    slope_b: |real|::Real,
+    step: |real|::Real,
+    eps: |real|::Real
+)
+    requires |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_a, step)), eps), |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_b, step)), eps)
+    ensures |real|::Le(|real|::abs(|real|::multiply(|real|::subtract(slope_a, slope_b), step)), |real|::add(eps, eps))
+{
+    let diff: |real|::Real = |real|::subtract(invoke func(|real|::add(point, step)), invoke func(point));
+    let ra: |real|::Real = real_deriv_rem(func, point, slope_a, step);
+    let rb: |real|::Real = real_deriv_rem(func, point, slope_b, step);
+    // `rb - ra == (slope_a - slope_b) * step`
+    |real|::negate_add(diff, |real|::negate(|real|::multiply(slope_a, step)));
+    |real|::negate_involutive(|real|::multiply(slope_a, step));
+    |real_ring|::real_add_four_swap(diff, |real|::negate(|real|::multiply(slope_b, step)), |real|::negate(diff), |real|::multiply(slope_a, step));
+    |real|::add_neg_right(diff);
+    |real|::add_zero_left(|real|::add(|real|::negate(|real|::multiply(slope_b, step)), |real|::multiply(slope_a, step)));
+    |real|::add_comm(|real|::negate(|real|::multiply(slope_b, step)), |real|::multiply(slope_a, step));
+    |real_ring|::real_mul_sub_right(slope_a, slope_b, step);
+    |real|::abs_add_le(rb, |real|::negate(ra));
+    |real|::abs_neg(ra);
+    |real|::add_le_add_right(|real|::abs(rb), eps, |real|::abs(ra));
+    |real|::add_le_add_left(|real|::abs(ra), eps, eps);
+    |real|::le_trans(|real|::add(|real|::abs(rb), |real|::abs(ra)), |real|::add(eps, |real|::abs(ra)), |real|::add(eps, eps));
+    |real|::le_trans(|real|::abs(|real|::multiply(|real|::subtract(slope_a, slope_b), step)), |real|::add(|real|::abs(rb), |real|::abs(ra)), |real|::add(eps, eps));
+}
+
+// 9. Concrete Complex Holomorphic Sum Rule (`Identity<Complex>`).
+public machine complex_deriv_add_rem(
+    func_f: ComplexFn,
+    func_g: ComplexFn,
+    point: |complex|::Complex,
+    df: |complex|::Complex,
+    dg: |complex|::Complex,
+    step: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::subtract(
+            |complex|::subtract(
+                |complex|::add(invoke func_f(|complex|::add(point, step)), invoke func_g(|complex|::add(point, step))),
+                |complex|::add(invoke func_f(point), invoke func_g(point))
+            ),
+            |complex|::multiply(|complex|::add(df, dg), step)
+        ),
+        |complex|::add(complex_deriv_rem(func_f, point, df, step), complex_deriv_rem(func_g, point, dg, step))
+    )
+{
+    let f1: |complex|::Complex = invoke func_f(|complex|::add(point, step));
+    let g1: |complex|::Complex = invoke func_g(|complex|::add(point, step));
+    let f0: |complex|::Complex = invoke func_f(point);
+    let g0: |complex|::Complex = invoke func_g(point);
+    |complex_norm|::mul_add_right_re(df, dg, step);
+    |complex_norm|::mul_add_right_im(df, dg, step);
+    |real_ring|::real_sub_add_sub(f1.re, f0.re, g1.re, g0.re);
+    |real_ring|::real_sub_add_sub(f1.im, f0.im, g1.im, g0.im);
+    |real_ring|::real_sub_add_sub(
+        |real|::subtract(f1.re, f0.re),
+        |complex|::multiply(df, step).re,
+        |real|::subtract(g1.re, g0.re),
+        |complex|::multiply(dg, step).re
+    );
+    |real_ring|::real_sub_add_sub(
+        |real|::subtract(f1.im, f0.im),
+        |complex|::multiply(df, step).im,
+        |real|::subtract(g1.im, g0.im),
+        |complex|::multiply(dg, step).im
+    );
+}
+
+// 10. Concrete Complex Holomorphic Scaling Rule (`Identity<Complex>`).
+public machine complex_deriv_scale_rem(
+    factor: |complex|::Complex,
+    func: ComplexFn,
+    point: |complex|::Complex,
+    slope: |complex|::Complex,
+    step: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::subtract(
+            |complex|::subtract(|complex|::multiply(factor, invoke func(|complex|::add(point, step))), |complex|::multiply(factor, invoke func(point))),
+            |complex|::multiply(|complex|::multiply(factor, slope), step)
+        ),
+        |complex|::multiply(factor, complex_deriv_rem(func, point, slope, step))
+    )
+{
+    let f1: |complex|::Complex = invoke func(|complex|::add(point, step));
+    let f0: |complex|::Complex = invoke func(point);
+    |complex_dirichlet|::complex_mul_sub_left(factor, f1, f0);
+    |complex_norm|::mul_assoc_re(factor, slope, step);
+    |complex_norm|::mul_assoc_im(factor, slope, step);
+    |complex_dirichlet|::complex_mul_sub_left(factor, |complex|::subtract(f1, f0), |complex|::multiply(slope, step));
+}
+
+// 11. Concrete Complex Holomorphic Chain Rule (`Identity<Complex>`).
+public machine complex_deriv_comp_rem(
+    outer: ComplexFn,
+    inner: ComplexFn,
+    point: |complex|::Complex,
+    df: |complex|::Complex,
+    dg: |complex|::Complex,
+    step: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::subtract(
+            |complex|::subtract(invoke outer(invoke inner(|complex|::add(point, step))), invoke outer(invoke inner(point))),
+            |complex|::multiply(|complex|::multiply(df, dg), step)
+        ),
+        |complex|::add(
+            complex_deriv_rem(outer, invoke inner(point), df, |complex|::subtract(invoke inner(|complex|::add(point, step)), invoke inner(point))),
+            |complex|::multiply(df, complex_deriv_rem(inner, point, dg, step))
+        )
+    )
+{
+    let g0: |complex|::Complex = invoke inner(point);
+    let g1: |complex|::Complex = invoke inner(|complex|::add(point, step));
+    let k: |complex|::Complex = |complex|::subtract(g1, g0);
+    |real|::add_comm(g0.re, k.re);
+    |real|::add_assoc(g1.re, |real|::negate(g0.re), g0.re);
+    |real|::add_neg_left(g0.re);
+    |real|::add_zero_right(g1.re);
+    |real|::add_comm(g0.im, k.im);
+    |real|::add_assoc(g1.im, |real|::negate(g0.im), g0.im);
+    |real|::add_neg_left(g0.im);
+    |real|::add_zero_right(g1.im);
+    |complex_dirichlet|::complex_mul_sub_left(df, k, |complex|::multiply(dg, step));
+    |complex_norm|::mul_assoc_re(df, dg, step);
+    |complex_norm|::mul_assoc_im(df, dg, step);
+    |complex_dirichlet|::complex_sub_chain(
+        |complex|::subtract(invoke outer(g1), invoke outer(g0)),
+        |complex|::multiply(df, k),
+        |complex|::multiply(df, |complex|::multiply(dg, step))
+    );
+}
+
+// 12. Concrete Cauchy-Riemann Equations for Complex-Linear Derivatives:
+//     For any complex derivative `slope` and real step `t`,
+//     `Re(slope * (t, 0)) == Im(slope * (0, t))` (du/dx == dv/dy) and
+//     `Im(slope * (t, 0)) == -Re(slope * (0, t))` (dv/dx == -du/dy).
+public machine cauchy_riemann_diag(
+    slope: |complex|::Complex,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::multiply(slope, |complex|::Complex { re: step, im: |real|::zero() }).re,
+        |complex|::multiply(slope, |complex|::Complex { re: |real|::zero(), im: step }).im
+    )
+{
+    |real|::mul_zero_right(slope.im);
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::multiply(slope.re, step));
+    |real|::add_zero_right(|real|::multiply(slope.re, step));
+    |real|::mul_zero_right(slope.im);
+}
+
+public machine cauchy_riemann_offdiag(
+    slope: |complex|::Complex,
+    step: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::multiply(slope, |complex|::Complex { re: step, im: |real|::zero() }).im,
+        |real|::negate(|complex|::multiply(slope, |complex|::Complex { re: |real|::zero(), im: step }).re)
+    )
+{
+    |real|::mul_zero_right(slope.re);
+    |real|::add_zero_left(|real|::multiply(slope.im, step));
+    |real|::add_zero_left(|real|::negate(|real|::multiply(slope.im, step)));
+    |real|::negate_involutive(|real|::multiply(slope.im, step));
+}

@@ -12,6 +12,7 @@
     {"path": "mathematics/analysis/real_sums.omg", "check_at_root": false},
     {"path": "mathematics/analysis/real_sequences.omg", "check_at_root": true},
     {"path": "mathematics/analysis/real_exponential_bounds.omg", "check_at_root": true},
+    {"path": "mathematics/analysis/real_calculus.omg", "check_at_root": true},
     {"path": "mathematics/analysis/complex_sums.omg", "check_at_root": true},
     {"path": "mathematics/analysis/complex_dirichlet.omg", "check_at_root": true},
     {"path": "mathematics/analysis/euler_products.omg", "check_at_root": true},
@@ -40,6 +41,7 @@
     {"path": "mathematics/topology/spaces.omg", "check_at_root": true},
     {"path": "mathematics/topology/homotopy_and_homeo.omg", "check_at_root": true},
     {"path": "mathematics/topology/sphere3_geometry.omg", "check_at_root": true},
+    {"path": "mathematics/topology/sphere3_atlas.omg", "check_at_root": true},
     {"path": "riemann/statements.omg", "check_at_root": true},
     {"path": "riemann/heights.omg", "check_at_root": true},
     {"path": "riemann/twisted_lattice.omg", "check_at_root": true},
@@ -954,6 +956,34 @@
       "source": "mathematics/analysis/real_exponential_bounds.omg",
       "old": "    requires |real|::Nonneg(x)\n    ensures |real|::Le(\n        |real|::add(|real|::one(), |real|::multiply(|real_embed|::of_nat(exponent), x)),",
       "new": "    ensures |real|::Le(\n        |real|::add(|real|::one(), |real|::multiply(|real_embed|::of_nat(exponent), x)),",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "sphere3_atlas_right_inv_missing_unit_premise",
+      "source": "mathematics/topology/sphere3_atlas.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), q.lo.re))\n    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_geometry|::stereo_north_inv(|sphere3_geometry|::stereo_north_fwd(q, bound)), q)",
+      "new": "    requires |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), q.lo.re))\n    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_geometry|::stereo_north_inv(|sphere3_geometry|::stereo_north_fwd(q, bound)), q)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "sphere3_atlas_transition_missing_south_bound",
+      "source": "mathematics/topology/sphere3_atlas.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound_n), |real|::subtract(|real|::one(), q.lo.re)), |real|::Le(|real|::inv_nat(bound_s), |real|::add(|real|::one(), q.lo.re))\n    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(|real|::inv_nat(bound_n), |real|::subtract(|real|::one(), q.lo.re))\n    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_calculus_deriv_sq_wrong_zero_rem",
+      "source": "mathematics/analysis/real_calculus.omg",
+      "old": "        |real|::multiply(step, step)\n    )\n{\n    let x2:",
+      "new": "        |real|::zero()\n    )\n{\n    let x2:",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_calculus_unique_sep_missing_bound_b",
+      "source": "mathematics/analysis/real_calculus.omg",
+      "old": "    requires |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_a, step)), eps), |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_b, step)), eps)",
+      "new": "    requires |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_a, step)), eps)",
       "expect": "cannot prove"
     }
   ]

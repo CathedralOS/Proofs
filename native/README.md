@@ -84,6 +84,15 @@ without legacy baggage.
   `bernoulli_inequality`, `two_pow_ge_succ`, `two_pow_mul_half_pow`,
   `half_pow_le_inv_succ`, `one_le_fact_real`, `taylor_exp_sum_mono_step`,
   `taylor_exp_sum_nonneg`, and `taylor_exp_sum_two`).
+- `mathematics/analysis/real_calculus.omg`: 13 concrete zero-axiom Cauchy
+  `Real` and `Complex` differential calculus theorems over `RealFn` and
+  `ComplexFn` (`real_deriv_const`, `real_deriv_id`, quadratic derivative
+  `real_deriv_sq`, sum rule `real_deriv_add_rem`, scaling rule
+  `real_deriv_scale_rem`, Leibniz product rule `real_deriv_mul_rem`, chain rule
+  `real_deriv_comp_rem`, derivative uniqueness separation
+  `real_deriv_unique_sep`, complex holomorphic sum/scaling/chain rules
+  `complex_deriv_add_rem` / `complex_deriv_scale_rem` / `complex_deriv_comp_rem`,
+  and Cauchy-Riemann equations `cauchy_riemann_diag` / `cauchy_riemann_offdiag`).
 - `mathematics/analysis/complex_sums.omg`: 12 concrete zero-axiom Cauchy
   `Complex` finite-sum, power, and Hermitian inner-product theorems over
   recursive `ComplexList` and `ComplexPairs` carriers (`complex_sum_scale_re/im`,
@@ -291,6 +300,14 @@ without legacy baggage.
   inverses `sphere3_mul_closed` / `sphere3_conj_closed` / `sphere3_inv_right`,
   inverse stereographic chart landing on `S^3` `stereo_north_inv_on_s3`, and
   left-inverse bijection `stereo_north_left_inv`).
+- `mathematics/topology/sphere3_atlas.omg`: 6 concrete zero-axiom theorems
+  completing the two-chart smooth manifold atlas of `S^3`
+  (`stereo_south_inv_on_s3`, `stereo_north_fwd_norm_sq`,
+  `stereo_south_fwd_norm_sq`, exact right-inverse bijection
+  `stereo_north_right_inv`, overlap radial reciprocal law
+  `stereo_overlap_norm_sq_mul` (`||sigma_N(q)||^2 * ||sigma_S(q)||^2 == 1`),
+  and exact sphere-inversion chart transition law
+  `stereo_transition_inversion`).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified
