@@ -98,6 +98,7 @@
     {"path": "riemann/concrete_hecke_operators_and_ramanujan_petersson.omg", "check_at_root": true},
     {"path": "riemann/concrete_quadratic_number_fields_and_galois.omg", "check_at_root": true},
     {"path": "riemann/concrete_cyclotomic_and_artin_reciprocity.omg", "check_at_root": true},
+    {"path": "riemann/concrete_quotient_zmod4_and_chi4.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -146,6 +147,7 @@
     {"path": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg", "check_at_root": true},
     {"path": "poincare/concrete_3manifold_triangulations_and_pachner.omg", "check_at_root": true},
     {"path": "poincare/concrete_morse_theory_and_heegaard_splittings.omg", "check_at_root": true},
+    {"path": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1877,6 +1879,34 @@
       "source": "poincare/concrete_morse_theory_and_heegaard_splittings.omg",
       "old": "    requires |proof|::Identity::<|nat|::Nat>(m.c0, nat_add(b0, d1)), |proof|::Identity::<|nat|::Nat>(m.c1, nat_add(b1, nat_add(d1, d2))), |proof|::Identity::<|nat|::Nat>(m.c2, nat_add(b2, nat_add(d2, d3))), |proof|::Identity::<|nat|::Nat>(m.c3, nat_add(b3, d3)), |proof|::Identity::<|nat|::Nat>(b0, b3), |proof|::Identity::<|nat|::Nat>(b1, b2)",
       "new": "    requires |proof|::Identity::<|nat|::Nat>(m.c0, nat_add(b0, d1)), |proof|::Identity::<|nat|::Nat>(m.c1, nat_add(b1, nat_add(d1, d2))), |proof|::Identity::<|nat|::Nat>(m.c2, nat_add(b2, nat_add(d2, d3))), |proof|::Identity::<|nat|::Nat>(m.c3, nat_add(b3, d3)), |proof|::Identity::<|nat|::Nat>(b0, b3)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zmod4_chi4_mul_missing_hom",
+      "source": "riemann/concrete_quotient_zmod4_and_chi4.omg",
+      "old": "    rem4_mul_hom_num(a, b);\n    chi4_rem_multiplicative(rem4_of_nat(nat_mod4_num(a)), rem4_of_nat(nat_mod4_num(b)));\n",
+      "new": "    chi4_rem_multiplicative(rem4_of_nat(nat_mod4_num(a)), rem4_of_nat(nat_mod4_num(b)));\n",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zmod4_mul_respects_missing_congr",
+      "source": "riemann/concrete_quotient_zmod4_and_chi4.omg",
+      "old": "    nat_mod4_num_mul_congr_right(a, b, b2);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_thurston_gromov_append_missing_ih",
+      "source": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg",
+      "old": "        gromov_simplicial_volume_append(tail, right);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_thurston_mostow_missing_pos_vol",
+      "source": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(b_vol), vol_m), |proof|::Identity::<|real|::Real>(vol_cover, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: deg_minus_two } }), vol_m)), |proof|::Identity::<|real|::Real>(vol_cover, vol_m)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(vol_cover, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: deg_minus_two } }), vol_m)), |proof|::Identity::<|real|::Real>(vol_cover, vol_m)",
       "expect": "cannot prove"
     }
   ]
