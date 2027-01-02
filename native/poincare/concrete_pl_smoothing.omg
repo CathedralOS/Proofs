@@ -1,0 +1,569 @@
+// Concrete zero-axiom Cauchy `Real` / `Vec3` piecewise-linear (PL) 3-simplex
+// barycentric geometry, 3x3 orientation determinant laws (`det3`), bi-Lipschitz
+// half-clearance inverse estimate, and Alexander-cone 3-ball shell contraction.
+//
+// Proves directly in Omega's mathematical proof kernel over `gram_schmidt.omg`
+// and `{omega}/language/core/math/real.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `simplex3_eval_v0/v1/v2/v3`: exact vertex interpolation of the affine 3-simplex
+//    `S(v0, v1, v2, v3; l1, l2, l3) = v0 + l1*(v1 - v0) + l2*(v2 - v0) + l3*(v3 - v0)`
+//    (`Identity<Vec3>`)
+// 2. `simplex3_eval_translate`: affine equivariance under translations in `R^3`
+// 3. `det3_scale_first`: `det3(k * u, v, w) == k * det3(u, v, w)`
+// 4. `det3_add_first`: `det3(u1 + u2, v, w) == det3(u1, v, w) + det3(u2, v, w)`
+// 5. `det3_swap_second_third`: `det3(u, v, w) == -det3(u, w, v)` (orientation reversal!)
+// 6. `det3_unit_basis_eq_one`: `det3(e1, e2, e3) == 1` (positive orientation of standard `R^3`)
+// 7. `det3_positive_scale_preserves_floor`:
+//    positive rescaling `s >= 1/(b1+1)` preserves positive 3-simplex orientation `det3 >= 1/(b2+1)`
+// 8. `half_clearance_reverse_triangle`:
+//    concrete bi-Lipschitz perturbation clearance: if `c * d <= |a|` and `|e| <= (1/2) * c * d`,
+//    then `(1/2) * c * d <= |a + e|` (concrete Cauchy `Real` counterpart of
+//    `poincare/smoothing.omg::inverse_estimate_of_half_clearance`)
+// 9. `vec3_norm_sq_scale`: `||r * v||^2 == r^2 * ||v||^2`
+// 10. `alexander_cone_ball_contraction`:
+//     for every radial factor `0 <= r <= 1` and `||v||^2 <= R2`, `||r * v||^2 <= R2`
+//     (Alexander cone retraction maps every closed 3-ball into itself!).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Affine 3-Simplex & Barycentric Interpolation in `R^3`
+// ---------------------------------------------------------------------------
+
+public machine simplex3_eval(
+    v0: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    v3: |gram_schmidt|::Vec3,
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::vec3_add(
+        |gram_schmidt|::vec3_add(
+            |gram_schmidt|::vec3_add(
+                v0,
+                |gram_schmidt|::vec3_scale(l1, |gram_schmidt|::vec3_sub(v1, v0))
+            ),
+            |gram_schmidt|::vec3_scale(l2, |gram_schmidt|::vec3_sub(v2, v0))
+        ),
+        |gram_schmidt|::vec3_scale(l3, |gram_schmidt|::vec3_sub(v3, v0))
+    )
+}
+
+// Scalar helpers for 3-simplex vertex evaluation:
+machine scalar_simplex_at_v0(
+    a0: |real|::Real,
+    a1: |real|::Real,
+    a2: |real|::Real,
+    a3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::add(a0, |real|::multiply(|real|::zero(), |real|::subtract(a1, a0))),
+                |real|::multiply(|real|::zero(), |real|::subtract(a2, a0))
+            ),
+            |real|::multiply(|real|::zero(), |real|::subtract(a3, a0))
+        ),
+        a0
+    )
+{
+    |real|::mul_zero_left(|real|::subtract(a1, a0));
+    |real|::mul_zero_left(|real|::subtract(a2, a0));
+    |real|::mul_zero_left(|real|::subtract(a3, a0));
+    |real|::add_zero_right(a0);
+}
+
+machine scalar_simplex_at_v1(
+    a0: |real|::Real,
+    a1: |real|::Real,
+    a2: |real|::Real,
+    a3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::add(a0, |real|::multiply(|real|::one(), |real|::subtract(a1, a0))),
+                |real|::multiply(|real|::zero(), |real|::subtract(a2, a0))
+            ),
+            |real|::multiply(|real|::zero(), |real|::subtract(a3, a0))
+        ),
+        a1
+    )
+{
+    |real|::mul_one_left(|real|::subtract(a1, a0));
+    |real|::mul_zero_left(|real|::subtract(a2, a0));
+    |real|::mul_zero_left(|real|::subtract(a3, a0));
+    |real|::add_comm(a0, |real|::subtract(a1, a0));
+    |real|::add_assoc(a1, |real|::negate(a0), a0);
+    |real|::add_neg_left(a0);
+    |real|::add_zero_right(a1);
+}
+
+machine scalar_simplex_at_v2(
+    a0: |real|::Real,
+    a1: |real|::Real,
+    a2: |real|::Real,
+    a3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::add(a0, |real|::multiply(|real|::zero(), |real|::subtract(a1, a0))),
+                |real|::multiply(|real|::one(), |real|::subtract(a2, a0))
+            ),
+            |real|::multiply(|real|::zero(), |real|::subtract(a3, a0))
+        ),
+        a2
+    )
+{
+    |real|::mul_zero_left(|real|::subtract(a1, a0));
+    |real|::mul_one_left(|real|::subtract(a2, a0));
+    |real|::mul_zero_left(|real|::subtract(a3, a0));
+    |real|::add_zero_right(a0);
+    |real|::add_comm(a0, |real|::subtract(a2, a0));
+    |real|::add_assoc(a2, |real|::negate(a0), a0);
+    |real|::add_neg_left(a0);
+    |real|::add_zero_right(a2);
+}
+
+machine scalar_simplex_at_v3(
+    a0: |real|::Real,
+    a1: |real|::Real,
+    a2: |real|::Real,
+    a3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::add(a0, |real|::multiply(|real|::zero(), |real|::subtract(a1, a0))),
+                |real|::multiply(|real|::zero(), |real|::subtract(a2, a0))
+            ),
+            |real|::multiply(|real|::one(), |real|::subtract(a3, a0))
+        ),
+        a3
+    )
+{
+    |real|::mul_zero_left(|real|::subtract(a1, a0));
+    |real|::mul_zero_left(|real|::subtract(a2, a0));
+    |real|::mul_one_left(|real|::subtract(a3, a0));
+    |real|::add_zero_right(a0);
+    |real|::add_comm(a0, |real|::subtract(a3, a0));
+    |real|::add_assoc(a3, |real|::negate(a0), a0);
+    |real|::add_neg_left(a0);
+    |real|::add_zero_right(a3);
+}
+
+// 1. Exact vertex interpolation of the affine 3-simplex (`Identity<Vec3>`):
+public machine simplex3_eval_v0(
+    v0: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    v3: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        simplex3_eval(v0, v1, v2, v3, |real|::zero(), |real|::zero(), |real|::zero()),
+        v0
+    )
+{
+    scalar_simplex_at_v0(v0.x, v1.x, v2.x, v3.x);
+    scalar_simplex_at_v0(v0.y, v1.y, v2.y, v3.y);
+    scalar_simplex_at_v0(v0.z, v1.z, v2.z, v3.z);
+}
+
+public machine simplex3_eval_v1(
+    v0: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    v3: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        simplex3_eval(v0, v1, v2, v3, |real|::one(), |real|::zero(), |real|::zero()),
+        v1
+    )
+{
+    scalar_simplex_at_v1(v0.x, v1.x, v2.x, v3.x);
+    scalar_simplex_at_v1(v0.y, v1.y, v2.y, v3.y);
+    scalar_simplex_at_v1(v0.z, v1.z, v2.z, v3.z);
+}
+
+public machine simplex3_eval_v2(
+    v0: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    v3: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        simplex3_eval(v0, v1, v2, v3, |real|::zero(), |real|::one(), |real|::zero()),
+        v2
+    )
+{
+    scalar_simplex_at_v2(v0.x, v1.x, v2.x, v3.x);
+    scalar_simplex_at_v2(v0.y, v1.y, v2.y, v3.y);
+    scalar_simplex_at_v2(v0.z, v1.z, v2.z, v3.z);
+}
+
+public machine simplex3_eval_v3(
+    v0: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    v3: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        simplex3_eval(v0, v1, v2, v3, |real|::zero(), |real|::zero(), |real|::one()),
+        v3
+    )
+{
+    scalar_simplex_at_v3(v0.x, v1.x, v2.x, v3.x);
+    scalar_simplex_at_v3(v0.y, v1.y, v2.y, v3.y);
+    scalar_simplex_at_v3(v0.z, v1.z, v2.z, v3.z);
+}
+
+// Helper: `(a + s) - (b + s) == a - b`.
+machine scalar_sub_shift_cancel(
+    left: |real|::Real,
+    right: |real|::Real,
+    shift: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::add(left, shift), |real|::add(right, shift)),
+        |real|::subtract(left, right)
+    )
+{
+    |real|::negate_add(right, shift);
+    |real_ring|::real_add_four_swap(left, shift, |real|::negate(right), |real|::negate(shift));
+    |real|::add_neg_right(shift);
+    |real|::add_zero_right(|real|::subtract(left, right));
+}
+
+// Scalar translation equivariance helper.
+machine scalar_simplex_translate(
+    a0: |real|::Real,
+    a1: |real|::Real,
+    a2: |real|::Real,
+    a3: |real|::Real,
+    shift: |real|::Real,
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::add(
+                |real|::add(
+                    |real|::add(a0, shift),
+                    |real|::multiply(l1, |real|::subtract(|real|::add(a1, shift), |real|::add(a0, shift)))
+                ),
+                |real|::multiply(l2, |real|::subtract(|real|::add(a2, shift), |real|::add(a0, shift)))
+            ),
+            |real|::multiply(l3, |real|::subtract(|real|::add(a3, shift), |real|::add(a0, shift)))
+        ),
+        |real|::add(
+            |real|::add(
+                |real|::add(
+                    |real|::add(a0, |real|::multiply(l1, |real|::subtract(a1, a0))),
+                    |real|::multiply(l2, |real|::subtract(a2, a0))
+                ),
+                |real|::multiply(l3, |real|::subtract(a3, a0))
+            ),
+            shift
+        )
+    )
+{
+    let t1: |real|::Real = |real|::multiply(l1, |real|::subtract(a1, a0));
+    let t2: |real|::Real = |real|::multiply(l2, |real|::subtract(a2, a0));
+    let t3: |real|::Real = |real|::multiply(l3, |real|::subtract(a3, a0));
+    scalar_sub_shift_cancel(a1, a0, shift);
+    scalar_sub_shift_cancel(a2, a0, shift);
+    scalar_sub_shift_cancel(a3, a0, shift);
+    |real|::add_assoc(a0, shift, t1);
+    |real|::add_comm(shift, t1);
+    |real|::add_assoc(a0, t1, shift);
+    |real|::add_assoc(|real|::add(a0, t1), shift, t2);
+    |real|::add_comm(shift, t2);
+    |real|::add_assoc(|real|::add(a0, t1), t2, shift);
+    |real|::add_assoc(|real|::add(|real|::add(a0, t1), t2), shift, t3);
+    |real|::add_comm(shift, t3);
+    |real|::add_assoc(|real|::add(|real|::add(a0, t1), t2), t3, shift);
+}
+
+// 2. Affine Translation Equivariance of 3-Simplex Evaluation (`Identity<Vec3>`):
+//    `simplex3_eval(v0 + s, v1 + s, v2 + s, v3 + s, l1, l2, l3) == simplex3_eval(v0, v1, v2, v3, l1, l2, l3) + s`.
+public machine simplex3_eval_translate(
+    v0: |gram_schmidt|::Vec3,
+    v1: |gram_schmidt|::Vec3,
+    v2: |gram_schmidt|::Vec3,
+    v3: |gram_schmidt|::Vec3,
+    shift: |gram_schmidt|::Vec3,
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        simplex3_eval(
+            |gram_schmidt|::vec3_add(v0, shift),
+            |gram_schmidt|::vec3_add(v1, shift),
+            |gram_schmidt|::vec3_add(v2, shift),
+            |gram_schmidt|::vec3_add(v3, shift),
+            l1,
+            l2,
+            l3
+        ),
+        |gram_schmidt|::vec3_add(simplex3_eval(v0, v1, v2, v3, l1, l2, l3), shift)
+    )
+{
+    scalar_simplex_translate(v0.x, v1.x, v2.x, v3.x, shift.x, l1, l2, l3);
+    scalar_simplex_translate(v0.y, v1.y, v2.y, v3.y, shift.y, l1, l2, l3);
+    scalar_simplex_translate(v0.z, v1.z, v2.z, v3.z, shift.z, l1, l2, l3);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete 3x3 Orientation Determinant (`det3`) Laws
+// ---------------------------------------------------------------------------
+
+// 3. Multilinearity in first argument: `det3(k * u, v, w) == k * det3(u, v, w)`.
+public machine det3_scale_first(
+    factor: |real|::Real,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    w_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::det3(|gram_schmidt|::vec3_scale(factor, u_vec), v_vec, w_vec),
+        |real|::multiply(factor, |gram_schmidt|::det3(u_vec, v_vec, w_vec))
+    )
+{
+    let vw: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_cross(v_vec, w_vec);
+    |gram_schmidt|::vec3_dot_comm(|gram_schmidt|::vec3_scale(factor, u_vec), vw);
+    |gram_schmidt|::vec3_dot_scale_right(vw, factor, u_vec);
+    |gram_schmidt|::vec3_dot_comm(vw, u_vec);
+}
+
+// 4. Additivity in first argument: `det3(u1 + u2, v, w) == det3(u1, v, w) + det3(u2, v, w)`.
+public machine det3_add_first(
+    u1: |gram_schmidt|::Vec3,
+    u2: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    w_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::det3(|gram_schmidt|::vec3_add(u1, u2), v_vec, w_vec),
+        |real|::add(|gram_schmidt|::det3(u1, v_vec, w_vec), |gram_schmidt|::det3(u2, v_vec, w_vec))
+    )
+{
+    |gram_schmidt|::vec3_dot_add_left(u1, u2, |gram_schmidt|::vec3_cross(v_vec, w_vec));
+}
+
+// Helper: `dot(u, -v) == -dot(u, v)`.
+machine vec3_dot_neg_right(
+    left: |gram_schmidt|::Vec3,
+    right: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_dot(left, |gram_schmidt|::vec3_neg(right)),
+        |real|::negate(|gram_schmidt|::vec3_dot(left, right))
+    )
+{
+    |real|::negate_mul_right(left.x, right.x);
+    |real|::negate_mul_right(left.y, right.y);
+    |real|::negate_mul_right(left.z, right.z);
+    |real|::negate_add(|real|::multiply(left.x, right.x), |real|::multiply(left.y, right.y));
+    |real|::negate_add(|real|::add(|real|::multiply(left.x, right.x), |real|::multiply(left.y, right.y)), |real|::multiply(left.z, right.z));
+}
+
+// 5. Orientation Reversal under Swapping Arguments 2 and 3:
+//    `det3(u, v, w) == -det3(u, w, v)`.
+public machine det3_swap_second_third(
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    w_vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::det3(u_vec, v_vec, w_vec),
+        |real|::negate(|gram_schmidt|::det3(u_vec, w_vec, v_vec))
+    )
+{
+    |gram_schmidt|::vec3_cross_anticomm(v_vec, w_vec);
+    vec3_dot_neg_right(u_vec, |gram_schmidt|::vec3_cross(w_vec, v_vec));
+}
+
+public machine basis_e1() -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::Vec3 { x: |real|::one(), y: |real|::zero(), z: |real|::zero() }
+}
+
+public machine basis_e2() -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::Vec3 { x: |real|::zero(), y: |real|::one(), z: |real|::zero() }
+}
+
+public machine basis_e3() -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::Vec3 { x: |real|::zero(), y: |real|::zero(), z: |real|::one() }
+}
+
+// 6. Standard Right-Handed Basis Orientation: `det3(e1, e2, e3) == 1`.
+public machine det3_unit_basis_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::det3(basis_e1(), basis_e2(), basis_e3()), |real|::one())
+{
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::mul_zero_left(|real|::one());
+    |real|::mul_zero_right(|real|::one());
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::one());
+    |real|::add_zero_right(|real|::zero());
+}
+
+// Helper: `inv_nat(b) <= x` implies `Nonneg(x)`.
+machine nonneg_of_inv_nat_le(
+    value: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), value)
+    ensures |real|::Nonneg(value)
+{
+    let inv_b: |real|::Real = |real|::inv_nat(bound);
+    |real|::inv_nat_nonneg(bound);
+    |real|::nonneg_add(|real|::subtract(value, inv_b), inv_b);
+    |real|::add_assoc(value, |real|::negate(inv_b), inv_b);
+    |real|::add_neg_left(inv_b);
+    |real|::add_zero_right(value);
+}
+
+// Helper: `inv_nat(b1) <= a` and `inv_nat(b2) <= b` imply `inv_nat(prod_bound(b1, b2)) <= a * b`.
+machine prod_bound_le_mul(
+    left: |real|::Real,
+    right: |real|::Real,
+    bound_left: |nat|::Nat,
+    bound_right: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_left), left), |real|::Le(|real|::inv_nat(bound_right), right)
+    ensures |real|::Le(|real|::inv_nat(|real|::prod_bound(bound_left, bound_right)), |real|::multiply(left, right))
+{
+    nonneg_of_inv_nat_le(left, bound_left);
+    |real|::inv_nat_nonneg(bound_right);
+    |real|::mul_le_mul_of_nonneg_right(|real|::inv_nat(bound_left), left, |real|::inv_nat(bound_right));
+    |real|::mul_le_mul_of_nonneg_left(left, |real|::inv_nat(bound_right), right);
+    |real|::le_trans(
+        |real|::multiply(|real|::inv_nat(bound_left), |real|::inv_nat(bound_right)),
+        |real|::multiply(left, |real|::inv_nat(bound_right)),
+        |real|::multiply(left, right)
+    );
+    |real|::inv_nat_mul(bound_left, bound_right);
+}
+
+// 7. Positive Scaling Preserves Positive 3-Simplex Orientation Floor:
+//    if `1/(b1+1) <= scale` and `1/(b2+1) <= det3(u, v, w)`, then
+//    `1/((b1+1)(b2+1)) <= det3(scale * u, v, w)`.
+public machine det3_positive_scale_preserves_floor(
+    scale: |real|::Real,
+    u_vec: |gram_schmidt|::Vec3,
+    v_vec: |gram_schmidt|::Vec3,
+    w_vec: |gram_schmidt|::Vec3,
+    bound_s: |nat|::Nat,
+    bound_d: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_s), scale), |real|::Le(|real|::inv_nat(bound_d), |gram_schmidt|::det3(u_vec, v_vec, w_vec))
+    ensures |real|::Le(
+        |real|::inv_nat(|real|::prod_bound(bound_s, bound_d)),
+        |gram_schmidt|::det3(|gram_schmidt|::vec3_scale(scale, u_vec), v_vec, w_vec)
+    )
+{
+    prod_bound_le_mul(scale, |gram_schmidt|::det3(u_vec, v_vec, w_vec), bound_s, bound_d);
+    det3_scale_first(scale, u_vec, v_vec, w_vec);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Bi-Lipschitz Half-Clearance & Alexander-Cone 3-Ball Contraction
+// ---------------------------------------------------------------------------
+
+// 8. Concrete Half-Clearance Perturbation Estimate in Cauchy `Real`:
+//    if `clearance <= |linear_part|` and `|perturbation| <= (1/2) * clearance`,
+//    then `(1/2) * clearance <= |linear_part + perturbation|`.
+public machine half_clearance_reverse_triangle(
+    linear_part: |real|::Real,
+    perturbation: |real|::Real,
+    clearance: |real|::Real
+)
+    requires |real|::Le(clearance, |real|::abs(linear_part)), |real|::Le(|real|::abs(perturbation), |real|::multiply(|real|::half(), clearance))
+    ensures |real|::Le(|real|::multiply(|real|::half(), clearance), |real|::abs(|real|::add(linear_part, perturbation)))
+{
+    let half_c: |real|::Real = |real|::multiply(|real|::half(), clearance);
+    // `|linear_part| = |(linear_part + perturbation) + (-perturbation)| <= |linear_part + perturbation| + |perturbation|`:
+    |real|::add_assoc(linear_part, perturbation, |real|::negate(perturbation));
+    |real|::add_neg_right(perturbation);
+    |real|::add_zero_right(linear_part);
+    |real|::abs_add_le(|real|::add(linear_part, perturbation), |real|::negate(perturbation));
+    |real|::abs_neg(perturbation);
+    // `half_c + half_c == clearance <= |linear_part| <= |linear_part + perturbation| + |perturbation| <= |linear_part + perturbation| + half_c`:
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), clearance);
+    |real|::half_add_half();
+    |real|::mul_one_left(clearance);
+    |real|::add_le_add_left(|real|::abs(perturbation), half_c, |real|::abs(|real|::add(linear_part, perturbation)));
+    |real|::le_trans(
+        clearance,
+        |real|::abs(linear_part),
+        |real|::add(|real|::abs(|real|::add(linear_part, perturbation)), |real|::abs(perturbation))
+    );
+    |real|::le_trans(
+        |real|::add(half_c, half_c),
+        |real|::add(|real|::abs(|real|::add(linear_part, perturbation)), |real|::abs(perturbation)),
+        |real|::add(|real|::abs(|real|::add(linear_part, perturbation)), half_c)
+    );
+    // Cancel `+ half_c` on the right:
+    |real|::add_le_add_right(
+        |real|::add(half_c, half_c),
+        |real|::add(|real|::abs(|real|::add(linear_part, perturbation)), half_c),
+        |real|::negate(half_c)
+    );
+    |real|::add_assoc(half_c, half_c, |real|::negate(half_c));
+    |real|::add_assoc(|real|::abs(|real|::add(linear_part, perturbation)), half_c, |real|::negate(half_c));
+    |real|::add_neg_right(half_c);
+    |real|::add_zero_right(half_c);
+    |real|::add_zero_right(|real|::abs(|real|::add(linear_part, perturbation)));
+}
+
+// 9. Exact Radial Norm-Squared Scaling in `R^3`: `||r * v||^2 == r^2 * ||v||^2`.
+public machine vec3_norm_sq_scale(
+    radius: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |gram_schmidt|::vec3_norm_sq(|gram_schmidt|::vec3_scale(radius, vec)),
+        |real|::multiply(|real|::multiply(radius, radius), |gram_schmidt|::vec3_norm_sq(vec))
+    )
+{
+    let rv: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(radius, vec);
+    |gram_schmidt|::vec3_dot_scale_right(rv, radius, vec);
+    |gram_schmidt|::vec3_dot_comm(rv, vec);
+    |gram_schmidt|::vec3_dot_scale_right(vec, radius, vec);
+    |real|::mul_assoc(radius, radius, |gram_schmidt|::vec3_norm_sq(vec));
+}
+
+// 10. Concrete Alexander-Cone Closed 3-Ball Contraction:
+//     for every radial scaling `0 <= r <= 1` and point `v` in `B^3(R)` (`||v||^2 <= R2`),
+//     `||r * v||^2 <= R2` (Alexander cone retractions preserve closed 3-balls!).
+public machine alexander_cone_ball_contraction(
+    radius: |real|::Real,
+    vec: |gram_schmidt|::Vec3,
+    ball_r2: |real|::Real
+)
+    requires |real|::Nonneg(radius), |real|::Le(radius, |real|::one()), |real|::Le(|gram_schmidt|::vec3_norm_sq(vec), ball_r2)
+    ensures |real|::Le(|gram_schmidt|::vec3_norm_sq(|gram_schmidt|::vec3_scale(radius, vec)), ball_r2)
+{
+    // `r^2 <= r * 1 == r <= 1`:
+    |real|::mul_le_mul_of_nonneg_left(radius, radius, |real|::one());
+    |real|::mul_one_right(radius);
+    |real|::le_trans(|real|::multiply(radius, radius), radius, |real|::one());
+    // `r^2 * ||v||^2 <= 1 * ||v||^2 == ||v||^2 <= ball_r2`:
+    |gram_schmidt|::vec3_norm_sq_nonneg(vec);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(radius, radius), |real|::one(), |gram_schmidt|::vec3_norm_sq(vec));
+    |real|::mul_one_left(|gram_schmidt|::vec3_norm_sq(vec));
+    vec3_norm_sq_scale(radius, vec);
+    |real|::le_trans(
+        |gram_schmidt|::vec3_norm_sq(|gram_schmidt|::vec3_scale(radius, vec)),
+        |gram_schmidt|::vec3_norm_sq(vec),
+        ball_r2
+    );
+}
