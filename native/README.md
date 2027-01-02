@@ -870,6 +870,16 @@ without legacy baggage.
   eigenvalue & even/odd sign-splitting orthogonality
   (`atkin_lehner_involution_eigenvalue_pm_one`,
   `atkin_lehner_sign_splitting_orthogonal`).
+- `riemann/concrete_gaussian_integers_and_quadratic_reciprocity.omg`: Concrete
+  zero-axiom Cauchy `Real` Gaussian integer ring `Z[i]` (`gauss_mul_comm`,
+  `gauss_mul_assoc`, `gauss_conj_mul`, `gauss_mul_conj_eq_norm`,
+  `gauss_norm_nonneg`, Brahmagupta–Fibonacci `gauss_norm_mul`:
+  `N(x * y) == N(x) * N(y)`), inductive prime-ideal chain norm multiplicativity
+  (`gaussian_ideal_chain_norm_multiplicative`), Fermat prime splitting in
+  `Z[i]` (`fermat_prime_splitting_two_five_thirteen`: `2, 5, 13` and
+  `sixty_five_two_distinct_sum_of_two_squares`: `4^2 + 7^2 == 5*13 == 8^2 + 1^2`),
+  and concrete Gauss Quadratic Reciprocity Law for `(3, 5)`, `(3, 7)`, `(5, 7)`
+  (`gauss_quadratic_reciprocity_pairs_3_5_7`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1379,6 +1389,16 @@ without legacy baggage.
   No-Accumulation-of-Surgery-Times theorem
   (`surgery_slab_time_decomposition`,
   `surgery_time_partition_sum_and_horizon`: `of_nat(N_surg) <= T_max / tau_min`).
+- `poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg`: Concrete
+  zero-axiom Cauchy `Real` 3D Weyl tensor vanishing & exact Schouten curvature
+  inversion (`riemann_3d_schouten_inversion`,
+  `riemann_3d_ricci_to_sectional_roundtrip`: `K_ij == (1/2)*(r_i + r_j - r_k)`),
+  3D Einstein implies constant sectional curvature
+  (`riemann_3d_einstein_implies_constant_sectional`), 3D Ricci half-pinching
+  implies positive sectional curvature
+  (`ricci_3d_half_pinching_implies_positive_sectional`), and 3D Yamabe
+  conformal scalar positivity & inductive `u^6` volume homogeneity
+  (`yamabe_3d_conformal_scalar_positivity`, `conformal_3d_volume_scale_chain`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

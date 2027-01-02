@@ -110,6 +110,7 @@
     {"path": "riemann/concrete_eisenstein_and_cubic_jacobi_sum_mod7.omg", "check_at_root": true},
     {"path": "riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg", "check_at_root": true},
     {"path": "riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg", "check_at_root": true},
+    {"path": "riemann/concrete_gaussian_integers_and_quadratic_reciprocity.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -169,6 +170,7 @@
     {"path": "poincare/concrete_bochner_weitzenbock_and_ricci_solitons.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg", "check_at_root": true},
     {"path": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg", "check_at_root": true},
+    {"path": "poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2221,6 +2223,34 @@
       "name": "concrete_surgery_time_partition_missing_ih",
       "source": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg",
       "old": "        surgery_slab_time_decomposition(tau_min, tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_gauss_ideal_chain_missing_ih",
+      "source": "riemann/concrete_gaussian_integers_and_quadratic_reciprocity.omg",
+      "old": "        gaussian_ideal_chain_norm_multiplicative(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_gauss_sixty_five_missing_norm_mul",
+      "source": "riemann/concrete_gaussian_integers_and_quadratic_reciprocity.omg",
+      "old": "    gauss_norm_mul(pi_5(), pi_13());\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_3d_weyl_schouten_missing_inv",
+      "source": "poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg",
+      "old": "    schouten_single_inversion(k12, k31, k23);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_3d_yamabe_vol_missing_ih",
+      "source": "poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg",
+      "old": "        conformal_3d_volume_scale_chain(u_conf, tail);\n",
       "new": "",
       "expect": "cannot prove"
     }
