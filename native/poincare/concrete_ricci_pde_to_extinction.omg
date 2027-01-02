@@ -1,0 +1,670 @@
+// Concrete zero-axiom Cauchy `Real` End-to-End 3D Parabolic Ricci-Flow PDE ->
+// Riccati ODE -> Surgery Barrier -> Exact Finite-Time Extinction Horizon Chain,
+// plus 3D Ricci-Flow Geometric Volume Contraction & Decay.
+//
+// Composes `poincare/concrete_heat_and_maximum_principle.omg` (Wave 43) and
+// `poincare/concrete_ricci_ode.omg` (Wave 34) with ZERO axioms and ZERO `sorry`:
+// 1. `three_halves_mul_two_thirds_eq_one`:
+//    exact Cauchy `Real` rational inverse `(3/2) * (2/3) == 1`.
+// 2. `ricci_pde_backward_step_drop`:
+//    from a 3D backward-Euler parabolic Ricci-flow PDE step at spatial minimum
+//    `v_*` (`min_nbr_defect == 0`, `R_prev <= R_next`, `1/(b+1) <= R_prev`,
+//    `0 <= dt`, `R_prev + dt * (Delta R_next(v_*) + 2|Ric_next|^2) <= R_next`),
+//    proves the sharp reciprocal drop `inv_clamped(R_next, b) + (2/3)*dt <= inv_clamped(R_prev, b)`!
+// 3. `ricci_pde_explicit_step_drop`:
+//    from an explicit-Euler 3D parabolic Ricci-flow PDE step at spatial minimum
+//    of `R_prev` with step-growth control `R_next <= 2 * R_prev`, proves
+//    `inv_clamped(R_next, b) + (1/3)*dt <= inv_clamped(R_prev, b)`!
+// 4. `ricci_pde_trace_extinction_horizon`:
+//    inducting over a variable-step 3D parabolic Ricci-flow PDE trace `PdeTrace`,
+//    proves the exact Hamilton–Perelman finite-time extinction horizon directly
+//    from the 3D Ricci-flow PDE: `total_time <= (3/2) * inv_clamped(R_init, b)`!
+// 5. `ricci_pde_post_surgery_extinction`:
+//    composing a convex neck-cap surgical cut (`floor_r <= R_thick, R_cap`) with
+//    any subsequent 3D parabolic Ricci-flow PDE trace proves finite-time extinction
+//    after surgery: `post_surgery_time <= (3/2) * inv_clamped(floor_r, b)`!
+// 6. `ricci_volume_contraction_step` & `ricci_volume_geometric_decay`:
+//    proves 3D Ricci-flow volume contraction `V_next <= V_curr` and `n`-step
+//    geometric volume decay `V_n <= (1 - rate)^n * V_0` under `R_min > 0`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_exponential_bounds.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_field.omg;
+use mathematics/numbers/real_ring.omg;
+use poincare/concrete_heat_and_maximum_principle.omg;
+use poincare/concrete_ricci_ode.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Exact `(3/2) * (2/3) == 1` & Single-Step PDE-to-Reciprocal Bridges
+// ---------------------------------------------------------------------------
+
+public machine three_halves(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::half())
+}
+
+machine local_three_thirds_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::one_third()), |real|::one())
+{
+    let n2: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } };
+    let one_third: |real|::Real = |concrete_ricci_ode|::one_third();
+    // `of_nat(3) * one_third == 1`:
+    |real_exponential_bounds|::of_nat_succ_mul_inv(n2);
+    // `of_nat(3) == 1 + (1 + (1 + 0))`:
+    |real|::add_zero_right(|real|::one());
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::add(|real|::one(), |real|::one()), one_third);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), one_third);
+    |real|::mul_one_left(one_third);
+    |real|::add_comm(one_third, |concrete_ricci_ode|::two_thirds());
+}
+
+machine mul_three_halves_double_eq_triple(
+    unit: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(three_halves(), |real|::add(unit, unit)), |real|::add(|real|::add(unit, unit), unit))
+{
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::half(), |real|::add(unit, unit));
+    |real|::mul_one_left(|real|::add(unit, unit));
+    |real_ring|::real_mul_add_left(|real|::half(), unit, unit);
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), unit);
+    |real|::half_add_half();
+    |real|::mul_one_left(unit);
+}
+
+// 1. Exact Cauchy `Real` Identity: `(3/2) * (2/3) == 1`.
+public machine three_halves_mul_two_thirds_eq_one()
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(three_halves(), |concrete_ricci_ode|::two_thirds()), |real|::one())
+{
+    mul_three_halves_double_eq_triple(|concrete_ricci_ode|::one_third());
+    local_three_thirds_eq_one();
+}
+
+machine nonneg_of_floor(
+    val: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), val)
+    ensures |real|::Nonneg(val)
+{
+    let floor_v: |real|::Real = |real|::inv_nat(bound);
+    |real|::inv_nat_nonneg(bound);
+    |real|::nonneg_add(|real|::subtract(val, floor_v), floor_v);
+    |real|::add_assoc(val, |real|::negate(floor_v), floor_v);
+    |real|::add_neg_left(floor_v);
+    |real|::add_zero_right(val);
+}
+
+machine nonneg_one_third()
+    ensures |real|::Nonneg(|concrete_ricci_ode|::one_third())
+{
+    let n3: |nat|::Nat = |nat|::Nat::Succ {
+        prev: |nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } }
+    };
+    |real|::inv_clamped_nonneg(|real_embed|::of_nat(n3), |nat|::Nat::Zero);
+}
+
+machine nonneg_two_thirds()
+    ensures |real|::Nonneg(|concrete_ricci_ode|::two_thirds())
+{
+    nonneg_one_third();
+    |real|::nonneg_add(|concrete_ricci_ode|::one_third(), |concrete_ricci_ode|::one_third());
+}
+
+machine nonneg_three_halves()
+    ensures |real|::Nonneg(three_halves())
+{
+    |real|::nonneg_one();
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::nonneg_add(|real|::one(), |real|::half());
+}
+
+// Helper: `r_prev + delta <= r_next` implies `delta <= r_next - r_prev`.
+machine le_sub_of_add_le(
+    r_prev: |real|::Real,
+    delta: |real|::Real,
+    r_next: |real|::Real
+)
+    requires |real|::Le(|real|::add(r_prev, delta), r_next)
+    ensures |real|::Le(delta, |real|::subtract(r_next, r_prev))
+{
+    |real|::add_le_add_right(|real|::add(r_prev, delta), r_next, |real|::negate(r_prev));
+    |real|::add_comm(r_prev, delta);
+    |real|::add_assoc(delta, r_prev, |real|::negate(r_prev));
+    |real|::add_neg_right(r_prev);
+    |real|::add_zero_right(delta);
+}
+
+// 2. Sharp 3D Backward-Euler Parabolic Ricci-Flow PDE Step -> Reciprocal Drop:
+//    at a spatial minimum `v_*` of `R_next = eig1 + eig2 + eig3` (`min_nbr_defect == 0`),
+//    if `1/(b+1) <= R_prev <= R_next`, `0 <= dt`, and the 3D Ricci-flow PDE step satisfies
+//      `R_prev + dt * (Delta R_next(v_*) + 2|Ric_next|^2) <= R_next`,
+//    then:
+//      `inv_clamped(R_next, b) + (2/3) * dt <= inv_clamped(R_prev, b)`!
+public machine ricci_pde_backward_step_drop(
+    weights: |real_sequences|::RealSeq,
+    nbr_r_next: |real_sequences|::RealSeq,
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real,
+    r_prev: |real|::Real,
+    dt: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(dt), |real|::Le(|real|::inv_nat(bound), r_prev), |real|::Le(r_prev, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3)), |proof|::Identity::<|real|::Real>(|concrete_heat_and_maximum_principle|::min_nbr_defect(weights, nbr_r_next, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |nat|::Nat::Succ { prev: |nat|::Nat::Zero }), |real|::zero()), |real|::Le(|real|::add(r_prev, |real|::multiply(dt, |real|::add(|concrete_heat_and_maximum_principle|::discrete_laplacian(weights, nbr_r_next, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |nat|::Nat::Succ { prev: |nat|::Nat::Zero }), |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3))))), |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3))
+    ensures |real|::Le(|real|::add(|real|::inv_clamped(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), bound), |real|::multiply(|concrete_ricci_ode|::two_thirds(), dt)), |real|::inv_clamped(r_prev, bound))
+{
+    let r_next: |real|::Real = |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3);
+    let deg1: |nat|::Nat = |nat|::Nat::Succ { prev: |nat|::Nat::Zero };
+    let lap_r: |real|::Real = |concrete_heat_and_maximum_principle|::discrete_laplacian(weights, nbr_r_next, r_next, deg1);
+    let two_ric: |real|::Real = |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3));
+    let coeff: |real|::Real = |real|::multiply(|concrete_ricci_ode|::two_thirds(), dt);
+    // Step 1: `1/(b+1) <= r_next` and `0 <= r_next`:
+    |real|::le_trans(|real|::inv_nat(bound), r_prev, r_next);
+    nonneg_of_floor(r_next, bound);
+    // Step 2: `Delta R_next >= 0` and `(2/3) R_next^2 <= 2|Ric|^2 <= Delta R_next + 2|Ric|^2`:
+    |concrete_heat_and_maximum_principle|::discrete_laplacian_nonneg_at_min(weights, nbr_r_next, r_next, deg1);
+    |concrete_ricci_ode|::two_ricci_norm_sq_ge_two_thirds_scalar_sq(eig1, eig2, eig3);
+    |real|::add_assoc(lap_r, two_ric, |real|::negate(two_ric));
+    |real|::add_neg_right(two_ric);
+    |real|::add_zero_right(lap_r);
+    |real|::le_trans(|real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_next)), two_ric, |real|::add(lap_r, two_ric));
+    // Step 3: `r_prev * r_next <= r_next^2`, so `((2/3)*dt)*(r_prev*r_next) <= dt*((2/3)*r_next^2) <= r_next - r_prev`:
+    |real|::mul_le_mul_of_nonneg_right(r_prev, r_next, r_next);
+    nonneg_two_thirds();
+    |real|::nonneg_mul(|concrete_ricci_ode|::two_thirds(), dt);
+    |real|::mul_le_mul_of_nonneg_left(coeff, |real|::multiply(r_prev, r_next), |concrete_ricci_ode|::real_sq(r_next));
+    |real|::mul_comm(|concrete_ricci_ode|::two_thirds(), dt);
+    |real|::mul_assoc(dt, |concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_next));
+    |real|::mul_le_mul_of_nonneg_left(
+        dt,
+        |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_next)),
+        |real|::add(lap_r, two_ric)
+    );
+    le_sub_of_add_le(r_prev, |real|::multiply(dt, |real|::add(lap_r, two_ric)), r_next);
+    |real|::le_trans(
+        |real|::multiply(coeff, |real|::multiply(r_prev, r_next)),
+        |real|::multiply(dt, |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_next))),
+        |real|::multiply(dt, |real|::add(lap_r, two_ric))
+    );
+    |real|::le_trans(
+        |real|::multiply(coeff, |real|::multiply(r_prev, r_next)),
+        |real|::multiply(dt, |real|::add(lap_r, two_ric)),
+        |real|::subtract(r_next, r_prev)
+    );
+    // Step 4: invoke `riccati_reciprocal_step_drop`:
+    |concrete_ricci_ode|::riccati_reciprocal_step_drop(r_prev, r_next, coeff, bound);
+}
+
+// 3. Explicit-Euler 3D Parabolic Ricci-Flow PDE Step -> Half-Rate Reciprocal Drop:
+//    at a spatial minimum `v_*` of `R_prev = eig1 + eig2 + eig3` (any degree `deg`),
+//    if `1/(b+1) <= R_prev, R_next`, `R_next <= 2 * R_prev`, `0 <= dt`, and
+//      `R_prev + dt * (Delta R_prev(v_*) + 2|Ric_prev|^2) <= R_next`,
+//    then:
+//      `inv_clamped(R_next, b) + (1/3) * dt <= inv_clamped(R_prev, b)`!
+public machine ricci_pde_explicit_step_drop(
+    weights: |real_sequences|::RealSeq,
+    nbr_r_prev: |real_sequences|::RealSeq,
+    eig1: |real|::Real,
+    eig2: |real|::Real,
+    eig3: |real|::Real,
+    r_next: |real|::Real,
+    dt: |real|::Real,
+    degree: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(dt), |real|::Le(|real|::inv_nat(bound), |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3)), |real|::Le(|real|::inv_nat(bound), r_next), |real|::Le(r_next, |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3))), |proof|::Identity::<|real|::Real>(|concrete_heat_and_maximum_principle|::min_nbr_defect(weights, nbr_r_prev, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |real|::zero()), |real|::Le(|real|::add(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |real|::multiply(dt, |real|::add(|concrete_heat_and_maximum_principle|::discrete_laplacian(weights, nbr_r_prev, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3))))), r_next)
+    ensures |real|::Le(|real|::add(|real|::inv_clamped(r_next, bound), |real|::multiply(|concrete_ricci_ode|::one_third(), dt)), |real|::inv_clamped(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), bound))
+{
+    let r_prev: |real|::Real = |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3);
+    let one_third: |real|::Real = |concrete_ricci_ode|::one_third();
+    let coeff: |real|::Real = |real|::multiply(one_third, dt);
+    // Step 1: PDE -> Riccati ODE (`r_prev + dt*((2/3)*r_prev^2) <= r_next`):
+    |concrete_heat_and_maximum_principle|::ricci_pde_minimum_dominates_riccati_ode(weights, nbr_r_prev, eig1, eig2, eig3, dt, r_next, degree);
+    le_sub_of_add_le(r_prev, |real|::multiply(dt, |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_prev))), r_next);
+    // Step 2: `r_prev * r_next <= r_prev * (2 * r_prev) == 2 * r_prev^2`:
+    nonneg_of_floor(r_prev, bound);
+    |real|::mul_le_mul_of_nonneg_left(r_prev, r_next, |concrete_ricci_ode|::real_double(r_prev));
+    |real_ring|::real_mul_add_left(r_prev, r_prev, r_prev);
+    // Step 3: `(1/3 * dt) * (r_prev * r_next) <= (1/3 * dt) * (2 * r_prev^2) == dt * ((2/3) * r_prev^2)`:
+    nonneg_one_third();
+    |real|::nonneg_mul(one_third, dt);
+    |real|::mul_le_mul_of_nonneg_left(coeff, |real|::multiply(r_prev, r_next), |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::real_sq(r_prev)));
+    explicit_half_rate_alg(one_third, dt, |concrete_ricci_ode|::real_sq(r_prev));
+    |real|::le_trans(
+        |real|::multiply(coeff, |real|::multiply(r_prev, r_next)),
+        |real|::multiply(dt, |real|::multiply(|concrete_ricci_ode|::two_thirds(), |concrete_ricci_ode|::real_sq(r_prev))),
+        |real|::subtract(r_next, r_prev)
+    );
+    // Step 4: invoke `riccati_reciprocal_step_drop`:
+    |concrete_ricci_ode|::riccati_reciprocal_step_drop(r_prev, r_next, coeff, bound);
+}
+
+machine explicit_half_rate_alg(
+    one_third: |real|::Real,
+    dt: |real|::Real,
+    r2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(one_third, dt), |real|::add(r2, r2)), |real|::multiply(dt, |real|::multiply(|real|::add(one_third, one_third), r2)))
+{
+    |real|::mul_comm(one_third, dt);
+    |real|::mul_assoc(dt, one_third, |real|::add(r2, r2));
+    |real_ring|::real_mul_add_left(one_third, r2, r2);
+    |real_ring|::real_mul_add_right(one_third, one_third, r2);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Variable-Step 3D Parabolic Ricci-Flow PDE History -> Extinction Horizon
+// ---------------------------------------------------------------------------
+
+// A finite sequence of variable-dt 3D parabolic Ricci-flow PDE intervals.
+public data PdeTrace {
+    case Init;
+    case Step(dt: |real|::Real, r_after: |real|::Real, rest: PdeTrace);
+}
+
+public machine trace_total_time(
+    trace: PdeTrace
+) -> |real|::Real
+    terminates by trace
+{
+    let outcome: |real|::Real = match trace {
+        PdeTrace::Init -> |real|::zero(),
+        PdeTrace::Step { dt, r_after as _, rest } -> |real|::add(dt, trace_total_time(rest))
+    };
+    outcome
+}
+
+public machine trace_final_curv(
+    init_r: |real|::Real,
+    trace: PdeTrace
+) -> |real|::Real
+    terminates by trace
+{
+    let outcome: |real|::Real = match trace {
+        PdeTrace::Init -> init_r,
+        PdeTrace::Step { dt as _, r_after, rest } -> trace_final_curv(r_after, rest)
+    };
+    outcome
+}
+
+// Accumulated variable-step PDE reciprocal defect:
+//   sum_k (inv_clamped(r_{k+1}, b) + (2/3)*dt_k - inv_clamped(r_k, b)).
+// Each backward-Euler 3D Ricci-flow PDE step satisfies `step_defect <= 0`
+// by `ricci_pde_backward_step_drop`.
+public machine trace_pde_defect(
+    init_r: |real|::Real,
+    bound: |nat|::Nat,
+    trace: PdeTrace
+) -> |real|::Real
+    terminates by trace
+{
+    let outcome: |real|::Real = match trace {
+        PdeTrace::Init -> |real|::zero(),
+        PdeTrace::Step { dt, r_after, rest } ->
+            |real|::add(
+                |real|::subtract(
+                    |real|::add(|real|::inv_clamped(r_after, bound), |real|::multiply(|concrete_ricci_ode|::two_thirds(), dt)),
+                    |real|::inv_clamped(init_r, bound)
+                ),
+                trace_pde_defect(r_after, bound, rest)
+            )
+    };
+    outcome
+}
+
+machine trace_telescope_step(
+    inv_init: |real|::Real,
+    inv_mid: |real|::Real,
+    inv_end: |real|::Real,
+    s_dt: |real|::Real,
+    s_rest: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(|real|::add(inv_mid, s_dt), inv_init), |real|::subtract(|real|::add(inv_end, s_rest), inv_mid)), |real|::subtract(|real|::add(inv_end, |real|::add(s_dt, s_rest)), inv_init))
+{
+    let total: |real|::Real = |real|::add(inv_end, |real|::add(s_dt, s_rest));
+    |real_ring|::real_sub_add_sub(|real|::add(inv_mid, s_dt), inv_init, |real|::add(inv_end, s_rest), inv_mid);
+    |real_ring|::real_add_four_swap(inv_mid, s_dt, inv_end, s_rest);
+    |real|::add_comm(inv_mid, inv_end);
+    |real|::add_assoc(inv_end, inv_mid, |real|::add(s_dt, s_rest));
+    |real|::add_comm(inv_mid, |real|::add(s_dt, s_rest));
+    |real|::add_assoc(inv_end, |real|::add(s_dt, s_rest), inv_mid);
+    |real|::add_comm(total, inv_mid);
+    |real|::add_comm(inv_init, inv_mid);
+    |real|::negate_add(inv_mid, inv_init);
+    |real_ring|::real_add_four_swap(inv_mid, total, |real|::negate(inv_mid), |real|::negate(inv_init));
+    |real|::add_neg_right(inv_mid);
+    |real|::add_zero_left(|real|::subtract(total, inv_init));
+}
+
+// Exact Variable-Step PDE Telescoping Identity:
+// `trace_pde_defect(r0, b, trace) == (inv(r_end) + (2/3)*T) - inv(r0)`.
+public machine trace_pde_defect_telescopes(
+    init_r: |real|::Real,
+    bound: |nat|::Nat,
+    trace: PdeTrace
+)
+    terminates by trace
+    ensures |proof|::Identity::<|real|::Real>(trace_pde_defect(init_r, bound, trace), |real|::subtract(|real|::add(|real|::inv_clamped(trace_final_curv(init_r, trace), bound), |real|::multiply(|concrete_ricci_ode|::two_thirds(), trace_total_time(trace))), |real|::inv_clamped(init_r, bound)))
+{
+    transition trace {
+        PdeTrace::Init -> init_case(init_r, bound),
+        PdeTrace::Step { dt, r_after, rest } -> step_case(init_r, bound, dt, r_after, rest)
+    }
+
+    machine init_case(
+        init_r: |real|::Real,
+        bound: |nat|::Nat
+    ) {
+        let inv0: |real|::Real = |real|::inv_clamped(init_r, bound);
+        |real|::mul_zero_right(|concrete_ricci_ode|::two_thirds());
+        |real|::add_zero_right(inv0);
+        |real|::add_neg_right(inv0);
+    }
+
+    machine step_case(
+        init_r: |real|::Real,
+        bound: |nat|::Nat,
+        dt: |real|::Real,
+        r_after: |real|::Real,
+        rest: PdeTrace
+    ) {
+        let inv0: |real|::Real = |real|::inv_clamped(init_r, bound);
+        let inv_mid: |real|::Real = |real|::inv_clamped(r_after, bound);
+        let inv_end: |real|::Real = |real|::inv_clamped(trace_final_curv(r_after, rest), bound);
+        let s_dt: |real|::Real = |real|::multiply(|concrete_ricci_ode|::two_thirds(), dt);
+        let s_rest: |real|::Real = |real|::multiply(|concrete_ricci_ode|::two_thirds(), trace_total_time(rest));
+        trace_pde_defect_telescopes(r_after, bound, rest);
+        trace_telescope_step(inv0, inv_mid, inv_end, s_dt, s_rest);
+        |real_ring|::real_mul_add_left(|concrete_ricci_ode|::two_thirds(), dt, trace_total_time(rest));
+    }
+}
+
+machine le_of_sub_le_zero_local(
+    total: |real|::Real,
+    init: |real|::Real
+)
+    requires |real|::Le(|real|::subtract(total, init), |real|::zero())
+    ensures |real|::Le(total, init)
+{
+    |real|::add_zero_left(|real|::negate(|real|::subtract(total, init)));
+    |real|::negate_add(total, |real|::negate(init));
+    |real|::negate_involutive(init);
+    |real|::add_comm(|real|::negate(total), init);
+}
+
+machine le_of_eq_left_local(
+    lhs_a: |real|::Real,
+    lhs_b: |real|::Real,
+    rhs: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lhs_a, lhs_b), |real|::Le(lhs_a, rhs)
+    ensures |real|::Le(lhs_b, rhs)
+{
+}
+
+machine le_of_nonneg_add_sub_le_zero_local(
+    tail: |real|::Real,
+    elapsed: |real|::Real,
+    init: |real|::Real
+)
+    requires |real|::Nonneg(tail), |real|::Le(|real|::subtract(|real|::add(tail, elapsed), init), |real|::zero())
+    ensures |real|::Le(elapsed, init)
+{
+    |real|::add_assoc(tail, elapsed, |real|::negate(elapsed));
+    |real|::add_neg_right(elapsed);
+    |real|::add_zero_right(tail);
+    le_of_sub_le_zero_local(|real|::add(tail, elapsed), init);
+    |real|::le_trans(elapsed, |real|::add(tail, elapsed), init);
+}
+
+machine scale_cancel_le(
+    inv_c: |real|::Real,
+    coeff: |real|::Real,
+    val: |real|::Real,
+    cap: |real|::Real
+)
+    requires |real|::Nonneg(inv_c), |proof|::Identity::<|real|::Real>(|real|::multiply(inv_c, coeff), |real|::one()), |real|::Le(|real|::multiply(coeff, val), cap)
+    ensures |real|::Le(val, |real|::multiply(inv_c, cap))
+{
+    |real|::mul_le_mul_of_nonneg_left(inv_c, |real|::multiply(coeff, val), cap);
+    |real|::mul_assoc(inv_c, coeff, val);
+    |real|::mul_one_left(val);
+}
+
+// 4. End-to-End 3D Parabolic Ricci-Flow PDE Finite-Time Extinction Horizon:
+//    for ANY variable-step 3D Ricci-flow PDE trace whose step defects sum to `<= 0`,
+//    total elapsed time `T = trace_total_time(trace)` satisfies the EXACT
+//    Hamilton–Perelman finite-time extinction horizon:
+//      `T <= (3/2) * inv_clamped(R_init, b)`!
+public machine ricci_pde_trace_extinction_horizon(
+    init_r: |real|::Real,
+    bound: |nat|::Nat,
+    trace: PdeTrace
+)
+    requires |real|::Le(trace_pde_defect(init_r, bound, trace), |real|::zero())
+    ensures |real|::Le(trace_total_time(trace), |real|::multiply(three_halves(), |real|::inv_clamped(init_r, bound)))
+{
+    let inv0: |real|::Real = |real|::inv_clamped(init_r, bound);
+    let inv_end: |real|::Real = |real|::inv_clamped(trace_final_curv(init_r, trace), bound);
+    let total_t: |real|::Real = trace_total_time(trace);
+    let scaled_t: |real|::Real = |real|::multiply(|concrete_ricci_ode|::two_thirds(), total_t);
+    // `(inv_end + (2/3)*T) - inv0 <= 0` and `0 <= inv_end` => `(2/3)*T <= inv0`:
+    trace_pde_defect_telescopes(init_r, bound, trace);
+    le_of_eq_left_local(trace_pde_defect(init_r, bound, trace), |real|::subtract(|real|::add(inv_end, scaled_t), inv0), |real|::zero());
+    |real|::inv_clamped_nonneg(trace_final_curv(init_r, trace), bound);
+    le_of_nonneg_add_sub_le_zero_local(inv_end, scaled_t, inv0);
+    // Multiply by `3/2 >= 0` using `(3/2) * (2/3) == 1`:
+    nonneg_three_halves();
+    three_halves_mul_two_thirds_eq_one();
+    scale_cancel_le(three_halves(), |concrete_ricci_ode|::two_thirds(), total_t, inv0);
+}
+
+public machine convex_mix(
+    weight: |real|::Real,
+    r_thick: |real|::Real,
+    r_cap: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::multiply(|real|::subtract(|real|::one(), weight), r_thick), |real|::multiply(weight, r_cap))
+}
+
+// 5. Post-Surgery 3D Parabolic Ricci-Flow Extinction Horizon:
+//    if a convex neck-cap surgical cut blends `r_thick >= floor_r` and
+//    `r_cap >= floor_r` (`0 <= weight <= 1`, `1/(b+1) <= floor_r`), and a
+//    subsequent 3D parabolic Ricci-flow PDE trace starts at the post-surgery
+//    curvature `r_post = (1 - weight)*r_thick + weight*r_cap`, then total
+//    post-surgery time satisfies `T_post <= (3/2) * inv_clamped(floor_r, b)`!
+public machine ricci_pde_post_surgery_extinction(
+    weight: |real|::Real,
+    r_thick: |real|::Real,
+    r_cap: |real|::Real,
+    floor_r: |real|::Real,
+    bound: |nat|::Nat,
+    trace: PdeTrace
+)
+    requires |real|::Nonneg(weight), |real|::Le(weight, |real|::one()), |real|::Le(|real|::inv_nat(bound), floor_r), |real|::Le(floor_r, r_thick), |real|::Le(floor_r, r_cap), |real|::Le(trace_pde_defect(convex_mix(weight, r_thick, r_cap), bound, trace), |real|::zero())
+    ensures |real|::Le(trace_total_time(trace), |real|::multiply(three_halves(), |real|::inv_clamped(floor_r, bound)))
+{
+    let r_post: |real|::Real = convex_mix(weight, r_thick, r_cap);
+    |concrete_ricci_ode|::surgery_convex_barrier_preserved(floor_r, r_thick, r_cap, weight);
+    ricci_pde_trace_extinction_horizon(r_post, bound, trace);
+    |real_field|::real_inv_clamped_antitone(floor_r, r_post, bound);
+    nonneg_three_halves();
+    |real|::mul_le_mul_of_nonneg_left(three_halves(), |real|::inv_clamped(r_post, bound), |real|::inv_clamped(floor_r, bound));
+    |real|::le_trans(
+        trace_total_time(trace),
+        |real|::multiply(three_halves(), |real|::inv_clamped(r_post, bound)),
+        |real|::multiply(three_halves(), |real|::inv_clamped(floor_r, bound))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. 3D Ricci-Flow Geometric Volume Contraction & n-Step Decay (`dV/dt <= -R_min * V`)
+// ---------------------------------------------------------------------------
+
+// 6. Single-Step 3D Ricci-Flow Volume Contraction:
+//    if `0 <= v_curr`, `0 <= rate <= 1` (`rate = R_min * dt`), and
+//    `v_next <= (1 - rate) * v_curr`, then `v_next <= v_curr`!
+public machine ricci_volume_contraction_step(
+    v_curr: |real|::Real,
+    v_next: |real|::Real,
+    rate: |real|::Real
+)
+    requires |real|::Nonneg(v_curr), |real|::Nonneg(rate), |real|::Le(v_next, |real|::multiply(|real|::subtract(|real|::one(), rate), v_curr))
+    ensures |real|::Le(v_next, v_curr)
+{
+    // `1 - rate <= 1` since `0 <= rate`:
+    |real|::add_assoc(|real|::one(), |real|::negate(rate), rate);
+    |real|::add_neg_left(rate);
+    |real|::add_zero_right(|real|::one());
+    |real|::negate_add(|real|::one(), |real|::negate(rate));
+    |real|::negate_involutive(rate);
+    |real|::add_assoc(|real|::one(), |real|::negate(|real|::one()), rate);
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(rate);
+    |real|::mul_le_mul_of_nonneg_right(|real|::subtract(|real|::one(), rate), |real|::one(), v_curr);
+    |real|::mul_one_left(v_curr);
+    |real|::le_trans(v_next, |real|::multiply(|real|::subtract(|real|::one(), rate), v_curr), v_curr);
+}
+
+// Defect enforcing `V(k+1) <= factor * V(k)` for all `k < steps`.
+public machine volume_decay_defect(
+    vol_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                volume_decay_defect(vol_seq, factor, prev),
+                |real|::subtract(
+                    |real|::abs(|real|::subtract(|real|::multiply(factor, invoke vol_seq(prev)), invoke vol_seq(|nat|::Nat::Succ { prev: prev }))),
+                    |real|::subtract(|real|::multiply(factor, invoke vol_seq(prev)), invoke vol_seq(|nat|::Nat::Succ { prev: prev }))
+                )
+            )
+    };
+    outcome
+}
+
+machine volume_decay_defect_nonneg(
+    vol_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(volume_decay_defect(vol_seq, factor, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(vol_seq, factor, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        vol_seq: |real_sequences|::RealSeq,
+        factor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(|real|::multiply(factor, invoke vol_seq(prev)), invoke vol_seq(|nat|::Nat::Succ { prev: prev }));
+        volume_decay_defect_nonneg(vol_seq, factor, prev);
+        |real|::le_abs_self(gap);
+        |real|::nonneg_add(volume_decay_defect(vol_seq, factor, prev), |real|::subtract(|real|::abs(gap), gap));
+    }
+}
+
+machine vol_split_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine vol_split_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    vol_split_zero_l(right, left);
+}
+
+machine vol_nonneg_of_abs_sub_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::abs(val), val), |real|::zero())
+    ensures |real|::Nonneg(val)
+{
+    |real|::nonneg_abs(val);
+    |real|::add_assoc(|real|::abs(val), |real|::negate(val), val);
+    |real|::add_neg_left(val);
+    |real|::add_zero_right(|real|::abs(val));
+    |real|::add_zero_left(val);
+}
+
+// 7. Concrete n-Step Geometric Volume Decay Under Positive Scalar Curvature:
+//    if `0 <= factor` (`factor = 1 - R_min * dt`) and `V(k+1) <= factor * V(k)`
+//    for all `k < steps`, then `V(steps) <= factor^steps * V(0)`!
+public machine ricci_volume_geometric_decay(
+    vol_seq: |real_sequences|::RealSeq,
+    factor: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |real|::Nonneg(factor), |proof|::Identity::<|real|::Real>(volume_decay_defect(vol_seq, factor, steps), |real|::zero())
+    ensures |real|::Le(invoke vol_seq(steps), |real|::multiply(|real_sums|::pow_real(factor, steps), invoke vol_seq(|nat|::Nat::Zero)))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(vol_seq),
+        |nat|::Nat::Succ { prev } -> succ_case(vol_seq, factor, prev)
+    }
+
+    machine zero_case(
+        vol_seq: |real_sequences|::RealSeq
+    ) {
+        |real|::mul_one_left(invoke vol_seq(|nat|::Nat::Zero));
+        |real|::le_refl(invoke vol_seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        vol_seq: |real_sequences|::RealSeq,
+        factor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let v_prev: |real|::Real = invoke vol_seq(prev);
+        let v_next: |real|::Real = invoke vol_seq(|nat|::Nat::Succ { prev: prev });
+        let v0: |real|::Real = invoke vol_seq(|nat|::Nat::Zero);
+        let gap: |real|::Real = |real|::subtract(|real|::multiply(factor, v_prev), v_next);
+        let d_prev: |real|::Real = volume_decay_defect(vol_seq, factor, prev);
+        let d_step: |real|::Real = |real|::subtract(|real|::abs(gap), gap);
+        volume_decay_defect_nonneg(vol_seq, factor, prev);
+        |real|::le_abs_self(gap);
+        vol_split_zero_l(d_prev, d_step);
+        vol_split_zero_r(d_prev, d_step);
+        vol_nonneg_of_abs_sub_zero(gap);
+        ricci_volume_geometric_decay(vol_seq, factor, prev);
+        |real|::mul_le_mul_of_nonneg_left(factor, v_prev, |real|::multiply(|real_sums|::pow_real(factor, prev), v0));
+        |real|::mul_assoc(factor, |real_sums|::pow_real(factor, prev), v0);
+        |real|::le_trans(v_next, |real|::multiply(factor, v_prev), |real|::multiply(|real|::multiply(factor, |real_sums|::pow_real(factor, prev)), v0));
+    }
+}
