@@ -1,0 +1,869 @@
+// Concrete Hamilton 3D Curvature Operator ODE, Pinching Monotonicity,
+// Perelman W-Entropy Scaling/Monotonicity, and Schoen-Yau Stability Obstruction
+//
+// Proves unconditionally over Cauchy `Real` and Peano `Nat`:
+//
+// 1. Hamilton's 1982 3D Curvature Operator Reaction ODE:
+//    With `d(l1)/dt = l1^2 + l2*l3` (cyclic) and trace `S = l1 + l2 + l3`:
+//    - Exact algebraic decomposition `6*S' == 4*S^2 + ((l1-l2)^2 + (l2-l3)^2 + (l3-l1)^2)`,
+//    - Unconditional lower bound `4*S^2 <= 6*S'` (equality iff `l1 == l2 == l3`),
+//    - Exact eigenvalue-gap evolution `(l3 - l1)' == (l3 - l1)*(l3 + l1 - l2)`,
+//    - Exact Hamilton pinching-ratio derivative numerator identity:
+//      `(l3 - l1)' * S - (l3 - l1) * S' == -(l3 - l1) * (l3*(l2 - l1) + l2*(l1 + 2*l2))`,
+//    - Hamilton's 1982 Pinching Monotonicity Theorem: whenever `0 <= l1 <= l2 <= l3`,
+//      `(l3 - l1)' * S <= (l3 - l1) * S'` (so `(l3 - l1) / S` is non-increasing
+//      under the 3D Ricci flow reaction ODE).
+// 2. Perelman's `W`-Entropy Scale Invariance & Inductive Monotonicity Chain:
+//    - Exact parabolic scale invariance `W(c*g, f, c*tau) == W(g, f, tau)` for
+//      all `c >= inv_nat(b_c)` via `inv_clamped(c, b_c)`,
+//    - Inductive finite-time monotonicity chain showing Perelman's `W`-entropy
+//      is non-decreasing across arbitrarily many Fisher-information entropy
+//      production slabs `dW_k = residual_k^2 >= 0` (`W(t_0) <= W(t_N)`).
+// 3. Schoen-Yau 3D Minimal-Surface Stability Obstruction (1979):
+//    - On a closed orientable stable minimal surface `Sigma` inside a 3-manifold
+//      with strictly positive scalar curvature `R >= R_0 >= inv_nat(b_r0)` and
+//      `Area(Sigma) >= inv_nat(b_area)` (`2*pi >= inv_nat(b_pi)`), the rearranged
+//      second-variation stability inequality (`phi = 1`) plus Gauss-Bonnet
+//      `int K_Sigma == 2*pi*chi(Sigma)` forces the constructive positive Euler
+//      characteristic floor:
+//      `inv_clamped(two_pi, b_pi) * (half * (r0_floor * area_sigma)) <= chi_sigma`
+//      and `inv_clamped(two_pi, b_pi) * (half * (inv_nat(b_r0) * inv_nat(b_area))) <= chi_sigma`,
+//      obstructing incompressible tori (`chi = 0`) and higher-genus surfaces (`chi <= 0`).
+
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Algebraic Helpers on Cauchy `Real`
+// ---------------------------------------------------------------------------
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(a, b), |real|::add(c, d)),
+        |real|::add(|real|::add(a, c), |real|::add(b, d))
+    )
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_mul_sub_left(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(a, |real|::subtract(b, c)),
+        |real|::subtract(|real|::multiply(a, b), |real|::multiply(a, c))
+    )
+{
+    |real|::mul_add_left(a, b, |real|::negate(c));
+    |real|::negate_mul_right(a, c);
+}
+
+machine real_mul_sub_right(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::subtract(a, b), c),
+        |real|::subtract(|real|::multiply(a, c), |real|::multiply(b, c))
+    )
+{
+    |real|::mul_add_right(a, |real|::negate(b), c);
+    |real|::negate_mul_left(b, c);
+}
+
+machine real_neg_sub(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::negate(|real|::subtract(a, b)),
+        |real|::subtract(b, a)
+    )
+{
+    |real|::negate_add(a, |real|::negate(b));
+    |real|::negate_involutive(b);
+    |real|::add_comm(|real|::negate(a), b);
+}
+
+machine real_add_sub_cancel(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::add(a, b), b),
+        a
+    )
+{
+    |real|::add_assoc(a, b, |real|::negate(b));
+    |real|::add_neg_right(b);
+    |real|::add_zero_right(a);
+}
+
+machine real_add_le_compat(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::add(a, c), |real|::add(b, d))
+{
+    |real|::add_le_add_right(a, b, c);
+    |real|::add_le_add_left(c, d, b);
+    |real|::le_trans(|real|::add(a, c), |real|::add(b, c), |real|::add(b, d));
+}
+
+machine real_nonneg_of_zero_le(
+    x: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::sub_zero_right(x);
+}
+
+machine real_sq_diff_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::subtract(x, y), |real|::subtract(x, y)),
+        |real|::subtract(
+            |real|::add(|real|::multiply(x, x), |real|::multiply(y, y)),
+            |real|::add(|real|::multiply(x, y), |real|::multiply(x, y))
+        )
+    )
+{
+    let xx: |real|::Real = |real|::multiply(x, x);
+    let xy: |real|::Real = |real|::multiply(x, y);
+    let yy: |real|::Real = |real|::multiply(y, y);
+    real_mul_sub_right(x, y, |real|::subtract(x, y));
+    real_mul_sub_left(x, x, y);
+    real_mul_sub_left(y, x, y);
+    |real|::mul_comm(y, x);
+    real_neg_sub(xy, yy);
+    real_add_four_swap(xx, |real|::negate(xy), yy, |real|::negate(xy));
+    |real|::negate_add(xy, xy);
+}
+
+machine real_sq_sum_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(x, y), |real|::add(x, y)),
+        |real|::add(
+            |real|::add(|real|::multiply(x, x), |real|::multiply(y, y)),
+            |real|::add(|real|::multiply(x, y), |real|::multiply(x, y))
+        )
+    )
+{
+    let xx: |real|::Real = |real|::multiply(x, x);
+    let xy: |real|::Real = |real|::multiply(x, y);
+    let yy: |real|::Real = |real|::multiply(y, y);
+    |real|::mul_add_right(x, y, |real|::add(x, y));
+    |real|::mul_add_left(x, x, y);
+    |real|::mul_add_left(y, x, y);
+    |real|::mul_comm(y, x);
+    |real|::add_comm(xy, yy);
+    real_add_four_swap(xx, xy, yy, xy);
+}
+
+machine real_diff_of_squares(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::subtract(x, y), |real|::add(x, y)),
+        |real|::subtract(|real|::multiply(x, x), |real|::multiply(y, y))
+    )
+{
+    let xx: |real|::Real = |real|::multiply(x, x);
+    let xy: |real|::Real = |real|::multiply(x, y);
+    let yy: |real|::Real = |real|::multiply(y, y);
+    real_mul_sub_right(x, y, |real|::add(x, y));
+    |real|::mul_add_left(x, x, y);
+    |real|::mul_add_left(y, x, y);
+    |real|::mul_comm(y, x);
+    |real|::negate_add(xy, yy);
+    |real|::add_comm(|real|::negate(xy), |real|::negate(yy));
+    real_add_four_swap(xx, xy, |real|::negate(yy), |real|::negate(xy));
+    |real|::add_neg_right(xy);
+    |real|::add_zero_right(|real|::subtract(xx, yy));
+}
+
+machine real_sq_triple_sum_expand(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::add(|real|::add(a, b), c), |real|::add(|real|::add(a, b), c)),
+        |real|::add(
+            |real|::add(|real|::add(|real|::multiply(a, a), |real|::multiply(b, b)), |real|::multiply(c, c)),
+            |real|::add(
+                |real|::add(|real|::add(|real|::multiply(a, b), |real|::multiply(b, c)), |real|::multiply(c, a)),
+                |real|::add(|real|::add(|real|::multiply(a, b), |real|::multiply(b, c)), |real|::multiply(c, a))
+            )
+        )
+    )
+{
+    let ab_s: |real|::Real = |real|::add(a, b);
+    let aa_bb: |real|::Real = |real|::add(|real|::multiply(a, a), |real|::multiply(b, b));
+    let cc: |real|::Real = |real|::multiply(c, c);
+    let ab: |real|::Real = |real|::multiply(a, b);
+    let bc: |real|::Real = |real|::multiply(b, c);
+    let ca: |real|::Real = |real|::multiply(c, a);
+    let bc_ca: |real|::Real = |real|::add(bc, ca);
+    // `((a+b) + c)^2 == ((a+b)^2 + c^2) + ((a+b)*c + (a+b)*c)`:
+    real_sq_sum_expand(ab_s, c);
+    real_sq_sum_expand(a, b);
+    // `(a+b)*c == bc + ca`:
+    |real|::mul_add_right(a, b, c);
+    |real|::mul_comm(a, c);
+    |real|::add_comm(ca, bc);
+    // `(((aa+bb) + (ab+ab)) + cc) + (bc_ca + bc_ca) == ((aa+bb) + cc) + ((ab+ab) + (bc_ca + bc_ca))`:
+    |real|::add_assoc(aa_bb, |real|::add(ab, ab), cc);
+    |real|::add_comm(|real|::add(ab, ab), cc);
+    |real|::add_assoc(aa_bb, cc, |real|::add(ab, ab));
+    |real|::add_assoc(|real|::add(aa_bb, cc), |real|::add(ab, ab), |real|::add(bc_ca, bc_ca));
+    // `(ab+ab) + (bc_ca + bc_ca) == (ab + bc_ca) + (ab + bc_ca) == ((ab+bc)+ca) + ((ab+bc)+ca)`:
+    real_add_four_swap(ab, ab, bc_ca, bc_ca);
+    |real|::add_assoc(ab, bc, ca);
+}
+
+public machine real_two() -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+public machine real_three() -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+public machine real_four() -> |real|::Real {
+    |real|::add(real_two(), real_two())
+}
+
+public machine real_six() -> |real|::Real {
+    |real|::add(real_three(), real_three())
+}
+
+machine real_two_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), x), |real|::add(x, x))
+{
+    |real|::mul_add_right(|real|::one(), |real|::one(), x);
+    |real|::mul_one_left(x);
+}
+
+machine real_four_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_four(), x), |real|::add(|real|::add(x, x), |real|::add(x, x)))
+{
+    |real|::mul_add_right(real_two(), real_two(), x);
+    real_two_mul(x);
+}
+
+machine real_six_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(real_six(), x),
+        |real|::add(|real|::add(|real|::add(x, x), x), |real|::add(|real|::add(x, x), x))
+    )
+{
+    |real|::mul_add_right(real_three(), real_three(), x);
+    |real|::mul_add_right(real_two(), |real|::one(), x);
+    real_two_mul(x);
+    |real|::mul_one_left(x);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Hamilton's 1982 3D Curvature Operator ODE & Pinching Monotonicity
+// ---------------------------------------------------------------------------
+
+public machine hamilton_ode_rhs_1(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::multiply(l1, l1), |real|::multiply(l2, l3))
+}
+
+public machine hamilton_ode_rhs_2(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::multiply(l2, l2), |real|::multiply(l3, l1))
+}
+
+public machine hamilton_ode_rhs_3(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::multiply(l3, l3), |real|::multiply(l1, l2))
+}
+
+public machine hamilton_trace(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::add(l1, l2), l3)
+}
+
+public machine hamilton_trace_rhs(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |real|::Real {
+    |real|::add(
+        |real|::add(hamilton_ode_rhs_1(l1, l2, l3), hamilton_ode_rhs_2(l1, l2, l3)),
+        hamilton_ode_rhs_3(l1, l2, l3)
+    )
+}
+
+public machine hamilton_anisotropy_energy(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+) -> |real|::Real {
+    let d12: |real|::Real = |real|::subtract(l1, l2);
+    let d23: |real|::Real = |real|::subtract(l2, l3);
+    let d31: |real|::Real = |real|::subtract(l3, l1);
+    |real|::add(
+        |real|::add(|real|::multiply(d12, d12), |real|::multiply(d23, d23)),
+        |real|::multiply(d31, d31)
+    )
+}
+
+machine real_three_pair_sum_double(
+    q1: |real|::Real,
+    q2: |real|::Real,
+    q3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(|real|::add(q1, q2), |real|::add(q2, q3)), |real|::add(q3, q1)),
+        |real|::add(|real|::add(|real|::add(q1, q2), q3), |real|::add(|real|::add(q1, q2), q3))
+    )
+{
+    let q12: |real|::Real = |real|::add(q1, q2);
+    let q123: |real|::Real = |real|::add(q12, q3);
+    // `((q1+q2) + (q2+q3)) == ((q1+q2) + q3) + q2`:
+    |real|::add_comm(q2, q3);
+    |real|::add_assoc(q12, q3, q2);
+    // `(((q1+q2)+q3) + q2) + (q3+q1) == ((q1+q2)+q3) + (q2 + (q3+q1))`:
+    |real|::add_assoc(q123, q2, |real|::add(q3, q1));
+    // `q2 + (q3+q1) == q2 + (q1+q3) == (q2+q1) + q3 == (q1+q2) + q3`:
+    |real|::add_comm(q3, q1);
+    |real|::add_assoc(q2, q1, q3);
+    |real|::add_comm(q2, q1);
+}
+
+machine hamilton_anisotropy_expand(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        hamilton_anisotropy_energy(l1, l2, l3),
+        |real|::subtract(
+            |real|::add(
+                |real|::add(|real|::add(|real|::multiply(l1, l1), |real|::multiply(l2, l2)), |real|::multiply(l3, l3)),
+                |real|::add(|real|::add(|real|::multiply(l1, l1), |real|::multiply(l2, l2)), |real|::multiply(l3, l3))
+            ),
+            |real|::add(
+                |real|::add(|real|::add(|real|::multiply(l1, l2), |real|::multiply(l2, l3)), |real|::multiply(l3, l1)),
+                |real|::add(|real|::add(|real|::multiply(l1, l2), |real|::multiply(l2, l3)), |real|::multiply(l3, l1))
+            )
+        )
+    )
+{
+    let q1: |real|::Real = |real|::multiply(l1, l1);
+    let q2: |real|::Real = |real|::multiply(l2, l2);
+    let q3: |real|::Real = |real|::multiply(l3, l3);
+    let p12: |real|::Real = |real|::multiply(l1, l2);
+    let p23: |real|::Real = |real|::multiply(l2, l3);
+    let p31: |real|::Real = |real|::multiply(l3, l1);
+    real_sq_diff_expand(l1, l2);
+    real_sq_diff_expand(l2, l3);
+    real_sq_diff_expand(l3, l1);
+    let pos12: |real|::Real = |real|::add(q1, q2);
+    let pos23: |real|::Real = |real|::add(q2, q3);
+    let pos31: |real|::Real = |real|::add(q3, q1);
+    let neg12: |real|::Real = |real|::negate(|real|::add(p12, p12));
+    let neg23: |real|::Real = |real|::negate(|real|::add(p23, p23));
+    let neg31: |real|::Real = |real|::negate(|real|::add(p31, p31));
+    real_add_four_swap(pos12, neg12, pos23, neg23);
+    real_add_four_swap(|real|::add(pos12, pos23), |real|::add(neg12, neg23), pos31, neg31);
+    real_three_pair_sum_double(q1, q2, q3);
+    |real|::negate_add(|real|::add(p12, p12), |real|::add(p23, p23));
+    |real|::negate_add(|real|::add(|real|::add(p12, p12), |real|::add(p23, p23)), |real|::add(p31, p31));
+    real_add_four_swap(p12, p12, p23, p23);
+    real_add_four_swap(|real|::add(p12, p23), |real|::add(p12, p23), p31, p31);
+}
+
+machine hamilton_trace_rhs_eq_q_plus_p(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        hamilton_trace_rhs(l1, l2, l3),
+        |real|::add(
+            |real|::add(|real|::add(|real|::multiply(l1, l1), |real|::multiply(l2, l2)), |real|::multiply(l3, l3)),
+            |real|::add(|real|::add(|real|::multiply(l1, l2), |real|::multiply(l2, l3)), |real|::multiply(l3, l1))
+        )
+    )
+{
+    let q1: |real|::Real = |real|::multiply(l1, l1);
+    let q2: |real|::Real = |real|::multiply(l2, l2);
+    let q3: |real|::Real = |real|::multiply(l3, l3);
+    let p12: |real|::Real = |real|::multiply(l1, l2);
+    let p23: |real|::Real = |real|::multiply(l2, l3);
+    let p31: |real|::Real = |real|::multiply(l3, l1);
+    real_add_four_swap(q1, p23, q2, p31);
+    real_add_four_swap(|real|::add(q1, q2), |real|::add(p23, p31), q3, p12);
+    |real|::add_comm(|real|::add(p23, p31), p12);
+    |real|::add_assoc(p12, p23, p31);
+}
+
+public machine hamilton_3d_trace_reaction_identity(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures
+        |proof|::Identity::<|real|::Real>(
+            |real|::multiply(real_six(), hamilton_trace_rhs(l1, l2, l3)),
+            |real|::add(
+                |real|::multiply(real_four(), |real|::multiply(hamilton_trace(l1, l2, l3), hamilton_trace(l1, l2, l3))),
+                hamilton_anisotropy_energy(l1, l2, l3)
+            )
+        ),
+        |real|::Le(
+            |real|::multiply(real_four(), |real|::multiply(hamilton_trace(l1, l2, l3), hamilton_trace(l1, l2, l3))),
+            |real|::multiply(real_six(), hamilton_trace_rhs(l1, l2, l3))
+        )
+{
+    let q: |real|::Real = |real|::add(|real|::add(|real|::multiply(l1, l1), |real|::multiply(l2, l2)), |real|::multiply(l3, l3));
+    let p: |real|::Real = |real|::add(|real|::add(|real|::multiply(l1, l2), |real|::multiply(l2, l3)), |real|::multiply(l3, l1));
+    let s: |real|::Real = hamilton_trace(l1, l2, l3);
+    let s_sq: |real|::Real = |real|::multiply(s, s);
+    let two_q: |real|::Real = |real|::add(q, q);
+    let two_p: |real|::Real = |real|::add(p, p);
+    let four_q: |real|::Real = |real|::add(two_q, two_q);
+    let four_p: |real|::Real = |real|::add(two_p, two_p);
+    let eight_p: |real|::Real = |real|::add(four_p, four_p);
+    hamilton_trace_rhs_eq_q_plus_p(l1, l2, l3);
+    real_sq_triple_sum_expand(l1, l2, l3);
+    hamilton_anisotropy_expand(l1, l2, l3);
+    real_four_mul(s_sq);
+    real_add_four_swap(q, two_p, q, two_p);
+    real_add_four_swap(two_q, four_p, two_q, four_p);
+    real_add_four_swap(four_q, eight_p, two_q, |real|::negate(two_p));
+    |real|::add_assoc(four_p, two_p, two_p);
+    real_add_sub_cancel(|real|::add(four_p, two_p), two_p);
+    real_six_mul(|real|::add(q, p));
+    real_add_four_swap(q, p, q, p);
+    real_add_four_swap(two_q, two_p, q, p);
+    real_add_four_swap(|real|::add(two_q, q), |real|::add(two_p, p), |real|::add(two_q, q), |real|::add(two_p, p));
+    real_add_four_swap(two_q, q, two_q, q);
+    real_add_four_swap(two_p, p, two_p, p);
+    |real_order|::real_nonneg_sq(|real|::subtract(l1, l2));
+    |real_order|::real_nonneg_sq(|real|::subtract(l2, l3));
+    |real_order|::real_nonneg_sq(|real|::subtract(l3, l1));
+    |real_order|::real_nonneg_add(
+        |real|::multiply(|real|::subtract(l1, l2), |real|::subtract(l1, l2)),
+        |real|::multiply(|real|::subtract(l2, l3), |real|::subtract(l2, l3))
+    );
+    |real_order|::real_nonneg_add(
+        |real|::add(
+            |real|::multiply(|real|::subtract(l1, l2), |real|::subtract(l1, l2)),
+            |real|::multiply(|real|::subtract(l2, l3), |real|::subtract(l2, l3))
+        ),
+        |real|::multiply(|real|::subtract(l3, l1), |real|::subtract(l3, l1))
+    );
+    |real_order|::real_le_add_nonneg_right(|real|::multiply(real_four(), s_sq), hamilton_anisotropy_energy(l1, l2, l3));
+}
+
+public machine hamilton_3d_gap_evolution_identity(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(hamilton_ode_rhs_3(l1, l2, l3), hamilton_ode_rhs_1(l1, l2, l3)),
+        |real|::multiply(|real|::subtract(l3, l1), |real|::subtract(|real|::add(l3, l1), l2))
+    )
+{
+    let l11: |real|::Real = |real|::multiply(l1, l1);
+    let l33: |real|::Real = |real|::multiply(l3, l3);
+    let l12: |real|::Real = |real|::multiply(l1, l2);
+    let l23: |real|::Real = |real|::multiply(l2, l3);
+    let gap: |real|::Real = |real|::subtract(l3, l1);
+    real_mul_sub_left(gap, |real|::add(l3, l1), l2);
+    real_diff_of_squares(l3, l1);
+    real_mul_sub_right(l3, l1, l2);
+    |real|::mul_comm(l3, l2);
+    real_neg_sub(l23, l12);
+    real_add_four_swap(l33, |real|::negate(l11), l12, |real|::negate(l23));
+    |real|::negate_add(l11, l23);
+}
+
+machine real_pinch_tail_rearrange(
+    l31: |real|::Real,
+    l22: |real|::Real,
+    l12: |real|::Real,
+    l23: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(|real|::subtract(l31, l22), |real|::add(l22, |real|::add(l12, l23))),
+        |real|::negate(|real|::add(|real|::subtract(l23, l31), |real|::add(l12, |real|::add(l22, l22))))
+    )
+{
+    let nl22: |real|::Real = |real|::negate(l22);
+    let nl12: |real|::Real = |real|::negate(l12);
+    let nl23: |real|::Real = |real|::negate(l23);
+    // Expand LHS into `(l31 + -l22) + (-l22 + (-l12 + -l23))`:
+    |real|::negate_add(l22, |real|::add(l12, l23));
+    |real|::negate_add(l12, l23);
+    // Expand RHS into `(l31 + -l23) + (-l12 + (-l22 + -l22))`:
+    |real|::negate_add(|real|::subtract(l23, l31), |real|::add(l12, |real|::add(l22, l22)));
+    real_neg_sub(l23, l31);
+    |real|::negate_add(l12, |real|::add(l22, l22));
+    |real|::negate_add(l22, l22);
+    // Match both sides via `add_assoc` / `add_comm`:
+    |real|::add_assoc(l31, nl22, |real|::add(nl22, |real|::add(nl12, nl23)));
+    |real|::add_assoc(nl22, nl22, |real|::add(nl12, nl23));
+    |real|::add_comm(|real|::add(nl22, nl22), |real|::add(nl12, nl23));
+    |real|::add_comm(nl12, nl23);
+    |real|::add_assoc(nl23, nl12, |real|::add(nl22, nl22));
+    |real|::add_assoc(l31, nl23, |real|::add(nl12, |real|::add(nl22, nl22)));
+}
+
+machine hamilton_3d_pinching_inner_factor(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::subtract(
+            |real|::multiply(|real|::subtract(|real|::add(l3, l1), l2), hamilton_trace(l1, l2, l3)),
+            hamilton_trace_rhs(l1, l2, l3)
+        ),
+        |real|::negate(
+            |real|::add(
+                |real|::multiply(l3, |real|::subtract(l2, l1)),
+                |real|::multiply(l2, |real|::add(l1, |real|::add(l2, l2)))
+            )
+        )
+    )
+{
+    let l11: |real|::Real = |real|::multiply(l1, l1);
+    let l22: |real|::Real = |real|::multiply(l2, l2);
+    let l33: |real|::Real = |real|::multiply(l3, l3);
+    let l12: |real|::Real = |real|::multiply(l1, l2);
+    let l23: |real|::Real = |real|::multiply(l2, l3);
+    let l31: |real|::Real = |real|::multiply(l3, l1);
+    let a: |real|::Real = |real|::add(l3, l1);
+    let t_cancel: |real|::Real = |real|::add(|real|::add(l33, l11), l31);
+    // `hamilton_trace == (l3 + l1) + l2`:
+    |real|::add_assoc(l1, l2, l3);
+    |real|::add_comm(l2, l3);
+    |real|::add_assoc(l1, l3, l2);
+    |real|::add_comm(l1, l3);
+    // `(a - l2)*(a + l2) == a^2 - l2^2 == ((l33 + l11) + (l31 + l31)) - l22 == t_cancel + (l31 - l22)`:
+    real_diff_of_squares(a, l2);
+    real_sq_sum_expand(l3, l1);
+    |real|::add_assoc(|real|::add(l33, l11), l31, l31);
+    |real|::add_assoc(t_cancel, l31, |real|::negate(l22));
+    // `hamilton_trace_rhs == t_cancel + (l22 + (l12 + l23))`:
+    hamilton_trace_rhs_eq_q_plus_p(l1, l2, l3);
+    |real|::add_comm(l11, l22);
+    |real|::add_assoc(l22, l11, l33);
+    |real|::add_comm(l11, l33);
+    |real|::add_comm(l22, |real|::add(l33, l11));
+    |real|::add_comm(|real|::add(l12, l23), l31);
+    real_add_four_swap(|real|::add(l33, l11), l22, l31, |real|::add(l12, l23));
+    // Cancel `t_cancel`:
+    let tail_rhs: |real|::Real = |real|::add(l22, |real|::add(l12, l23));
+    |real|::negate_add(t_cancel, tail_rhs);
+    real_add_four_swap(t_cancel, |real|::subtract(l31, l22), |real|::negate(t_cancel), |real|::negate(tail_rhs));
+    |real|::add_neg_right(t_cancel);
+    |real|::add_zero_left(|real|::subtract(|real|::subtract(l31, l22), tail_rhs));
+    // Finish tail equality and match expanded `l3*(l2-l1) + l2*(l1 + (l2+l2))`:
+    real_pinch_tail_rearrange(l31, l22, l12, l23);
+    real_mul_sub_left(l3, l2, l1);
+    |real|::mul_comm(l3, l2);
+    |real|::mul_add_left(l2, l1, |real|::add(l2, l2));
+    |real|::mul_add_left(l2, l2, l2);
+    |real|::mul_comm(l2, l1);
+}
+
+public machine hamilton_3d_pinching_monotonicity(
+    l1: |real|::Real,
+    l2: |real|::Real,
+    l3: |real|::Real
+)
+    requires |real|::Nonneg(l1), |real|::Le(l1, l2), |real|::Le(l2, l3)
+    ensures
+        |proof|::Identity::<|real|::Real>(
+            |real|::subtract(
+                |real|::multiply(
+                    |real|::subtract(hamilton_ode_rhs_3(l1, l2, l3), hamilton_ode_rhs_1(l1, l2, l3)),
+                    hamilton_trace(l1, l2, l3)
+                ),
+                |real|::multiply(
+                    |real|::subtract(l3, l1),
+                    hamilton_trace_rhs(l1, l2, l3)
+                )
+            ),
+            |real|::negate(
+                |real|::multiply(
+                    |real|::subtract(l3, l1),
+                    |real|::add(
+                        |real|::multiply(l3, |real|::subtract(l2, l1)),
+                        |real|::multiply(l2, |real|::add(l1, |real|::add(l2, l2)))
+                    )
+                )
+            )
+        ),
+        |real|::Le(
+            |real|::multiply(
+                |real|::subtract(hamilton_ode_rhs_3(l1, l2, l3), hamilton_ode_rhs_1(l1, l2, l3)),
+                hamilton_trace(l1, l2, l3)
+            ),
+            |real|::multiply(
+                |real|::subtract(l3, l1),
+                hamilton_trace_rhs(l1, l2, l3)
+            )
+        )
+{
+    let gap: |real|::Real = |real|::subtract(l3, l1);
+    let s: |real|::Real = hamilton_trace(l1, l2, l3);
+    let sp: |real|::Real = hamilton_trace_rhs(l1, l2, l3);
+    let dgap: |real|::Real = |real|::subtract(hamilton_ode_rhs_3(l1, l2, l3), hamilton_ode_rhs_1(l1, l2, l3));
+    let factor: |real|::Real = |real|::add(
+        |real|::multiply(l3, |real|::subtract(l2, l1)),
+        |real|::multiply(l2, |real|::add(l1, |real|::add(l2, l2)))
+    );
+    hamilton_3d_gap_evolution_identity(l1, l2, l3);
+    |real|::mul_assoc(gap, |real|::subtract(|real|::add(l3, l1), l2), s);
+    real_mul_sub_left(gap, |real|::multiply(|real|::subtract(|real|::add(l3, l1), l2), s), sp);
+    hamilton_3d_pinching_inner_factor(l1, l2, l3);
+    |real|::negate_mul_right(gap, factor);
+    |real_order|::real_le_trans(l1, l2, l3);
+    |real_order|::real_zero_le_of_nonneg(l1);
+    |real_order|::real_le_trans(|real|::zero(), l1, l2);
+    real_nonneg_of_zero_le(l2);
+    |real_order|::real_le_trans(|real|::zero(), l2, l3);
+    real_nonneg_of_zero_le(l3);
+    |real_order|::real_nonneg_mul(l3, |real|::subtract(l2, l1));
+    |real_order|::real_nonneg_add(l2, l2);
+    |real_order|::real_nonneg_add(l1, |real|::add(l2, l2));
+    |real_order|::real_nonneg_mul(l2, |real|::add(l1, |real|::add(l2, l2)));
+    |real_order|::real_nonneg_add(
+        |real|::multiply(l3, |real|::subtract(l2, l1)),
+        |real|::multiply(l2, |real|::add(l1, |real|::add(l2, l2)))
+    );
+    |real_order|::real_nonneg_mul(gap, factor);
+    let lhs: |real|::Real = |real|::multiply(dgap, s);
+    let rhs: |real|::Real = |real|::multiply(gap, sp);
+    real_neg_sub(lhs, rhs);
+    |real|::negate_involutive(|real|::multiply(gap, factor));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Perelman's W-Entropy Parabolic Scale Invariance & Monotonicity Chain
+// ---------------------------------------------------------------------------
+
+public machine perelman_w_integrand(
+    tau: |real|::Real,
+    r_scalar: |real|::Real,
+    grad_f_sq: |real|::Real,
+    f_pot: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(
+        |real|::add(|real|::multiply(tau, |real|::add(r_scalar, grad_f_sq)), f_pot),
+        real_three()
+    )
+}
+
+public machine perelman_w_entropy_scale_invariant(
+    c: |real|::Real,
+    b_c: |nat|::Nat,
+    tau: |real|::Real,
+    r_scalar: |real|::Real,
+    grad_f_sq: |real|::Real,
+    f_pot: |real|::Real
+)
+    requires |real|::Le(|real|::inv_nat(b_c), c)
+    ensures |proof|::Identity::<|real|::Real>(
+        perelman_w_integrand(
+            |real|::multiply(c, tau),
+            |real|::multiply(|real|::inv_clamped(c, b_c), r_scalar),
+            |real|::multiply(|real|::inv_clamped(c, b_c), grad_f_sq),
+            f_pot
+        ),
+        perelman_w_integrand(tau, r_scalar, grad_f_sq, f_pot)
+    )
+{
+    let inv_c: |real|::Real = |real|::inv_clamped(c, b_c);
+    let sum_rg: |real|::Real = |real|::add(r_scalar, grad_f_sq);
+    |real|::mul_add_left(inv_c, r_scalar, grad_f_sq);
+    |real|::mul_assoc(|real|::multiply(c, tau), inv_c, sum_rg);
+    |real|::mul_comm(c, tau);
+    |real|::mul_assoc(tau, c, inv_c);
+    |real|::mul_inv_clamped_right(c, b_c);
+    |real|::mul_one_right(tau);
+}
+
+// Perelman Fisher-information residual list: each Ricci-flow slab contributes
+// `residual^2 >= 0` (matching `dW/dt = 2*tau * int |Ric + Hess(f) - g/(2*tau)|^2 d(nu) >= 0`):
+public data EntropySlabList {
+    case NilSlabs;
+    case ConsSlab(residual: |real|::Real, tail: EntropySlabList);
+}
+
+public machine entropy_production_sum(
+    slabs: EntropySlabList
+) -> |real|::Real
+    terminates by slabs
+{
+    let outcome: |real|::Real = match slabs {
+        EntropySlabList::NilSlabs -> |real|::zero(),
+        EntropySlabList::ConsSlab { residual, tail } -> |real|::add(|real|::multiply(residual, residual), entropy_production_sum(tail))
+    };
+    outcome
+}
+
+machine entropy_production_sum_nonneg(
+    slabs: EntropySlabList
+)
+    terminates by slabs
+    ensures |real|::Nonneg(entropy_production_sum(slabs))
+{
+    transition slabs {
+        EntropySlabList::NilSlabs -> base(),
+        EntropySlabList::ConsSlab { residual, tail } -> step(residual, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        residual: |real|::Real,
+        tail: EntropySlabList
+    ) {
+        |real_order|::real_nonneg_sq(residual);
+        entropy_production_sum_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(residual, residual), entropy_production_sum(tail));
+    }
+}
+
+public machine perelman_w_entropy_monotone_chain(
+    w_initial: |real|::Real,
+    w_final: |real|::Real,
+    slabs: EntropySlabList
+)
+    requires |proof|::Identity::<|real|::Real>(w_final, |real|::add(w_initial, entropy_production_sum(slabs)))
+    ensures |real|::Le(w_initial, w_final)
+{
+    entropy_production_sum_nonneg(slabs);
+    |real_order|::real_le_add_nonneg_right(w_initial, entropy_production_sum(slabs));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Schoen-Yau 3D Minimal-Surface Stability Obstruction (1979)
+// ---------------------------------------------------------------------------
+
+public machine schoen_yau_stable_minimal_surface_positive_euler(
+    two_pi: |real|::Real,
+    b_pi: |nat|::Nat,
+    chi_sigma: |real|::Real,
+    int_k_sigma: |real|::Real,
+    int_r_scalar: |real|::Real,
+    int_second_ff_sq: |real|::Real,
+    r0_floor: |real|::Real,
+    b_r0: |nat|::Nat,
+    area_sigma: |real|::Real,
+    b_area: |nat|::Nat
+)
+    requires
+        |real|::Le(|real|::inv_nat(b_pi), two_pi),
+        |real|::Le(|real|::inv_nat(b_r0), r0_floor),
+        |real|::Le(|real|::inv_nat(b_area), area_sigma),
+        |real|::Nonneg(int_second_ff_sq),
+        // Gauss-Bonnet on closed surface `Sigma`:
+        |proof|::Identity::<|real|::Real>(int_k_sigma, |real|::multiply(two_pi, chi_sigma)),
+        // Rearranged Schoen-Yau stability inequality (`phi = 1`):
+        |real|::Le(|real|::multiply(|real|::half(), |real|::add(int_r_scalar, int_second_ff_sq)), int_k_sigma),
+        // Scalar curvature lower bound `R >= R_0` integrated over `Sigma`:
+        |real|::Le(|real|::multiply(r0_floor, area_sigma), int_r_scalar)
+    ensures
+        |real|::Le(
+            |real|::multiply(|real|::inv_clamped(two_pi, b_pi), |real|::multiply(|real|::half(), |real|::multiply(r0_floor, area_sigma))),
+            chi_sigma
+        ),
+        |real|::Le(
+            |real|::multiply(|real|::inv_clamped(two_pi, b_pi), |real|::multiply(|real|::half(), |real|::multiply(|real|::inv_nat(b_r0), |real|::inv_nat(b_area)))),
+            chi_sigma
+        )
+{
+    let inv_pi: |real|::Real = |real|::inv_clamped(two_pi, b_pi);
+    let r0_area: |real|::Real = |real|::multiply(r0_floor, area_sigma);
+    let half_r0_area: |real|::Real = |real|::multiply(|real|::half(), r0_area);
+    let r_plus_a2: |real|::Real = |real|::add(int_r_scalar, int_second_ff_sq);
+    let floor_prod: |real|::Real = |real|::multiply(|real|::inv_nat(b_r0), |real|::inv_nat(b_area));
+    // `half >= 0` and `inv_pi >= 0`:
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::inv_clamped_nonneg(two_pi, b_pi);
+    // `r0_area <= int_r_scalar <= int_r_scalar + int_second_ff_sq`:
+    |real_order|::real_le_add_nonneg_right(int_r_scalar, int_second_ff_sq);
+    |real|::le_trans(r0_area, int_r_scalar, r_plus_a2);
+    // Multiply by `half >= 0` and chain through Schoen-Yau stability to `two_pi * chi_sigma`:
+    |real|::mul_le_mul_of_nonneg_left(|real|::half(), r0_area, r_plus_a2);
+    |real|::le_trans(half_r0_area, |real|::multiply(|real|::half(), r_plus_a2), int_k_sigma);
+    // Multiply by `inv_pi >= 0` to isolate `chi_sigma`:
+    |real|::mul_le_mul_of_nonneg_left(inv_pi, half_r0_area, |real|::multiply(two_pi, chi_sigma));
+    |real|::mul_assoc(inv_pi, two_pi, chi_sigma);
+    |real|::mul_inv_clamped_left(two_pi, b_pi);
+    |real|::mul_one_left(chi_sigma);
+    // Also chain down to the explicit constructive rational floor `inv_nat(b_r0) * inv_nat(b_area) <= r0_area`:
+    |real|::inv_nat_nonneg(b_r0);
+    |real|::inv_nat_nonneg(b_area);
+    |real_order|::real_zero_le_of_nonneg(|real|::inv_nat(b_area));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(b_area), area_sigma);
+    real_nonneg_of_zero_le(area_sigma);
+    |real|::mul_le_mul_of_nonneg_left(|real|::inv_nat(b_r0), |real|::inv_nat(b_area), area_sigma);
+    |real|::mul_le_mul_of_nonneg_right(|real|::inv_nat(b_r0), r0_floor, area_sigma);
+    |real|::le_trans(floor_prod, |real|::multiply(|real|::inv_nat(b_r0), area_sigma), r0_area);
+    |real|::mul_le_mul_of_nonneg_left(|real|::half(), floor_prod, r0_area);
+    |real|::mul_le_mul_of_nonneg_left(inv_pi, |real|::multiply(|real|::half(), floor_prod), half_r0_area);
+    |real|::le_trans(
+        |real|::multiply(inv_pi, |real|::multiply(|real|::half(), floor_prod)),
+        |real|::multiply(inv_pi, half_r0_area),
+        chi_sigma
+    );
+}

@@ -1,0 +1,2063 @@
+// Concrete Real Quadratic Ring `Z[sqrt(2)]`, Infinite Pell Unit Tower,
+// Dirichlet Regulator Additivity, Set-Quotient `Z/8Z`, Primitive Real
+// Characters `chi_8^+` / `chi_8^-`, and Exact Cyclotomic Gauss Sums `Z[zeta_8]`
+//
+// Proves unconditionally over Cauchy `Real`, Peano `Nat`, and Omega's
+// Set-Quotient kernel (`Nat % SameMod8`):
+//
+// 1. Real quadratic integer ring `Z[sqrt(2)]`: exact commutativity,
+//    associativity, Galois conjugation, `u * conj(u) == N(u)`, and
+//    Brahmagupta-Pell norm multiplicativity `N(u * v) == N(u) * N(v)`.
+// 2. Fundamental unit `eps_2 = 1 + sqrt(2)` (`N(eps_2) == -1`), fundamental
+//    positive Pell unit `eta_2 = eps_2^2 = 3 + 2*sqrt(2)` (`N(eta_2) == 1`),
+//    inductive infinite Pell unit tower `N(eta_2^k) == 1` with strict monotone
+//    coordinate growth (`pell_a(k) >= 1`, `pell_b(k) >= 0`,
+//    `pell_a(k) + 2 <= pell_a(k+1)`), concrete second solution `eta_2^2` (`N == 1`),
+//    and inductive Dirichlet regulator power additivity
+//    (`regulator_power_sum(k, R_K) == real_of_nat(k) * R_K`).
+// 3. Set-Quotient ring `ZMod8 = Nat % SameMod8` with lifted addition and
+//    multiplication, canonical residue map `zmod8_canon: ZMod8 -> Rem8`,
+//    and primitive real Dirichlet characters `chi_8^+` (for `Q(sqrt(2))`) and
+//    `chi_8^-` (for `Q(sqrt(-2))`) proved completely multiplicative on `ZMod8`,
+//    orthogonal to the principal character (`sum chi_8^+ == 0`, `sum chi_8^- == 0`),
+//    and mutually orthogonal (`sum chi_8^+ * chi_8^- == 0`).
+// 4. Exact 8th cyclotomic integer ring `Z[zeta_8] = Z[x]/(x^4 + 1)` with
+//    complex conjugation `conj(zeta_8) = -zeta_8^3` and exact Gauss sum
+//    identities:
+//    - `tau(chi_8^+) = 2*zeta_8 - 2*zeta_8^3`, `tau(chi_8^+)^2 == 8`,
+//      `tau(chi_8^+) * conj(tau(chi_8^+)) == 8`,
+//    - `tau(chi_8^-) = 2*zeta_8 + 2*zeta_8^3`, `tau(chi_8^-)^2 == -8`,
+//      `tau(chi_8^-) * conj(tau(chi_8^-)) == 8`.
+
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/relation.omg;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Algebraic Helpers on Cauchy `Real`
+// ---------------------------------------------------------------------------
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::add(a, b), |real|::add(c, d)),
+        |real|::add(|real|::add(a, c), |real|::add(b, d))
+    )
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_neg_mul_neg(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|real|::negate(a), |real|::negate(b)),
+        |real|::multiply(a, b)
+    )
+{
+    |real|::negate_mul_left(a, |real|::negate(b));
+    |real|::negate_mul_right(a, b);
+    |real|::negate_involutive(|real|::multiply(a, b));
+}
+
+machine real_add_le_compat(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::add(a, c), |real|::add(b, d))
+{
+    |real|::add_le_add_right(a, b, c);
+    |real|::add_le_add_left(c, d, b);
+    |real|::le_trans(|real|::add(a, c), |real|::add(b, c), |real|::add(b, d));
+}
+
+machine real_nonneg_of_zero_le(
+    x: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::sub_zero_right(x);
+}
+
+public machine real_two() -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+public machine real_three() -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+public machine real_four() -> |real|::Real {
+    |real|::add(real_two(), real_two())
+}
+
+public machine real_eight() -> |real|::Real {
+    |real|::add(real_four(), real_four())
+}
+
+public machine real_of_nat(
+    k: |nat|::Nat
+) -> |real|::Real
+    terminates by k
+{
+    let outcome: |real|::Real = match k {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(|real|::one(), real_of_nat(prev))
+    };
+    outcome
+}
+
+machine real_two_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), x), |real|::add(x, x))
+{
+    |real|::mul_add_right(|real|::one(), |real|::one(), x);
+    |real|::mul_one_left(x);
+}
+
+machine real_three_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_three(), x), |real|::add(|real|::add(x, x), x))
+{
+    |real|::mul_add_right(real_two(), |real|::one(), x);
+    real_two_mul(x);
+    |real|::mul_one_left(x);
+}
+
+machine real_two_mul_two_eq_four()
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), real_two()), real_four())
+{
+    real_two_mul(real_two());
+}
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Real Quadratic Ring `Z[sqrt(2)]`
+// ---------------------------------------------------------------------------
+
+public data QuadRoot2 [copy] {
+    a: |real|::Real;
+    b: |real|::Real;
+}
+
+public machine quad2_one() -> QuadRoot2 {
+    QuadRoot2 { a: |real|::one(), b: |real|::zero() }
+}
+
+public machine quad2_of_real(
+    r: |real|::Real
+) -> QuadRoot2 {
+    QuadRoot2 { a: r, b: |real|::zero() }
+}
+
+public machine quad2_conj(
+    x: QuadRoot2
+) -> QuadRoot2 {
+    QuadRoot2 { a: x.a, b: |real|::negate(x.b) }
+}
+
+public machine quad2_mul(
+    x: QuadRoot2,
+    y: QuadRoot2
+) -> QuadRoot2 {
+    QuadRoot2 {
+        a: |real|::add(|real|::multiply(x.a, y.a), |real|::multiply(real_two(), |real|::multiply(x.b, y.b))),
+        b: |real|::add(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a))
+    }
+}
+
+public machine quad2_norm(
+    x: QuadRoot2
+) -> |real|::Real {
+    |real|::subtract(|real|::multiply(x.a, x.a), |real|::multiply(real_two(), |real|::multiply(x.b, x.b)))
+}
+
+public machine quad2_eq_of_parts(
+    x: QuadRoot2,
+    y: QuadRoot2
+)
+    requires |proof|::Identity::<|real|::Real>(x.a, y.a), |proof|::Identity::<|real|::Real>(x.b, y.b)
+    ensures |proof|::Identity::<QuadRoot2>(x, y)
+{
+}
+
+public machine quad2_mul_comm(
+    x: QuadRoot2,
+    y: QuadRoot2
+)
+    ensures |proof|::Identity::<QuadRoot2>(quad2_mul(x, y), quad2_mul(y, x))
+{
+    |real|::mul_comm(x.a, y.a);
+    |real|::mul_comm(x.b, y.b);
+    |real|::mul_comm(x.a, y.b);
+    |real|::mul_comm(x.b, y.a);
+    |real|::add_comm(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a));
+    quad2_eq_of_parts(quad2_mul(x, y), quad2_mul(y, x));
+}
+
+machine quad2_mul_assoc_a(
+    x: QuadRoot2,
+    y: QuadRoot2,
+    z: QuadRoot2
+)
+    ensures |proof|::Identity::<|real|::Real>(quad2_mul(quad2_mul(x, y), z).a, quad2_mul(x, quad2_mul(y, z)).a)
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let c: |real|::Real = y.a;
+    let d: |real|::Real = y.b;
+    let e: |real|::Real = z.a;
+    let f: |real|::Real = z.b;
+    let t: |real|::Real = real_two();
+    let ac: |real|::Real = |real|::multiply(a, c);
+    let bd: |real|::Real = |real|::multiply(b, d);
+    let ad: |real|::Real = |real|::multiply(a, d);
+    let bc: |real|::Real = |real|::multiply(b, c);
+    let ce: |real|::Real = |real|::multiply(c, e);
+    let df: |real|::Real = |real|::multiply(d, f);
+    let cf: |real|::Real = |real|::multiply(c, f);
+    let de: |real|::Real = |real|::multiply(d, e);
+    |real|::mul_add_right(ac, |real|::multiply(t, bd), e);
+    |real|::mul_add_right(ad, bc, f);
+    |real|::mul_add_left(t, |real|::multiply(ad, f), |real|::multiply(bc, f));
+    |real|::mul_add_left(a, ce, |real|::multiply(t, df));
+    |real|::mul_add_left(b, cf, de);
+    |real|::mul_add_left(t, |real|::multiply(b, cf), |real|::multiply(b, de));
+    |real|::mul_assoc(a, c, e);
+    |real|::mul_assoc(t, bd, e);
+    |real|::mul_assoc(b, d, e);
+    |real|::mul_assoc(a, t, df);
+    |real|::mul_comm(a, t);
+    |real|::mul_assoc(t, a, df);
+    |real|::mul_assoc(a, d, f);
+    |real|::mul_assoc(b, c, f);
+    real_add_four_swap(
+        |real|::multiply(ac, e),
+        |real|::multiply(|real|::multiply(t, bd), e),
+        |real|::multiply(t, |real|::multiply(ad, f)),
+        |real|::multiply(t, |real|::multiply(bc, f))
+    );
+    |real|::add_comm(|real|::multiply(t, |real|::multiply(b, cf)), |real|::multiply(t, |real|::multiply(b, de)));
+}
+
+machine quad2_mul_assoc_b(
+    x: QuadRoot2,
+    y: QuadRoot2,
+    z: QuadRoot2
+)
+    ensures |proof|::Identity::<|real|::Real>(quad2_mul(quad2_mul(x, y), z).b, quad2_mul(x, quad2_mul(y, z)).b)
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let c: |real|::Real = y.a;
+    let d: |real|::Real = y.b;
+    let e: |real|::Real = z.a;
+    let f: |real|::Real = z.b;
+    let t: |real|::Real = real_two();
+    let ac: |real|::Real = |real|::multiply(a, c);
+    let bd: |real|::Real = |real|::multiply(b, d);
+    let ad: |real|::Real = |real|::multiply(a, d);
+    let bc: |real|::Real = |real|::multiply(b, c);
+    let ce: |real|::Real = |real|::multiply(c, e);
+    let df: |real|::Real = |real|::multiply(d, f);
+    let cf: |real|::Real = |real|::multiply(c, f);
+    let de: |real|::Real = |real|::multiply(d, e);
+    |real|::mul_add_right(ac, |real|::multiply(t, bd), f);
+    |real|::mul_add_right(ad, bc, e);
+    |real|::mul_add_left(a, cf, de);
+    |real|::mul_add_left(b, ce, |real|::multiply(t, df));
+    |real|::mul_assoc(a, c, f);
+    |real|::mul_assoc(a, d, e);
+    |real|::mul_assoc(b, c, e);
+    |real|::mul_assoc(t, bd, f);
+    |real|::mul_assoc(b, d, f);
+    |real|::mul_assoc(b, t, df);
+    |real|::mul_comm(b, t);
+    |real|::mul_assoc(t, b, df);
+    real_add_four_swap(
+        |real|::multiply(ac, f),
+        |real|::multiply(|real|::multiply(t, bd), f),
+        |real|::multiply(ad, e),
+        |real|::multiply(bc, e)
+    );
+    |real|::add_comm(|real|::multiply(b, ce), |real|::multiply(b, |real|::multiply(t, df)));
+}
+
+public machine quad2_mul_assoc(
+    x: QuadRoot2,
+    y: QuadRoot2,
+    z: QuadRoot2
+)
+    ensures |proof|::Identity::<QuadRoot2>(quad2_mul(quad2_mul(x, y), z), quad2_mul(x, quad2_mul(y, z)))
+{
+    quad2_mul_assoc_a(x, y, z);
+    quad2_mul_assoc_b(x, y, z);
+    quad2_eq_of_parts(quad2_mul(quad2_mul(x, y), z), quad2_mul(x, quad2_mul(y, z)));
+}
+
+public machine quad2_conj_mul(
+    x: QuadRoot2,
+    y: QuadRoot2
+)
+    ensures |proof|::Identity::<QuadRoot2>(quad2_conj(quad2_mul(x, y)), quad2_mul(quad2_conj(x), quad2_conj(y)))
+{
+    real_neg_mul_neg(x.b, y.b);
+    |real|::negate_add(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a));
+    |real|::negate_mul_right(x.a, y.b);
+    |real|::negate_mul_left(x.b, y.a);
+    quad2_eq_of_parts(quad2_conj(quad2_mul(x, y)), quad2_mul(quad2_conj(x), quad2_conj(y)));
+}
+
+public machine quad2_mul_conj_eq_norm(
+    x: QuadRoot2
+)
+    ensures |proof|::Identity::<QuadRoot2>(quad2_mul(x, quad2_conj(x)), quad2_of_real(quad2_norm(x)))
+{
+    |real|::negate_mul_right(x.b, x.b);
+    |real|::negate_mul_right(real_two(), |real|::multiply(x.b, x.b));
+    |real|::negate_mul_right(x.a, x.b);
+    |real|::mul_comm(x.b, x.a);
+    |real|::add_comm(|real|::negate(|real|::multiply(x.a, x.b)), |real|::multiply(x.a, x.b));
+    |real|::add_neg_right(|real|::multiply(x.a, x.b));
+    quad2_eq_of_parts(quad2_mul(x, quad2_conj(x)), quad2_of_real(quad2_norm(x)));
+}
+
+public machine quad2_of_real_mul(
+    r: |real|::Real,
+    s: |real|::Real
+)
+    ensures |proof|::Identity::<QuadRoot2>(quad2_mul(quad2_of_real(r), quad2_of_real(s)), quad2_of_real(|real|::multiply(r, s)))
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::mul_zero_right(real_two());
+    |real|::add_zero_right(|real|::multiply(r, s));
+    |real|::mul_zero_right(r);
+    |real|::mul_zero_left(s);
+    |real|::add_zero_right(|real|::zero());
+    quad2_eq_of_parts(quad2_mul(quad2_of_real(r), quad2_of_real(s)), quad2_of_real(|real|::multiply(r, s)));
+}
+
+// Brahmagupta-Pell Norm Multiplicativity: `N(u * v) == N(u) * N(v)`
+public machine quad2_norm_mul(
+    u: QuadRoot2,
+    v: QuadRoot2
+)
+    ensures |proof|::Identity::<|real|::Real>(quad2_norm(quad2_mul(u, v)), |real|::multiply(quad2_norm(u), quad2_norm(v)))
+{
+    let cu: QuadRoot2 = quad2_conj(u);
+    let cv: QuadRoot2 = quad2_conj(v);
+    quad2_mul_conj_eq_norm(quad2_mul(u, v));
+    quad2_conj_mul(u, v);
+    quad2_mul_assoc(u, v, quad2_mul(cu, cv));
+    quad2_mul_assoc(v, cu, cv);
+    quad2_mul_comm(v, cu);
+    quad2_mul_assoc(cu, v, cv);
+    quad2_mul_assoc(u, cu, quad2_mul(v, cv));
+    quad2_mul_conj_eq_norm(u);
+    quad2_mul_conj_eq_norm(v);
+    quad2_of_real_mul(quad2_norm(u), quad2_norm(v));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Fundamental Pell Units, Infinite Tower `N(eta_2^k) == 1`, and Regulator
+// ---------------------------------------------------------------------------
+
+public machine pell_eps2() -> QuadRoot2 {
+    QuadRoot2 { a: |real|::one(), b: |real|::one() }
+}
+
+public machine pell_eta2() -> QuadRoot2 {
+    QuadRoot2 { a: real_three(), b: real_two() }
+}
+
+public machine pell_eps2_norm_neg_one()
+    ensures |proof|::Identity::<|real|::Real>(quad2_norm(pell_eps2()), |real|::negate(|real|::one()))
+{
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_one_right(real_two());
+    |real|::negate_add(|real|::one(), |real|::one());
+    |real|::add_assoc(|real|::one(), |real|::negate(|real|::one()), |real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(|real|::negate(|real|::one()));
+}
+
+public machine pell_eps2_sq_eq_eta2()
+    ensures |proof|::Identity::<QuadRoot2>(quad2_mul(pell_eps2(), pell_eps2()), pell_eta2())
+{
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_one_right(real_two());
+    |real|::add_comm(|real|::one(), real_two());
+    quad2_eq_of_parts(quad2_mul(pell_eps2(), pell_eps2()), pell_eta2());
+}
+
+public machine pell_eta2_norm_one()
+    ensures |proof|::Identity::<|real|::Real>(quad2_norm(pell_eta2()), |real|::one())
+{
+    pell_eps2_sq_eq_eta2();
+    quad2_norm_mul(pell_eps2(), pell_eps2());
+    pell_eps2_norm_neg_one();
+    real_neg_mul_neg(|real|::one(), |real|::one());
+    |real|::mul_one_left(|real|::one());
+}
+
+public machine pell_unit_power(
+    k: |nat|::Nat
+) -> QuadRoot2
+    terminates by k
+{
+    let outcome: QuadRoot2 = match k {
+        |nat|::Nat::Zero -> quad2_one(),
+        |nat|::Nat::Succ { prev } -> quad2_mul(pell_eta2(), pell_unit_power(prev))
+    };
+    outcome
+}
+
+public machine quad2_one_norm()
+    ensures |proof|::Identity::<|real|::Real>(quad2_norm(quad2_one()), |real|::one())
+{
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::mul_zero_right(real_two());
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::one());
+}
+
+public machine pell_unit_tower_all_norm_one(
+    k: |nat|::Nat
+)
+    terminates by k
+    ensures |proof|::Identity::<|real|::Real>(quad2_norm(pell_unit_power(k)), |real|::one())
+{
+    transition k {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+        quad2_one_norm();
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        pell_unit_tower_all_norm_one(prev);
+        quad2_norm_mul(pell_eta2(), pell_unit_power(prev));
+        pell_eta2_norm_one();
+        |real|::mul_one_left(|real|::one());
+    }
+}
+
+public machine quad2_a(
+    u: QuadRoot2
+) -> |real|::Real {
+    u.a
+}
+
+public machine quad2_b(
+    u: QuadRoot2
+) -> |real|::Real {
+    u.b
+}
+
+public machine pell_a(
+    k: |nat|::Nat
+) -> |real|::Real {
+    quad2_a(pell_unit_power(k))
+}
+
+public machine pell_b(
+    k: |nat|::Nat
+) -> |real|::Real {
+    quad2_b(pell_unit_power(k))
+}
+
+machine pell_step_coords_nonneg(
+    u: QuadRoot2
+)
+    requires |real|::Le(|real|::one(), quad2_a(u)), |real|::Nonneg(quad2_b(u))
+    ensures |real|::Le(|real|::one(), quad2_a(quad2_mul(pell_eta2(), u))), |real|::Nonneg(quad2_b(quad2_mul(pell_eta2(), u)))
+{
+    let ua: |real|::Real = u.a;
+    let ub: |real|::Real = u.b;
+    |real_order|::real_nonneg_one();
+    |real_order|::real_zero_le_one();
+    |real_order|::real_nonneg_add(|real|::one(), |real|::one());
+    |real_order|::real_nonneg_add(real_two(), |real|::one());
+    |real_order|::real_le_trans(|real|::zero(), |real|::one(), ua);
+    real_nonneg_of_zero_le(ua);
+    real_three_mul(ua);
+    |real_order|::real_nonneg_add(ua, ua);
+    |real_order|::real_zero_le_of_nonneg(|real|::add(ua, ua));
+    real_add_le_compat(|real|::zero(), |real|::add(ua, ua), |real|::one(), ua);
+    |real|::add_zero_left(|real|::one());
+    |real_order|::real_nonneg_mul(real_two(), ub);
+    |real_order|::real_nonneg_mul(real_two(), |real|::multiply(real_two(), ub));
+    |real_order|::real_zero_le_of_nonneg(|real|::multiply(real_two(), |real|::multiply(real_two(), ub)));
+    real_add_le_compat(|real|::one(), |real|::multiply(real_three(), ua), |real|::zero(), |real|::multiply(real_two(), |real|::multiply(real_two(), ub)));
+    |real|::add_zero_right(|real|::one());
+    |real_order|::real_nonneg_mul(real_three(), ub);
+    |real_order|::real_nonneg_mul(real_two(), ua);
+    |real_order|::real_nonneg_add(|real|::multiply(real_three(), ub), |real|::multiply(real_two(), ua));
+}
+
+machine real_nonneg_both_of_abs_sum_eq(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(|real|::abs(x), |real|::abs(y)), |real|::add(x, y))
+    ensures |real|::Nonneg(x), |real|::Nonneg(y)
+{
+    let ax: |real|::Real = |real|::abs(x);
+    let ay: |real|::Real = |real|::abs(y);
+    let dx: |real|::Real = |real|::subtract(ax, x);
+    let dy: |real|::Real = |real|::subtract(ay, y);
+    // `dx >= 0` and `dy >= 0`:
+    |real|::le_abs_self(x);
+    |real|::le_abs_self(y);
+    // `dx + dy == (ax + ay) - (x + y) == 0`:
+    |real|::negate_add(x, y);
+    real_add_four_swap(ax, |real|::negate(x), ay, |real|::negate(y));
+    |real|::add_neg_right(|real|::add(x, y));
+    // From `dx + dy == 0`, deduce `-dx == dy` (hence `Nonneg(-dx)`) and `-dy == dx` (hence `Nonneg(-dy)`):
+    |real|::add_assoc(|real|::negate(dx), dx, dy);
+    |real|::add_comm(|real|::negate(dx), dx);
+    |real|::add_neg_right(dx);
+    |real|::add_zero_left(dy);
+    |real|::add_zero_right(|real|::negate(dx));
+    |real|::nonneg_antisymm(dx);
+    // Similarly `dy == 0`:
+    |real|::add_zero_left(dy);
+    // From `ax - x == 0`, deduce `ax == x` (`Nonneg(x)`), and from `ay - y == 0`, `ay == y` (`Nonneg(y)`):
+    |real|::add_assoc(ax, |real|::negate(x), x);
+    |real|::add_comm(|real|::negate(x), x);
+    |real|::add_neg_right(x);
+    |real|::add_zero_right(ax);
+    |real|::add_zero_left(x);
+    |real|::add_assoc(ay, |real|::negate(y), y);
+    |real|::add_comm(|real|::negate(y), y);
+    |real|::add_neg_right(y);
+    |real|::add_zero_right(ay);
+    |real|::add_zero_left(y);
+}
+
+machine pell_step_abs_sum_eq(
+    u: QuadRoot2
+)
+    requires |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::abs(|real|::subtract(quad2_a(u), |real|::one())), |real|::abs(quad2_b(u))),
+        |real|::add(|real|::subtract(quad2_a(u), |real|::one()), quad2_b(u))
+    )
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::abs(|real|::subtract(quad2_a(quad2_mul(pell_eta2(), u)), |real|::one())), |real|::abs(quad2_b(quad2_mul(pell_eta2(), u)))),
+        |real|::add(|real|::subtract(quad2_a(quad2_mul(pell_eta2(), u)), |real|::one()), quad2_b(quad2_mul(pell_eta2(), u)))
+    )
+{
+    real_nonneg_both_of_abs_sum_eq(|real|::subtract(quad2_a(u), |real|::one()), quad2_b(u));
+    pell_step_coords_nonneg(u);
+}
+
+machine pell_coords_abs_sum_eq(
+    k: |nat|::Nat
+)
+    terminates by k
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::abs(|real|::subtract(quad2_a(pell_unit_power(k)), |real|::one())), |real|::abs(quad2_b(pell_unit_power(k)))),
+        |real|::add(|real|::subtract(quad2_a(pell_unit_power(k)), |real|::one()), quad2_b(pell_unit_power(k)))
+    )
+{
+    transition k {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+        |real|::le_refl(|real|::one());
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        pell_coords_abs_sum_eq(prev);
+        pell_step_abs_sum_eq(pell_unit_power(prev));
+    }
+}
+
+public machine pell_coords_nonneg(
+    k: |nat|::Nat
+)
+    ensures |real|::Le(|real|::one(), quad2_a(pell_unit_power(k))), |real|::Nonneg(quad2_b(pell_unit_power(k)))
+{
+    pell_coords_abs_sum_eq(k);
+    real_nonneg_both_of_abs_sum_eq(|real|::subtract(quad2_a(pell_unit_power(k)), |real|::one()), quad2_b(pell_unit_power(k)));
+}
+
+machine pell_step_strictly_increasing(
+    u: QuadRoot2
+)
+    requires |real|::Le(|real|::one(), quad2_a(u)), |real|::Nonneg(quad2_b(u))
+    ensures |real|::Le(|real|::add(quad2_a(u), real_two()), quad2_a(quad2_mul(pell_eta2(), u)))
+{
+    let ua: |real|::Real = u.a;
+    let ub: |real|::Real = u.b;
+    real_three_mul(ua);
+    real_add_le_compat(|real|::one(), ua, |real|::one(), ua);
+    |real|::le_refl(ua);
+    real_add_le_compat(real_two(), |real|::add(ua, ua), ua, ua);
+    |real|::add_comm(ua, real_two());
+    |real_order|::real_nonneg_one();
+    |real_order|::real_nonneg_add(|real|::one(), |real|::one());
+    |real_order|::real_nonneg_mul(real_two(), ub);
+    |real_order|::real_nonneg_mul(real_two(), |real|::multiply(real_two(), ub));
+    |real_order|::real_zero_le_of_nonneg(|real|::multiply(real_two(), |real|::multiply(real_two(), ub)));
+    real_add_le_compat(
+        |real|::add(ua, real_two()),
+        |real|::multiply(real_three(), ua),
+        |real|::zero(),
+        |real|::multiply(real_two(), |real|::multiply(real_two(), ub))
+    );
+    |real|::add_zero_right(|real|::add(ua, real_two()));
+}
+
+public machine pell_unit_tower_strictly_increasing(
+    k: |nat|::Nat
+)
+    ensures |real|::Le(|real|::add(quad2_a(pell_unit_power(k)), real_two()), quad2_a(pell_unit_power(|nat|::Nat::Succ { prev: k })))
+{
+    pell_coords_nonneg(k);
+    pell_step_strictly_increasing(pell_unit_power(k));
+}
+
+public machine pell_eta2_sq_explicit()
+    ensures |proof|::Identity::<|real|::Real>(
+        quad2_norm(pell_unit_power(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } })),
+        |real|::one()
+    )
+{
+    pell_unit_tower_all_norm_one(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: |nat|::Nat::Zero } });
+}
+
+public machine regulator_power_sum(
+    k: |nat|::Nat,
+    reg_k: |real|::Real
+) -> |real|::Real
+    terminates by k
+{
+    let outcome: |real|::Real = match k {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(reg_k, regulator_power_sum(prev, reg_k))
+    };
+    outcome
+}
+
+public machine dirichlet_regulator_power_additivity(
+    k: |nat|::Nat,
+    reg_k: |real|::Real
+)
+    terminates by k
+    ensures |proof|::Identity::<|real|::Real>(
+        regulator_power_sum(k, reg_k),
+        |real|::multiply(real_of_nat(k), reg_k)
+    )
+{
+    transition k {
+        |nat|::Nat::Zero -> base(reg_k),
+        |nat|::Nat::Succ { prev } -> step(prev, reg_k)
+    }
+
+    machine base(
+        reg_k: |real|::Real
+    ) {
+        |real|::mul_zero_left(reg_k);
+    }
+
+    machine step(
+        prev: |nat|::Nat,
+        reg_k: |real|::Real
+    ) {
+        dirichlet_regulator_power_additivity(prev, reg_k);
+        |real|::mul_add_right(|real|::one(), real_of_nat(prev), reg_k);
+        |real|::mul_one_left(reg_k);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Set-Quotient Ring `Z/8Z` (`ZMod8 = Nat % SameMod8`) & Primitive Characters
+// ---------------------------------------------------------------------------
+
+machine nat_1_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+}
+
+machine nat_2_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_1_val() }
+}
+
+machine nat_3_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_2_val() }
+}
+
+machine nat_4_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_3_val() }
+}
+
+machine nat_5_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_4_val() }
+}
+
+machine nat_6_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_5_val() }
+}
+
+machine nat_7_val() -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_6_val() }
+}
+
+machine inc_mod8_ge6(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_7_val(),
+        |nat|::Nat::Succ { prev } -> |nat|::Nat::Zero
+    };
+    outcome
+}
+
+machine inc_mod8_ge5(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_6_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod8_ge6(prev)
+    };
+    outcome
+}
+
+machine inc_mod8_ge4(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_5_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod8_ge5(prev)
+    };
+    outcome
+}
+
+machine inc_mod8_ge3(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_4_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod8_ge4(prev)
+    };
+    outcome
+}
+
+machine inc_mod8_ge2(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_3_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod8_ge3(prev)
+    };
+    outcome
+}
+
+machine inc_mod8_ge1(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_2_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod8_ge2(prev)
+    };
+    outcome
+}
+
+machine inc_mod8_num(
+    r: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match r {
+        |nat|::Nat::Zero -> nat_1_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod8_ge1(prev)
+    };
+    outcome
+}
+
+public machine nat_mod8_num(
+    n: |nat|::Nat
+) -> |nat|::Nat
+    terminates by n
+{
+    let outcome: |nat|::Nat = match n {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> inc_mod8_num(nat_mod8_num(prev))
+    };
+    outcome
+}
+
+machine nat_mod8_num_add_congr_right(
+    a: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    terminates by a
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(b1), nat_mod8_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(|nat|::add(a, b1)), nat_mod8_num(|nat|::add(a, b2)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b1, b2)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat,
+        b1: |nat|::Nat,
+        b2: |nat|::Nat
+    ) {
+        nat_mod8_num_add_congr_right(p, b1, b2);
+    }
+}
+
+public machine nat_mod8_num_add_congr(
+    a1: |nat|::Nat,
+    a2: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(a1), nat_mod8_num(a2)), |proof|::Identity::<|nat|::Nat>(nat_mod8_num(b1), nat_mod8_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(|nat|::add(a1, b1)), nat_mod8_num(|nat|::add(a2, b2)))
+{
+    nat_mod8_num_add_congr_right(a1, b1, b2);
+    |nat|::add_comm(a1, b2);
+    |nat|::add_comm(a2, b2);
+    nat_mod8_num_add_congr_right(b2, a1, a2);
+}
+
+machine nat_mod8_num_mul_congr_right(
+    a: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    terminates by a
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(b1), nat_mod8_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(|nat|::mul(a, b1)), nat_mod8_num(|nat|::mul(a, b2)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b1, b2)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat,
+        b1: |nat|::Nat,
+        b2: |nat|::Nat
+    ) {
+        nat_mod8_num_mul_congr_right(p, b1, b2);
+        nat_mod8_num_add_congr(b1, b2, |nat|::mul(p, b1), |nat|::mul(p, b2));
+    }
+}
+
+public machine nat_mod8_num_mul_congr(
+    a1: |nat|::Nat,
+    a2: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(a1), nat_mod8_num(a2)), |proof|::Identity::<|nat|::Nat>(nat_mod8_num(b1), nat_mod8_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(|nat|::mul(a1, b1)), nat_mod8_num(|nat|::mul(a2, b2)))
+{
+    nat_mod8_num_mul_congr_right(a1, b1, b2);
+    |nat|::mul_comm(a1, b2);
+    |nat|::mul_comm(a2, b2);
+    nat_mod8_num_mul_congr_right(b2, a1, a2);
+}
+
+public data Rem8 [copy] {
+    case R0;
+    case R1;
+    case R2;
+    case R3;
+    case R4;
+    case R5;
+    case R6;
+    case R7;
+}
+
+public machine rem8_succ(
+    r: Rem8
+) -> Rem8 {
+    let outcome: Rem8 = match r {
+        Rem8::R0 -> Rem8::R1,
+        Rem8::R1 -> Rem8::R2,
+        Rem8::R2 -> Rem8::R3,
+        Rem8::R3 -> Rem8::R4,
+        Rem8::R4 -> Rem8::R5,
+        Rem8::R5 -> Rem8::R6,
+        Rem8::R6 -> Rem8::R7,
+        Rem8::R7 -> Rem8::R0
+    };
+    outcome
+}
+
+public machine rem8_of_nat(
+    n: |nat|::Nat
+) -> Rem8
+    terminates by n
+{
+    let outcome: Rem8 = match n {
+        |nat|::Nat::Zero -> Rem8::R0,
+        |nat|::Nat::Succ { prev } -> rem8_succ(rem8_of_nat(prev))
+    };
+    outcome
+}
+
+machine rem8_clamped_ge7(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R7,
+        |nat|::Nat::Succ { prev } -> Rem8::R7
+    };
+    outcome
+}
+
+machine rem8_clamped_ge6(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R6,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge7(prev)
+    };
+    outcome
+}
+
+machine rem8_clamped_ge5(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R5,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge6(prev)
+    };
+    outcome
+}
+
+machine rem8_clamped_ge4(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R4,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge5(prev)
+    };
+    outcome
+}
+
+machine rem8_clamped_ge3(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R3,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge4(prev)
+    };
+    outcome
+}
+
+machine rem8_clamped_ge2(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R2,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge3(prev)
+    };
+    outcome
+}
+
+machine rem8_clamped_ge1(
+    rest: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match rest {
+        |nat|::Nat::Zero -> Rem8::R1,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge2(prev)
+    };
+    outcome
+}
+
+public machine rem8_clamped(
+    n: |nat|::Nat
+) -> Rem8 {
+    let outcome: Rem8 = match n {
+        |nat|::Nat::Zero -> Rem8::R0,
+        |nat|::Nat::Succ { prev } -> rem8_clamped_ge1(prev)
+    };
+    outcome
+}
+
+machine rem8_clamped_inc_ge7(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(Rem8::R0, rem8_succ(rem8_clamped_ge7(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c7(),
+        |nat|::Nat::Succ { prev } -> c8()
+    }
+    machine c7() {}
+    machine c8() {}
+}
+
+machine rem8_clamped_inc_ge6(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_ge6(rest)), rem8_succ(rem8_clamped_ge6(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c6(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c6() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge7(p); }
+}
+
+machine rem8_clamped_inc_ge5(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_ge5(rest)), rem8_succ(rem8_clamped_ge5(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c5(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c5() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge6(p); }
+}
+
+machine rem8_clamped_inc_ge4(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_ge4(rest)), rem8_succ(rem8_clamped_ge4(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c4(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c4() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge5(p); }
+}
+
+machine rem8_clamped_inc_ge3(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_ge3(rest)), rem8_succ(rem8_clamped_ge3(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c3(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c3() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge4(p); }
+}
+
+machine rem8_clamped_inc_ge2(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_ge2(rest)), rem8_succ(rem8_clamped_ge2(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c2(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c2() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge3(p); }
+}
+
+machine rem8_clamped_inc_ge1(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_ge1(rest)), rem8_succ(rem8_clamped_ge1(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> c1(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c1() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge2(p); }
+}
+
+machine rem8_clamped_inc_mod8(
+    r: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(inc_mod8_num(r)), rem8_succ(rem8_clamped(r)))
+{
+    transition r {
+        |nat|::Nat::Zero -> c0(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+    machine c0() {}
+    machine step(p: |nat|::Nat) { rem8_clamped_inc_ge1(p); }
+}
+
+machine rem8_clamped_nat_mod8_eq(
+    n: |nat|::Nat
+)
+    terminates by n
+    ensures |proof|::Identity::<Rem8>(rem8_clamped(nat_mod8_num(n)), rem8_of_nat(n))
+{
+    transition n {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat
+    ) {
+        rem8_clamped_inc_mod8(nat_mod8_num(p));
+        rem8_clamped_nat_mod8_eq(p);
+    }
+}
+
+public machine rem8_add(
+    a: Rem8,
+    b: Rem8
+) -> Rem8 {
+    let outcome: Rem8 = match a {
+        Rem8::R0 -> b,
+        Rem8::R1 -> rem8_succ(b),
+        Rem8::R2 -> rem8_succ(rem8_succ(b)),
+        Rem8::R3 -> rem8_succ(rem8_succ(rem8_succ(b))),
+        Rem8::R4 -> rem8_succ(rem8_succ(rem8_succ(rem8_succ(b)))),
+        Rem8::R5 -> rem8_succ(rem8_succ(rem8_succ(rem8_succ(rem8_succ(b))))),
+        Rem8::R6 -> rem8_succ(rem8_succ(rem8_succ(rem8_succ(rem8_succ(rem8_succ(b)))))),
+        Rem8::R7 -> rem8_succ(rem8_succ(rem8_succ(rem8_succ(rem8_succ(rem8_succ(rem8_succ(b)))))))
+    };
+    outcome
+}
+
+public machine rem8_mul(
+    a: Rem8,
+    b: Rem8
+) -> Rem8 {
+    let outcome: Rem8 = match a {
+        Rem8::R0 -> Rem8::R0,
+        Rem8::R1 -> b,
+        Rem8::R2 -> rem8_add(b, b),
+        Rem8::R3 -> rem8_add(b, rem8_add(b, b)),
+        Rem8::R4 -> rem8_add(rem8_add(b, b), rem8_add(b, b)),
+        Rem8::R5 -> rem8_add(b, rem8_add(rem8_add(b, b), rem8_add(b, b))),
+        Rem8::R6 -> rem8_add(rem8_add(b, b), rem8_add(rem8_add(b, b), rem8_add(b, b))),
+        Rem8::R7 -> rem8_add(b, rem8_add(rem8_add(b, b), rem8_add(rem8_add(b, b), rem8_add(b, b))))
+    };
+    outcome
+}
+
+machine rem8_add_succ_r7(
+    b: Rem8
+)
+    ensures |proof|::Identity::<Rem8>(rem8_add(Rem8::R0, b), rem8_succ(rem8_add(Rem8::R7, b)))
+{
+    transition b {
+        Rem8::R0 -> b0(), Rem8::R1 -> b1(), Rem8::R2 -> b2(), Rem8::R3 -> b3(),
+        Rem8::R4 -> b4(), Rem8::R5 -> b5(), Rem8::R6 -> b6(), Rem8::R7 -> b7()
+    }
+    machine b0() {} machine b1() {} machine b2() {} machine b3() {}
+    machine b4() {} machine b5() {} machine b6() {} machine b7() {}
+}
+
+machine rem8_add_succ_left(
+    a: Rem8,
+    b: Rem8
+)
+    ensures |proof|::Identity::<Rem8>(rem8_add(rem8_succ(a), b), rem8_succ(rem8_add(a, b)))
+{
+    transition a {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7(b)
+    }
+    machine c0() {} machine c1() {} machine c2() {} machine c3() {}
+    machine c4() {} machine c5() {} machine c6() {}
+    machine c7(b: Rem8) { rem8_add_succ_r7(b); }
+}
+
+machine rem8_add_hom_nat(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<Rem8>(rem8_of_nat(|nat|::add(a, b)), rem8_add(rem8_of_nat(a), rem8_of_nat(b)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b)
+    }
+    machine base() {}
+    machine step(p: |nat|::Nat, b: |nat|::Nat) {
+        rem8_add_hom_nat(p, b);
+        rem8_add_succ_left(rem8_of_nat(p), rem8_of_nat(b));
+    }
+}
+
+machine rem8_mul_succ_r0(b: Rem8)
+    ensures |proof|::Identity::<Rem8>(rem8_mul(Rem8::R1, b), rem8_add(b, rem8_mul(Rem8::R0, b)))
+{
+    transition b {
+        Rem8::R0 -> b0(), Rem8::R1 -> b1(), Rem8::R2 -> b2(), Rem8::R3 -> b3(),
+        Rem8::R4 -> b4(), Rem8::R5 -> b5(), Rem8::R6 -> b6(), Rem8::R7 -> b7()
+    }
+    machine b0() {} machine b1() {} machine b2() {} machine b3() {}
+    machine b4() {} machine b5() {} machine b6() {} machine b7() {}
+}
+
+machine rem8_mul_succ_r3(b: Rem8)
+    ensures |proof|::Identity::<Rem8>(rem8_mul(Rem8::R4, b), rem8_add(b, rem8_mul(Rem8::R3, b)))
+{
+    transition b {
+        Rem8::R0 -> b0(), Rem8::R1 -> b1(), Rem8::R2 -> b2(), Rem8::R3 -> b3(),
+        Rem8::R4 -> b4(), Rem8::R5 -> b5(), Rem8::R6 -> b6(), Rem8::R7 -> b7()
+    }
+    machine b0() {} machine b1() {} machine b2() {} machine b3() {}
+    machine b4() {} machine b5() {} machine b6() {} machine b7() {}
+}
+
+machine rem8_mul_succ_r5(b: Rem8)
+    ensures |proof|::Identity::<Rem8>(rem8_mul(Rem8::R6, b), rem8_add(b, rem8_mul(Rem8::R5, b)))
+{
+    transition b {
+        Rem8::R0 -> b0(), Rem8::R1 -> b1(), Rem8::R2 -> b2(), Rem8::R3 -> b3(),
+        Rem8::R4 -> b4(), Rem8::R5 -> b5(), Rem8::R6 -> b6(), Rem8::R7 -> b7()
+    }
+    machine b0() {} machine b1() {} machine b2() {} machine b3() {}
+    machine b4() {} machine b5() {} machine b6() {} machine b7() {}
+}
+
+machine rem8_mul_succ_r7(b: Rem8)
+    ensures |proof|::Identity::<Rem8>(rem8_mul(Rem8::R0, b), rem8_add(b, rem8_mul(Rem8::R7, b)))
+{
+    transition b {
+        Rem8::R0 -> b0(), Rem8::R1 -> b1(), Rem8::R2 -> b2(), Rem8::R3 -> b3(),
+        Rem8::R4 -> b4(), Rem8::R5 -> b5(), Rem8::R6 -> b6(), Rem8::R7 -> b7()
+    }
+    machine b0() {} machine b1() {} machine b2() {} machine b3() {}
+    machine b4() {} machine b5() {} machine b6() {} machine b7() {}
+}
+
+machine rem8_mul_succ_left_case(
+    a: Rem8,
+    b: Rem8
+)
+    ensures |proof|::Identity::<Rem8>(rem8_mul(rem8_succ(a), b), rem8_add(b, rem8_mul(a, b)))
+{
+    transition a {
+        Rem8::R0 -> c0(b), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(b),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(b), Rem8::R6 -> c6(), Rem8::R7 -> c7(b)
+    }
+    machine c0(b: Rem8) { rem8_mul_succ_r0(b); }
+    machine c1() {}
+    machine c2() {}
+    machine c3(b: Rem8) { rem8_mul_succ_r3(b); }
+    machine c4() {}
+    machine c5(b: Rem8) { rem8_mul_succ_r5(b); }
+    machine c6() {}
+    machine c7(b: Rem8) { rem8_mul_succ_r7(b); }
+}
+
+machine rem8_mul_hom_nat(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<Rem8>(rem8_of_nat(|nat|::mul(a, b)), rem8_mul(rem8_of_nat(a), rem8_of_nat(b)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b)
+    }
+    machine base() {}
+    machine step(p: |nat|::Nat, b: |nat|::Nat) {
+        rem8_add_hom_nat(b, |nat|::mul(p, b));
+        rem8_mul_hom_nat(p, b);
+        rem8_mul_succ_left_case(rem8_of_nat(p), rem8_of_nat(b));
+    }
+}
+
+public let SameMod8(left: |nat|::Nat, right: |nat|::Nat): |proof|::Type<0> = |proof|::Identity::<|nat|::Nat>(nat_mod8_num(left), nat_mod8_num(right));
+
+public SameMod8Equiv satisfies |relation|::MereEquivalence<|nat|::Nat, SameMod8> {
+    machine proofs_agree(
+        a: |nat|::Nat,
+        b: |nat|::Nat
+    )
+        ensures |relation|::IsMere(SameMod8(a, b))
+    {
+    }
+
+    machine reflexive(
+        value: |nat|::Nat
+    )
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(value), nat_mod8_num(value))
+    {
+    }
+
+    machine symmetric(
+        left: |nat|::Nat,
+        right: |nat|::Nat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(left), nat_mod8_num(right))
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(right), nat_mod8_num(left))
+    {
+    }
+
+    machine transitive(
+        left: |nat|::Nat,
+        middle: |nat|::Nat,
+        right: |nat|::Nat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(left), nat_mod8_num(middle)), |proof|::Identity::<|nat|::Nat>(nat_mod8_num(middle), nat_mod8_num(right))
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(left), nat_mod8_num(right))
+    {
+    }
+}
+
+public data ZMod8 = |nat|::Nat % SameMod8 requires SameMod8 satisfies |relation|::MereEquivalence<|nat|::Nat, SameMod8> as SameMod8Equiv;
+
+public machine zmod8_add(
+    x: ZMod8,
+    y: ZMod8
+) -> ZMod8 {
+    Quotient::define::<|nat|::add, nat_mod8_num_add_congr>(x, y)
+}
+
+public machine zmod8_mul(
+    x: ZMod8,
+    y: ZMod8
+) -> ZMod8 {
+    Quotient::define::<|nat|::mul, nat_mod8_num_mul_congr>(x, y)
+}
+
+machine zmod8_canon_respects(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod8_num(a), nat_mod8_num(b))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod8_num(a), nat_mod8_num(b))
+{
+}
+
+public machine zmod8_canon_num(
+    x: ZMod8
+) -> |nat|::Nat {
+    Quotient::define::<nat_mod8_num, zmod8_canon_respects>(x)
+}
+
+public machine zmod8_canon(
+    x: ZMod8
+) -> Rem8 {
+    rem8_clamped(zmod8_canon_num(x))
+}
+
+machine zmod8_canon_mul_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem8>(zmod8_canon(zmod8_mul(a as ZMod8, b as ZMod8)), rem8_mul(zmod8_canon(a as ZMod8), zmod8_canon(b as ZMod8)))
+{
+    rem8_clamped_nat_mod8_eq(|nat|::mul(a, b));
+    rem8_clamped_nat_mod8_eq(a);
+    rem8_clamped_nat_mod8_eq(b);
+    rem8_mul_hom_nat(a, b);
+}
+
+public machine zmod8_canon_mul(
+    x: ZMod8,
+    y: ZMod8
+)
+    ensures |proof|::Identity::<Rem8>(zmod8_canon(zmod8_mul(x, y)), rem8_mul(zmod8_canon(x), zmod8_canon(y)))
+{
+    Quotient::induct::<zmod8_canon_mul_rep>(x, y);
+}
+
+public machine chi8_plus_rem(
+    r: Rem8
+) -> |real|::Real {
+    let outcome: |real|::Real = match r {
+        Rem8::R0 -> |real|::zero(),
+        Rem8::R1 -> |real|::one(),
+        Rem8::R2 -> |real|::zero(),
+        Rem8::R3 -> |real|::negate(|real|::one()),
+        Rem8::R4 -> |real|::zero(),
+        Rem8::R5 -> |real|::negate(|real|::one()),
+        Rem8::R6 -> |real|::zero(),
+        Rem8::R7 -> |real|::one()
+    };
+    outcome
+}
+
+public machine chi8_minus_rem(
+    r: Rem8
+) -> |real|::Real {
+    let outcome: |real|::Real = match r {
+        Rem8::R0 -> |real|::zero(),
+        Rem8::R1 -> |real|::one(),
+        Rem8::R2 -> |real|::zero(),
+        Rem8::R3 -> |real|::one(),
+        Rem8::R4 -> |real|::zero(),
+        Rem8::R5 -> |real|::negate(|real|::one()),
+        Rem8::R6 -> |real|::zero(),
+        Rem8::R7 -> |real|::negate(|real|::one())
+    };
+    outcome
+}
+
+public machine chi8_plus(
+    x: ZMod8
+) -> |real|::Real {
+    chi8_plus_rem(zmod8_canon(x))
+}
+
+public machine chi8_minus(
+    x: ZMod8
+) -> |real|::Real {
+    chi8_minus_rem(zmod8_canon(x))
+}
+
+machine real_mul_neg_one_left(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::negate(|real|::one()), x), |real|::negate(x))
+{
+    |real|::negate_mul_left(|real|::one(), x);
+    |real|::mul_one_left(x);
+}
+
+machine chi8_plus_rem_mul_r2(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(Rem8::R2, b)), |real|::multiply(|real|::zero(), chi8_plus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R0)); }
+    machine c1() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R1)); }
+    machine c2() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R2)); }
+    machine c3() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R3)); }
+    machine c4() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R4)); }
+    machine c5() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R5)); }
+    machine c6() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R6)); }
+    machine c7() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R7)); }
+}
+
+machine chi8_plus_rem_mul_r4(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(Rem8::R4, b)), |real|::multiply(|real|::zero(), chi8_plus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R0)); }
+    machine c1() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R1)); }
+    machine c2() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R2)); }
+    machine c3() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R3)); }
+    machine c4() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R4)); }
+    machine c5() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R5)); }
+    machine c6() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R6)); }
+    machine c7() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R7)); }
+}
+
+machine chi8_plus_rem_mul_r6(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(Rem8::R6, b)), |real|::multiply(|real|::zero(), chi8_plus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R0)); }
+    machine c1() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R1)); }
+    machine c2() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R2)); }
+    machine c3() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R3)); }
+    machine c4() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R4)); }
+    machine c5() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R5)); }
+    machine c6() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R6)); }
+    machine c7() { |real|::mul_zero_left(chi8_plus_rem(Rem8::R7)); }
+}
+
+machine chi8_plus_rem_mul_r3(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(Rem8::R3, b)), |real|::multiply(|real|::negate(|real|::one()), chi8_plus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c1() { real_mul_neg_one_left(|real|::one()); }
+    machine c2() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c3() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+    machine c4() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c5() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+    machine c6() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c7() { real_mul_neg_one_left(|real|::one()); }
+}
+
+machine chi8_plus_rem_mul_r5(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(Rem8::R5, b)), |real|::multiply(|real|::negate(|real|::one()), chi8_plus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c1() { real_mul_neg_one_left(|real|::one()); }
+    machine c2() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c3() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+    machine c4() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c5() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+    machine c6() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c7() { real_mul_neg_one_left(|real|::one()); }
+}
+
+machine chi8_plus_rem_mul_r7(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(Rem8::R7, b)), |real|::multiply(|real|::one(), chi8_plus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_one_left(|real|::zero()); }
+    machine c1() { |real|::mul_one_left(|real|::one()); }
+    machine c2() { |real|::mul_one_left(|real|::zero()); }
+    machine c3() { |real|::mul_one_left(|real|::negate(|real|::one())); }
+    machine c4() { |real|::mul_one_left(|real|::zero()); }
+    machine c5() { |real|::mul_one_left(|real|::negate(|real|::one())); }
+    machine c6() { |real|::mul_one_left(|real|::zero()); }
+    machine c7() { |real|::mul_one_left(|real|::one()); }
+}
+
+machine chi8_plus_rem_mul(
+    a: Rem8,
+    b: Rem8
+)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus_rem(rem8_mul(a, b)), |real|::multiply(chi8_plus_rem(a), chi8_plus_rem(b)))
+{
+    transition a {
+        Rem8::R0 -> c0(b), Rem8::R1 -> c1(b), Rem8::R2 -> c2(b), Rem8::R3 -> c3(b),
+        Rem8::R4 -> c4(b), Rem8::R5 -> c5(b), Rem8::R6 -> c6(b), Rem8::R7 -> c7(b)
+    }
+    machine c0(b: Rem8) { |real|::mul_zero_left(chi8_plus_rem(b)); }
+    machine c1(b: Rem8) { |real|::mul_one_left(chi8_plus_rem(b)); }
+    machine c2(b: Rem8) { chi8_plus_rem_mul_r2(b); }
+    machine c3(b: Rem8) { chi8_plus_rem_mul_r3(b); }
+    machine c4(b: Rem8) { chi8_plus_rem_mul_r4(b); }
+    machine c5(b: Rem8) { chi8_plus_rem_mul_r5(b); }
+    machine c6(b: Rem8) { chi8_plus_rem_mul_r6(b); }
+    machine c7(b: Rem8) { chi8_plus_rem_mul_r7(b); }
+}
+
+public machine chi8_plus_completely_multiplicative(
+    x: ZMod8,
+    y: ZMod8
+)
+    ensures |proof|::Identity::<|real|::Real>(chi8_plus(zmod8_mul(x, y)), |real|::multiply(chi8_plus(x), chi8_plus(y)))
+{
+    zmod8_canon_mul(x, y);
+    chi8_plus_rem_mul(zmod8_canon(x), zmod8_canon(y));
+}
+
+machine chi8_minus_rem_mul_r2(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(Rem8::R2, b)), |real|::multiply(|real|::zero(), chi8_minus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R0)); }
+    machine c1() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R1)); }
+    machine c2() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R2)); }
+    machine c3() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R3)); }
+    machine c4() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R4)); }
+    machine c5() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R5)); }
+    machine c6() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R6)); }
+    machine c7() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R7)); }
+}
+
+machine chi8_minus_rem_mul_r4(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(Rem8::R4, b)), |real|::multiply(|real|::zero(), chi8_minus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R0)); }
+    machine c1() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R1)); }
+    machine c2() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R2)); }
+    machine c3() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R3)); }
+    machine c4() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R4)); }
+    machine c5() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R5)); }
+    machine c6() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R6)); }
+    machine c7() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R7)); }
+}
+
+machine chi8_minus_rem_mul_r6(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(Rem8::R6, b)), |real|::multiply(|real|::zero(), chi8_minus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R0)); }
+    machine c1() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R1)); }
+    machine c2() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R2)); }
+    machine c3() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R3)); }
+    machine c4() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R4)); }
+    machine c5() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R5)); }
+    machine c6() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R6)); }
+    machine c7() { |real|::mul_zero_left(chi8_minus_rem(Rem8::R7)); }
+}
+
+machine chi8_minus_rem_mul_r3(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(Rem8::R3, b)), |real|::multiply(|real|::one(), chi8_minus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_one_left(|real|::zero()); }
+    machine c1() { |real|::mul_one_left(|real|::one()); }
+    machine c2() { |real|::mul_one_left(|real|::zero()); }
+    machine c3() { |real|::mul_one_left(|real|::one()); }
+    machine c4() { |real|::mul_one_left(|real|::zero()); }
+    machine c5() { |real|::mul_one_left(|real|::negate(|real|::one())); }
+    machine c6() { |real|::mul_one_left(|real|::zero()); }
+    machine c7() { |real|::mul_one_left(|real|::negate(|real|::one())); }
+}
+
+machine chi8_minus_rem_mul_r5(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(Rem8::R5, b)), |real|::multiply(|real|::negate(|real|::one()), chi8_minus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c1() { real_mul_neg_one_left(|real|::one()); }
+    machine c2() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c3() { real_mul_neg_one_left(|real|::one()); }
+    machine c4() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c5() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+    machine c6() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c7() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+}
+
+machine chi8_minus_rem_mul_r7(b: Rem8)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(Rem8::R7, b)), |real|::multiply(|real|::negate(|real|::one()), chi8_minus_rem(b)))
+{
+    transition b {
+        Rem8::R0 -> c0(), Rem8::R1 -> c1(), Rem8::R2 -> c2(), Rem8::R3 -> c3(),
+        Rem8::R4 -> c4(), Rem8::R5 -> c5(), Rem8::R6 -> c6(), Rem8::R7 -> c7()
+    }
+    machine c0() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c1() { real_mul_neg_one_left(|real|::one()); }
+    machine c2() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c3() { real_mul_neg_one_left(|real|::one()); }
+    machine c4() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c5() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+    machine c6() { |real|::mul_zero_right(|real|::negate(|real|::one())); }
+    machine c7() { real_neg_mul_neg(|real|::one(), |real|::one()); |real|::mul_one_left(|real|::one()); }
+}
+
+machine chi8_minus_rem_mul(
+    a: Rem8,
+    b: Rem8
+)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus_rem(rem8_mul(a, b)), |real|::multiply(chi8_minus_rem(a), chi8_minus_rem(b)))
+{
+    transition a {
+        Rem8::R0 -> c0(b), Rem8::R1 -> c1(b), Rem8::R2 -> c2(b), Rem8::R3 -> c3(b),
+        Rem8::R4 -> c4(b), Rem8::R5 -> c5(b), Rem8::R6 -> c6(b), Rem8::R7 -> c7(b)
+    }
+    machine c0(b: Rem8) { |real|::mul_zero_left(chi8_minus_rem(b)); }
+    machine c1(b: Rem8) { |real|::mul_one_left(chi8_minus_rem(b)); }
+    machine c2(b: Rem8) { chi8_minus_rem_mul_r2(b); }
+    machine c3(b: Rem8) { chi8_minus_rem_mul_r3(b); }
+    machine c4(b: Rem8) { chi8_minus_rem_mul_r4(b); }
+    machine c5(b: Rem8) { chi8_minus_rem_mul_r5(b); }
+    machine c6(b: Rem8) { chi8_minus_rem_mul_r6(b); }
+    machine c7(b: Rem8) { chi8_minus_rem_mul_r7(b); }
+}
+
+public machine chi8_minus_completely_multiplicative(
+    x: ZMod8,
+    y: ZMod8
+)
+    ensures |proof|::Identity::<|real|::Real>(chi8_minus(zmod8_mul(x, y)), |real|::multiply(chi8_minus(x), chi8_minus(y)))
+{
+    zmod8_canon_mul(x, y);
+    chi8_minus_rem_mul(zmod8_canon(x), zmod8_canon(y));
+}
+
+public machine chi8_orthogonality_relations()
+    ensures
+        |proof|::Identity::<|real|::Real>(
+            |real|::add(
+                |real|::add(chi8_plus_rem(Rem8::R1), chi8_plus_rem(Rem8::R3)),
+                |real|::add(chi8_plus_rem(Rem8::R5), chi8_plus_rem(Rem8::R7))
+            ),
+            |real|::zero()
+        ),
+        |proof|::Identity::<|real|::Real>(
+            |real|::add(
+                |real|::add(chi8_minus_rem(Rem8::R1), chi8_minus_rem(Rem8::R3)),
+                |real|::add(chi8_minus_rem(Rem8::R5), chi8_minus_rem(Rem8::R7))
+            ),
+            |real|::zero()
+        ),
+        |proof|::Identity::<|real|::Real>(
+            |real|::add(
+                |real|::add(
+                    |real|::multiply(chi8_plus_rem(Rem8::R1), chi8_minus_rem(Rem8::R1)),
+                    |real|::multiply(chi8_plus_rem(Rem8::R3), chi8_minus_rem(Rem8::R3))
+                ),
+                |real|::add(
+                    |real|::multiply(chi8_plus_rem(Rem8::R5), chi8_minus_rem(Rem8::R5)),
+                    |real|::multiply(chi8_plus_rem(Rem8::R7), chi8_minus_rem(Rem8::R7))
+                )
+            ),
+            |real|::zero()
+        )
+{
+    let one: |real|::Real = |real|::one();
+    let neg_one: |real|::Real = |real|::negate(one);
+    |real|::add_neg_right(one);
+    |real|::add_comm(neg_one, one);
+    |real|::add_zero_right(|real|::zero());
+    |real|::negate_add(one, one);
+    |real|::add_neg_right(|real|::add(one, one));
+    |real|::mul_one_left(one);
+    real_mul_neg_one_left(one);
+    real_neg_mul_neg(one, one);
+    |real|::mul_one_left(neg_one);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Exact 8th Cyclotomic Ring `Z[zeta_8] = Z[x]/(x^4 + 1)` & Quadratic Gauss Sums
+// ---------------------------------------------------------------------------
+
+public data Cyc8 [copy] {
+    c0: |real|::Real;
+    c1: |real|::Real;
+    c2: |real|::Real;
+    c3: |real|::Real;
+}
+
+public machine cyc8_of_real(
+    r: |real|::Real
+) -> Cyc8 {
+    Cyc8 { c0: r, c1: |real|::zero(), c2: |real|::zero(), c3: |real|::zero() }
+}
+
+public machine cyc8_add(
+    x: Cyc8,
+    y: Cyc8
+) -> Cyc8 {
+    Cyc8 {
+        c0: |real|::add(x.c0, y.c0),
+        c1: |real|::add(x.c1, y.c1),
+        c2: |real|::add(x.c2, y.c2),
+        c3: |real|::add(x.c3, y.c3)
+    }
+}
+
+public machine cyc8_scale(
+    s: |real|::Real,
+    x: Cyc8
+) -> Cyc8 {
+    Cyc8 {
+        c0: |real|::multiply(s, x.c0),
+        c1: |real|::multiply(s, x.c1),
+        c2: |real|::multiply(s, x.c2),
+        c3: |real|::multiply(s, x.c3)
+    }
+}
+
+public machine cyc8_conj(
+    x: Cyc8
+) -> Cyc8 {
+    Cyc8 {
+        c0: x.c0,
+        c1: |real|::negate(x.c3),
+        c2: |real|::negate(x.c2),
+        c3: |real|::negate(x.c1)
+    }
+}
+
+public machine cyc8_mul(
+    x: Cyc8,
+    y: Cyc8
+) -> Cyc8 {
+    Cyc8 {
+        c0: |real|::subtract(
+            |real|::multiply(x.c0, y.c0),
+            |real|::add(
+                |real|::add(|real|::multiply(x.c1, y.c3), |real|::multiply(x.c2, y.c2)),
+                |real|::multiply(x.c3, y.c1)
+            )
+        ),
+        c1: |real|::subtract(
+            |real|::add(|real|::multiply(x.c0, y.c1), |real|::multiply(x.c1, y.c0)),
+            |real|::add(|real|::multiply(x.c2, y.c3), |real|::multiply(x.c3, y.c2))
+        ),
+        c2: |real|::subtract(
+            |real|::add(
+                |real|::add(|real|::multiply(x.c0, y.c2), |real|::multiply(x.c1, y.c1)),
+                |real|::multiply(x.c2, y.c0)
+            ),
+            |real|::multiply(x.c3, y.c3)
+        ),
+        c3: |real|::add(
+            |real|::add(|real|::multiply(x.c0, y.c3), |real|::multiply(x.c1, y.c2)),
+            |real|::add(|real|::multiply(x.c2, y.c1), |real|::multiply(x.c3, y.c0))
+        )
+    }
+}
+
+public machine cyc8_eq_of_parts(
+    x: Cyc8,
+    y: Cyc8
+)
+    requires
+        |proof|::Identity::<|real|::Real>(x.c0, y.c0),
+        |proof|::Identity::<|real|::Real>(x.c1, y.c1),
+        |proof|::Identity::<|real|::Real>(x.c2, y.c2),
+        |proof|::Identity::<|real|::Real>(x.c3, y.c3)
+    ensures |proof|::Identity::<Cyc8>(x, y)
+{
+}
+
+machine cyc8_z0() -> Cyc8 {
+    Cyc8 { c0: |real|::one(), c1: |real|::zero(), c2: |real|::zero(), c3: |real|::zero() }
+}
+
+machine cyc8_z1() -> Cyc8 {
+    Cyc8 { c0: |real|::zero(), c1: |real|::one(), c2: |real|::zero(), c3: |real|::zero() }
+}
+
+machine cyc8_z2() -> Cyc8 {
+    Cyc8 { c0: |real|::zero(), c1: |real|::zero(), c2: |real|::one(), c3: |real|::zero() }
+}
+
+machine cyc8_z3() -> Cyc8 {
+    Cyc8 { c0: |real|::zero(), c1: |real|::zero(), c2: |real|::zero(), c3: |real|::one() }
+}
+
+machine cyc8_z4() -> Cyc8 {
+    Cyc8 { c0: |real|::negate(|real|::one()), c1: |real|::zero(), c2: |real|::zero(), c3: |real|::zero() }
+}
+
+machine cyc8_z5() -> Cyc8 {
+    Cyc8 { c0: |real|::zero(), c1: |real|::negate(|real|::one()), c2: |real|::zero(), c3: |real|::zero() }
+}
+
+machine cyc8_z6() -> Cyc8 {
+    Cyc8 { c0: |real|::zero(), c1: |real|::zero(), c2: |real|::negate(|real|::one()), c3: |real|::zero() }
+}
+
+machine cyc8_z7() -> Cyc8 {
+    Cyc8 { c0: |real|::zero(), c1: |real|::zero(), c2: |real|::zero(), c3: |real|::negate(|real|::one()) }
+}
+
+public machine zeta8_pow(
+    r: Rem8
+) -> Cyc8 {
+    let outcome: Cyc8 = match r {
+        Rem8::R0 -> cyc8_z0(),
+        Rem8::R1 -> cyc8_z1(),
+        Rem8::R2 -> cyc8_z2(),
+        Rem8::R3 -> cyc8_z3(),
+        Rem8::R4 -> cyc8_z4(),
+        Rem8::R5 -> cyc8_z5(),
+        Rem8::R6 -> cyc8_z6(),
+        Rem8::R7 -> cyc8_z7()
+    };
+    outcome
+}
+
+public machine gauss_sum_chi8_plus() -> Cyc8 {
+    cyc8_add(
+        cyc8_add(
+            cyc8_scale(chi8_plus_rem(Rem8::R1), zeta8_pow(Rem8::R1)),
+            cyc8_scale(chi8_plus_rem(Rem8::R3), zeta8_pow(Rem8::R3))
+        ),
+        cyc8_add(
+            cyc8_scale(chi8_plus_rem(Rem8::R5), zeta8_pow(Rem8::R5)),
+            cyc8_scale(chi8_plus_rem(Rem8::R7), zeta8_pow(Rem8::R7))
+        )
+    )
+}
+
+public machine gauss_sum_chi8_minus() -> Cyc8 {
+    cyc8_add(
+        cyc8_add(
+            cyc8_scale(chi8_minus_rem(Rem8::R1), zeta8_pow(Rem8::R1)),
+            cyc8_scale(chi8_minus_rem(Rem8::R3), zeta8_pow(Rem8::R3))
+        ),
+        cyc8_add(
+            cyc8_scale(chi8_minus_rem(Rem8::R5), zeta8_pow(Rem8::R5)),
+            cyc8_scale(chi8_minus_rem(Rem8::R7), zeta8_pow(Rem8::R7))
+        )
+    )
+}
+
+public machine gauss_sum_chi8_plus_exact()
+    ensures |proof|::Identity::<Cyc8>(
+        gauss_sum_chi8_plus(),
+        Cyc8 { c0: |real|::zero(), c1: real_two(), c2: |real|::zero(), c3: |real|::negate(real_two()) }
+    )
+{
+    let z: |real|::Real = |real|::zero();
+    let o: |real|::Real = |real|::one();
+    let n: |real|::Real = |real|::negate(o);
+    |real|::mul_one_left(z);
+    |real|::mul_one_left(o);
+    |real|::mul_one_left(n);
+    |real|::mul_zero_right(n);
+    real_mul_neg_one_left(o);
+    real_neg_mul_neg(o, o);
+    |real|::add_zero_left(z);
+    |real|::add_zero_right(o);
+    |real|::add_zero_left(o);
+    |real|::add_zero_right(n);
+    |real|::add_zero_left(n);
+    |real|::negate_add(o, o);
+    cyc8_eq_of_parts(
+        gauss_sum_chi8_plus(),
+        Cyc8 { c0: z, c1: real_two(), c2: z, c3: |real|::negate(real_two()) }
+    );
+}
+
+public machine gauss_sum_chi8_minus_exact()
+    ensures |proof|::Identity::<Cyc8>(
+        gauss_sum_chi8_minus(),
+        Cyc8 { c0: |real|::zero(), c1: real_two(), c2: |real|::zero(), c3: real_two() }
+    )
+{
+    let z: |real|::Real = |real|::zero();
+    let o: |real|::Real = |real|::one();
+    let n: |real|::Real = |real|::negate(o);
+    |real|::mul_one_left(z);
+    |real|::mul_one_left(o);
+    |real|::mul_zero_right(n);
+    real_neg_mul_neg(o, o);
+    |real|::add_zero_left(z);
+    |real|::add_zero_right(o);
+    |real|::add_zero_left(o);
+    cyc8_eq_of_parts(
+        gauss_sum_chi8_minus(),
+        Cyc8 { c0: z, c1: real_two(), c2: z, c3: real_two() }
+    );
+}
+
+public machine gauss_sum_chi8_plus_square_and_norm_eight()
+    ensures
+        |proof|::Identity::<Cyc8>(
+            cyc8_mul(gauss_sum_chi8_plus(), gauss_sum_chi8_plus()),
+            cyc8_of_real(real_eight())
+        ),
+        |proof|::Identity::<Cyc8>(
+            cyc8_mul(gauss_sum_chi8_plus(), cyc8_conj(gauss_sum_chi8_plus())),
+            cyc8_of_real(real_eight())
+        )
+{
+    gauss_sum_chi8_plus_exact();
+    let z: |real|::Real = |real|::zero();
+    let t: |real|::Real = real_two();
+    let nt: |real|::Real = |real|::negate(t);
+    let f: |real|::Real = real_four();
+    let nf: |real|::Real = |real|::negate(f);
+    let tau: Cyc8 = Cyc8 { c0: z, c1: t, c2: z, c3: nt };
+    |real|::negate_zero();
+    |real|::negate_involutive(t);
+    cyc8_eq_of_parts(cyc8_conj(tau), tau);
+    |real|::mul_zero_left(z);
+    |real|::mul_zero_left(t);
+    |real|::mul_zero_left(nt);
+    |real|::mul_zero_right(t);
+    |real|::mul_zero_right(nt);
+    real_two_mul_two_eq_four();
+    |real|::negate_mul_right(t, t);
+    |real|::negate_mul_left(t, t);
+    real_neg_mul_neg(t, t);
+    |real|::add_zero_right(z);
+    |real|::add_zero_right(nf);
+    |real|::add_zero_left(f);
+    |real|::add_zero_right(f);
+    |real|::negate_add(f, f);
+    |real|::negate_involutive(real_eight());
+    |real|::add_zero_left(real_eight());
+    |real|::add_neg_right(f);
+    cyc8_eq_of_parts(cyc8_mul(tau, tau), cyc8_of_real(real_eight()));
+}
+
+public machine gauss_sum_chi8_minus_square_and_norm_eight()
+    ensures
+        |proof|::Identity::<Cyc8>(
+            cyc8_mul(gauss_sum_chi8_minus(), gauss_sum_chi8_minus()),
+            cyc8_of_real(|real|::negate(real_eight()))
+        ),
+        |proof|::Identity::<Cyc8>(
+            cyc8_mul(gauss_sum_chi8_minus(), cyc8_conj(gauss_sum_chi8_minus())),
+            cyc8_of_real(real_eight())
+        )
+{
+    gauss_sum_chi8_minus_exact();
+    let z: |real|::Real = |real|::zero();
+    let t: |real|::Real = real_two();
+    let nt: |real|::Real = |real|::negate(t);
+    let f: |real|::Real = real_four();
+    let nf: |real|::Real = |real|::negate(f);
+    let tau: Cyc8 = Cyc8 { c0: z, c1: t, c2: z, c3: t };
+    let ctau: Cyc8 = Cyc8 { c0: z, c1: nt, c2: z, c3: nt };
+    |real|::negate_zero();
+    cyc8_eq_of_parts(cyc8_conj(tau), ctau);
+    |real|::mul_zero_left(z);
+    |real|::mul_zero_left(t);
+    |real|::mul_zero_left(nt);
+    |real|::mul_zero_right(t);
+    |real|::mul_zero_right(nt);
+    real_two_mul_two_eq_four();
+    |real|::negate_mul_right(t, t);
+    |real|::add_zero_right(z);
+    |real|::add_zero_right(f);
+    |real|::add_zero_left(f);
+    |real|::add_zero_right(nf);
+    |real|::add_zero_left(nf);
+    |real|::add_zero_left(|real|::negate(real_eight()));
+    |real|::add_zero_left(real_eight());
+    |real|::negate_add(f, f);
+    |real|::negate_involutive(real_eight());
+    |real|::add_neg_right(f);
+    |real|::add_neg_right(nf);
+    |real|::negate_involutive(f);
+    |real|::add_comm(nf, f);
+    cyc8_eq_of_parts(cyc8_mul(tau, tau), cyc8_of_real(|real|::negate(real_eight())));
+    cyc8_eq_of_parts(cyc8_mul(tau, ctau), cyc8_of_real(real_eight()));
+}

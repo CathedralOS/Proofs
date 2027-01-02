@@ -890,6 +890,21 @@ without legacy baggage.
   short-interval zero-counting sandwich (`riemann_von_mangoldt_counting_sandwich`),
   and Weil explicit-formula quadratic positivity criterion
   (`weil_explicit_formula_rh_positivity_step`).
+- `riemann/concrete_pell_regulator_and_zmod8_gauss_sums.omg`: Concrete
+  zero-axiom Cauchy `Real` real quadratic ring `Z[sqrt(2)]` (`quad2_mul_comm`,
+  `quad2_mul_assoc`, `quad2_conj_mul`, `quad2_mul_conj_eq_norm`, Brahmagupta–Pell
+  norm multiplicativity `quad2_norm_mul`), fundamental Pell units
+  `eps_2 = 1 + sqrt(2)` (`N = -1`) and `eta_2 = 3 + 2*sqrt(2)` (`N = 1`),
+  inductive infinite Pell unit tower (`pell_unit_tower_all_norm_one`,
+  `pell_coords_nonneg`, `pell_unit_tower_strictly_increasing`,
+  `pell_eta2_sq_explicit`), inductive Dirichlet regulator additivity
+  (`dirichlet_regulator_power_additivity`), Set-Quotient ring
+  `ZMod8 = Nat % SameMod8` with primitive real characters `chi_8^+` / `chi_8^-`
+  (`chi8_plus_completely_multiplicative`, `chi8_minus_completely_multiplicative`,
+  `chi8_orthogonality_relations`), and exact 8th cyclotomic ring `Z[zeta_8]`
+  quadratic Gauss sums (`gauss_sum_chi8_plus_square_and_norm_eight`:
+  `tau(chi_8^+)^2 == +8`, `gauss_sum_chi8_minus_square_and_norm_eight`:
+  `tau(chi_8^-)^2 == -8`, `|tau|^2 == 8`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1418,6 +1433,18 @@ without legacy baggage.
   curvature normalization (`cheeger_gromov_normalized_curvature_bound`), and
   connected-sum prime-piece surgery volume conservation
   (`connected_sum_piece_volume_conservation`).
+- `poincare/concrete_hamilton_3d_curvature_ode_and_perelman_w_entropy.omg`:
+  Concrete zero-axiom Cauchy `Real` Hamilton 1982 3D curvature operator
+  reaction ODE trace identity & lower bound (`hamilton_3d_trace_reaction_identity`:
+  `6*S' == 4*S^2 + D >= 4*S^2`), exact eigenvalue-gap evolution
+  (`hamilton_3d_gap_evolution_identity`), Hamilton 1982 pinching monotonicity
+  theorem (`hamilton_3d_pinching_monotonicity`:
+  `(l3 - l1)'*S - (l3 - l1)*S' == -(l3 - l1)*(l3*(l2 - l1) + l2*(l1 + 2*l2)) <= 0`),
+  Perelman `W`-entropy parabolic scale invariance & inductive Fisher-information
+  monotonicity chain (`perelman_w_entropy_scale_invariant`,
+  `perelman_w_entropy_monotone_chain`), and Schoen–Yau 1979 3D minimal-surface
+  stability positive-Euler-characteristic obstruction
+  (`schoen_yau_stable_minimal_surface_positive_euler`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
