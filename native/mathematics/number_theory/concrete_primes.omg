@@ -1,0 +1,380 @@
+// Concrete zero-axiom prime arithmetic, Bezout/Euclid's Lemma over `Nat`,
+// finite prime products (`NatList`), and concrete bridge from `Nat` primes
+// `p >= 2` to Cauchy `Complex` Euler-factor lower bounds and invertibility.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/euler_products.omg;
+use mathematics/analysis/real_exponential_bounds.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/number_theory/congruences.omg;
+use mathematics/number_theory/divisibility.omg;
+use mathematics/number_theory/zmod_and_characters.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/nat_int_order.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+public data NatList {
+    case Empty;
+    case Cons(head: |nat|::Nat, tail: NatList);
+}
+
+public machine nat_list_append(
+    left: NatList,
+    right: NatList
+) -> NatList
+    terminates by left
+{
+    let outcome: NatList = match left {
+        NatList::Empty -> right,
+        NatList::Cons { head, tail } -> NatList::Cons { head: head, tail: nat_list_append(tail, right) }
+    };
+    outcome
+}
+
+public machine nat_prod(
+    items: NatList
+) -> |nat|::Nat
+    terminates by items
+{
+    let outcome: |nat|::Nat = match items {
+        NatList::Empty -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        NatList::Cons { head, tail } -> |nat|::mul(head, nat_prod(tail))
+    };
+    outcome
+}
+
+// 1. Finite product of natural numbers is multiplicative over list append.
+public machine nat_prod_append(
+    left: NatList,
+    right: NatList
+)
+    terminates by left
+    ensures |proof|::Identity::<|nat|::Nat>(nat_prod(nat_list_append(left, right)), |nat|::mul(nat_prod(left), nat_prod(right)))
+{
+    transition left {
+        NatList::Empty -> empty_case(right),
+        NatList::Cons { head, tail } -> cons_case(head, tail, right)
+    }
+
+    machine empty_case(
+        right: NatList
+    ) {
+        |nat|::add_zero_right(nat_prod(right));
+    }
+
+    machine cons_case(
+        head: |nat|::Nat,
+        tail: NatList,
+        right: NatList
+    ) {
+        nat_prod_append(tail, right);
+        |zmod_and_characters|::nat_mul_assoc(head, nat_prod(tail), nat_prod(right));
+    }
+}
+
+// 2. Concrete left divisibility under multiplication: `d | b -> d | a * b`.
+public machine divides_mul_left(
+    divisor: |nat|::Nat,
+    quotient: |nat|::Nat,
+    factor: |nat|::Nat,
+    value: |nat|::Nat
+)
+    requires |divisibility|::DividesWith(divisor, quotient, value)
+    ensures |divisibility|::DividesWith(divisor, |nat|::mul(factor, quotient), |nat|::mul(factor, value))
+{
+    |zmod_and_characters|::nat_mul_assoc(divisor, factor, quotient);
+    |nat|::mul_comm(divisor, factor);
+    |zmod_and_characters|::nat_mul_assoc(factor, divisor, quotient);
+}
+
+// 3. Concrete linear-combination divisibility:
+//    `d | a` and `d | b` imply `d | (x * a + y * b)`.
+public machine divides_linear_comb(
+    divisor: |nat|::Nat,
+    q_left: |nat|::Nat,
+    q_right: |nat|::Nat,
+    c_left: |nat|::Nat,
+    c_right: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    requires |divisibility|::DividesWith(divisor, q_left, left), |divisibility|::DividesWith(divisor, q_right, right)
+    ensures |divisibility|::DividesWith(
+        divisor,
+        |nat|::add(|nat|::mul(c_left, q_left), |nat|::mul(c_right, q_right)),
+        |nat|::add(|nat|::mul(c_left, left), |nat|::mul(c_right, right))
+    )
+{
+    divides_mul_left(divisor, q_left, c_left, left);
+    divides_mul_left(divisor, q_right, c_right, right);
+    |divisibility|::divides_add(
+        divisor,
+        |nat|::mul(c_left, left),
+        |nat|::mul(c_right, right),
+        |nat|::mul(c_left, q_left),
+        |nat|::mul(c_right, q_right)
+    );
+}
+
+// Helper: left additive cancellation on `Nat`: `shared + left == shared + right -> left == right`.
+machine nat_add_cancel_left(
+    shared: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(shared, left), |nat|::add(shared, right))
+    ensures |proof|::Identity::<|nat|::Nat>(left, right)
+{
+    |nat_int_order|::nat_le_refl(|nat|::add(shared, left));
+    |nat_int_order|::nat_sub_add_cancel_left(shared, left, right);
+    |nat_int_order|::nat_sub_add_cancel_left(shared, right, left);
+    |nat_int_order|::nat_le_antisymm(left, right);
+}
+
+// 4. Concrete Bezout / Euclid's Lemma over `Nat` (positive Bezout branch):
+//    If `v * a == u * p + 1` (coprimality witness `gcd(p, a) == 1`),
+//    `p * q == a * b` (`p | a * b`), and `v * q == u * b + r`,
+//    then `p * r == b` (`p | b`).
+public machine euclid_lemma_bezout(
+    prime: |nat|::Nat,
+    left: |nat|::Nat,
+    right: |nat|::Nat,
+    u_coeff: |nat|::Nat,
+    v_coeff: |nat|::Nat,
+    prod_quot: |nat|::Nat,
+    rem_quot: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::mul(v_coeff, left), |nat|::add(|nat|::mul(u_coeff, prime), |nat|::Nat::Succ { prev: |nat|::Nat::Zero })), |divisibility|::DividesWith(prime, prod_quot, |nat|::mul(left, right)), |proof|::Identity::<|nat|::Nat>(|nat|::mul(v_coeff, prod_quot), |nat|::add(|nat|::mul(u_coeff, right), rem_quot))
+    ensures |divisibility|::DividesWith(prime, rem_quot, right)
+{
+    |congruences|::nat_mul_add_left(prime, |nat|::mul(u_coeff, right), rem_quot);
+    |zmod_and_characters|::nat_mul_assoc(prime, v_coeff, prod_quot);
+    |nat|::mul_comm(prime, v_coeff);
+    |zmod_and_characters|::nat_mul_assoc(v_coeff, prime, prod_quot);
+    |zmod_and_characters|::nat_mul_assoc(v_coeff, left, right);
+    |congruences|::nat_add_mul_right(|nat|::mul(u_coeff, prime), |nat|::Nat::Succ { prev: |nat|::Nat::Zero }, right);
+    |nat|::add_zero_right(right);
+    |zmod_and_characters|::nat_mul_assoc(u_coeff, prime, right);
+    |nat|::mul_comm(u_coeff, prime);
+    |zmod_and_characters|::nat_mul_assoc(prime, u_coeff, right);
+    nat_add_cancel_left(
+        |nat|::mul(prime, |nat|::mul(u_coeff, right)),
+        |nat|::mul(prime, rem_quot),
+        right
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Concrete Bridge from `Nat` Primes (`p = Succ(Succ(k)) >= 2`) to Cauchy
+// `Real` / `Complex` Euler Factors `1 - chi(p) * p^{-m}`:
+// ---------------------------------------------------------------------------
+
+// Real reciprocal `1 / (k + 2)` of any integer `p = k + 2 >= 2`.
+public machine inv_prime_real(
+    pred2: |nat|::Nat
+) -> |real|::Real {
+    |real_exponential_bounds|::inv_succ_nat(|nat|::Nat::Succ { prev: pred2 })
+}
+
+// 5. Every prime `p = k + 2 >= 2` satisfies `2 <= of_nat(p)` in Cauchy `Real`.
+public machine two_le_of_nat_prime(
+    pred2: |nat|::Nat
+)
+    ensures |real|::Le(
+        |real_embed|::two(),
+        |real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: pred2 } })
+    )
+{
+    let k_real: |real|::Real = |real_embed|::of_nat(pred2);
+    |real_exponential_bounds|::of_nat_nonneg(pred2);
+    |real|::add_assoc(|real|::one(), |real|::one(), k_real);
+    |real|::add_comm(|real_embed|::two(), k_real);
+    |real|::add_assoc(k_real, |real_embed|::two(), |real|::negate(|real_embed|::two()));
+    |real|::add_neg_right(|real_embed|::two());
+    |real|::add_zero_right(k_real);
+}
+
+// 6. Every prime `p = k + 2 >= 2` satisfies `1 / p <= 1 / 2` in Cauchy `Real`.
+public machine inv_prime_le_half(
+    pred2: |nat|::Nat
+)
+    ensures |real|::Le(inv_prime_real(pred2), |real|::half())
+{
+    let p_real: |real|::Real = |real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: pred2 } });
+    let inv_p: |real|::Real = inv_prime_real(pred2);
+    let factor: |real|::Real = |real|::multiply(|real|::half(), inv_p);
+    two_le_of_nat_prime(pred2);
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::inv_clamped_nonneg(p_real, |nat|::Nat::Zero);
+    |real|::nonneg_mul(|real|::half(), inv_p);
+    |real|::mul_le_mul_of_nonneg_right(|real_embed|::two(), p_real, factor);
+    |real|::mul_assoc(|real_embed|::two(), |real|::half(), inv_p);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), |real|::half());
+    |real|::mul_one_left(|real|::half());
+    |real|::half_add_half();
+    |real|::mul_one_left(inv_p);
+    |real|::mul_comm(|real|::half(), inv_p);
+    |real|::mul_assoc(p_real, inv_p, |real|::half());
+    |real_exponential_bounds|::of_nat_succ_mul_inv(|nat|::Nat::Succ { prev: pred2 });
+    |real|::mul_one_left(|real|::half());
+}
+
+// 7. For every prime `p = k + 2 >= 2` and every positive exponent `m + 1 >= 1`,
+//    `(1 / p)^(m + 1) <= 1 / 2`.
+public machine inv_prime_pow_le_half(
+    pred2: |nat|::Nat,
+    exp_pred: |nat|::Nat
+)
+    terminates by exp_pred
+    ensures |real|::Le(|real_sums|::pow_real(inv_prime_real(pred2), |nat|::Nat::Succ { prev: exp_pred }), |real|::half())
+{
+    transition exp_pred {
+        |nat|::Nat::Zero -> zero_case(pred2),
+        |nat|::Nat::Succ { prev } -> succ_case(pred2, prev)
+    }
+
+    machine zero_case(
+        pred2: |nat|::Nat
+    ) {
+        inv_prime_le_half(pred2);
+        |real|::mul_one_right(inv_prime_real(pred2));
+    }
+
+    machine succ_case(
+        pred2: |nat|::Nat,
+        prev: |nat|::Nat
+    ) {
+        let p_real: |real|::Real = |real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: pred2 } });
+        let inv_p: |real|::Real = inv_prime_real(pred2);
+        let tail_pow: |real|::Real = |real_sums|::pow_real(inv_p, |nat|::Nat::Succ { prev: prev });
+        inv_prime_pow_le_half(pred2, prev);
+        inv_prime_le_half(pred2);
+        |real|::inv_clamped_nonneg(p_real, |nat|::Nat::Zero);
+        |real|::inv_nat_one();
+        |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+        |real|::mul_le_mul_of_nonneg_left(inv_p, tail_pow, |real|::half());
+        |real|::mul_le_mul_of_nonneg_right(inv_p, |real|::half(), |real|::half());
+        |real|::le_trans(
+            |real|::multiply(inv_p, tail_pow),
+            |real|::multiply(inv_p, |real|::half()),
+            |real|::multiply(|real|::half(), |real|::half())
+        );
+        // `1/2 <= 1`, so `(1/2)*(1/2) <= 1/2`:
+        |real|::half_add_half();
+        |real|::add_assoc(|real|::half(), |real|::half(), |real|::negate(|real|::half()));
+        |real|::add_neg_right(|real|::half());
+        |real|::add_zero_right(|real|::half());
+        |real|::mul_le_mul_of_nonneg_left(|real|::half(), |real|::half(), |real|::one());
+        |real|::mul_one_right(|real|::half());
+        |real|::le_trans(
+            |real|::multiply(inv_p, tail_pow),
+            |real|::multiply(|real|::half(), |real|::half()),
+            |real|::half()
+        );
+    }
+}
+
+// Local prime Dirichlet Euler factor `1 - chi(p) * (1/p)^(m + 1)`.
+public machine prime_euler_factor(
+    chi_p: |complex|::Complex,
+    pred2: |nat|::Nat,
+    exp_pred: |nat|::Nat
+) -> |complex|::Complex {
+    |euler_products|::euler_factor(
+        |complex_field|::scale(
+            |real_sums|::pow_real(inv_prime_real(pred2), |nat|::Nat::Succ { prev: exp_pred }),
+            chi_p
+        )
+    )
+}
+
+// Helper: `chi_p.re <= 1` and `0 <= w <= 1/2` implies `w * chi_p.re <= 1 - inv_nat(1)`.
+machine scaled_char_re_le_half(
+    chi_p: |complex|::Complex,
+    weight: |real|::Real
+)
+    requires |real|::Le(chi_p.re, |real|::one()), |real|::Nonneg(weight), |real|::Le(weight, |real|::half())
+    ensures |real|::Le(
+        |complex_field|::scale(weight, chi_p).re,
+        |real|::subtract(|real|::one(), |real|::inv_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }))
+    )
+{
+    |real|::mul_le_mul_of_nonneg_left(weight, chi_p.re, |real|::one());
+    |real|::mul_one_right(weight);
+    |real|::le_trans(|real|::multiply(weight, chi_p.re), weight, |real|::half());
+    |real|::inv_nat_one();
+    |real|::half_add_half();
+    |real|::add_assoc(|real|::half(), |real|::half(), |real|::negate(|real|::half()));
+    |real|::add_neg_right(|real|::half());
+    |real|::add_zero_right(|real|::half());
+}
+
+// 8. Concrete Prime Euler-Factor Lower Bound:
+//    for every prime `p = k + 2 >= 2`, exponent `m + 1 >= 1`, and character
+//    value `chi_p` with `Re(chi_p) <= 1`,
+//    `1 / 4 <= |1 - chi_p * p^{-(m + 1)}|^2`.
+public machine prime_euler_factor_norm_sq_ge_quarter(
+    chi_p: |complex|::Complex,
+    pred2: |nat|::Nat,
+    exp_pred: |nat|::Nat
+)
+    requires |real|::Le(chi_p.re, |real|::one())
+    ensures |real|::Le(
+        |real|::inv_nat(|real|::sq_bound(|nat|::Nat::Succ { prev: |nat|::Nat::Zero })),
+        |complex|::norm_sq(prime_euler_factor(chi_p, pred2, exp_pred))
+    )
+{
+    let p_real: |real|::Real = |real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: pred2 } });
+    let inv_p: |real|::Real = inv_prime_real(pred2);
+    let weight: |real|::Real = |real_sums|::pow_real(inv_p, |nat|::Nat::Succ { prev: exp_pred });
+    |real|::inv_clamped_nonneg(p_real, |nat|::Nat::Zero);
+    |real_sums|::pow_real_nonneg(inv_p, |nat|::Nat::Succ { prev: exp_pred });
+    inv_prime_pow_le_half(pred2, exp_pred);
+    scaled_char_re_le_half(chi_p, weight);
+    |euler_products|::euler_factor_norm_sq_lower_bound(
+        |complex_field|::scale(weight, chi_p),
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    );
+}
+
+machine complex_mul_inv_right(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(value, |complex_field|::inv(value, bound)),
+        |complex|::one()
+    )
+{
+    |complex_field|::mul_inv_right_re(value, bound);
+    |complex_field|::mul_inv_right_im(value, bound);
+}
+
+// 9. Concrete Prime Euler-Factor Invertibility in Cauchy `Complex`:
+//    for every prime `p >= 2`, exponent `m + 1 >= 1`, and `Re(chi_p) <= 1`,
+//    `(1 - chi_p * p^{-(m + 1)}) * inv(..., 3) == 1` (exact `Identity<Complex>`).
+public machine prime_euler_factor_invertible(
+    chi_p: |complex|::Complex,
+    pred2: |nat|::Nat,
+    exp_pred: |nat|::Nat
+)
+    requires |real|::Le(chi_p.re, |real|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(
+            prime_euler_factor(chi_p, pred2, exp_pred),
+            |complex_field|::inv(prime_euler_factor(chi_p, pred2, exp_pred), |real|::sq_bound(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }))
+        ),
+        |complex|::one()
+    )
+{
+    prime_euler_factor_norm_sq_ge_quarter(chi_p, pred2, exp_pred);
+    complex_mul_inv_right(
+        prime_euler_factor(chi_p, pred2, exp_pred),
+        |real|::sq_bound(|nat|::Nat::Succ { prev: |nat|::Nat::Zero })
+    );
+}

@@ -281,6 +281,12 @@ without legacy baggage.
   `nat_mod_eq_mul_right`), plus native `|proof|::Identity` Dirichlet character
   orthogonality (`char_map_one_of_nonzero`, `char_eval_unit_nonzero`,
   `char_orthogonality_nonprincipal`).
+- `mathematics/number_theory/concrete_primes.omg`: 9 concrete zero-axiom prime
+  arithmetic, Bezout/Euclid's Lemma, and prime Euler-factor theorems
+  (`nat_prod_append`, `divides_mul_left`, `divides_linear_comb`,
+  `euclid_lemma_bezout`, `two_le_of_nat_prime`, `inv_prime_le_half`,
+  `inv_prime_pow_le_half`, `prime_euler_factor_norm_sq_ge_quarter`, and
+  concrete prime Euler-factor invertibility `prime_euler_factor_invertible`).
 - `mathematics/topology/spaces.omg`: General topology and 3D Poincaré building
   blocks (`retract_unique`, `gluing_short_leg_bound`, `gluing_inverse_bound`,
   `homotopy_equiv_preserves_simply_connected`, `homeomorphic_via_smooth_model`,
@@ -308,6 +314,14 @@ without legacy baggage.
   `stereo_overlap_norm_sq_mul` (`||sigma_N(q)||^2 * ||sigma_S(q)||^2 == 1`),
   and exact sphere-inversion chart transition law
   `stereo_transition_inversion`).
+- `mathematics/topology/simplicial_homology.omg`: 8 concrete zero-axiom
+  simplicial chain complex and 3-manifold top-homology vanishing theorems
+  (`boundary_1_of_boundary_2_zero` (`d_1 o d_2 == 0`),
+  `boundary_2_of_boundary_3_zero` (`d_2 o d_3 == 0`), `euler_char_sphere2`
+  (`chi(S^2) == 2`), `euler_char_sphere3` (`chi(S^3) == 0`),
+  `gallery_boundary_l1_nonneg`, `gallery_diff_le_boundary_l1`,
+  `top_cycle_const_along_gallery`, and concrete non-compact top-cycle vanishing
+  `noncompact_top_cycle_vanishes` (`H_3(M) = 0`)).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified

@@ -38,10 +38,12 @@
     {"path": "mathematics/number_theory/euclidean.omg", "check_at_root": false},
     {"path": "mathematics/number_theory/congruences.omg", "check_at_root": true},
     {"path": "mathematics/number_theory/zmod_and_characters.omg", "check_at_root": true},
+    {"path": "mathematics/number_theory/concrete_primes.omg", "check_at_root": true},
     {"path": "mathematics/topology/spaces.omg", "check_at_root": true},
     {"path": "mathematics/topology/homotopy_and_homeo.omg", "check_at_root": true},
     {"path": "mathematics/topology/sphere3_geometry.omg", "check_at_root": true},
     {"path": "mathematics/topology/sphere3_atlas.omg", "check_at_root": true},
+    {"path": "mathematics/topology/simplicial_homology.omg", "check_at_root": true},
     {"path": "riemann/statements.omg", "check_at_root": true},
     {"path": "riemann/heights.omg", "check_at_root": true},
     {"path": "riemann/twisted_lattice.omg", "check_at_root": true},
@@ -984,6 +986,34 @@
       "source": "mathematics/analysis/real_calculus.omg",
       "old": "    requires |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_a, step)), eps), |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_b, step)), eps)",
       "new": "    requires |real|::Le(|real|::abs(real_deriv_rem(func, point, slope_a, step)), eps)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "simplicial_homology_gallery_missing_ih",
+      "source": "mathematics/topology/simplicial_homology.omg",
+      "old": "        gallery_diff_le_boundary_l1(chain, rest);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "simplicial_homology_noncompact_missing_cycle_premise",
+      "source": "mathematics/topology/simplicial_homology.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(gallery_boundary_l1(chain, path), |real|::zero()), |proof|::Identity::<|real|::Real>(invoke chain(gallery_end(path)), |real|::zero())",
+      "new": "    requires |proof|::Identity::<|real|::Real>(invoke chain(gallery_end(path)), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_primes_bezout_missing_coprime_premise",
+      "source": "mathematics/number_theory/concrete_primes.omg",
+      "old": "    requires |proof|::Identity::<|nat|::Nat>(|nat|::mul(v_coeff, left), |nat|::add(|nat|::mul(u_coeff, prime), |nat|::Nat::Succ { prev: |nat|::Nat::Zero })), |divisibility|::DividesWith(prime, prod_quot, |nat|::mul(left, right)), |proof|::Identity::<|nat|::Nat>(|nat|::mul(v_coeff, prod_quot), |nat|::add(|nat|::mul(u_coeff, right), rem_quot))",
+      "new": "    requires |divisibility|::DividesWith(prime, prod_quot, |nat|::mul(left, right)), |proof|::Identity::<|nat|::Nat>(|nat|::mul(v_coeff, prod_quot), |nat|::add(|nat|::mul(u_coeff, right), rem_quot))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_primes_euler_factor_missing_char_bound",
+      "source": "mathematics/number_theory/concrete_primes.omg",
+      "old": "    requires |real|::Le(chi_p.re, |real|::one())\n    ensures |proof|::Identity::<|complex|::Complex>(",
+      "new": "    ensures |proof|::Identity::<|complex|::Complex>(",
       "expect": "cannot prove"
     }
   ]
