@@ -1,0 +1,462 @@
+// Concrete zero-axiom Cauchy `Real` / `Vec3` 3-manifold connected-sum neck
+// geometry (sphere-inversion collar involution across a radius-`R` gluing seam
+// `S^2(R)` in `R^3 \ {0}`), 3-manifold connected-sum Euler characteristic
+// additivity (`chi(M # N) == chi(M) + chi(N)` since `chi(S^3) == 0`), and
+// discrete width-slab descent horizon bound.
+//
+// Proves directly in Omega's mathematical proof kernel over `gram_schmidt.omg`,
+// `concrete_pl_smoothing.omg`, and `simplicial_homology.omg` with ZERO axioms
+// and ZERO `sorry`:
+// 1. `sphere_inversion_norm_sq_mul`:
+//    for `inv_R(v) = (R^2 / ||v||^2) * v` (`1/(b+1) <= ||v||^2`),
+//    `||inv_R(v)||^2 * ||v||^2 == R^4`
+// 2. `sphere_inversion_fixes_seam`:
+//    on the seam 2-sphere `||v||^2 == R^2`, `inv_R(v) == v` (`Identity<Vec3>`)
+// 3. `sphere_inversion_involutive`:
+//    exact diffeomorphism involution `inv_R(inv_R(v)) == v` (`Identity<Vec3>`)
+//    on the collar `R^3 \ {0}`!
+// 4. `sphere_inversion_swaps_inner_to_outer`:
+//    if `||v||^2 <= R^2` and `1/(b+1) <= ||v||^2` and `0 <= R^2`, then
+//    `R^2 <= ||inv_R(v)||^2` (maps the inner collar flank into the outer flank!)
+// 5. `connected_sum_euler_char_step`:
+//    `chi(M # N) = chi(M) + chi(N) - chi(S^3) == chi(M) + chi(N)`
+//    (using `simplicial_homology.omg::euler_char_sphere3`!)
+// 6. `connected_sum_sphere_chain_euler_zero`:
+//    by structural induction on `n: Nat`, the connected sum of `n` copies of `S^3`
+//    has Euler characteristic `0`!
+// 7. `width_slab_telescoping` & `width_slab_horizon_bound`:
+//    concrete Cauchy `Real` version of `poincare/barrier.omg::width_slab_comparison`:
+//    if width drops by at least `drop` across each of `steps` slabs (`defect <= 0`)
+//    and `0 <= width(steps)`, then `of_nat(steps) * drop <= width(0)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/simplicial_homology.omg;
+use poincare/concrete_pl_smoothing.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Connected-Sum Collar Gluing Map: Sphere Inversion in `R^3 \ {0}`
+// ---------------------------------------------------------------------------
+
+// Sphere inversion across the seam 2-sphere of squared radius `r2_seam > 0`:
+//   inv_R(v) = (r2_seam / ||v||^2) * v.
+public machine sphere_inversion(
+    vec: |gram_schmidt|::Vec3,
+    r2_seam: |real|::Real,
+    bound: |nat|::Nat
+) -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::vec3_scale(
+        |real|::multiply(r2_seam, |real|::inv_clamped(|gram_schmidt|::vec3_norm_sq(vec), bound)),
+        vec
+    )
+}
+
+// Helper: `((R2 * inv_v) * (R2 * inv_v)) * v2 == (R2 * R2) * inv_v` when `v2 * inv_v == 1`.
+machine inversion_norm_sq_step(
+    r2_seam: |real|::Real,
+    v2: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), v2)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(
+                |real|::multiply(r2_seam, |real|::inv_clamped(v2, bound)),
+                |real|::multiply(r2_seam, |real|::inv_clamped(v2, bound))
+            ),
+            v2
+        ),
+        |real|::multiply(|real|::multiply(r2_seam, r2_seam), |real|::inv_clamped(v2, bound))
+    )
+{
+    let inv_v: |real|::Real = |real|::inv_clamped(v2, bound);
+    |real_ring|::real_mul_four_swap(r2_seam, inv_v, r2_seam, inv_v);
+    |real|::mul_assoc(|real|::multiply(r2_seam, r2_seam), |real|::multiply(inv_v, inv_v), v2);
+    |real|::mul_assoc(inv_v, inv_v, v2);
+    |real|::mul_comm(inv_v, v2);
+    |real|::mul_inv_clamped_right(v2, bound);
+    |real|::mul_one_right(inv_v);
+}
+
+// 1. Exact Radial Reciprocal Law for Sphere Inversion:
+//    `||inv_R(v)||^2 * ||v||^2 == R^4` (where `R^2 = r2_seam`).
+public machine sphere_inversion_norm_sq_mul(
+    vec: |gram_schmidt|::Vec3,
+    r2_seam: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |gram_schmidt|::vec3_norm_sq(vec))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(|gram_schmidt|::vec3_norm_sq(sphere_inversion(vec, r2_seam, bound)), |gram_schmidt|::vec3_norm_sq(vec)),
+        |real|::multiply(r2_seam, r2_seam)
+    )
+{
+    let v2: |real|::Real = |gram_schmidt|::vec3_norm_sq(vec);
+    let inv_v: |real|::Real = |real|::inv_clamped(v2, bound);
+    |concrete_pl_smoothing|::vec3_norm_sq_scale(|real|::multiply(r2_seam, inv_v), vec);
+    inversion_norm_sq_step(r2_seam, v2, bound);
+    |real|::mul_assoc(|real|::multiply(r2_seam, r2_seam), inv_v, v2);
+    |real|::mul_comm(inv_v, v2);
+    |real|::mul_inv_clamped_right(v2, bound);
+    |real|::mul_one_right(|real|::multiply(r2_seam, r2_seam));
+}
+
+// 2. Seam-Sphere Fixpoint Law:
+//    for every point `v` on the gluing seam sphere `||v||^2 == r2_seam`,
+//    `sphere_inversion(v, r2_seam, bound) == v` (exact `Identity<Vec3>`).
+public machine sphere_inversion_fixes_seam(
+    vec: |gram_schmidt|::Vec3,
+    r2_seam: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |gram_schmidt|::vec3_norm_sq(vec)), |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(vec), r2_seam)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(sphere_inversion(vec, r2_seam, bound), vec)
+{
+    |real|::mul_inv_clamped_right(|gram_schmidt|::vec3_norm_sq(vec), bound);
+    |real|::mul_one_left(vec.x);
+    |real|::mul_one_left(vec.y);
+    |real|::mul_one_left(vec.z);
+}
+
+// Helper: `(R2 * inv_w) * (R2 * inv_v) == 1` whenever `w * v == R2 * R2`, `1/(b1+1) <= v`, `1/(b2+1) <= w`.
+machine inversion_double_scale_eq_one(
+    r2_seam: |real|::Real,
+    v2: |real|::Real,
+    w2: |real|::Real,
+    bound_v: |nat|::Nat,
+    bound_w: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_v), v2), |real|::Le(|real|::inv_nat(bound_w), w2), |proof|::Identity::<|real|::Real>(|real|::multiply(w2, v2), |real|::multiply(r2_seam, r2_seam))
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::multiply(
+            |real|::multiply(r2_seam, |real|::inv_clamped(w2, bound_w)),
+            |real|::multiply(r2_seam, |real|::inv_clamped(v2, bound_v))
+        ),
+        |real|::one()
+    )
+{
+    let inv_w: |real|::Real = |real|::inv_clamped(w2, bound_w);
+    let inv_v: |real|::Real = |real|::inv_clamped(v2, bound_v);
+    |real_ring|::real_mul_four_swap(r2_seam, inv_w, r2_seam, inv_v);
+    // `(R2 * R2) * (inv_w * inv_v) == (w2 * v2) * (inv_w * inv_v) == (w2 * inv_w) * (v2 * inv_v) == 1`:
+    |real_ring|::real_mul_four_swap(w2, v2, inv_w, inv_v);
+    |real|::mul_inv_clamped_right(w2, bound_w);
+    |real|::mul_inv_clamped_right(v2, bound_v);
+    |real|::mul_one_left(|real|::one());
+}
+
+// Helper: `k1 * (k2 * v) == v` when `k1 * k2 == 1` (`Identity<Vec3>`).
+machine vec3_double_scale_unit(
+    k1: |real|::Real,
+    k2: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(k1, k2), |real|::one())
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        |gram_schmidt|::vec3_scale(k1, |gram_schmidt|::vec3_scale(k2, vec)),
+        vec
+    )
+{
+    |real|::mul_assoc(k1, k2, vec.x);
+    |real|::mul_assoc(k1, k2, vec.y);
+    |real|::mul_assoc(k1, k2, vec.z);
+    |real|::mul_one_left(vec.x);
+    |real|::mul_one_left(vec.y);
+    |real|::mul_one_left(vec.z);
+}
+
+// 3. Exact Collar Gluing Involution:
+//    `sphere_inversion(sphere_inversion(v, r2_seam, bound_v), r2_seam, bound_w) == v`
+//    (`Identity<Vec3>` — proves the connected-sum neck gluing map is an exact involution!).
+public machine sphere_inversion_involutive(
+    vec: |gram_schmidt|::Vec3,
+    r2_seam: |real|::Real,
+    bound_v: |nat|::Nat,
+    bound_w: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound_v), |gram_schmidt|::vec3_norm_sq(vec)), |real|::Le(|real|::inv_nat(bound_w), |gram_schmidt|::vec3_norm_sq(sphere_inversion(vec, r2_seam, bound_v)))
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        sphere_inversion(sphere_inversion(vec, r2_seam, bound_v), r2_seam, bound_w),
+        vec
+    )
+{
+    let w_vec: |gram_schmidt|::Vec3 = sphere_inversion(vec, r2_seam, bound_v);
+    let k1: |real|::Real = |real|::multiply(r2_seam, |real|::inv_clamped(|gram_schmidt|::vec3_norm_sq(w_vec), bound_w));
+    let k2: |real|::Real = |real|::multiply(r2_seam, |real|::inv_clamped(|gram_schmidt|::vec3_norm_sq(vec), bound_v));
+    sphere_inversion_norm_sq_mul(vec, r2_seam, bound_v);
+    inversion_double_scale_eq_one(r2_seam, |gram_schmidt|::vec3_norm_sq(vec), |gram_schmidt|::vec3_norm_sq(w_vec), bound_v, bound_w);
+    vec3_double_scale_unit(k1, k2, vec);
+}
+
+// Helper: `0 <= r2`, `1/(b+1) <= v2`, `v2 <= r2`, `w2 * v2 == r2 * r2` imply `r2 <= w2`.
+machine reciprocal_swap_le(
+    r2_seam: |real|::Real,
+    v2: |real|::Real,
+    w2: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(r2_seam), |real|::Le(|real|::inv_nat(bound), v2), |real|::Le(v2, r2_seam), |proof|::Identity::<|real|::Real>(|real|::multiply(w2, v2), |real|::multiply(r2_seam, r2_seam))
+    ensures |real|::Le(r2_seam, w2)
+{
+    let inv_v: |real|::Real = |real|::inv_clamped(v2, bound);
+    // `r2 * v2 <= r2 * r2 == w2 * v2`, then multiply both sides by `inv_v >= 0`:
+    |real|::mul_le_mul_of_nonneg_left(r2_seam, v2, r2_seam);
+    |real|::inv_clamped_nonneg(v2, bound);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(r2_seam, v2), |real|::multiply(w2, v2), inv_v);
+    |real|::mul_assoc(r2_seam, v2, inv_v);
+    |real|::mul_assoc(w2, v2, inv_v);
+    |real|::mul_inv_clamped_right(v2, bound);
+    |real|::mul_one_right(r2_seam);
+    |real|::mul_one_right(w2);
+}
+
+// 4. Inner-to-Outer Collar Flank Swapping:
+//    for every point `v` in the inner collar (`1/(b+1) <= ||v||^2 <= R^2`),
+//    its image `inv_R(v)` lies in the outer collar (`R^2 <= ||inv_R(v)||^2`).
+public machine sphere_inversion_swaps_inner_to_outer(
+    vec: |gram_schmidt|::Vec3,
+    r2_seam: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(r2_seam), |real|::Le(|real|::inv_nat(bound), |gram_schmidt|::vec3_norm_sq(vec)), |real|::Le(|gram_schmidt|::vec3_norm_sq(vec), r2_seam)
+    ensures |real|::Le(r2_seam, |gram_schmidt|::vec3_norm_sq(sphere_inversion(vec, r2_seam, bound)))
+{
+    sphere_inversion_norm_sq_mul(vec, r2_seam, bound);
+    reciprocal_swap_le(r2_seam, |gram_schmidt|::vec3_norm_sq(vec), |gram_schmidt|::vec3_norm_sq(sphere_inversion(vec, r2_seam, bound)), bound);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Concrete 3-Manifold Connected-Sum Euler Characteristic (`chi(S^3) == 0`)
+// ---------------------------------------------------------------------------
+
+public machine euler_char_s3_val() -> |real|::Real {
+    let one: |real|::Real = |real|::one();
+    let two: |real|::Real = |real|::add(one, one);
+    let four: |real|::Real = |real|::add(two, two);
+    let five: |real|::Real = |real|::add(four, one);
+    let ten: |real|::Real = |real|::add(five, five);
+    |simplicial_homology|::euler_char_3(five, ten, ten, five)
+}
+
+machine euler_char_s3_eq_zero()
+    ensures |proof|::Identity::<|real|::Real>(euler_char_s3_val(), |real|::zero())
+{
+    let one: |real|::Real = |real|::one();
+    let two: |real|::Real = |real|::add(one, one);
+    let four: |real|::Real = |real|::add(two, two);
+    let five: |real|::Real = |real|::add(four, one);
+    let ten: |real|::Real = |real|::add(five, five);
+    |simplicial_homology|::euler_char_sphere3(five, ten);
+}
+
+// Connected-sum Euler characteristic in dimension 3: `chi(M # N) = chi(M) + chi(N) - chi(S^3)`.
+public machine connected_sum_euler_3(
+    chi_left: |real|::Real,
+    chi_right: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::add(chi_left, chi_right), euler_char_s3_val())
+}
+
+// 5. Connected-Sum Euler Characteristic Additivity in Dimension 3:
+//    `chi(M # N) == chi(M) + chi(N)` (because `chi(S^3) == 0` from `simplicial_homology.omg`!).
+public machine connected_sum_euler_char_step(
+    chi_left: |real|::Real,
+    chi_right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        connected_sum_euler_3(chi_left, chi_right),
+        |real|::add(chi_left, chi_right)
+    )
+{
+    euler_char_s3_eq_zero();
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::add(chi_left, chi_right));
+}
+
+// Euler characteristic of an `n`-fold connected sum of `S^3` summands (`S^3 # ... # S^3`).
+public machine sphere_chain_euler_3(
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> euler_char_s3_val(),
+        |nat|::Nat::Succ { prev } -> connected_sum_euler_3(sphere_chain_euler_3(prev), euler_char_s3_val())
+    };
+    outcome
+}
+
+// 6. Concrete Connected-Sum Sphere Chain Euler Vanishing:
+//    for EVERY `n: Nat`, `chi(S^3 # ... # S^3) == 0`.
+public machine connected_sum_sphere_chain_euler_zero(
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(sphere_chain_euler_3(count), |real|::zero())
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+        euler_char_s3_eq_zero();
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        connected_sum_sphere_chain_euler_zero(prev);
+        connected_sum_euler_char_step(sphere_chain_euler_3(prev), euler_char_s3_val());
+        euler_char_s3_eq_zero();
+        |real|::add_zero_right(|real|::zero());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Concrete Width-Slab Descent & Finite-Slab Extinction Horizon
+// ---------------------------------------------------------------------------
+
+// Accumulated width-slab defect `sum_{k<steps} (width(k+1) + drop - width(k))`.
+public machine width_slab_defect_sum(
+    width: |real_sequences|::RealSeq,
+    drop: |real|::Real,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(
+            width_slab_defect_sum(width, drop, prev),
+            |real|::subtract(|real|::add(invoke width(|nat|::Nat::Succ { prev: prev }), drop), invoke width(prev))
+        )
+    };
+    outcome
+}
+
+// Helper for telescoping step:
+// `((w_p + elapsed) - w_0) + ((w_n + drop) - w_p) == (w_n + (elapsed + drop)) - w_0`.
+machine width_slab_step_eq(
+    w_prev: |real|::Real,
+    w_next: |real|::Real,
+    w_init: |real|::Real,
+    elapsed: |real|::Real,
+    drop: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(
+            |real|::subtract(|real|::add(w_prev, elapsed), w_init),
+            |real|::subtract(|real|::add(w_next, drop), w_prev)
+        ),
+        |real|::subtract(|real|::add(w_next, |real|::add(elapsed, drop)), w_init)
+    )
+{
+    let total: |real|::Real = |real|::add(w_next, |real|::add(elapsed, drop));
+    |real_ring|::real_sub_add_sub(|real|::add(w_prev, elapsed), w_init, |real|::add(w_next, drop), w_prev);
+    |real_ring|::real_add_four_swap(w_prev, elapsed, w_next, drop);
+    |real|::add_comm(w_prev, w_next);
+    |real|::add_assoc(w_next, w_prev, |real|::add(elapsed, drop));
+    |real|::add_comm(w_prev, |real|::add(elapsed, drop));
+    |real|::add_assoc(w_next, |real|::add(elapsed, drop), w_prev);
+    |real|::add_comm(total, w_prev);
+    |real|::add_comm(w_init, w_prev);
+    |real|::negate_add(w_prev, w_init);
+    |real_ring|::real_add_four_swap(w_prev, total, |real|::negate(w_prev), |real|::negate(w_init));
+    |real|::add_neg_right(w_prev);
+    |real|::add_zero_left(|real|::subtract(total, w_init));
+}
+
+// 7. Exact Width-Slab Telescoping Identity:
+//    `width_slab_defect_sum(width, drop, steps) == (width(steps) + of_nat(steps) * drop) - width(0)`.
+public machine width_slab_telescoping(
+    width: |real_sequences|::RealSeq,
+    drop: |real|::Real,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |proof|::Identity::<|real|::Real>(
+        width_slab_defect_sum(width, drop, steps),
+        |real|::subtract(
+            |real|::add(invoke width(steps), |real|::multiply(|real_embed|::of_nat(steps), drop)),
+            invoke width(|nat|::Nat::Zero)
+        )
+    )
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(width, drop),
+        |nat|::Nat::Succ { prev } -> succ_case(width, drop, prev)
+    }
+
+    machine zero_case(
+        width: |real_sequences|::RealSeq,
+        drop: |real|::Real
+    ) {
+        |real|::mul_zero_left(drop);
+        |real|::add_zero_right(invoke width(|nat|::Nat::Zero));
+        |real|::add_neg_right(invoke width(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        width: |real_sequences|::RealSeq,
+        drop: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let elapsed: |real|::Real = |real|::multiply(|real_embed|::of_nat(prev), drop);
+        width_slab_telescoping(width, drop, prev);
+        width_slab_step_eq(
+            invoke width(prev),
+            invoke width(|nat|::Nat::Succ { prev: prev }),
+            invoke width(|nat|::Nat::Zero),
+            elapsed,
+            drop
+        );
+        |real_ring|::real_mul_add_right(|real|::one(), |real_embed|::of_nat(prev), drop);
+        |real|::mul_one_left(drop);
+        |real|::add_comm(drop, elapsed);
+    }
+}
+
+// Helper: `0 <= tail` and `(tail + elapsed) - init <= 0` imply `elapsed <= init`.
+machine width_horizon_algebra(
+    tail: |real|::Real,
+    elapsed: |real|::Real,
+    init: |real|::Real
+)
+    requires |real|::Nonneg(tail), |real|::Le(|real|::subtract(|real|::add(tail, elapsed), init), |real|::zero())
+    ensures |real|::Le(elapsed, init)
+{
+    // `elapsed <= tail + elapsed`:
+    |real|::add_assoc(tail, elapsed, |real|::negate(elapsed));
+    |real|::add_neg_right(elapsed);
+    |real|::add_zero_right(tail);
+    // `tail + elapsed <= init`:
+    |real|::add_zero_left(|real|::negate(|real|::subtract(|real|::add(tail, elapsed), init)));
+    |real|::negate_add(|real|::add(tail, elapsed), |real|::negate(init));
+    |real|::negate_involutive(init);
+    |real|::add_comm(|real|::negate(|real|::add(tail, elapsed)), init);
+    |real|::le_trans(elapsed, |real|::add(tail, elapsed), init);
+}
+
+// 8. Concrete Width-Slab Finite-Extinction Horizon Bound:
+//    if `width_slab_defect_sum(width, drop, steps) <= 0` and `0 <= width(steps)`,
+//    then `of_nat(steps) * drop <= width(0)` (bounding the total number of slabs!).
+public machine width_slab_horizon_bound(
+    width: |real_sequences|::RealSeq,
+    drop: |real|::Real,
+    steps: |nat|::Nat
+)
+    requires |real|::Nonneg(invoke width(steps)), |real|::Le(width_slab_defect_sum(width, drop, steps), |real|::zero())
+    ensures |real|::Le(|real|::multiply(|real_embed|::of_nat(steps), drop), invoke width(|nat|::Nat::Zero))
+{
+    width_slab_telescoping(width, drop, steps);
+    width_horizon_algebra(
+        invoke width(steps),
+        |real|::multiply(|real_embed|::of_nat(steps), drop),
+        invoke width(|nat|::Nat::Zero)
+    );
+}
