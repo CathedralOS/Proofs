@@ -96,6 +96,7 @@
     {"path": "riemann/concrete_explicit_formula_and_von_mangoldt.omg", "check_at_root": true},
     {"path": "riemann/concrete_gauss_sums_and_polya_vinogradov.omg", "check_at_root": true},
     {"path": "riemann/concrete_hecke_operators_and_ramanujan_petersson.omg", "check_at_root": true},
+    {"path": "riemann/concrete_quadratic_number_fields_and_galois.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -142,6 +143,7 @@
     {"path": "poincare/concrete_van_kampen_and_fundamental_group.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_w_entropy_and_surgery.omg", "check_at_root": true},
     {"path": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg", "check_at_root": true},
+    {"path": "poincare/concrete_3manifold_triangulations_and_pachner.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1817,6 +1819,34 @@
       "source": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg",
       "old": "    requires |real|::Nonneg(theta), |real|::Le(theta, |real|::one()), |real|::Le(r_min, r_neck), |real|::Le(r_min, r_cap)",
       "new": "    requires |real|::Nonneg(theta), |real|::Le(r_min, r_neck), |real|::Le(r_min, r_cap)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_quad_norm_prod_missing_ih",
+      "source": "riemann/concrete_quadratic_number_fields_and_galois.omg",
+      "old": "        quad_norm_product_chain(disc, seq, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_quad_imag_norm_zero_missing_neg_d",
+      "source": "riemann/concrete_quadratic_number_fields_and_galois.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(b_neg_d), |real|::negate(disc)), |proof|::Identity::<|real|::Real>(quad_norm(disc, x), |real|::zero())",
+      "new": "    requires |proof|::Identity::<|real|::Real>(quad_norm(disc, x), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pachner_seq_missing_ih",
+      "source": "poincare/concrete_3manifold_triangulations_and_pachner.omg",
+      "old": "        pachner_sequence_preserves_closed_3manifold_invariants(tail, apply_pachner_move(move_kind, tri));\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pachner_edge_balance_missing_ds",
+      "source": "poincare/concrete_3manifold_triangulations_and_pachner.omg",
+      "old": "    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))\n    ensures |proof|::Identity::<|nat|::Nat>(tri.edges, nat_add(tri.vertices, tri.tetrahedra))",
+      "new": "    requires |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))\n    ensures |proof|::Identity::<|nat|::Nat>(tri.edges, nat_add(tri.vertices, tri.tetrahedra))",
       "expect": "cannot prove"
     }
   ]

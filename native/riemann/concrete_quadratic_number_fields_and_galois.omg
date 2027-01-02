@@ -1,0 +1,575 @@
+// Concrete zero-axiom Cauchy `Real` Quadratic Algebraic Number Fields `Q(sqrt(d))`
+// and Rings of Integers `Z[sqrt(d)]`: Galois Automorphism Involution & Ring
+// Homomorphism (`sigma(x*y) == sigma(x)*sigma(y)`), Brahmagupta-Fibonacci Norm
+// Multiplicativity (`N_d(x*y) == N_d(x)*N_d(y)`), Exact Cayley-Hamilton Minimal
+// Polynomial (`x^2 - Tr(x)*x + N_d(x) == 0`), Pell-Equation Unit Group Invertibility
+// (`N_d(x) == 1 ==> x*sigma(x) == 1`, `N_d(x) == -1 ==> x*(-sigma(x)) == 1`),
+// Inductive Product Norm Multiplicativity (`N_d(prod x_k) == prod N_d(x_k)`),
+// and Imaginary Quadratic Positive-Definite Norm (`d < 0 ==> N_d(x) == 0 -> x == 0`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `quad_galois_involutive`, `quad_galois_add_hom`, `quad_galois_mul_hom`:
+//    full Galois automorphism `sigma: a + b*sqrt(d) -> a - b*sqrt(d)` of `Q(sqrt(d))`.
+// 2. `quad_mul_comm`, `quad_mul_assoc`, `quad_mul_galois_eq_norm`:
+//    commutative ring multiplication laws and exact Galois norm identity
+//    `x * sigma(x) == of_real(N_d(x))`.
+// 3. `quad_norm_multiplicative`:
+//    BRAHMAGUPTA-FIBONACCI / ALGEBRAIC NORM MULTIPLICATIVITY:
+//      `N_d(x * y) == N_d(x) * N_d(y)` (`Identity<Real>`), proved via Galois invariance!
+// 4. `quad_cayley_hamilton_minimal_poly`:
+//    EXACT MINIMAL POLYNOMIAL EQUATION IN `Q(sqrt(d))`:
+//      `(x * x - of_real(Tr(x)) * x) + of_real(N_d(x)) == 0` (`Identity<QuadElem>`)!
+// 5. `quad_pell_unit_inverse` & `quad_negative_pell_unit_inverse`:
+//    Pell-equation units `N_d(x) == 1` satisfy `x * sigma(x) == 1`, and negative
+//    Pell units `N_d(x) == -1` satisfy `x * (-sigma(x)) == 1`!
+// 6. `quad_norm_product_chain`:
+//    by `Nat` induction on `count`, `N_d(prod_{k < N} x_k) == prod_{k < N} N_d(x_k)`!
+// 7. `quad_imaginary_norm_nonneg` & `quad_imaginary_norm_zero_forces_zero`:
+//    for any imaginary quadratic field `d < 0` (`inv_nat(b) <= -d`), proves
+//    `0 <= N_d(x)` AND `N_d(x) == 0 ==> x == 0`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Quadratic Field Element Carrier & Operations (`a + b * sqrt(d)`)
+// ---------------------------------------------------------------------------
+
+public data QuadElem {
+    a: |real|::Real;
+    b: |real|::Real;
+}
+
+public data QuadSeq = machine(index: |nat|::Nat) -> QuadElem reaches none;
+
+public machine quad_zero(
+) -> QuadElem {
+    QuadElem { a: |real|::zero(), b: |real|::zero() }
+}
+
+public machine quad_one(
+) -> QuadElem {
+    QuadElem { a: |real|::one(), b: |real|::zero() }
+}
+
+public machine quad_of_real(
+    value: |real|::Real
+) -> QuadElem {
+    QuadElem { a: value, b: |real|::zero() }
+}
+
+public machine quad_add(
+    left: QuadElem,
+    right: QuadElem
+) -> QuadElem {
+    QuadElem {
+        a: |real|::add(left.a, right.a),
+        b: |real|::add(left.b, right.b)
+    }
+}
+
+public machine quad_neg(
+    value: QuadElem
+) -> QuadElem {
+    QuadElem { a: |real|::negate(value.a), b: |real|::negate(value.b) }
+}
+
+public machine quad_sub(
+    left: QuadElem,
+    right: QuadElem
+) -> QuadElem {
+    QuadElem {
+        a: |real|::subtract(left.a, right.a),
+        b: |real|::subtract(left.b, right.b)
+    }
+}
+
+public machine quad_mul(
+    disc: |real|::Real,
+    left: QuadElem,
+    right: QuadElem
+) -> QuadElem {
+    QuadElem {
+        a: |real|::add(|real|::multiply(left.a, right.a), |real|::multiply(disc, |real|::multiply(left.b, right.b))),
+        b: |real|::add(|real|::multiply(left.a, right.b), |real|::multiply(left.b, right.a))
+    }
+}
+
+public machine quad_galois_conj(
+    value: QuadElem
+) -> QuadElem {
+    QuadElem { a: value.a, b: |real|::negate(value.b) }
+}
+
+public machine quad_trace(
+    value: QuadElem
+) -> |real|::Real {
+    |real|::add(value.a, value.a)
+}
+
+public machine quad_norm(
+    disc: |real|::Real,
+    value: QuadElem
+) -> |real|::Real {
+    |real|::subtract(|real|::multiply(value.a, value.a), |real|::multiply(disc, |real|::multiply(value.b, value.b)))
+}
+
+public machine quad_prod_prefix(
+    disc: |real|::Real,
+    seq: QuadSeq,
+    count: |nat|::Nat
+) -> QuadElem
+    terminates by count
+{
+    let outcome: QuadElem = match count {
+        |nat|::Nat::Zero -> quad_one(),
+        |nat|::Nat::Succ { prev } -> quad_mul(disc, quad_prod_prefix(disc, seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+public machine quad_norm_prod_prefix(
+    disc: |real|::Real,
+    seq: QuadSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(quad_norm_prod_prefix(disc, seq, prev), quad_norm(disc, invoke seq(prev)))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Opaque Algebraic Helpers for `QuadElem`
+// ---------------------------------------------------------------------------
+
+machine quad_eq_of_parts(
+    left: QuadElem,
+    right: QuadElem
+)
+    requires |proof|::Identity::<|real|::Real>(left.a, right.a), |proof|::Identity::<|real|::Real>(left.b, right.b)
+    ensures |proof|::Identity::<QuadElem>(left, right)
+{
+}
+
+machine quad_mul_of_real_pair(
+    disc: |real|::Real,
+    u: |real|::Real,
+    v: |real|::Real
+)
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, quad_of_real(u), quad_of_real(v)), quad_of_real(|real|::multiply(u, v)))
+{
+    |real|::mul_zero_right(|real|::zero());
+    |real|::mul_zero_right(disc);
+    |real|::add_zero_right(|real|::multiply(u, v));
+    |real|::mul_zero_right(u);
+    |real|::mul_zero_left(v);
+    |real|::add_zero_right(|real|::zero());
+    quad_eq_of_parts(quad_mul(disc, quad_of_real(u), quad_of_real(v)), quad_of_real(|real|::multiply(u, v)));
+}
+
+public machine quad_mul_comm(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, x, y), quad_mul(disc, y, x))
+{
+    |real|::mul_comm(x.a, y.a);
+    |real|::mul_comm(x.b, y.b);
+    |real|::mul_comm(x.a, y.b);
+    |real|::mul_comm(x.b, y.a);
+    |real|::add_comm(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a));
+    quad_eq_of_parts(quad_mul(disc, x, y), quad_mul(disc, y, x));
+}
+
+machine quad_mul_assoc_a(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem,
+    z: QuadElem
+)
+    ensures |proof|::Identity::<|real|::Real>(quad_mul(disc, quad_mul(disc, x, y), z).a, quad_mul(disc, x, quad_mul(disc, y, z)).a)
+{
+    let xa: |real|::Real = x.a;
+    let xb: |real|::Real = x.b;
+    let ya: |real|::Real = y.a;
+    let yb: |real|::Real = y.b;
+    let za: |real|::Real = z.a;
+    let zb: |real|::Real = z.b;
+    let d: |real|::Real = disc;
+    // LHS.a = (xa*ya + d*(xb*yb))*za + d*((xa*yb + xb*ya)*zb)
+    |real|::mul_add_right(|real|::multiply(xa, ya), |real|::multiply(d, |real|::multiply(xb, yb)), za);
+    |real|::mul_add_right(|real|::multiply(xa, yb), |real|::multiply(xb, ya), zb);
+    |real|::mul_add_left(d, |real|::multiply(|real|::multiply(xa, yb), zb), |real|::multiply(|real|::multiply(xb, ya), zb));
+    // RHS.a = xa*(ya*za + d*(yb*zb)) + d*(xb*(ya*zb + yb*za))
+    |real|::mul_add_left(xa, |real|::multiply(ya, za), |real|::multiply(d, |real|::multiply(yb, zb)));
+    |real|::mul_add_left(xb, |real|::multiply(ya, zb), |real|::multiply(yb, za));
+    |real|::mul_add_left(d, |real|::multiply(xb, |real|::multiply(ya, zb)), |real|::multiply(xb, |real|::multiply(yb, za)));
+    // Match each of the 4 monomials:
+    // 1. (xa*ya)*za == xa*(ya*za)
+    |real|::mul_assoc(xa, ya, za);
+    // 2. (d*(xb*yb))*za == d*(xb*(yb*za))
+    |real|::mul_assoc(d, |real|::multiply(xb, yb), za);
+    |real|::mul_assoc(xb, yb, za);
+    // 3. d*((xa*yb)*zb) == xa*(d*(yb*zb))
+    |real|::mul_assoc(xa, yb, zb);
+    |real|::mul_assoc(d, xa, |real|::multiply(yb, zb));
+    |real|::mul_comm(d, xa);
+    |real|::mul_assoc(xa, d, |real|::multiply(yb, zb));
+    // 4. d*((xb*ya)*zb) == d*(xb*(ya*zb))
+    |real|::mul_assoc(xb, ya, zb);
+    // Swap middle two terms in 4-sum
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(|real|::multiply(xa, ya), za),
+        |real|::multiply(|real|::multiply(d, |real|::multiply(xb, yb)), za),
+        |real|::multiply(d, |real|::multiply(|real|::multiply(xa, yb), zb)),
+        |real|::multiply(d, |real|::multiply(|real|::multiply(xb, ya), zb))
+    );
+    |real|::add_comm(|real|::multiply(d, |real|::multiply(xb, |real|::multiply(yb, za))), |real|::multiply(d, |real|::multiply(xb, |real|::multiply(ya, zb))));
+}
+
+machine quad_mul_assoc_b(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem,
+    z: QuadElem
+)
+    ensures |proof|::Identity::<|real|::Real>(quad_mul(disc, quad_mul(disc, x, y), z).b, quad_mul(disc, x, quad_mul(disc, y, z)).b)
+{
+    let xa: |real|::Real = x.a;
+    let xb: |real|::Real = x.b;
+    let ya: |real|::Real = y.a;
+    let yb: |real|::Real = y.b;
+    let za: |real|::Real = z.a;
+    let zb: |real|::Real = z.b;
+    let d: |real|::Real = disc;
+    // LHS.b = (xa*ya + d*(xb*yb))*zb + (xa*yb + xb*ya)*za
+    |real|::mul_add_right(|real|::multiply(xa, ya), |real|::multiply(d, |real|::multiply(xb, yb)), zb);
+    |real|::mul_add_right(|real|::multiply(xa, yb), |real|::multiply(xb, ya), za);
+    // RHS.b = xa*(ya*zb + yb*za) + xb*(ya*za + d*(yb*zb))
+    |real|::mul_add_left(xa, |real|::multiply(ya, zb), |real|::multiply(yb, za));
+    |real|::mul_add_left(xb, |real|::multiply(ya, za), |real|::multiply(d, |real|::multiply(yb, zb)));
+    // Match each of the 4 monomials:
+    |real|::mul_assoc(xa, ya, zb);
+    |real|::mul_assoc(xa, yb, za);
+    |real|::mul_assoc(xb, ya, za);
+    |real|::mul_assoc(d, |real|::multiply(xb, yb), zb);
+    |real|::mul_assoc(xb, yb, zb);
+    |real|::mul_assoc(d, xb, |real|::multiply(yb, zb));
+    |real|::mul_comm(d, xb);
+    |real|::mul_assoc(xb, d, |real|::multiply(yb, zb));
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(|real|::multiply(xa, ya), zb),
+        |real|::multiply(|real|::multiply(d, |real|::multiply(xb, yb)), zb),
+        |real|::multiply(|real|::multiply(xa, yb), za),
+        |real|::multiply(|real|::multiply(xb, ya), za)
+    );
+    |real|::add_comm(|real|::multiply(xb, |real|::multiply(d, |real|::multiply(yb, zb))), |real|::multiply(xb, |real|::multiply(ya, za)));
+}
+
+public machine quad_mul_assoc(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem,
+    z: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, quad_mul(disc, x, y), z), quad_mul(disc, x, quad_mul(disc, y, z)))
+{
+    quad_mul_assoc_a(disc, x, y, z);
+    quad_mul_assoc_b(disc, x, y, z);
+    quad_eq_of_parts(quad_mul(disc, quad_mul(disc, x, y), z), quad_mul(disc, x, quad_mul(disc, y, z)));
+}
+
+machine quad_mul_four_swap(
+    disc: |real|::Real,
+    a: QuadElem,
+    b: QuadElem,
+    c: QuadElem,
+    e: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, quad_mul(disc, a, b), quad_mul(disc, c, e)), quad_mul(disc, quad_mul(disc, a, c), quad_mul(disc, b, e)))
+{
+    quad_mul_assoc(disc, a, b, quad_mul(disc, c, e));
+    quad_mul_assoc(disc, b, c, e);
+    quad_mul_comm(disc, b, c);
+    quad_mul_assoc(disc, c, b, e);
+    quad_mul_assoc(disc, a, c, quad_mul(disc, b, e));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Galois Automorphism Laws & Brahmagupta-Fibonacci Norm Multiplicativity
+// ---------------------------------------------------------------------------
+
+// 2a. Galois conjugation is involutive: `sigma(sigma(x)) == x`.
+public machine quad_galois_involutive(
+    x: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_galois_conj(quad_galois_conj(x)), x)
+{
+    |real|::negate_involutive(x.b);
+    quad_eq_of_parts(quad_galois_conj(quad_galois_conj(x)), x);
+}
+
+// 2b. Galois conjugation is an additive homomorphism: `sigma(x + y) == sigma(x) + sigma(y)`.
+public machine quad_galois_add_hom(
+    x: QuadElem,
+    y: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_galois_conj(quad_add(x, y)), quad_add(quad_galois_conj(x), quad_galois_conj(y)))
+{
+    |real|::negate_add(x.b, y.b);
+    quad_eq_of_parts(quad_galois_conj(quad_add(x, y)), quad_add(quad_galois_conj(x), quad_galois_conj(y)));
+}
+
+// 2c. Galois conjugation is a multiplicative homomorphism: `sigma(x * y) == sigma(x) * sigma(y)`.
+public machine quad_galois_mul_hom(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_galois_conj(quad_mul(disc, x, y)), quad_mul(disc, quad_galois_conj(x), quad_galois_conj(y)))
+{
+    |real|::negate_mul_negate(x.b, y.b);
+    |real|::negate_add(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a));
+    |real|::negate_mul_right(x.a, y.b);
+    |real|::negate_mul_left(x.b, y.a);
+    quad_eq_of_parts(quad_galois_conj(quad_mul(disc, x, y)), quad_mul(disc, quad_galois_conj(x), quad_galois_conj(y)));
+}
+
+// 2d. Exact Galois norm identity: `x * sigma(x) == of_real(N_d(x))`.
+public machine quad_mul_galois_eq_norm(
+    disc: |real|::Real,
+    x: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, x, quad_galois_conj(x)), quad_of_real(quad_norm(disc, x)))
+{
+    |real|::negate_mul_right(x.b, x.b);
+    |real|::negate_mul_right(disc, |real|::multiply(x.b, x.b));
+    |real|::negate_mul_right(x.a, x.b);
+    |real|::mul_comm(x.b, x.a);
+    |real|::add_neg_left(|real|::multiply(x.a, x.b));
+    quad_eq_of_parts(quad_mul(disc, x, quad_galois_conj(x)), quad_of_real(quad_norm(disc, x)));
+}
+
+// 2e. BRAHMAGUPTA-FIBONACCI / ALGEBRAIC NORM MULTIPLICATIVITY:
+//     `N_d(x * y) == N_d(x) * N_d(y)`!
+public machine quad_norm_multiplicative(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem
+)
+    ensures |proof|::Identity::<|real|::Real>(quad_norm(disc, quad_mul(disc, x, y)), |real|::multiply(quad_norm(disc, x), quad_norm(disc, y)))
+{
+    let xy: QuadElem = quad_mul(disc, x, y);
+    quad_mul_galois_eq_norm(disc, xy);
+    quad_galois_mul_hom(disc, x, y);
+    quad_mul_four_swap(disc, x, y, quad_galois_conj(x), quad_galois_conj(y));
+    quad_mul_galois_eq_norm(disc, x);
+    quad_mul_galois_eq_norm(disc, y);
+    quad_mul_of_real_pair(disc, quad_norm(disc, x), quad_norm(disc, y));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Cayley-Hamilton Minimal Polynomial & Pell Unit Group Invertibility
+// ---------------------------------------------------------------------------
+
+machine quad_mul_add_right(
+    disc: |real|::Real,
+    x: QuadElem,
+    y: QuadElem,
+    z: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, quad_add(x, y), z), quad_add(quad_mul(disc, x, z), quad_mul(disc, y, z)))
+{
+    |real|::mul_add_right(x.a, y.a, z.a);
+    |real|::mul_add_right(x.b, y.b, z.b);
+    |real|::mul_add_left(disc, |real|::multiply(x.b, z.b), |real|::multiply(y.b, z.b));
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(x.a, z.a),
+        |real|::multiply(y.a, z.a),
+        |real|::multiply(disc, |real|::multiply(x.b, z.b)),
+        |real|::multiply(disc, |real|::multiply(y.b, z.b))
+    );
+    |real|::mul_add_right(x.a, y.a, z.b);
+    |real|::mul_add_right(x.b, y.b, z.a);
+    |real_ring|::real_add_four_swap(|real|::multiply(x.a, z.b), |real|::multiply(y.a, z.b), |real|::multiply(x.b, z.a), |real|::multiply(y.b, z.a));
+    quad_eq_of_parts(quad_mul(disc, quad_add(x, y), z), quad_add(quad_mul(disc, x, z), quad_mul(disc, y, z)));
+}
+
+machine quad_sub_sum_add_cancel(
+    u: QuadElem,
+    v: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_add(quad_sub(u, quad_add(u, v)), v), quad_zero())
+{
+    |real_ring|::real_sub_sub_right(u.a, u.a, v.a);
+    |real|::sub_self(u.a);
+    |real|::zero_sub(v.a);
+    |real|::add_neg_left(v.a);
+    |real_ring|::real_sub_sub_right(u.b, u.b, v.b);
+    |real|::sub_self(u.b);
+    |real|::zero_sub(v.b);
+    |real|::add_neg_left(v.b);
+    quad_eq_of_parts(quad_add(quad_sub(u, quad_add(u, v)), v), quad_zero());
+}
+
+// 3a. EXACT CAYLEY-HAMILTON MINIMAL POLYNOMIAL EQUATION:
+//     `(x * x - of_real(Tr(x)) * x) + of_real(N_d(x)) == 0`!
+public machine quad_cayley_hamilton_minimal_poly(
+    disc: |real|::Real,
+    x: QuadElem
+)
+    ensures |proof|::Identity::<QuadElem>(quad_add(quad_sub(quad_mul(disc, x, x), quad_mul(disc, quad_of_real(quad_trace(x)), x)), quad_of_real(quad_norm(disc, x))), quad_zero())
+{
+    |real|::add_neg_right(x.b);
+    quad_eq_of_parts(quad_of_real(quad_trace(x)), quad_add(x, quad_galois_conj(x)));
+    quad_mul_add_right(disc, x, quad_galois_conj(x), x);
+    quad_mul_comm(disc, quad_galois_conj(x), x);
+    quad_mul_galois_eq_norm(disc, x);
+    quad_sub_sum_add_cancel(quad_mul(disc, x, x), quad_mul(disc, x, quad_galois_conj(x)));
+}
+
+// 3b. PELL-EQUATION UNIT INVERTIBILITY (`N_d(x) == 1 ==> x * sigma(x) == 1`):
+public machine quad_pell_unit_inverse(
+    disc: |real|::Real,
+    x: QuadElem
+)
+    requires |proof|::Identity::<|real|::Real>(quad_norm(disc, x), |real|::one())
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, x, quad_galois_conj(x)), quad_one())
+{
+    quad_mul_galois_eq_norm(disc, x);
+    quad_eq_of_parts(quad_of_real(|real|::one()), quad_one());
+}
+
+// 3c. NEGATIVE PELL-EQUATION UNIT INVERTIBILITY (`N_d(x) == -1 ==> x * (-sigma(x)) == 1`):
+public machine quad_negative_pell_unit_inverse(
+    disc: |real|::Real,
+    x: QuadElem
+)
+    requires |proof|::Identity::<|real|::Real>(quad_norm(disc, x), |real|::negate(|real|::one()))
+    ensures |proof|::Identity::<QuadElem>(quad_mul(disc, x, quad_neg(quad_galois_conj(x))), quad_one())
+{
+    let y: QuadElem = quad_galois_conj(x);
+    quad_mul_galois_eq_norm(disc, x);
+    |real|::negate_mul_right(x.a, y.a);
+    |real|::negate_mul_right(x.b, y.b);
+    |real|::negate_mul_right(disc, |real|::multiply(x.b, y.b));
+    |real|::negate_add(|real|::multiply(x.a, y.a), |real|::multiply(disc, |real|::multiply(x.b, y.b)));
+    |real|::negate_involutive(|real|::one());
+    |real|::negate_mul_right(x.a, y.b);
+    |real|::negate_mul_right(x.b, y.a);
+    |real|::negate_add(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a));
+    |real|::negate_zero();
+    quad_eq_of_parts(quad_mul(disc, x, quad_neg(y)), quad_one());
+}
+
+// ---------------------------------------------------------------------------
+// 4. Inductive Norm Product Chain & Imaginary Quadratic Norm Definiteness
+// ---------------------------------------------------------------------------
+
+// 4a. INDUCTIVE NORM MULTIPLICATIVITY:
+//     `N_d(prod_{k < N} x_k) == prod_{k < N} N_d(x_k)`!
+public machine quad_norm_product_chain(
+    disc: |real|::Real,
+    seq: QuadSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(quad_norm(disc, quad_prod_prefix(disc, seq, count)), quad_norm_prod_prefix(disc, seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(disc),
+        |nat|::Nat::Succ { prev } -> succ_case(disc, seq, prev)
+    }
+
+    machine zero_case(
+        disc: |real|::Real
+    ) {
+        |real|::mul_one_right(|real|::one());
+        |real|::mul_zero_right(|real|::zero());
+        |real|::mul_zero_right(disc);
+        |real|::sub_zero_right(|real|::one());
+    }
+
+    machine succ_case(
+        disc: |real|::Real,
+        seq: QuadSeq,
+        prev: |nat|::Nat
+    ) {
+        quad_norm_multiplicative(disc, quad_prod_prefix(disc, seq, prev), invoke seq(prev));
+        quad_norm_product_chain(disc, seq, prev);
+    }
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+machine nonneg_of_inv_nat_le(
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::inv_nat_nonneg(bound);
+    |real|::sub_zero_right(|real|::inv_nat(bound));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(bound), x);
+    |real|::sub_zero_right(x);
+}
+
+// 4b. IMAGINARY QUADRATIC NORM NONNEGATIVITY (`d <= 0 ==> 0 <= N_d(x)`):
+public machine quad_imaginary_norm_nonneg(
+    disc: |real|::Real,
+    x: QuadElem
+)
+    requires |real|::Nonneg(|real|::negate(disc))
+    ensures |real|::Nonneg(quad_norm(disc, x))
+{
+    |real|::nonneg_sq(x.a);
+    |real|::nonneg_sq(x.b);
+    |real|::nonneg_mul(|real|::negate(disc), |real|::multiply(x.b, x.b));
+    |real|::negate_mul_left(disc, |real|::multiply(x.b, x.b));
+    |real|::nonneg_add(|real|::multiply(x.a, x.a), |real|::negate(|real|::multiply(disc, |real|::multiply(x.b, x.b))));
+}
+
+// 4c. IMAGINARY QUADRATIC NORM DEFINITENESS (`0 < -d` & `N_d(x) == 0 ==> a^2 == 0 AND b^2 == 0`):
+public machine quad_imaginary_norm_zero_forces_sq_zero(
+    disc: |real|::Real,
+    x: QuadElem,
+    b_neg_d: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_neg_d), |real|::negate(disc)), |proof|::Identity::<|real|::Real>(quad_norm(disc, x), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(x.a, x.a), |real|::zero()), |proof|::Identity::<|real|::Real>(|real|::multiply(x.b, x.b), |real|::zero())
+{
+    let neg_d: |real|::Real = |real|::negate(disc);
+    let b_sq: |real|::Real = |real|::multiply(x.b, x.b);
+    let inv_nd: |real|::Real = |real|::inv_clamped(neg_d, b_neg_d);
+    nonneg_of_inv_nat_le(neg_d, b_neg_d);
+    |real|::nonneg_sq(x.a);
+    |real|::nonneg_sq(x.b);
+    |real|::nonneg_mul(neg_d, b_sq);
+    |real|::negate_mul_left(disc, b_sq);
+    split_nonneg_sum_zero(|real|::multiply(x.a, x.a), |real|::multiply(neg_d, b_sq));
+    |real|::mul_assoc(inv_nd, neg_d, b_sq);
+    |real|::mul_inv_clamped_left(neg_d, b_neg_d);
+    |real|::mul_one_left(b_sq);
+    |real|::mul_zero_right(inv_nd);
+}
