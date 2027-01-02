@@ -1,0 +1,349 @@
+// Concrete zero-axiom Cauchy `Complex` finite products and Euler-factor
+// nonvanishing/invertibility laws over `mathematics/numbers/complex.omg`,
+// `mathematics/numbers/complex_field.omg`, and `mathematics/analysis/complex_sums.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/complex_order.omg;
+
+public machine append_complex_list(
+    left: |complex_sums|::ComplexList,
+    right: |complex_sums|::ComplexList
+) -> |complex_sums|::ComplexList
+    terminates by left
+{
+    let outcome: |complex_sums|::ComplexList = match left {
+        |complex_sums|::ComplexList::Empty -> right,
+        |complex_sums|::ComplexList::Cons { head, tail } -> |complex_sums|::ComplexList::Cons { head: head, tail: append_complex_list(tail, right) }
+    };
+    outcome
+}
+
+public machine complex_product(
+    items: |complex_sums|::ComplexList
+) -> |complex|::Complex
+    terminates by items
+{
+    let outcome: |complex|::Complex = match items {
+        |complex_sums|::ComplexList::Empty -> |complex|::one(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> |complex|::multiply(head, complex_product(tail))
+    };
+    outcome
+}
+
+public machine real_product(
+    items: |real_sums|::RealList
+) -> |real|::Real
+    terminates by items
+{
+    let outcome: |real|::Real = match items {
+        |real_sums|::RealList::Empty -> |real|::one(),
+        |real_sums|::RealList::Cons { head, tail } -> |real|::multiply(head, real_product(tail))
+    };
+    outcome
+}
+
+public machine norm_sq_list(
+    items: |complex_sums|::ComplexList
+) -> |real_sums|::RealList
+    terminates by items
+{
+    let outcome: |real_sums|::RealList = match items {
+        |complex_sums|::ComplexList::Empty -> |real_sums|::RealList::Empty,
+        |complex_sums|::ComplexList::Cons { head, tail } -> |real_sums|::RealList::Cons { head: |complex|::norm_sq(head), tail: norm_sq_list(tail) }
+    };
+    outcome
+}
+
+// Local Euler factor `1 - term` (e.g. `1 - chi(p) * p^{-s}`).
+public machine euler_factor(
+    term: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::one(), term)
+}
+
+// Complex extensionality: equal `.re` and `.im` parts yield `Identity<Complex>`.
+public machine complex_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+// 1. Finite product over concatenated complex lists: `∏ (xs ++ ys) == (∏ xs) * (∏ ys)`.
+public machine complex_product_append(
+    left: |complex_sums|::ComplexList,
+    right: |complex_sums|::ComplexList
+)
+    terminates by left
+    ensures |proof|::Identity::<|complex|::Complex>(complex_product(append_complex_list(left, right)), |complex|::multiply(complex_product(left), complex_product(right)))
+{
+    transition left {
+        |complex_sums|::ComplexList::Empty -> empty_case(right),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail, right)
+    }
+
+    machine empty_case(
+        right: |complex_sums|::ComplexList
+    ) {
+        |complex|::mul_one_left_re(complex_product(right));
+        |complex|::mul_one_left_im(complex_product(right));
+        complex_eq_of_parts(complex_product(right), |complex|::multiply(|complex|::one(), complex_product(right)));
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        right: |complex_sums|::ComplexList
+    ) {
+        complex_product_append(tail, right);
+        |complex_norm|::mul_assoc_re(head, complex_product(tail), complex_product(right));
+        |complex_norm|::mul_assoc_im(head, complex_product(tail), complex_product(right));
+        complex_eq_of_parts(
+            |complex|::multiply(head, |complex|::multiply(complex_product(tail), complex_product(right))),
+            |complex|::multiply(|complex|::multiply(head, complex_product(tail)), complex_product(right))
+        );
+    }
+}
+
+// 2. Norm-square multiplicativity over arbitrary finite complex products:
+//    `|∏ z_k|^2 == ∏ |z_k|^2`.
+public machine complex_product_norm_sq(
+    items: |complex_sums|::ComplexList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(complex_product(items)), real_product(norm_sq_list(items)))
+{
+    transition items {
+        |complex_sums|::ComplexList::Empty -> empty_case(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList
+    ) {
+        complex_product_norm_sq(tail);
+        |complex_norm|::norm_sq_mul(head, complex_product(tail));
+    }
+}
+
+// 3. Conjugation distributes over finite complex products: `conj(∏ z_k) == ∏ conj(z_k)`.
+public machine complex_product_conj(
+    items: |complex_sums|::ComplexList
+)
+    terminates by items
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::conjugate(complex_product(items)), complex_product(|complex_sums|::complex_conj_list(items)))
+{
+    transition items {
+        |complex_sums|::ComplexList::Empty -> empty_case(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |real|::negate_zero();
+        complex_eq_of_parts(|complex|::conjugate(|complex|::one()), |complex|::one());
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList
+    ) {
+        complex_product_conj(tail);
+        |complex_norm|::conjugate_mul_re(head, complex_product(tail));
+        |complex_norm|::conjugate_mul_im(head, complex_product(tail));
+        complex_eq_of_parts(
+            |complex|::conjugate(|complex|::multiply(head, complex_product(tail))),
+            |complex|::multiply(|complex|::conjugate(head), |complex|::conjugate(complex_product(tail)))
+        );
+    }
+}
+
+// 6. Real-part lower bound on an Euler factor: `(1 - Re(z))^2 <= |1 - z|^2`.
+public machine euler_factor_norm_sq_ge_one_sub_re_sq(
+    term: |complex|::Complex
+)
+    ensures |real|::Le(|real|::multiply(|real|::subtract(|real|::one(), term.re), |real|::subtract(|real|::one(), term.re)), |complex|::norm_sq(euler_factor(term)))
+{
+    |complex_order|::re_sq_le_norm_sq(euler_factor(term));
+}
+
+// Helper: `x <= 1 - b` implies `b <= 1 - x`.
+machine le_sub_swap(
+    value: |real|::Real,
+    gap: |real|::Real
+)
+    requires |real|::Le(value, |real|::subtract(|real|::one(), gap))
+    ensures |real|::Le(gap, |real|::subtract(|real|::one(), value))
+{
+    |real|::add_assoc(|real|::one(), |real|::negate(gap), |real|::negate(value));
+    |real|::add_comm(|real|::negate(gap), |real|::negate(value));
+    |real|::add_assoc(|real|::one(), |real|::negate(value), |real|::negate(gap));
+}
+
+// Helper: `0 <= a` and `a <= b` implies `0 <= b`.
+machine nonneg_of_nonneg_le(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Le(left, right)
+    ensures |real|::Nonneg(right)
+{
+    |real|::nonneg_add(left, |real|::subtract(right, left));
+    |real|::add_comm(left, |real|::subtract(right, left));
+    |real|::add_assoc(right, |real|::negate(left), left);
+    |real|::add_neg_left(left);
+    |real|::add_zero_right(right);
+}
+
+// Helper: `0 <= a <= b`, `0 <= c <= d`, `0 <= b` implies `a * c <= b * d`.
+machine mul_le_mul_nonneg(
+    left_lo: |real|::Real,
+    left_hi: |real|::Real,
+    right_lo: |real|::Real,
+    right_hi: |real|::Real
+)
+    requires |real|::Nonneg(right_lo), |real|::Nonneg(left_hi), |real|::Le(left_lo, left_hi), |real|::Le(right_lo, right_hi)
+    ensures |real|::Le(|real|::multiply(left_lo, right_lo), |real|::multiply(left_hi, right_hi))
+{
+    |real|::mul_le_mul_of_nonneg_right(left_lo, left_hi, right_lo);
+    |real|::mul_le_mul_of_nonneg_left(left_hi, right_lo, right_hi);
+    |real|::le_trans(
+        |real|::multiply(left_lo, right_lo),
+        |real|::multiply(left_hi, right_lo),
+        |real|::multiply(left_hi, right_hi)
+    );
+}
+
+// Helper: `0 <= a <= b` implies `a^2 <= b^2`.
+machine sq_le_sq_of_nonneg(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Le(left, right)
+    ensures |real|::Le(|real|::multiply(left, left), |real|::multiply(right, right))
+{
+    nonneg_of_nonneg_le(left, right);
+    mul_le_mul_nonneg(left, right, left, right);
+}
+
+// 7. Concrete Euler-factor lower bound:
+//    if `Re(term) <= 1 - 1/(bound+1)`, then `1/(bound+1)^2 <= |1 - term|^2`.
+public machine euler_factor_norm_sq_lower_bound(
+    term: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound)))
+    ensures |real|::Le(|real|::inv_nat(|real|::sq_bound(bound)), |complex|::norm_sq(euler_factor(term)))
+{
+    let gap: |real|::Real = |real|::inv_nat(bound);
+    let one_sub_re: |real|::Real = |real|::subtract(|real|::one(), term.re);
+    le_sub_swap(term.re, gap);
+    |real|::inv_nat_nonneg(bound);
+    sq_le_sq_of_nonneg(gap, one_sub_re);
+    |real|::inv_nat_mul(bound, bound);
+    euler_factor_norm_sq_ge_one_sub_re_sq(term);
+    |real|::le_trans(|real|::inv_nat(|real|::sq_bound(bound)), |real|::multiply(one_sub_re, one_sub_re), |complex|::norm_sq(euler_factor(term)));
+}
+
+// 8. Concrete Euler-factor invertibility (real & imaginary parts).
+public machine euler_factor_invertible_re(
+    term: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound)))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), |complex_field|::inv(euler_factor(term), |real|::sq_bound(bound))).re, |real|::one())
+{
+    euler_factor_norm_sq_lower_bound(term, bound);
+    |complex_field|::mul_inv_right_re(euler_factor(term), |real|::sq_bound(bound));
+}
+
+public machine euler_factor_invertible_im(
+    term: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound)))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), |complex_field|::inv(euler_factor(term), |real|::sq_bound(bound))).im, |real|::zero())
+{
+    euler_factor_norm_sq_lower_bound(term, bound);
+    |complex_field|::mul_inv_right_im(euler_factor(term), |real|::sq_bound(bound));
+}
+
+// 9. Concrete Euler-factor zero cancellation:
+//    if `Re(term) <= 1 - 1/(bound+1)` and `(1 - term) * rest == 0`, then `rest == 0`.
+public machine euler_factor_zero_cancel_re(
+    term: |complex|::Complex,
+    rest: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound))), |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), rest).re, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), rest).im, |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(rest.re, |real|::zero())
+{
+    euler_factor_norm_sq_lower_bound(term, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(euler_factor(term), rest, |real|::sq_bound(bound));
+}
+
+public machine euler_factor_zero_cancel_im(
+    term: |complex|::Complex,
+    rest: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(term.re, |real|::subtract(|real|::one(), |real|::inv_nat(bound))), |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), rest).re, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::multiply(euler_factor(term), rest).im, |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(rest.im, |real|::zero())
+{
+    euler_factor_norm_sq_lower_bound(term, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(euler_factor(term), rest, |real|::sq_bound(bound));
+}
+
+// 10. Product step lower bound for bounded-below complex factors:
+//     if `1/(b1+1) <= |head|^2` and `1/(b2+1) <= |tail|^2`, then `1/((b1+1)(b2+1)) <= |head * tail|^2`.
+public machine complex_product_bound_step(
+    head: |complex|::Complex,
+    tail_val: |complex|::Complex,
+    head_bound: |nat|::Nat,
+    tail_bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(head_bound), |complex|::norm_sq(head)), |real|::Le(|real|::inv_nat(tail_bound), |complex|::norm_sq(tail_val))
+    ensures |real|::Le(|real|::inv_nat(|real|::prod_bound(head_bound, tail_bound)), |complex|::norm_sq(|complex|::multiply(head, tail_val)))
+{
+    |real|::inv_nat_nonneg(tail_bound);
+    |complex_order|::norm_sq_nonneg(head);
+    mul_le_mul_nonneg(|real|::inv_nat(head_bound), |complex|::norm_sq(head), |real|::inv_nat(tail_bound), |complex|::norm_sq(tail_val));
+    |real|::inv_nat_mul(head_bound, tail_bound);
+    |complex_norm|::norm_sq_mul(head, tail_val);
+}
+
+// 11. Concrete finite Euler product invertibility from product norm-square bound:
+//     if `1/(bound+1) <= ∏ |z_k|^2`, then `(∏ z_k) * inv(∏ z_k, bound) == 1`.
+public machine finite_product_invertible_re(
+    items: |complex_sums|::ComplexList,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), real_product(norm_sq_list(items)))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(complex_product(items), |complex_field|::inv(complex_product(items), bound)).re, |real|::one())
+{
+    complex_product_norm_sq(items);
+    |complex_field|::mul_inv_right_re(complex_product(items), bound);
+}
+
+public machine finite_product_invertible_im(
+    items: |complex_sums|::ComplexList,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), real_product(norm_sq_list(items)))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(complex_product(items), |complex_field|::inv(complex_product(items), bound)).im, |real|::zero())
+{
+    complex_product_norm_sq(items);
+    |complex_field|::mul_inv_right_im(complex_product(items), bound);
+}

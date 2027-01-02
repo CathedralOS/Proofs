@@ -1,0 +1,471 @@
+// Concrete zero-axiom 2x2 matrices over Cauchy `Real` and `Complex`:
+// multiplication, trace cyclicity, determinant multiplicativity
+// (`det(A*B) == det(A)*det(B)`), adjugate identity (`A*adj(A) == det(A)*I`),
+// concrete matrix inversion (`A * inv(A) == I`), and concrete 2x2 real and
+// Hermitian Gram matrices with Hadamard determinant bounds
+// (`0 <= det(Gram(u, v)) <= ||u||^2 * ||v||^2`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+public data Mat2Real {
+    m00: |real|::Real;
+    m01: |real|::Real;
+    m10: |real|::Real;
+    m11: |real|::Real;
+}
+
+public data Mat2Complex {
+    m00: |complex|::Complex;
+    m01: |complex|::Complex;
+    m10: |complex|::Complex;
+    m11: |complex|::Complex;
+}
+
+public machine id2_real(
+) -> Mat2Real {
+    Mat2Real {
+        m00: |real|::one(),
+        m01: |real|::zero(),
+        m10: |real|::zero(),
+        m11: |real|::one()
+    }
+}
+
+public machine transpose2_real(
+    mat: Mat2Real
+) -> Mat2Real {
+    Mat2Real { m00: mat.m00, m01: mat.m10, m10: mat.m01, m11: mat.m11 }
+}
+
+public machine trace2_real(
+    mat: Mat2Real
+) -> |real|::Real {
+    |real|::add(mat.m00, mat.m11)
+}
+
+public machine det2_real(
+    mat: Mat2Real
+) -> |real|::Real {
+    |real|::subtract(|real|::multiply(mat.m00, mat.m11), |real|::multiply(mat.m01, mat.m10))
+}
+
+public machine scale2_real(
+    factor: |real|::Real,
+    mat: Mat2Real
+) -> Mat2Real {
+    Mat2Real {
+        m00: |real|::multiply(factor, mat.m00),
+        m01: |real|::multiply(factor, mat.m01),
+        m10: |real|::multiply(factor, mat.m10),
+        m11: |real|::multiply(factor, mat.m11)
+    }
+}
+
+public machine mul2_real(
+    left: Mat2Real,
+    right: Mat2Real
+) -> Mat2Real {
+    Mat2Real {
+        m00: |real|::add(|real|::multiply(left.m00, right.m00), |real|::multiply(left.m01, right.m10)),
+        m01: |real|::add(|real|::multiply(left.m00, right.m01), |real|::multiply(left.m01, right.m11)),
+        m10: |real|::add(|real|::multiply(left.m10, right.m00), |real|::multiply(left.m11, right.m10)),
+        m11: |real|::add(|real|::multiply(left.m10, right.m01), |real|::multiply(left.m11, right.m11))
+    }
+}
+
+public machine adj2_real(
+    mat: Mat2Real
+) -> Mat2Real {
+    Mat2Real {
+        m00: mat.m11,
+        m01: |real|::negate(mat.m01),
+        m10: |real|::negate(mat.m10),
+        m11: mat.m00
+    }
+}
+
+public machine inv2_real(
+    mat: Mat2Real,
+    bound: |nat|::Nat
+) -> Mat2Real {
+    scale2_real(|real|::inv_nonzero(det2_real(mat), bound), adj2_real(mat))
+}
+
+public machine gram2_real(
+    pairs: |real_sums|::RealPairs
+) -> Mat2Real {
+    Mat2Real {
+        m00: |real_sums|::norm_sq_left(pairs),
+        m01: |real_sums|::dot_product(pairs),
+        m10: |real_sums|::dot_product(pairs),
+        m11: |real_sums|::norm_sq_right(pairs)
+    }
+}
+
+public machine det2_complex(
+    mat: Mat2Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::multiply(mat.m00, mat.m11), |complex|::multiply(mat.m01, mat.m10))
+}
+
+public machine gram2_hermitian(
+    pairs: |complex_sums|::ComplexPairs
+) -> Mat2Complex {
+    let dot_val: |complex|::Complex = |complex_sums|::hermitian_dot(pairs);
+    Mat2Complex {
+        m00: |complex|::of_real(|complex_sums|::hermitian_norm_sq_left(pairs)),
+        m01: dot_val,
+        m10: |complex|::conjugate(dot_val),
+        m11: |complex|::of_real(|complex_sums|::hermitian_norm_sq_right(pairs))
+    }
+}
+
+// Ring helper: `(a + c) - (b + c) == a - b`.
+machine real_add_sub_add_cancel_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    common: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(left, common), |real|::add(right, common)), |real|::subtract(left, right))
+{
+    |real|::negate_add(right, common);
+    |real_ring|::real_add_four_swap(left, common, |real|::negate(right), |real|::negate(common));
+    |real|::add_neg_right(common);
+    |real|::add_zero_right(|real|::subtract(left, right));
+}
+
+// Ring helper: `a - (a - b) == b`.
+machine real_sub_sub_cancel(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(left, |real|::subtract(left, right)), right)
+{
+    |real_ring|::real_sub_sub_cancel_left(left, right);
+}
+
+// Ring helper: `(a - b)*(c - d) == (ac + bd) - (ad + bc)`.
+machine real_mul_sub_sub_expand(
+    first_left: |real|::Real,
+    first_right: |real|::Real,
+    second_left: |real|::Real,
+    second_right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(first_left, first_right), |real|::subtract(second_left, second_right)), |real|::subtract(|real|::add(|real|::multiply(first_left, second_left), |real|::multiply(first_right, second_right)), |real|::add(|real|::multiply(first_left, second_right), |real|::multiply(first_right, second_left))))
+{
+    let ac: |real|::Real = |real|::multiply(first_left, second_left);
+    let ad: |real|::Real = |real|::multiply(first_left, second_right);
+    let bc: |real|::Real = |real|::multiply(first_right, second_left);
+    let bd: |real|::Real = |real|::multiply(first_right, second_right);
+    |real_ring|::real_mul_sub_right(first_left, first_right, |real|::subtract(second_left, second_right));
+    |real_ring|::real_mul_sub_left(first_left, second_left, second_right);
+    |real_ring|::real_mul_sub_left(first_right, second_left, second_right);
+    |real|::negate_add(bc, |real|::negate(bd));
+    |real|::negate_involutive(bd);
+    |real|::add_comm(|real|::negate(bc), bd);
+    |real_ring|::real_add_four_swap(ac, |real|::negate(ad), bd, |real|::negate(bc));
+    |real|::negate_add(ad, bc);
+}
+
+// Ring helper: `(a + b)*(c + d) == (ad + bc) + (ac + bd)`.
+machine real_mul_add_add_grouped(
+    first_left: |real|::Real,
+    first_right: |real|::Real,
+    second_left: |real|::Real,
+    second_right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(first_left, first_right), |real|::add(second_left, second_right)), |real|::add(|real|::add(|real|::multiply(first_left, second_right), |real|::multiply(first_right, second_left)), |real|::add(|real|::multiply(first_left, second_left), |real|::multiply(first_right, second_right))))
+{
+    let ac: |real|::Real = |real|::multiply(first_left, second_left);
+    let ad: |real|::Real = |real|::multiply(first_left, second_right);
+    let bc: |real|::Real = |real|::multiply(first_right, second_left);
+    let bd: |real|::Real = |real|::multiply(first_right, second_right);
+    |real|::mul_add_right(first_left, first_right, |real|::add(second_left, second_right));
+    |real|::mul_add_left(first_left, second_left, second_right);
+    |real|::mul_add_left(first_right, second_left, second_right);
+    |real|::add_comm(ac, ad);
+    |real_ring|::real_add_four_swap(ad, ac, bc, bd);
+}
+
+// 1. Determinant of the 2x2 identity matrix is 1.
+public machine det2_real_id()
+    ensures |proof|::Identity::<|real|::Real>(det2_real(id2_real()), |real|::one())
+{
+    |real|::mul_one_right(|real|::one());
+    |real|::mul_zero_right(|real|::zero());
+    |real|::sub_zero_right(|real|::one());
+}
+
+// 2. Determinant is invariant under transpose.
+public machine det2_real_transpose(
+    mat: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(det2_real(transpose2_real(mat)), det2_real(mat))
+{
+    |real|::mul_comm(mat.m10, mat.m01);
+}
+
+// 3. Trace cyclicity: `tr(A * B) == tr(B * A)`.
+public machine trace2_real_mul_comm(
+    left: Mat2Real,
+    right: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(trace2_real(mul2_real(left, right)), trace2_real(mul2_real(right, left)))
+{
+    |real|::mul_comm(left.m00, right.m00);
+    |real|::mul_comm(left.m01, right.m10);
+    |real|::mul_comm(left.m10, right.m01);
+    |real|::mul_comm(left.m11, right.m11);
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(right.m00, left.m00),
+        |real|::multiply(right.m10, left.m01),
+        |real|::multiply(right.m01, left.m10),
+        |real|::multiply(right.m11, left.m11)
+    );
+    |real|::add_comm(|real|::multiply(right.m10, left.m01), |real|::multiply(right.m11, left.m11));
+    |real|::add_comm(|real|::multiply(right.m00, left.m00), |real|::multiply(right.m01, left.m10));
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(right.m00, left.m00),
+        |real|::multiply(right.m01, left.m10),
+        |real|::multiply(right.m10, left.m01),
+        |real|::multiply(right.m11, left.m11)
+    );
+}
+
+// 4. Determinant multiplicativity: `det(A * B) == det(A) * det(B)`.
+public machine det2_real_mul(
+    left: Mat2Real,
+    right: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(det2_real(mul2_real(left, right)), |real|::multiply(det2_real(left), det2_real(right)))
+{
+    let p00: |real|::Real = |real|::multiply(left.m00, right.m00);
+    let p01: |real|::Real = |real|::multiply(left.m01, right.m10);
+    let p10: |real|::Real = |real|::multiply(left.m10, right.m01);
+    let p11: |real|::Real = |real|::multiply(left.m11, right.m11);
+    let q00: |real|::Real = |real|::multiply(left.m00, right.m01);
+    let q01: |real|::Real = |real|::multiply(left.m01, right.m11);
+    let q10: |real|::Real = |real|::multiply(left.m10, right.m00);
+    let q11: |real|::Real = |real|::multiply(left.m11, right.m10);
+    // Expand both diagonal products into `(main_terms) + (cancel_terms)`.
+    real_mul_add_add_grouped(p00, p01, p10, p11);
+    real_mul_add_add_grouped(q00, q01, q10, q11);
+    // Match the two cancelling cross terms: `p00*p10 == q00*q10` and `p01*p11 == q01*q11`.
+    |real_ring|::real_mul_four_swap(left.m00, right.m00, left.m10, right.m01);
+    |real_ring|::real_mul_four_swap(left.m00, right.m01, left.m10, right.m00);
+    |real|::mul_comm(right.m00, right.m01);
+    |real_ring|::real_mul_four_swap(left.m01, right.m10, left.m11, right.m11);
+    |real_ring|::real_mul_four_swap(left.m01, right.m11, left.m11, right.m10);
+    |real|::mul_comm(right.m10, right.m11);
+    // Match the four surviving determinant terms with `det(left) * det(right)`.
+    |real_ring|::real_mul_four_swap(left.m00, right.m00, left.m11, right.m11);
+    |real_ring|::real_mul_four_swap(left.m01, right.m10, left.m10, right.m01);
+    |real|::mul_comm(right.m10, right.m01);
+    |real_ring|::real_mul_four_swap(left.m00, right.m01, left.m11, right.m10);
+    |real_ring|::real_mul_four_swap(left.m01, right.m11, left.m10, right.m00);
+    |real|::mul_comm(right.m11, right.m00);
+    real_mul_sub_sub_expand(
+        |real|::multiply(left.m00, left.m11),
+        |real|::multiply(left.m01, left.m10),
+        |real|::multiply(right.m00, right.m11),
+        |real|::multiply(right.m01, right.m10)
+    );
+    real_add_sub_add_cancel_right(
+        |real|::add(
+            |real|::multiply(|real|::multiply(left.m00, left.m11), |real|::multiply(right.m00, right.m11)),
+            |real|::multiply(|real|::multiply(left.m01, left.m10), |real|::multiply(right.m01, right.m10))
+        ),
+        |real|::add(
+            |real|::multiply(|real|::multiply(left.m00, left.m11), |real|::multiply(right.m01, right.m10)),
+            |real|::multiply(|real|::multiply(left.m01, left.m10), |real|::multiply(right.m00, right.m11))
+        ),
+        |real|::add(
+            |real|::multiply(|real|::multiply(left.m00, left.m10), |real|::multiply(right.m00, right.m01)),
+            |real|::multiply(|real|::multiply(left.m01, left.m11), |real|::multiply(right.m10, right.m11))
+        )
+    );
+}
+
+// 5. Adjugate identity `A * adj(A) == det(A) * I` (all four entries).
+public machine mul2_real_adj_m00(
+    mat: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, adj2_real(mat)).m00, det2_real(mat))
+{
+    |real|::negate_mul_right(mat.m01, mat.m10);
+}
+
+public machine mul2_real_adj_m01(
+    mat: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, adj2_real(mat)).m01, |real|::zero())
+{
+    |real|::negate_mul_right(mat.m00, mat.m01);
+    |real|::mul_comm(mat.m01, mat.m00);
+    |real|::add_neg_left(|real|::multiply(mat.m00, mat.m01));
+}
+
+public machine mul2_real_adj_m10(
+    mat: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, adj2_real(mat)).m10, |real|::zero())
+{
+    |real|::negate_mul_right(mat.m11, mat.m10);
+    |real|::mul_comm(mat.m11, mat.m10);
+    |real|::add_neg_right(|real|::multiply(mat.m10, mat.m11));
+}
+
+public machine mul2_real_adj_m11(
+    mat: Mat2Real
+)
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, adj2_real(mat)).m11, det2_real(mat))
+{
+    |real|::negate_mul_right(mat.m10, mat.m01);
+    |real|::mul_comm(mat.m10, mat.m01);
+    |real|::mul_comm(mat.m11, mat.m00);
+    |real|::add_comm(|real|::negate(|real|::multiply(mat.m01, mat.m10)), |real|::multiply(mat.m00, mat.m11));
+}
+
+// 6. Concrete matrix right-inverse `A * inv2_real(A, bound) == I` when `1/(bound+1) <= |det(A)|`.
+public machine mul2_real_inv_m00(
+    mat: Mat2Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(det2_real(mat)))
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, inv2_real(mat, bound)).m00, |real|::one())
+{
+    let inv_det: |real|::Real = |real|::inv_nonzero(det2_real(mat), bound);
+    |real|::mul_comm(inv_det, mat.m11);
+    |real|::mul_comm(inv_det, |real|::negate(mat.m10));
+    |real|::mul_assoc(mat.m00, mat.m11, inv_det);
+    |real|::mul_assoc(mat.m01, |real|::negate(mat.m10), inv_det);
+    |real|::mul_add_right(|real|::multiply(mat.m00, mat.m11), |real|::multiply(mat.m01, |real|::negate(mat.m10)), inv_det);
+    mul2_real_adj_m00(mat);
+    |real|::mul_inv_nonzero_right(det2_real(mat), bound);
+}
+
+public machine mul2_real_inv_m01(
+    mat: Mat2Real,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, inv2_real(mat, bound)).m01, |real|::zero())
+{
+    let inv_det: |real|::Real = |real|::inv_nonzero(det2_real(mat), bound);
+    |real|::mul_comm(inv_det, |real|::negate(mat.m01));
+    |real|::mul_comm(inv_det, mat.m00);
+    |real|::mul_assoc(mat.m00, |real|::negate(mat.m01), inv_det);
+    |real|::mul_assoc(mat.m01, mat.m00, inv_det);
+    |real|::mul_add_right(|real|::multiply(mat.m00, |real|::negate(mat.m01)), |real|::multiply(mat.m01, mat.m00), inv_det);
+    mul2_real_adj_m01(mat);
+    |real|::mul_zero_left(inv_det);
+}
+
+public machine mul2_real_inv_m10(
+    mat: Mat2Real,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, inv2_real(mat, bound)).m10, |real|::zero())
+{
+    let inv_det: |real|::Real = |real|::inv_nonzero(det2_real(mat), bound);
+    |real|::mul_comm(inv_det, mat.m11);
+    |real|::mul_comm(inv_det, |real|::negate(mat.m10));
+    |real|::mul_assoc(mat.m10, mat.m11, inv_det);
+    |real|::mul_assoc(mat.m11, |real|::negate(mat.m10), inv_det);
+    |real|::mul_add_right(|real|::multiply(mat.m10, mat.m11), |real|::multiply(mat.m11, |real|::negate(mat.m10)), inv_det);
+    mul2_real_adj_m10(mat);
+    |real|::mul_zero_left(inv_det);
+}
+
+public machine mul2_real_inv_m11(
+    mat: Mat2Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(det2_real(mat)))
+    ensures |proof|::Identity::<|real|::Real>(mul2_real(mat, inv2_real(mat, bound)).m11, |real|::one())
+{
+    let inv_det: |real|::Real = |real|::inv_nonzero(det2_real(mat), bound);
+    |real|::mul_comm(inv_det, |real|::negate(mat.m01));
+    |real|::mul_comm(inv_det, mat.m00);
+    |real|::mul_assoc(mat.m10, |real|::negate(mat.m01), inv_det);
+    |real|::mul_assoc(mat.m11, mat.m00, inv_det);
+    |real|::mul_add_right(|real|::multiply(mat.m10, |real|::negate(mat.m01)), |real|::multiply(mat.m11, mat.m00), inv_det);
+    mul2_real_adj_m11(mat);
+    |real|::mul_inv_nonzero_right(det2_real(mat), bound);
+}
+
+// 7. Concrete 2x2 Real Gram Matrix: `0 <= det(Gram(u, v)) <= ||u||^2 * ||v||^2` (Hadamard bound).
+public machine gram2_real_det_nonneg(
+    pairs: |real_sums|::RealPairs
+)
+    ensures |real|::Nonneg(det2_real(gram2_real(pairs)))
+{
+    |real_sums|::gram2_det_nonneg(pairs);
+}
+
+public machine gram2_real_hadamard_bound(
+    pairs: |real_sums|::RealPairs
+)
+    ensures |real|::Le(det2_real(gram2_real(pairs)), |real|::multiply(gram2_real(pairs).m00, gram2_real(pairs).m11))
+{
+    let dot_val: |real|::Real = |real_sums|::dot_product(pairs);
+    real_sub_sub_cancel(|real|::multiply(|real_sums|::norm_sq_left(pairs), |real_sums|::norm_sq_right(pairs)), |real|::multiply(dot_val, dot_val));
+    |real|::nonneg_sq(dot_val);
+}
+
+// 8. Concrete 2x2 Hermitian Gram Matrix: real-valued, nonnegative, and Hadamard-bounded.
+public machine gram2_hermitian_det_im_zero(
+    pairs: |complex_sums|::ComplexPairs
+)
+    ensures |proof|::Identity::<|real|::Real>(det2_complex(gram2_hermitian(pairs)).im, |real|::zero())
+{
+    let norm_l: |real|::Real = |complex_sums|::hermitian_norm_sq_left(pairs);
+    let norm_r: |real|::Real = |complex_sums|::hermitian_norm_sq_right(pairs);
+    let dot_val: |complex|::Complex = |complex_sums|::hermitian_dot(pairs);
+    |real|::mul_zero_right(norm_l);
+    |real|::mul_zero_left(norm_r);
+    |real|::add_zero_left(|real|::zero());
+    |complex_norm|::mul_conjugate_im(dot_val);
+    |real|::sub_self(|real|::zero());
+}
+
+public machine gram2_hermitian_det_re_eq(
+    pairs: |complex_sums|::ComplexPairs
+)
+    ensures |proof|::Identity::<|real|::Real>(det2_complex(gram2_hermitian(pairs)).re, |real|::subtract(|real|::multiply(|complex_sums|::hermitian_norm_sq_left(pairs), |complex_sums|::hermitian_norm_sq_right(pairs)), |complex|::norm_sq(|complex_sums|::hermitian_dot(pairs))))
+{
+    let dot_val: |complex|::Complex = |complex_sums|::hermitian_dot(pairs);
+    |real|::mul_zero_left(|real|::zero());
+    |real|::sub_zero_right(|real|::multiply(|complex_sums|::hermitian_norm_sq_left(pairs), |complex_sums|::hermitian_norm_sq_right(pairs)));
+    |complex_norm|::mul_conjugate_re(dot_val);
+}
+
+public machine gram2_hermitian_det_nonneg(
+    pairs: |complex_sums|::ComplexPairs
+)
+    ensures |real|::Nonneg(det2_complex(gram2_hermitian(pairs)).re)
+{
+    gram2_hermitian_det_re_eq(pairs);
+    |complex_sums|::hermitian_gram2_det_nonneg(pairs);
+}
+
+public machine gram2_hermitian_hadamard_bound(
+    pairs: |complex_sums|::ComplexPairs
+)
+    ensures |real|::Le(det2_complex(gram2_hermitian(pairs)).re, |real|::multiply(|complex_sums|::hermitian_norm_sq_left(pairs), |complex_sums|::hermitian_norm_sq_right(pairs)))
+{
+    let dot_val: |complex|::Complex = |complex_sums|::hermitian_dot(pairs);
+    gram2_hermitian_det_re_eq(pairs);
+    real_sub_sub_cancel(
+        |real|::multiply(|complex_sums|::hermitian_norm_sq_left(pairs), |complex_sums|::hermitian_norm_sq_right(pairs)),
+        |complex|::norm_sq(dot_val)
+    );
+    |real|::nonneg_sq(dot_val.re);
+    |real|::nonneg_sq(dot_val.im);
+    |real|::nonneg_add(|real|::multiply(dot_val.re, dot_val.re), |real|::multiply(dot_val.im, dot_val.im));
+}

@@ -70,6 +70,23 @@ without legacy baggage.
   identity `complex_cross_sq_identity`, full Hermitian Cauchy-Schwarz
   `hermitian_cauchy_schwarz`, and 2x2 Hermitian Gram determinant nonnegativity
   `hermitian_gram2_det_nonneg`, unlocked by `Omega #31196`).
+- `mathematics/analysis/euler_products.omg`: 11 concrete zero-axiom Cauchy
+  `Complex` finite-product and Euler-factor nonvanishing/invertibility theorems
+  (`complex_eq_of_parts`, `complex_product_append`, `complex_product_norm_sq`
+  (`|∏ z_k|^2 == ∏ |z_k|^2`), `complex_product_conj`,
+  `euler_factor_norm_sq_ge_one_sub_re_sq`, `euler_factor_norm_sq_lower_bound`,
+  `euler_factor_invertible_re/im`, `euler_factor_zero_cancel_re/im`,
+  `complex_product_bound_step`, and `finite_product_invertible_re/im`).
+- `mathematics/linear_algebra/matrices.omg`: 16 concrete zero-axiom 2x2 real
+  and complex matrix and Gram-matrix theorems (`det2_real_id`,
+  `det2_real_transpose`, trace cyclicity `trace2_real_mul_comm`, determinant
+  multiplicativity `det2_real_mul`, adjugate identities
+  `mul2_real_adj_m00..m11`, concrete matrix right-inverse
+  `mul2_real_inv_m00..m11`, real Gram matrix positivity and Hadamard bound
+  `gram2_real_det_nonneg` / `gram2_real_hadamard_bound`, and Hermitian 2x2 Gram
+  matrix reality, positivity, and Hadamard bound
+  `gram2_hermitian_det_im_zero` / `gram2_hermitian_det_nonneg` /
+  `gram2_hermitian_hadamard_bound`).
 - `mathematics/combinatorics/finite_lists.omg`: Polymorphic `Items<Element>`,
   `fold`, `map`, `append`, `finite_product`, `finite_sum`, and 5 dependent
   structural induction proofs (`fold_invariant`, `finite_product_nonzero`,
