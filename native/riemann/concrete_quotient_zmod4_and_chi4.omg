@@ -1,0 +1,1260 @@
+// Concrete zero-axiom Set-Quotient Modular Ring `Z/4Z` (`ZMod4 = Nat % SameMod4`),
+// Unit-Enum Modular Arithmetic Laws (`Rem4`, exercising `Omega #31266`),
+// Full Commutative Ring Laws via `Quotient::define` & `Quotient::induct`,
+// Concrete Primitive Nonprincipal Dirichlet Character `chi_4: ZMod4 -> Complex`
+// Lifted Directly onto the Set-Quotient Ring, Exact Complete Multiplicativity
+// (`chi_4(x * y) == chi_4(x) * chi_4(y)`), Character Orthogonality (`sum chi_4 == 0`),
+// and Exact Concrete Gauss Sum Evaluation (`tau(chi_4) == 2*i`, `|tau(chi_4)|^2 == 4`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/proof/relation.omg`, and `mathematics/numbers/complex.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. Unit-enum `Rem4` laws (`rem4_succ_four`, `rem4_add_succ_left`, `rem4_add_comm`,
+//    `rem4_mul_succ_left`, `rem4_four_times_zero`) exercising `Omega #31266`.
+// 2. `ZMod4 = Nat % SameMod4` with checked `MereEquivalence` (`SameMod4Equiv`).
+// 3. Lifted modular ring operations `zmod4_add`, `zmod4_mul` via `Quotient::define`
+//    and commutative ring laws (`zmod4_add_comm`, `zmod4_add_assoc`, `zmod4_mul_comm`,
+//    `zmod4_mul_assoc`) via `Quotient::induct`.
+// 4. Concrete primitive Dirichlet character `chi_4: ZMod4 -> Complex` (`0 -> 0, 1 -> 1,
+//    2 -> 0, 3 -> -1`) lifted via `Quotient::define::<chi4_raw, chi4_respects>`!
+// 5. `chi4_multiplicative`:
+//    EXACT COMPLETE MULTIPLICATIVITY ON `Z/4Z`:
+//      for EVERY `x, y: ZMod4`, `chi4(zmod4_mul(x, y)) == |complex|::multiply(chi4(x), chi4(y))`!
+// 6. `chi4_orthogonality_sum_zero`:
+//    EXACT CHARACTER ORTHOGONALITY ON `Z/4Z`:
+//      `chi4(0) + chi4(1) + chi4(2) + chi4(3) == 0`!
+// 7. `chi4_gauss_sum_exact`:
+//    EXACT CONCRETE GAUSS SUM `tau(chi_4) = sum_{a=0}^3 chi_4(a) * i^a`:
+//      `tau(chi_4) == Complex { re: 0, im: 2 }` AND `|tau(chi_4)|^2 == 4`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/relation.omg;
+use mathematics/numbers/complex.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Unit-Enum `Rem4` Modular Algebra (Exercising `Omega #31266`)
+// ---------------------------------------------------------------------------
+
+public data Rem4 [copy] {
+    case R0;
+    case R1;
+    case R2;
+    case R3;
+}
+
+public machine rem4_succ(
+    r: Rem4
+) -> Rem4 {
+    let outcome: Rem4 = match r {
+        Rem4::R0 -> Rem4::R1,
+        Rem4::R1 -> Rem4::R2,
+        Rem4::R2 -> Rem4::R3,
+        Rem4::R3 -> Rem4::R0
+    };
+    outcome
+}
+
+public machine rem4_add(
+    left: Rem4,
+    right: Rem4
+) -> Rem4 {
+    let outcome: Rem4 = match left {
+        Rem4::R0 -> right,
+        Rem4::R1 -> rem4_succ(right),
+        Rem4::R2 -> rem4_succ(rem4_succ(right)),
+        Rem4::R3 -> rem4_succ(rem4_succ(rem4_succ(right)))
+    };
+    outcome
+}
+
+public machine rem4_mul(
+    left: Rem4,
+    right: Rem4
+) -> Rem4 {
+    let outcome: Rem4 = match left {
+        Rem4::R0 -> Rem4::R0,
+        Rem4::R1 -> right,
+        Rem4::R2 -> rem4_add(right, right),
+        Rem4::R3 -> rem4_add(right, rem4_add(right, right))
+    };
+    outcome
+}
+
+public machine rem4_succ_four(
+    r: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_succ(rem4_succ(rem4_succ(rem4_succ(r)))), r)
+{
+    transition r {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+}
+
+public machine rem4_add_succ_left(
+    a: Rem4,
+    b: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_add(rem4_succ(a), b), rem4_succ(rem4_add(a, b)))
+{
+    transition a {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3(b)
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3(
+        b: Rem4
+    ) {
+        rem4_succ_four(b);
+    }
+}
+
+machine rem4_add_comm_r0(
+    b: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_add(Rem4::R0, b), rem4_add(b, Rem4::R0))
+{
+    transition b {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+}
+
+machine rem4_add_succ_right(
+    a: Rem4,
+    b: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_add(a, rem4_succ(b)), rem4_succ(rem4_add(a, b)))
+{
+    transition a {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+}
+
+public machine rem4_add_comm(
+    a: Rem4,
+    b: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_add(a, b), rem4_add(b, a))
+{
+    transition a {
+        Rem4::R0 -> c0(b),
+        Rem4::R1 -> c1(b),
+        Rem4::R2 -> c2(b),
+        Rem4::R3 -> c3(b)
+    }
+
+    machine c0(
+        b: Rem4
+    ) {
+        rem4_add_comm_r0(b);
+    }
+
+    machine c1(
+        b: Rem4
+    ) {
+        rem4_add_comm_r0(b);
+        rem4_add_succ_right(b, Rem4::R0);
+    }
+
+    machine c2(
+        b: Rem4
+    ) {
+        rem4_add_comm_r0(b);
+        rem4_add_succ_right(b, Rem4::R0);
+        rem4_add_succ_right(b, Rem4::R1);
+    }
+
+    machine c3(
+        b: Rem4
+    ) {
+        rem4_add_comm_r0(b);
+        rem4_add_succ_right(b, Rem4::R0);
+        rem4_add_succ_right(b, Rem4::R1);
+        rem4_add_succ_right(b, Rem4::R2);
+    }
+}
+
+public machine rem4_four_times_zero(
+    b: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_add(b, rem4_add(b, rem4_add(b, b))), Rem4::R0)
+{
+    transition b {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+}
+
+public machine rem4_mul_succ_left(
+    a: Rem4,
+    b: Rem4
+)
+    ensures |proof|::Identity::<Rem4>(rem4_mul(rem4_succ(a), b), rem4_add(b, rem4_mul(a, b)))
+{
+    transition a {
+        Rem4::R0 -> c0(b),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3(b)
+    }
+
+    machine c0(
+        b: Rem4
+    ) {
+        rem4_add_comm(b, Rem4::R0);
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3(
+        b: Rem4
+    ) {
+        rem4_four_times_zero(b);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 1. Pure Pass-1 `Nat` Mod-4 Homomorphisms & Set-Quotient Ring `ZMod4`
+// ---------------------------------------------------------------------------
+
+machine nat_1_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+}
+
+machine nat_2_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_1_val() }
+}
+
+machine nat_3_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_2_val() }
+}
+
+machine inc_mod4_ge3(
+    p: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match p {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> |nat|::Nat::Zero
+    };
+    outcome
+}
+
+machine inc_mod4_ge2(
+    p: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match p {
+        |nat|::Nat::Zero -> nat_3_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod4_ge3(prev)
+    };
+    outcome
+}
+
+machine inc_mod4_ge1(
+    p: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match p {
+        |nat|::Nat::Zero -> nat_2_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod4_ge2(prev)
+    };
+    outcome
+}
+
+public machine inc_mod4(
+    n: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match n {
+        |nat|::Nat::Zero -> nat_1_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod4_ge1(prev)
+    };
+    outcome
+}
+
+public machine nat_mod4_num(
+    n: |nat|::Nat
+) -> |nat|::Nat
+    terminates by n
+{
+    let outcome: |nat|::Nat = match n {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> inc_mod4(nat_mod4_num(prev))
+    };
+    outcome
+}
+
+machine nat_mod4_num_add_congr_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    terminates by a
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(b), nat_mod4_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(|nat|::add(a, b)), nat_mod4_num(|nat|::add(a, b2)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, b2)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        b2: |nat|::Nat
+    ) {
+        nat_mod4_num_add_congr_right(prev, b, b2);
+    }
+}
+
+public machine nat_mod4_num_add_congr(
+    a: |nat|::Nat,
+    a2: |nat|::Nat,
+    b: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(a), nat_mod4_num(a2)), |proof|::Identity::<|nat|::Nat>(nat_mod4_num(b), nat_mod4_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(|nat|::add(a, b)), nat_mod4_num(|nat|::add(a2, b2)))
+{
+    nat_mod4_num_add_congr_right(a, b, b2);
+    |nat|::add_comm(a, b2);
+    |nat|::add_comm(a2, b2);
+    nat_mod4_num_add_congr_right(b2, a, a2);
+}
+
+machine nat_mod4_num_mul_congr_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    terminates by a
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(b), nat_mod4_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(|nat|::mul(a, b)), nat_mod4_num(|nat|::mul(a, b2)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, b2)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        b2: |nat|::Nat
+    ) {
+        nat_mod4_num_mul_congr_right(prev, b, b2);
+        nat_mod4_num_add_congr(b, b2, |nat|::mul(prev, b), |nat|::mul(prev, b2));
+    }
+}
+
+public machine nat_mod4_num_mul_congr(
+    a: |nat|::Nat,
+    a2: |nat|::Nat,
+    b: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(a), nat_mod4_num(a2)), |proof|::Identity::<|nat|::Nat>(nat_mod4_num(b), nat_mod4_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(|nat|::mul(a, b)), nat_mod4_num(|nat|::mul(a2, b2)))
+{
+    nat_mod4_num_mul_congr_right(a, b, b2);
+    |nat|::mul_comm(a, b2);
+    |nat|::mul_comm(a2, b2);
+    nat_mod4_num_mul_congr_right(b2, a, a2);
+}
+
+public let SameMod4(left: |nat|::Nat, right: |nat|::Nat): |proof|::Type<0> = |proof|::Identity::<|nat|::Nat>(nat_mod4_num(left), nat_mod4_num(right));
+
+public SameMod4Equiv satisfies |relation|::MereEquivalence<|nat|::Nat, SameMod4> {
+    machine proofs_agree(
+        a: |nat|::Nat,
+        b: |nat|::Nat
+    )
+        ensures |relation|::IsMere(SameMod4(a, b))
+    {
+    }
+
+    machine reflexive(
+        value: |nat|::Nat
+    )
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(value), nat_mod4_num(value))
+    {
+    }
+
+    machine symmetric(
+        left: |nat|::Nat,
+        right: |nat|::Nat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(left), nat_mod4_num(right))
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(right), nat_mod4_num(left))
+    {
+    }
+
+    machine transitive(
+        left: |nat|::Nat,
+        middle: |nat|::Nat,
+        right: |nat|::Nat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(left), nat_mod4_num(middle)), |proof|::Identity::<|nat|::Nat>(nat_mod4_num(middle), nat_mod4_num(right))
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(left), nat_mod4_num(right))
+    {
+    }
+}
+
+public data ZMod4 = |nat|::Nat % SameMod4 requires SameMod4 satisfies |relation|::MereEquivalence<|nat|::Nat, SameMod4> as SameMod4Equiv;
+
+public machine zmod4_of_nat(
+    n: |nat|::Nat
+) -> ZMod4 {
+    n as ZMod4
+}
+
+public machine zmod4_add(
+    left: ZMod4,
+    right: ZMod4
+) -> ZMod4 {
+    Quotient::define::<|nat|::add, nat_mod4_num_add_congr>(left, right)
+}
+
+public machine zmod4_mul(
+    left: ZMod4,
+    right: ZMod4
+) -> ZMod4 {
+    Quotient::define::<|nat|::mul, nat_mod4_num_mul_congr>(left, right)
+}
+
+machine zmod4_add_comm_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod4>(|nat|::add(a, b) as ZMod4, |nat|::add(b, a) as ZMod4)
+{
+    |nat|::add_comm(a, b);
+}
+
+public machine zmod4_add_comm(
+    x: ZMod4,
+    y: ZMod4
+)
+    ensures |proof|::Identity::<ZMod4>(zmod4_add(x, y), zmod4_add(y, x))
+{
+    Quotient::induct::<zmod4_add_comm_rep>(x, y);
+}
+
+machine zmod4_add_assoc_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod4>(|nat|::add(|nat|::add(a, b), c) as ZMod4, |nat|::add(a, |nat|::add(b, c)) as ZMod4)
+{
+    |nat|::add_assoc(a, b, c);
+}
+
+public machine zmod4_add_assoc(
+    x: ZMod4,
+    y: ZMod4,
+    z: ZMod4
+)
+    ensures |proof|::Identity::<ZMod4>(zmod4_add(zmod4_add(x, y), z), zmod4_add(x, zmod4_add(y, z)))
+{
+    Quotient::induct::<zmod4_add_assoc_rep>(x, y, z);
+}
+
+machine zmod4_mul_comm_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod4>(|nat|::mul(a, b) as ZMod4, |nat|::mul(b, a) as ZMod4)
+{
+    |nat|::mul_comm(a, b);
+}
+
+public machine zmod4_mul_comm(
+    x: ZMod4,
+    y: ZMod4
+)
+    ensures |proof|::Identity::<ZMod4>(zmod4_mul(x, y), zmod4_mul(y, x))
+{
+    Quotient::induct::<zmod4_mul_comm_rep>(x, y);
+}
+
+machine nat_mul_add_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::add(a, b), c), |nat|::add(|nat|::mul(a, c), |nat|::mul(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, c)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_mul_add_right(prev, b, c);
+        |nat|::add_assoc(c, |nat|::mul(prev, c), |nat|::mul(b, c));
+    }
+}
+
+machine nat_mul_assoc(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::mul(a, b), c), |nat|::mul(a, |nat|::mul(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, c)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_mul_add_right(b, |nat|::mul(prev, b), c);
+        nat_mul_assoc(prev, b, c);
+    }
+}
+
+machine zmod4_mul_assoc_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod4>(|nat|::mul(|nat|::mul(a, b), c) as ZMod4, |nat|::mul(a, |nat|::mul(b, c)) as ZMod4)
+{
+    nat_mul_assoc(a, b, c);
+}
+
+public machine zmod4_mul_assoc(
+    x: ZMod4,
+    y: ZMod4,
+    z: ZMod4
+)
+    ensures |proof|::Identity::<ZMod4>(zmod4_mul(zmod4_mul(x, y), z), zmod4_mul(x, zmod4_mul(y, z)))
+{
+    Quotient::induct::<zmod4_mul_assoc_rep>(x, y, z);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Primitive Dirichlet Character `chi_4: ZMod4 -> Complex` via `Quotient::define`
+// ---------------------------------------------------------------------------
+
+machine c_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+machine c_mul_zero_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::zero(), a), |complex|::zero())
+{
+    |complex|::mul_comm_re(|complex|::zero(), a);
+    |complex|::mul_comm_im(|complex|::zero(), a);
+    |complex|::mul_zero_right_re(a);
+    |complex|::mul_zero_right_im(a);
+    c_eq_of_parts(|complex|::multiply(|complex|::zero(), a), |complex|::zero());
+}
+
+machine c_mul_one_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), a), a)
+{
+    |complex|::mul_one_left_re(a);
+    |complex|::mul_one_left_im(a);
+    c_eq_of_parts(|complex|::multiply(|complex|::one(), a), a);
+}
+
+machine c_mul_neg_one_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::negate(|complex|::one()), a), |complex|::negate(a))
+{
+    |real|::negate_mul_left(|real|::one(), a.re);
+    |real|::mul_one_left(a.re);
+    |real|::negate_zero();
+    |real|::mul_zero_left(a.im);
+    |real|::sub_zero_right(|real|::negate(a.re));
+    |real|::negate_mul_left(|real|::one(), a.im);
+    |real|::mul_one_left(a.im);
+    |real|::mul_zero_left(a.re);
+    |real|::add_zero_right(|real|::negate(a.im));
+    c_eq_of_parts(|complex|::multiply(|complex|::negate(|complex|::one()), a), |complex|::negate(a));
+}
+
+machine c_neg_zero()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::negate(|complex|::zero()), |complex|::zero())
+{
+    |real|::negate_zero();
+    c_eq_of_parts(|complex|::negate(|complex|::zero()), |complex|::zero());
+}
+
+machine c_neg_neg_one()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::negate(|complex|::negate(|complex|::one())), |complex|::one())
+{
+    |real|::negate_involutive(|real|::one());
+    |real|::negate_zero();
+    c_eq_of_parts(|complex|::negate(|complex|::negate(|complex|::one())), |complex|::one());
+}
+
+public machine rem4_of_nat_ge3(
+    p: |nat|::Nat
+) -> Rem4 {
+    let outcome: Rem4 = match p {
+        |nat|::Nat::Zero -> Rem4::R3,
+        |nat|::Nat::Succ { prev } -> Rem4::R3
+    };
+    outcome
+}
+
+public machine rem4_of_nat_ge2(
+    p: |nat|::Nat
+) -> Rem4 {
+    let outcome: Rem4 = match p {
+        |nat|::Nat::Zero -> Rem4::R2,
+        |nat|::Nat::Succ { prev } -> rem4_of_nat_ge3(prev)
+    };
+    outcome
+}
+
+public machine rem4_of_nat_ge1(
+    p: |nat|::Nat
+) -> Rem4 {
+    let outcome: Rem4 = match p {
+        |nat|::Nat::Zero -> Rem4::R1,
+        |nat|::Nat::Succ { prev } -> rem4_of_nat_ge2(prev)
+    };
+    outcome
+}
+
+public machine rem4_of_nat(
+    n: |nat|::Nat
+) -> Rem4 {
+    let outcome: Rem4 = match n {
+        |nat|::Nat::Zero -> Rem4::R0,
+        |nat|::Nat::Succ { prev } -> rem4_of_nat_ge1(prev)
+    };
+    outcome
+}
+
+public machine chi4_of_rem(
+    r: Rem4
+) -> |complex|::Complex {
+    let outcome: |complex|::Complex = match r {
+        Rem4::R0 -> |complex|::zero(),
+        Rem4::R1 -> |complex|::one(),
+        Rem4::R2 -> |complex|::zero(),
+        Rem4::R3 -> |complex|::negate(|complex|::one())
+    };
+    outcome
+}
+
+machine zmod4_canon_respects(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod4_num(a), nat_mod4_num(b))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(a), nat_mod4_num(b))
+{
+}
+
+public machine zmod4_canon(
+    x: ZMod4
+) -> |nat|::Nat {
+    Quotient::define::<nat_mod4_num, zmod4_canon_respects>(x)
+}
+
+public machine chi4_raw(
+    n: |nat|::Nat
+) -> |complex|::Complex {
+    chi4_of_rem(rem4_of_nat(nat_mod4_num(n)))
+}
+
+public machine chi4(
+    x: ZMod4
+) -> |complex|::Complex {
+    chi4_of_rem(rem4_of_nat(zmod4_canon(x)))
+}
+
+machine rem4_of_inc_mod4_ge3(
+    p: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem4>(rem4_of_nat(inc_mod4_ge3(p)), rem4_succ(rem4_of_nat_ge3(p)))
+{
+    transition p {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case()
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case() {
+    }
+}
+
+machine rem4_of_inc_mod4_ge2(
+    p: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem4>(rem4_of_nat(inc_mod4_ge2(p)), rem4_succ(rem4_of_nat_ge2(p)))
+{
+    transition p {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        rem4_of_inc_mod4_ge3(prev);
+    }
+}
+
+machine rem4_of_inc_mod4_ge1(
+    p: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem4>(rem4_of_nat(inc_mod4_ge1(p)), rem4_succ(rem4_of_nat_ge1(p)))
+{
+    transition p {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        rem4_of_inc_mod4_ge2(prev);
+    }
+}
+
+machine rem4_of_inc_mod4_any(
+    r: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem4>(rem4_of_nat(inc_mod4(r)), rem4_succ(rem4_of_nat(r)))
+{
+    transition r {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        rem4_of_inc_mod4_ge1(prev);
+    }
+}
+
+machine rem4_add_hom_num(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<Rem4>(rem4_of_nat(nat_mod4_num(|nat|::add(a, b))), rem4_add(rem4_of_nat(nat_mod4_num(a)), rem4_of_nat(nat_mod4_num(b))))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        rem4_of_inc_mod4_any(nat_mod4_num(|nat|::add(prev, b)));
+        rem4_add_hom_num(prev, b);
+        rem4_of_inc_mod4_any(nat_mod4_num(prev));
+        rem4_add_succ_left(rem4_of_nat(nat_mod4_num(prev)), rem4_of_nat(nat_mod4_num(b)));
+    }
+}
+
+machine rem4_mul_hom_num(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<Rem4>(rem4_of_nat(nat_mod4_num(|nat|::mul(a, b))), rem4_mul(rem4_of_nat(nat_mod4_num(a)), rem4_of_nat(nat_mod4_num(b))))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        rem4_add_hom_num(b, |nat|::mul(prev, b));
+        rem4_mul_hom_num(prev, b);
+        rem4_of_inc_mod4_any(nat_mod4_num(prev));
+        rem4_mul_succ_left(rem4_of_nat(nat_mod4_num(prev)), rem4_of_nat(nat_mod4_num(b)));
+    }
+}
+
+machine chi4_rem_mul_r2(
+    b: Rem4
+)
+    ensures |proof|::Identity::<|complex|::Complex>(chi4_of_rem(rem4_mul(Rem4::R2, b)), |complex|::multiply(|complex|::zero(), chi4_of_rem(b)))
+{
+    transition b {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3()
+    }
+
+    machine c0() {
+        c_mul_zero_left(|complex|::zero());
+    }
+
+    machine c1() {
+        c_mul_zero_left(|complex|::one());
+    }
+
+    machine c2() {
+        c_mul_zero_left(|complex|::zero());
+    }
+
+    machine c3() {
+        c_mul_zero_left(|complex|::negate(|complex|::one()));
+    }
+}
+
+machine chi4_rem_mul_r3(
+    b: Rem4
+)
+    ensures |proof|::Identity::<|complex|::Complex>(chi4_of_rem(rem4_mul(Rem4::R3, b)), |complex|::multiply(|complex|::negate(|complex|::one()), chi4_of_rem(b)))
+{
+    transition b {
+        Rem4::R0 -> c0(),
+        Rem4::R1 -> c1(),
+        Rem4::R2 -> c2(),
+        Rem4::R3 -> c3()
+    }
+
+    machine c0() {
+        c_mul_neg_one_left(|complex|::zero());
+        c_neg_zero();
+    }
+
+    machine c1() {
+        c_mul_neg_one_left(|complex|::one());
+    }
+
+    machine c2() {
+        c_mul_neg_one_left(|complex|::zero());
+        c_neg_zero();
+    }
+
+    machine c3() {
+        c_mul_neg_one_left(|complex|::negate(|complex|::one()));
+        c_neg_neg_one();
+    }
+}
+
+machine chi4_rem_multiplicative(
+    a: Rem4,
+    b: Rem4
+)
+    ensures |proof|::Identity::<|complex|::Complex>(chi4_of_rem(rem4_mul(a, b)), |complex|::multiply(chi4_of_rem(a), chi4_of_rem(b)))
+{
+    transition a {
+        Rem4::R0 -> c0(b),
+        Rem4::R1 -> c1(b),
+        Rem4::R2 -> c2(b),
+        Rem4::R3 -> c3(b)
+    }
+
+    machine c0(
+        b: Rem4
+    ) {
+        c_mul_zero_left(chi4_of_rem(b));
+    }
+
+    machine c1(
+        b: Rem4
+    ) {
+        c_mul_one_left(chi4_of_rem(b));
+    }
+
+    machine c2(
+        b: Rem4
+    ) {
+        chi4_rem_mul_r2(b);
+    }
+
+    machine c3(
+        b: Rem4
+    ) {
+        chi4_rem_mul_r3(b);
+    }
+}
+
+machine nat_mod4_num_of_inc_ge3(
+    p: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(inc_mod4_ge3(p)), inc_mod4_ge3(p))
+{
+    transition p {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case()
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case() {
+    }
+}
+
+machine nat_mod4_num_of_inc_ge2(
+    p: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(inc_mod4_ge2(p)), inc_mod4_ge2(p))
+{
+    transition p {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        nat_mod4_num_of_inc_ge3(prev);
+    }
+}
+
+machine nat_mod4_num_of_inc_ge1(
+    p: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(inc_mod4_ge1(p)), inc_mod4_ge1(p))
+{
+    transition p {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        nat_mod4_num_of_inc_ge2(prev);
+    }
+}
+
+machine nat_mod4_num_of_inc(
+    r: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(inc_mod4(r)), inc_mod4(r))
+{
+    transition r {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        nat_mod4_num_of_inc_ge1(prev);
+    }
+}
+
+public machine nat_mod4_num_idem(
+    n: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(nat_mod4_num(n)), nat_mod4_num(n))
+{
+    transition n {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        nat_mod4_num_of_inc(nat_mod4_num(prev));
+    }
+}
+
+machine zmod4_canon_idem_rep(
+    a: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(nat_mod4_num(a)), nat_mod4_num(a))
+{
+    nat_mod4_num_idem(a);
+}
+
+public machine zmod4_canon_idem(
+    x: ZMod4
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(zmod4_canon(x)), zmod4_canon(x))
+{
+    Quotient::induct::<zmod4_canon_idem_rep>(x);
+}
+
+machine zmod4_canon_mul_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod4_num(|nat|::mul(a, b)), nat_mod4_num(|nat|::mul(nat_mod4_num(a), nat_mod4_num(b))))
+{
+    nat_mod4_num_idem(a);
+    nat_mod4_num_idem(b);
+    nat_mod4_num_mul_congr(a, nat_mod4_num(a), b, nat_mod4_num(b));
+}
+
+public machine zmod4_canon_mul(
+    x: ZMod4,
+    y: ZMod4
+)
+    ensures |proof|::Identity::<|nat|::Nat>(zmod4_canon(zmod4_mul(x, y)), nat_mod4_num(|nat|::mul(zmod4_canon(x), zmod4_canon(y))))
+{
+    Quotient::induct::<zmod4_canon_mul_rep>(x, y);
+}
+
+machine chi4_mul_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<|complex|::Complex>(chi4_raw(|nat|::mul(a, b)), |complex|::multiply(chi4_raw(a), chi4_raw(b)))
+{
+    rem4_mul_hom_num(a, b);
+    chi4_rem_multiplicative(rem4_of_nat(nat_mod4_num(a)), rem4_of_nat(nat_mod4_num(b)));
+}
+
+// 2a. COMPLETE MULTIPLICATIVITY OF `chi_4` DIRECTLY ON THE SET-QUOTIENT RING `Z/4Z`:
+public machine chi4_multiplicative(
+    x: ZMod4,
+    y: ZMod4
+)
+    ensures |proof|::Identity::<|complex|::Complex>(chi4(zmod4_mul(x, y)), |complex|::multiply(chi4(x), chi4(y)))
+{
+    zmod4_canon_mul(x, y);
+    rem4_mul_hom_num(zmod4_canon(x), zmod4_canon(y));
+    zmod4_canon_idem(x);
+    zmod4_canon_idem(y);
+    chi4_rem_multiplicative(rem4_of_nat(zmod4_canon(x)), rem4_of_nat(zmod4_canon(y)));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Exact Character Orthogonality & Exact Gauss Sum `tau(chi_4) == 2*i`
+// ---------------------------------------------------------------------------
+
+public machine chi4_eval_0()
+    ensures |proof|::Identity::<|complex|::Complex>(chi4(zmod4_of_nat(|nat|::Nat::Zero)), |complex|::zero())
+{
+}
+
+public machine chi4_eval_1()
+    ensures |proof|::Identity::<|complex|::Complex>(chi4(zmod4_of_nat(nat_1_val())), |complex|::one())
+{
+}
+
+public machine chi4_eval_2()
+    ensures |proof|::Identity::<|complex|::Complex>(chi4(zmod4_of_nat(nat_2_val())), |complex|::zero())
+{
+}
+
+public machine chi4_eval_3()
+    ensures |proof|::Identity::<|complex|::Complex>(chi4(zmod4_of_nat(nat_3_val())), |complex|::negate(|complex|::one()))
+{
+}
+
+// 3a. EXACT CHARACTER ORTHOGONALITY ON `Z/4Z`:
+//     `chi4(0) + chi4(1) + chi4(2) + chi4(3) == 0`!
+public machine chi4_orthogonality_sum_zero()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(chi4(zmod4_of_nat(|nat|::Nat::Zero)), chi4(zmod4_of_nat(nat_1_val()))), |complex|::add(chi4(zmod4_of_nat(nat_2_val())), chi4(zmod4_of_nat(nat_3_val())))), |complex|::zero())
+{
+    chi4_eval_0();
+    chi4_eval_1();
+    chi4_eval_2();
+    chi4_eval_3();
+    |real|::add_zero_left(|real|::one());
+    |real|::add_zero_left(|real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::zero());
+    c_eq_of_parts(
+        |complex|::add(
+            |complex|::add(chi4(zmod4_of_nat(|nat|::Nat::Zero)), chi4(zmod4_of_nat(nat_1_val()))),
+            |complex|::add(chi4(zmod4_of_nat(nat_2_val())), chi4(zmod4_of_nat(nat_3_val())))
+        ),
+        |complex|::zero()
+    );
+}
+
+public machine chi4_gauss_sum(
+) -> |complex|::Complex {
+    let i_unit: |complex|::Complex = |complex|::imaginary_unit();
+    let t0: |complex|::Complex = |complex|::multiply(chi4(zmod4_of_nat(|nat|::Nat::Zero)), |complex|::one());
+    let t1: |complex|::Complex = |complex|::multiply(chi4(zmod4_of_nat(nat_1_val())), i_unit);
+    let t2: |complex|::Complex = |complex|::multiply(chi4(zmod4_of_nat(nat_2_val())), |complex|::negate(|complex|::one()));
+    let t3: |complex|::Complex = |complex|::multiply(chi4(zmod4_of_nat(nat_3_val())), |complex|::negate(i_unit));
+    |complex|::add(|complex|::add(t0, t1), |complex|::add(t2, t3))
+}
+
+machine chi4_gauss_sum_value()
+    ensures |proof|::Identity::<|complex|::Complex>(chi4_gauss_sum(), |complex|::Complex { re: |real|::zero(), im: |real|::add(|real|::one(), |real|::one()) })
+{
+    let i_unit: |complex|::Complex = |complex|::imaginary_unit();
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    chi4_eval_0();
+    chi4_eval_1();
+    chi4_eval_2();
+    chi4_eval_3();
+    c_mul_zero_left(|complex|::one());
+    c_mul_one_left(i_unit);
+    c_mul_zero_left(|complex|::negate(|complex|::one()));
+    c_mul_neg_one_left(|complex|::negate(i_unit));
+    |real|::negate_zero();
+    |real|::negate_involutive(|real|::one());
+    c_eq_of_parts(|complex|::negate(|complex|::negate(i_unit)), i_unit);
+    |real|::add_zero_left(|real|::zero());
+    |real|::add_zero_left(|real|::one());
+    c_eq_of_parts(chi4_gauss_sum(), |complex|::Complex { re: |real|::zero(), im: two });
+}
+
+machine norm_sq_two_i(
+    z: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z, |complex|::Complex { re: |real|::zero(), im: |real|::add(|real|::one(), |real|::one()) })
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(z), |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one())))
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    |real|::mul_zero_right(|real|::zero());
+    |real|::add_zero_left(|real|::multiply(two, two));
+    |real|::mul_add_right(|real|::one(), |real|::one(), two);
+    |real|::mul_one_left(two);
+}
+
+// 3b. EXACT CONCRETE GAUSS SUM `tau(chi_4) == 2*i` AND `|tau(chi_4)|^2 == 4`:
+public machine chi4_gauss_sum_exact()
+    ensures |proof|::Identity::<|complex|::Complex>(chi4_gauss_sum(), |complex|::Complex { re: |real|::zero(), im: |real|::add(|real|::one(), |real|::one()) }), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(chi4_gauss_sum()), |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::add(|real|::one(), |real|::one())))
+{
+    chi4_gauss_sum_value();
+    norm_sq_two_i(chi4_gauss_sum());
+}

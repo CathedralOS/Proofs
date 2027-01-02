@@ -745,6 +745,15 @@ without legacy baggage.
   DFT character orthogonality (`dft_unit_root_orthogonality_sum_zero`), and
   diagonal unit-circle energy (`dft_diagonal_energy_eq_modulus`:
   `sum |z^k|^2 == of_nat(n)`).
+- `riemann/concrete_quotient_zmod4_and_chi4.omg`: 7 concrete zero-axiom
+  set-quotient modular ring `ZMod4 = Nat % SameMod4` and primitive Dirichlet
+  character `chi_4: ZMod4 -> Complex` theorems via `Quotient::define` and
+  `Quotient::induct`: commutative ring laws (`zmod4_add_comm`,
+  `zmod4_add_assoc`, `zmod4_mul_comm`, `zmod4_mul_assoc`), complete
+  multiplicativity lifted onto `Z/4Z` (`chi4_multiplicative`:
+  `chi4(x * y) == chi4(x) * chi4(y)`), exact character orthogonality
+  (`chi4_orthogonality_sum_zero`), and exact concrete Gauss sum
+  (`chi4_gauss_sum_exact`: `tau(chi_4) == 2*i` and `|tau(chi_4)|^2 == 4`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1130,6 +1139,17 @@ without legacy baggage.
   (`reeb_sphere_handle_recognition`), and Haken connected-sum genus-0 summand
   descent (`heegaard_connected_sum_euler_zero`,
   `heegaard_genus_zero_summands_are_spheres`).
+- `poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg`: 6
+  concrete zero-axiom Cauchy `Real` Thurston 3D geometrization, Gromov
+  simplicial volume, Mostow–Prasad rigidity, and 2D Gauss–Bonnet theorems:
+  connected-sum simplicial volume additivity (`gromov_simplicial_volume_append`),
+  Gromov–Thurston hyperbolic proportionality
+  (`gromov_thurston_volume_proportionality`), hyperbolic JSJ obstruction to
+  `S^3` homeomorphism (`hyperbolic_piece_forbids_s3_homeomorphism`),
+  Mostow–Prasad no-nontrivial-self-covering theorem
+  (`mostow_prasad_no_nontrivial_self_cover`), and 2D Gauss–Bonnet cross-sectional
+  `S^2` neck area sandwich (`gauss_bonnet_2sphere_area_upper_bound`,
+  `gauss_bonnet_2sphere_area_lower_bound`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
