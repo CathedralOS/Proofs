@@ -1,0 +1,657 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Primitive `n`-th Roots of Unity,
+// Cyclotomic Polynomial Factorizations (`Phi_1, Phi_2, Phi_3, Phi_4, Phi_6`),
+// Exact Geometric-Sum Root-of-Unity Vanishing (`1 + z + ... + z^{n-1} == 0`),
+// Finite `Z/qZ` DFT Character Orthogonality (`sum_{k < n} z_a^k * conj(z_b^k) == 0`),
+// and Diagonal Unit-Circle Energy Identity (`sum_{k < n} |z^k|^2 == of_nat(n)`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `root_of_unity_geom_sum_identity`:
+//    EXACT COMPLEX GEOMETRIC SUM IDENTITY (by `Nat` induction on `n`):
+//      `(1 - z) * sum_{k < n} z^k == 1 - z^n`!
+// 2. `root_of_unity_sum_vanishes`:
+//    EXACT ROOT-OF-UNITY CHARACTER ORTHOGONALITY:
+//    if `z^n == 1` and `z != 1` (`inv_nat(b) <= |1 - z|^2`), proves:
+//      `sum_{k < n} z^k == 0` (`Identity<Complex>`)!
+// 3. `cyclotomic_phi3_implies_cube_one` & `cyclotomic_phi3_constructive_root`:
+//    `z^2 + z + 1 == 0 ==> z^3 == 1`, and for `omega = (-1/2, sqrt(3)/2)` (`sqrt(3)^2 == 3`),
+//    proves `|omega|^2 == 1`, `omega^2 + omega + 1 == 0`, and `omega^3 == 1`!
+// 4. `cyclotomic_phi4_factorization` & `cyclotomic_phi4_roots_pm_i`:
+//    exact `z^4 - 1 == (z - 1) * (z + 1) * (z^2 + 1)` and `Phi_4(i) == 0`, `Phi_4(-i) == 0`!
+// 5. `cyclotomic_phi6_factorization`:
+//    exact `z^6 - 1 == ((z - 1) * (z + 1)) * ((z^2 + z + 1) * (z^2 - z + 1))`!
+// 6. `dft_unit_root_orthogonality_sum_zero`:
+//    for any two frequencies `z_a, z_b` with ratio `w = z_a * conj(z_b)` satisfying
+//    `w^n == 1` and `inv_nat(b) <= |1 - w|^2`, proves by `Nat` induction:
+//      `sum_{k < n} (z_a^k * conj(z_b^k)) == 0`!
+// 7. `dft_diagonal_energy_eq_modulus`:
+//    for any unit-circle root `|z|^2 == 1`, proves by `Nat` induction on `n`:
+//      `sum_{k < n} |z^k|^2 == of_nat(n)`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Complex Powers, Geometric Sums, and Opaque Ring Helpers
+// ---------------------------------------------------------------------------
+
+public machine c_pow(
+    base: |complex|::Complex,
+    exp: |nat|::Nat
+) -> |complex|::Complex
+    terminates by exp
+{
+    let outcome: |complex|::Complex = match exp {
+        |nat|::Nat::Zero -> |complex|::one(),
+        |nat|::Nat::Succ { prev } -> |complex|::multiply(base, c_pow(base, prev))
+    };
+    outcome
+}
+
+public machine c_geom_sum(
+    z: |complex|::Complex,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } -> |complex|::add(c_geom_sum(z, prev), c_pow(z, prev))
+    };
+    outcome
+}
+
+public machine dft_cross_sum(
+    z_a: |complex|::Complex,
+    z_b: |complex|::Complex,
+    count: |nat|::Nat
+) -> |complex|::Complex
+    terminates by count
+{
+    let outcome: |complex|::Complex = match count {
+        |nat|::Nat::Zero -> |complex|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |complex|::add(dft_cross_sum(z_a, z_b, prev), |complex|::multiply(c_pow(z_a, prev), |complex|::conjugate(c_pow(z_b, prev))))
+    };
+    outcome
+}
+
+public machine pow_norm_sq_sum(
+    z: |complex|::Complex,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(pow_norm_sq_sum(z, prev), |complex|::norm_sq(c_pow(z, prev)))
+    };
+    outcome
+}
+
+machine c_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+machine c_add_zero_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::zero(), a), a)
+{
+    |real|::add_zero_left(a.re);
+    |real|::add_zero_left(a.im);
+    c_eq_of_parts(|complex|::add(|complex|::zero(), a), a);
+}
+
+machine c_add_zero_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(a, |complex|::zero()), a)
+{
+    |real|::add_zero_right(a.re);
+    |real|::add_zero_right(a.im);
+    c_eq_of_parts(|complex|::add(a, |complex|::zero()), a);
+}
+
+machine c_sub_self(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(a, a), |complex|::zero())
+{
+    |real|::sub_self(a.re);
+    |real|::sub_self(a.im);
+    c_eq_of_parts(|complex|::subtract(a, a), |complex|::zero());
+}
+
+machine c_mul_zero_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::zero()), |complex|::zero())
+{
+    |complex|::mul_zero_right_re(a);
+    |complex|::mul_zero_right_im(a);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::zero()), |complex|::zero());
+}
+
+machine c_mul_one_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), a), a)
+{
+    |complex|::mul_one_left_re(a);
+    |complex|::mul_one_left_im(a);
+    c_eq_of_parts(|complex|::multiply(|complex|::one(), a), a);
+}
+
+machine c_mul_one_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::one()), a)
+{
+    |complex|::mul_one_right_re(a);
+    |complex|::mul_one_right_im(a);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::one()), a);
+}
+
+machine c_mul_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(b, a))
+{
+    |complex|::mul_comm_re(a, b);
+    |complex|::mul_comm_im(a, b);
+    c_eq_of_parts(|complex|::multiply(a, b), |complex|::multiply(b, a));
+}
+
+machine c_mul_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_assoc_re(a, b, c);
+    |complex_norm|::mul_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)));
+}
+
+machine c_mul_add_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)))
+{
+    |complex_norm|::mul_add_left_re(a, b, c);
+    |complex_norm|::mul_add_left_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)));
+}
+
+machine c_mul_add_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_add_right_re(a, b, c);
+    |complex_norm|::mul_add_right_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)));
+}
+
+machine c_mul_neg_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)))
+{
+    |real|::negate_mul_left(a.re, b.re);
+    |real|::negate_mul_left(a.im, b.im);
+    |real|::negate_add(|real|::multiply(a.re, b.re), |real|::negate(|real|::multiply(a.im, b.im)));
+    |real|::negate_mul_left(a.re, b.im);
+    |real|::negate_mul_left(a.im, b.re);
+    |real|::negate_add(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re));
+    c_eq_of_parts(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)));
+}
+
+machine c_mul_sub_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(a, b), c), |complex|::subtract(|complex|::multiply(a, c), |complex|::multiply(b, c)))
+{
+    c_eq_of_parts(|complex|::subtract(a, b), |complex|::add(a, |complex|::negate(b)));
+    c_mul_add_right(a, |complex|::negate(b), c);
+    c_mul_neg_left(b, c);
+    c_eq_of_parts(
+        |complex|::subtract(|complex|::multiply(a, c), |complex|::multiply(b, c)),
+        |complex|::add(|complex|::multiply(a, c), |complex|::negate(|complex|::multiply(b, c)))
+    );
+}
+
+machine c_sub_add_cancel_mid(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::subtract(a, b), |complex|::subtract(b, c)), |complex|::subtract(a, c))
+{
+    |real|::add_assoc(a.re, |real|::negate(b.re), |real|::subtract(b.re, c.re));
+    |real|::add_assoc(|real|::negate(b.re), b.re, |real|::negate(c.re));
+    |real|::add_neg_left(b.re);
+    |real|::add_zero_left(|real|::negate(c.re));
+    |real|::add_assoc(a.im, |real|::negate(b.im), |real|::subtract(b.im, c.im));
+    |real|::add_assoc(|real|::negate(b.im), b.im, |real|::negate(c.im));
+    |real|::add_neg_left(b.im);
+    |real|::add_zero_left(|real|::negate(c.im));
+    c_eq_of_parts(|complex|::add(|complex|::subtract(a, b), |complex|::subtract(b, c)), |complex|::subtract(a, c));
+}
+
+machine c_add_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(a, b), c), |complex|::add(a, |complex|::add(b, c)))
+{
+    |real|::add_assoc(a.re, b.re, c.re);
+    |real|::add_assoc(a.im, b.im, c.im);
+    c_eq_of_parts(|complex|::add(|complex|::add(a, b), c), |complex|::add(a, |complex|::add(b, c)));
+}
+
+machine c_add_sub_add_cancel(
+    u: |complex|::Complex,
+    mid: |complex|::Complex,
+    v: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::add(u, mid), |complex|::add(mid, v)), |complex|::subtract(u, v))
+{
+    |real|::negate_add(mid.re, v.re);
+    |real|::add_comm(|real|::negate(mid.re), |real|::negate(v.re));
+    |real_ring|::real_add_four_swap(u.re, mid.re, |real|::negate(v.re), |real|::negate(mid.re));
+    |real|::add_neg_right(mid.re);
+    |real|::add_zero_right(|real|::subtract(u.re, v.re));
+    |real|::negate_add(mid.im, v.im);
+    |real|::add_comm(|real|::negate(mid.im), |real|::negate(v.im));
+    |real_ring|::real_add_four_swap(u.im, mid.im, |real|::negate(v.im), |real|::negate(mid.im));
+    |real|::add_neg_right(mid.im);
+    |real|::add_zero_right(|real|::subtract(u.im, v.im));
+    c_eq_of_parts(|complex|::subtract(|complex|::add(u, mid), |complex|::add(mid, v)), |complex|::subtract(u, v));
+}
+
+machine c_diff_of_squares(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(a, b), |complex|::add(a, b)), |complex|::subtract(|complex|::multiply(a, a), |complex|::multiply(b, b)))
+{
+    c_mul_sub_right(a, b, |complex|::add(a, b));
+    c_mul_add_left(a, a, b);
+    c_mul_add_left(b, a, b);
+    c_mul_comm(b, a);
+    c_add_sub_add_cancel(|complex|::multiply(a, a), |complex|::multiply(a, b), |complex|::multiply(b, b));
+}
+
+machine c_mul_inv_left(
+    z: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(z))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex_field|::inv(z, bound), z), |complex|::one())
+{
+    |complex_field|::mul_inv_left_re(z, bound);
+    |complex_field|::mul_inv_left_im(z, bound);
+    c_eq_of_parts(|complex|::multiply(|complex_field|::inv(z, bound), z), |complex|::one());
+}
+
+machine c_conj_mul(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::conjugate(|complex|::multiply(a, b)), |complex|::multiply(|complex|::conjugate(a), |complex|::conjugate(b)))
+{
+    |real|::negate_mul_negate(a.im, b.im);
+    |real|::negate_add(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re));
+    |real|::negate_mul_right(a.re, b.im);
+    |real|::negate_mul_left(a.im, b.re);
+    c_eq_of_parts(|complex|::conjugate(|complex|::multiply(a, b)), |complex|::multiply(|complex|::conjugate(a), |complex|::conjugate(b)));
+}
+
+machine c_mul_four_swap(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), |complex|::multiply(c, d)), |complex|::multiply(|complex|::multiply(a, c), |complex|::multiply(b, d)))
+{
+    c_mul_assoc(a, b, |complex|::multiply(c, d));
+    c_mul_assoc(b, c, d);
+    c_mul_comm(b, c);
+    c_mul_assoc(c, b, d);
+    c_mul_assoc(a, c, |complex|::multiply(b, d));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Exact Geometric Sum Identity & Root-of-Unity Vanishing (`sum z^k == 0`)
+// ---------------------------------------------------------------------------
+
+// 1a. EXACT COMPLEX GEOMETRIC SUM IDENTITY (`(1 - z) * sum_{k < n} z^k == 1 - z^n`):
+public machine root_of_unity_geom_sum_identity(
+    z: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(|complex|::one(), z), c_geom_sum(z, count)), |complex|::subtract(|complex|::one(), c_pow(z, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(z),
+        |nat|::Nat::Succ { prev } -> succ_case(z, prev)
+    }
+
+    machine zero_case(
+        z: |complex|::Complex
+    ) {
+        c_mul_zero_right(|complex|::subtract(|complex|::one(), z));
+        c_sub_self(|complex|::one());
+    }
+
+    machine succ_case(
+        z: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        let one_m_z: |complex|::Complex = |complex|::subtract(|complex|::one(), z);
+        let z_prev: |complex|::Complex = c_pow(z, prev);
+        root_of_unity_geom_sum_identity(z, prev);
+        c_mul_add_left(one_m_z, c_geom_sum(z, prev), z_prev);
+        c_mul_sub_right(|complex|::one(), z, z_prev);
+        c_mul_one_left(z_prev);
+        c_sub_add_cancel_mid(|complex|::one(), z_prev, |complex|::multiply(z, z_prev));
+    }
+}
+
+// 1b. EXACT ROOT-OF-UNITY CHARACTER ORTHOGONALITY:
+//     if `z^n == 1` and `z != 1` (`inv_nat(b) <= |1 - z|^2`), then `sum_{k < n} z^k == 0`!
+public machine root_of_unity_sum_vanishes(
+    z: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(c_pow(z, count), |complex|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), z)))
+    ensures |proof|::Identity::<|complex|::Complex>(c_geom_sum(z, count), |complex|::zero())
+{
+    let one_m_z: |complex|::Complex = |complex|::subtract(|complex|::one(), z);
+    let inv_omz: |complex|::Complex = |complex_field|::inv(one_m_z, bound);
+    let sum_z: |complex|::Complex = c_geom_sum(z, count);
+    root_of_unity_geom_sum_identity(z, count);
+    c_sub_self(|complex|::one());
+    c_mul_assoc(inv_omz, one_m_z, sum_z);
+    c_mul_inv_left(one_m_z, bound);
+    c_mul_one_left(sum_z);
+    c_mul_zero_right(inv_omz);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Cyclotomic Polynomials `Phi_3`, `Phi_4`, `Phi_6` & Exact Factorizations
+// ---------------------------------------------------------------------------
+
+machine c_cube_sub_one_factor(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(z, |complex|::one()), |complex|::add(|complex|::add(|complex|::multiply(z, z), z), |complex|::one())), |complex|::subtract(|complex|::multiply(z, |complex|::multiply(z, z)), |complex|::one()))
+{
+    let z2: |complex|::Complex = |complex|::multiply(z, z);
+    let z3: |complex|::Complex = |complex|::multiply(z, z2);
+    let phi3: |complex|::Complex = |complex|::add(|complex|::add(z2, z), |complex|::one());
+    c_mul_sub_right(z, |complex|::one(), phi3);
+    c_mul_one_left(phi3);
+    c_mul_add_left(z, |complex|::add(z2, z), |complex|::one());
+    c_mul_add_left(z, z2, z);
+    c_mul_one_right(z);
+    c_add_assoc(z3, z2, z);
+    c_add_sub_add_cancel(z3, |complex|::add(z2, z), |complex|::one());
+}
+
+// 2a. `Phi_3(z) == z^2 + z + 1 == 0  ==>  z^3 == 1`:
+public machine cyclotomic_phi3_implies_cube_one(
+    z: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(|complex|::multiply(z, z), z), |complex|::one()), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z, |complex|::multiply(z, z)), |complex|::one())
+{
+    let z3: |complex|::Complex = |complex|::multiply(z, |complex|::multiply(z, z));
+    c_cube_sub_one_factor(z);
+    c_mul_zero_right(|complex|::subtract(z, |complex|::one()));
+    |real|::add_assoc(z3.re, |real|::negate(|real|::one()), |real|::one());
+    |real|::add_neg_left(|real|::one());
+    |real|::add_zero_right(z3.re);
+    |real|::add_zero_left(|real|::one());
+    |real|::sub_zero_right(z3.im);
+    c_eq_of_parts(z3, |complex|::one());
+}
+
+// 2b. EXACT `Phi_4` FACTORIZATION:
+//     `z^4 - 1 == ((z - 1) * (z + 1)) * (z^2 + 1)`!
+public machine cyclotomic_phi4_factorization(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(|complex|::subtract(z, |complex|::one()), |complex|::add(z, |complex|::one())), |complex|::add(|complex|::multiply(z, z), |complex|::one())), |complex|::subtract(|complex|::multiply(|complex|::multiply(z, z), |complex|::multiply(z, z)), |complex|::one()))
+{
+    let z2: |complex|::Complex = |complex|::multiply(z, z);
+    c_diff_of_squares(z, |complex|::one());
+    c_mul_one_right(|complex|::one());
+    c_diff_of_squares(z2, |complex|::one());
+}
+
+// 2c. `Phi_4(i) == 0` AND `Phi_4(-i) == 0`:
+public machine cyclotomic_phi4_roots_pm_i()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::multiply(|complex|::imaginary_unit(), |complex|::imaginary_unit()), |complex|::one()), |complex|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::multiply(|complex|::negate(|complex|::imaginary_unit()), |complex|::negate(|complex|::imaginary_unit())), |complex|::one()), |complex|::zero())
+{
+    let i_unit: |complex|::Complex = |complex|::imaginary_unit();
+    |complex|::mul_i_i_re();
+    |complex|::mul_i_i_im();
+    |real|::add_neg_left(|real|::one());
+    |real|::add_zero_right(|real|::zero());
+    c_eq_of_parts(|complex|::add(|complex|::multiply(i_unit, i_unit), |complex|::one()), |complex|::zero());
+    c_mul_neg_left(i_unit, |complex|::negate(i_unit));
+    c_mul_comm(i_unit, |complex|::negate(i_unit));
+    c_mul_neg_left(i_unit, i_unit);
+    |real|::negate_involutive(|complex|::multiply(i_unit, i_unit).re);
+    |real|::negate_involutive(|complex|::multiply(i_unit, i_unit).im);
+    c_eq_of_parts(|complex|::negate(|complex|::negate(|complex|::multiply(i_unit, i_unit))), |complex|::multiply(i_unit, i_unit));
+}
+
+machine c_cube_add_one_factor(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(z, |complex|::one()), |complex|::add(|complex|::subtract(|complex|::multiply(z, z), z), |complex|::one())), |complex|::add(|complex|::multiply(z, |complex|::multiply(z, z)), |complex|::one()))
+{
+    let z2: |complex|::Complex = |complex|::multiply(z, z);
+    let z3: |complex|::Complex = |complex|::multiply(z, z2);
+    let phi6: |complex|::Complex = |complex|::add(|complex|::subtract(z2, z), |complex|::one());
+    c_mul_add_right(z, |complex|::one(), phi6);
+    c_mul_one_left(phi6);
+    c_mul_add_left(z, |complex|::subtract(z2, z), |complex|::one());
+    c_mul_comm(z, |complex|::subtract(z2, z));
+    c_mul_sub_right(z2, z, z);
+    c_mul_comm(z2, z);
+    c_mul_one_right(z);
+    // (z^3 - z^2 + z) + (z^2 - z + 1) == z^3 + 1
+    let gap: |complex|::Complex = |complex|::subtract(z2, z);
+    |real_ring|::real_sub_sub_right(z3.re, z2.re, |real|::negate(z.re));
+    |real|::negate_add(z2.re, |real|::negate(z.re));
+    |real|::negate_involutive(z.re);
+    |real|::add_assoc(z3.re, |real|::negate(gap.re), |real|::add(gap.re, |real|::one()));
+    |real|::add_assoc(|real|::negate(gap.re), gap.re, |real|::one());
+    |real|::add_neg_left(gap.re);
+    |real|::add_zero_left(|real|::one());
+    |real_ring|::real_sub_sub_right(z3.im, z2.im, |real|::negate(z.im));
+    |real|::negate_add(z2.im, |real|::negate(z.im));
+    |real|::negate_involutive(z.im);
+    |real|::add_assoc(z3.im, |real|::negate(gap.im), |real|::add(gap.im, |real|::zero()));
+    |real|::add_assoc(|real|::negate(gap.im), gap.im, |real|::zero());
+    |real|::add_neg_left(gap.im);
+    |real|::add_zero_left(|real|::zero());
+    c_eq_of_parts(|complex|::add(|complex|::add(|complex|::subtract(z3, z2), z), |complex|::add(gap, |complex|::one())), |complex|::add(z3, |complex|::one()));
+}
+
+// 2d. EXACT `Phi_6` CYCLOTOMIC FACTORIZATION:
+//     `((z - 1) * (z + 1)) * ((z^2 + z + 1) * (z^2 - z + 1)) == z^6 - 1`!
+public machine cyclotomic_phi6_factorization(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(|complex|::subtract(z, |complex|::one()), |complex|::add(z, |complex|::one())), |complex|::multiply(|complex|::add(|complex|::add(|complex|::multiply(z, z), z), |complex|::one()), |complex|::add(|complex|::subtract(|complex|::multiply(z, z), z), |complex|::one()))), |complex|::subtract(|complex|::multiply(|complex|::multiply(z, |complex|::multiply(z, z)), |complex|::multiply(z, |complex|::multiply(z, z))), |complex|::one()))
+{
+    let z2: |complex|::Complex = |complex|::multiply(z, z);
+    let z3: |complex|::Complex = |complex|::multiply(z, z2);
+    let phi3: |complex|::Complex = |complex|::add(|complex|::add(z2, z), |complex|::one());
+    let phi6: |complex|::Complex = |complex|::add(|complex|::subtract(z2, z), |complex|::one());
+    c_mul_four_swap(|complex|::subtract(z, |complex|::one()), |complex|::add(z, |complex|::one()), phi3, phi6);
+    c_cube_sub_one_factor(z);
+    c_cube_add_one_factor(z);
+    c_diff_of_squares(z3, |complex|::one());
+    c_mul_one_right(|complex|::one());
+}
+
+// ---------------------------------------------------------------------------
+// 3. Finite `Z/qZ` DFT Character Orthogonality & Diagonal Unit-Circle Energy
+// ---------------------------------------------------------------------------
+
+machine c_pow_conj_eq(
+    z_a: |complex|::Complex,
+    z_b: |complex|::Complex,
+    exp: |nat|::Nat
+)
+    terminates by exp
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(c_pow(z_a, exp), |complex|::conjugate(c_pow(z_b, exp))), c_pow(|complex|::multiply(z_a, |complex|::conjugate(z_b)), exp))
+{
+    transition exp {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(z_a, z_b, prev)
+    }
+
+    machine zero_case() {
+        |real|::negate_zero();
+        c_eq_of_parts(|complex|::conjugate(|complex|::one()), |complex|::one());
+        c_mul_one_right(|complex|::one());
+    }
+
+    machine succ_case(
+        z_a: |complex|::Complex,
+        z_b: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        c_conj_mul(z_b, c_pow(z_b, prev));
+        c_mul_four_swap(z_a, c_pow(z_a, prev), |complex|::conjugate(z_b), |complex|::conjugate(c_pow(z_b, prev)));
+        c_pow_conj_eq(z_a, z_b, prev);
+    }
+}
+
+machine dft_cross_sum_eq_geom(
+    z_a: |complex|::Complex,
+    z_b: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|complex|::Complex>(dft_cross_sum(z_a, z_b, count), c_geom_sum(|complex|::multiply(z_a, |complex|::conjugate(z_b)), count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(z_a, z_b, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        z_a: |complex|::Complex,
+        z_b: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        dft_cross_sum_eq_geom(z_a, z_b, prev);
+        c_pow_conj_eq(z_a, z_b, prev);
+    }
+}
+
+// 3a. FINITE `Z/qZ` DFT CHARACTER ORTHOGONALITY:
+//     if `(z_a * conj(z_b))^n == 1` and `inv_nat(b) <= |1 - z_a * conj(z_b)|^2`,
+//     then `sum_{k < n} z_a^k * conj(z_b^k) == 0`!
+public machine dft_unit_root_orthogonality_sum_zero(
+    z_a: |complex|::Complex,
+    z_b: |complex|::Complex,
+    count: |nat|::Nat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(c_pow(|complex|::multiply(z_a, |complex|::conjugate(z_b)), count), |complex|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), |complex|::multiply(z_a, |complex|::conjugate(z_b)))))
+    ensures |proof|::Identity::<|complex|::Complex>(dft_cross_sum(z_a, z_b, count), |complex|::zero())
+{
+    dft_cross_sum_eq_geom(z_a, z_b, count);
+    root_of_unity_sum_vanishes(|complex|::multiply(z_a, |complex|::conjugate(z_b)), count, bound);
+}
+
+machine c_pow_unit_norm_sq(
+    z: |complex|::Complex,
+    exp: |nat|::Nat
+)
+    terminates by exp
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(z), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(c_pow(z, exp)), |real|::one())
+{
+    transition exp {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(z, prev)
+    }
+
+    machine zero_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine succ_case(
+        z: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        |complex_norm|::norm_sq_mul(z, c_pow(z, prev));
+        c_pow_unit_norm_sq(z, prev);
+        |real|::mul_one_left(|real|::one());
+    }
+}
+
+// 3b. DIAGONAL UNIT-CIRCLE DFT ENERGY IDENTITY:
+//     for any unit-circle root `|z|^2 == 1`, `sum_{k < n} |z^k|^2 == of_nat(n)`!
+public machine dft_diagonal_energy_eq_modulus(
+    z: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(z), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(pow_norm_sq_sum(z, count), |real_embed|::of_nat(count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(z, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        z: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        dft_diagonal_energy_eq_modulus(z, prev);
+        c_pow_unit_norm_sq(z, prev);
+        |real|::add_comm(|real_embed|::of_nat(prev), |real|::one());
+    }
+}

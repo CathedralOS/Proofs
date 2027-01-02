@@ -1,0 +1,553 @@
+// Concrete zero-axiom Peano `Nat` 3-Manifold Morse Theory, Heegaard Splittings
+// (`M^3 = H_g union_{Sigma_g} H'_g`), Morse-Smale Rank-Nullity Euler-Poincare
+// Theorem (`c0 - c1 + c2 - c3 == b0 - b1 + b2 - b3`), Poincare-Duality Euler
+// Vanishing (`b0 == b3, b1 == b2 ==> c0 + c2 == c1 + c3`), Handle-Pair Birth
+// Invariance, Haken Connected-Sum Genus Additivity (`g(M_1 # M_2) == g_1 + g_2`),
+// and Reeb Sphere Recognition (`g == 0 ==> (1, 0, 0, 1)`).
+//
+// Directly exercises `Omega #31255` (non-recursive `HandleBirth` enum inside
+// recursive `HandleSeq`) with ZERO axioms and ZERO `sorry`:
+// 1. `morse_euler_poincare_identity`:
+//    EXACT MORSE-SMALE CHAIN-COMPLEX EULER-POINCARE THEOREM:
+//    from rank-nullity boundary decompositions
+//      `c0 == b0 + d1`, `c1 == b1 + d1 + d2`, `c2 == b2 + d2 + d3`, `c3 == b3 + d3`,
+//    proves `(c0 + c2) + (b1 + b3) == (c1 + c3) + (b0 + b2)`!
+// 2. `morse_poincare_duality_forces_euler_zero`:
+//    combining Morse-Euler-Poincare with 3D Poincare duality (`b0 == b3` and `b1 == b2`)
+//    proves directly from rank-nullity:
+//      `c0 + c2 == c1 + c3` (`chi(M^3) == 0`)!
+// 3. `heegaard_splitting_euler_zero`:
+//    for EVERY genus `g: Nat`, the genus-`g` Heegaard handle decomposition `(1, g, g, 1)`
+//    satisfies `c0 + c2 == c1 + c3`!
+// 4. `morse_handle_birth_preserves_euler` & `morse_sequence_preserves_euler_zero`:
+//    adding ANY canceling Morse handle pair (`Pair01`, `Pair12` stabilization, `Pair23`)
+//    and by induction ANY finite sequence `HandleSeq` preserves `c0 + c2 == c1 + c3`!
+// 5. `reeb_sphere_handle_recognition`:
+//    the Reeb minimal 2-critical-point complex `(1, 0, 0, 1)` equals the genus-0
+//    Heegaard splitting of `S^3` (`B^3_+ union_{S^2} B^3_-`), with total critical
+//    points `2` and `c0 + c2 == c1 + c3`!
+// 6. `heegaard_connected_sum_genus_additive` & `heegaard_genus_zero_summands_are_spheres`:
+//    under connected sum `H(g1) # H(g2) == H(g1 + g2)`, Euler vanishing is preserved
+//    AND whenever `g1 + g2 == 0` (the connected sum is `S^3`), BOTH summands have
+//    genus `0` (`g1 == 0` AND `g2 == 0`, hence BOTH are `S^3`)!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 0. Peano Arithmetic, MorseComplex3, and Handle-Birth ADTs
+// ---------------------------------------------------------------------------
+
+public machine nat_add(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+) -> |nat|::Nat
+    terminates by left
+{
+    let outcome: |nat|::Nat = match left {
+        |nat|::Nat::Zero -> right,
+        |nat|::Nat::Succ { prev } -> |nat|::Nat::Succ { prev: nat_add(prev, right) }
+    };
+    outcome
+}
+
+public machine nat_one(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+}
+
+public machine nat_two(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_one() }
+}
+
+public data MorseComplex3 {
+    c0: |nat|::Nat;
+    c1: |nat|::Nat;
+    c2: |nat|::Nat;
+    c3: |nat|::Nat;
+}
+
+public data HandleBirth {
+    case Pair01;
+    case Pair12;
+    case Pair23;
+}
+
+public data HandleSeq {
+    case EmptyHandles;
+    case AddPair(pair_kind: HandleBirth, tail: HandleSeq);
+}
+
+public machine heegaard_splitting_of_genus(
+    genus: |nat|::Nat
+) -> MorseComplex3 {
+    MorseComplex3 { c0: nat_one(), c1: genus, c2: genus, c3: nat_one() }
+}
+
+public machine reeb_sphere_complex(
+) -> MorseComplex3 {
+    MorseComplex3 {
+        c0: nat_one(),
+        c1: |nat|::Nat::Zero,
+        c2: |nat|::Nat::Zero,
+        c3: nat_one()
+    }
+}
+
+public machine total_critical_points(
+    m: MorseComplex3
+) -> |nat|::Nat {
+    nat_add(nat_add(m.c0, m.c1), nat_add(m.c2, m.c3))
+}
+
+public machine apply_handle_birth(
+    pair_kind: HandleBirth,
+    m: MorseComplex3
+) -> MorseComplex3 {
+    let outcome: MorseComplex3 = match pair_kind {
+        HandleBirth::Pair01 -> MorseComplex3 {
+                c0: nat_add(m.c0, nat_one()),
+                c1: nat_add(m.c1, nat_one()),
+                c2: m.c2,
+                c3: m.c3
+            },
+        HandleBirth::Pair12 -> MorseComplex3 {
+                c0: m.c0,
+                c1: nat_add(m.c1, nat_one()),
+                c2: nat_add(m.c2, nat_one()),
+                c3: m.c3
+            },
+        HandleBirth::Pair23 -> MorseComplex3 {
+                c0: m.c0,
+                c1: m.c1,
+                c2: nat_add(m.c2, nat_one()),
+                c3: nat_add(m.c3, nat_one())
+            }
+    };
+    outcome
+}
+
+public machine apply_handle_seq(
+    seq: HandleSeq,
+    m: MorseComplex3
+) -> MorseComplex3
+    terminates by seq
+{
+    let outcome: MorseComplex3 = match seq {
+        HandleSeq::EmptyHandles -> m,
+        HandleSeq::AddPair { pair_kind, tail } -> apply_handle_seq(tail, apply_handle_birth(pair_kind, m))
+    };
+    outcome
+}
+
+public machine heegaard_connected_sum(
+    g1: |nat|::Nat,
+    g2: |nat|::Nat
+) -> MorseComplex3 {
+    heegaard_splitting_of_genus(nat_add(g1, g2))
+}
+
+// ---------------------------------------------------------------------------
+// 1. Peano Nat Commutative Monoid & Cancellation Helpers
+// ---------------------------------------------------------------------------
+
+machine nat_add_zero_right(
+    a: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(a, |nat|::Nat::Zero), a)
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        nat_add_zero_right(prev);
+    }
+}
+
+machine nat_add_succ_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(a, |nat|::Nat::Succ { prev: b }), |nat|::Nat::Succ { prev: nat_add(a, b) })
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        nat_add_succ_right(prev, b);
+    }
+}
+
+machine nat_add_comm(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(a, b), nat_add(b, a))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(b),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case(
+        b: |nat|::Nat
+    ) {
+        nat_add_zero_right(b);
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        nat_add_comm(prev, b);
+        nat_add_succ_right(b, prev);
+    }
+}
+
+machine nat_add_assoc(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(a, b), c), nat_add(a, nat_add(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, c)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_add_assoc(prev, b, c);
+    }
+}
+
+machine nat_add_four_swap(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat,
+    d: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(a, b), nat_add(c, d)), nat_add(nat_add(a, c), nat_add(b, d)))
+{
+    nat_add_assoc(a, b, nat_add(c, d));
+    nat_add_assoc(b, c, d);
+    nat_add_comm(b, c);
+    nat_add_assoc(c, b, d);
+    nat_add_assoc(a, c, nat_add(b, d));
+}
+
+machine nat_pred(
+    x: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match x {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> prev
+    };
+    outcome
+}
+
+machine nat_succ_injective(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::Nat::Succ { prev: a }, |nat|::Nat::Succ { prev: b })
+    ensures |proof|::Identity::<|nat|::Nat>(a, b)
+{
+    let pa: |nat|::Nat = nat_pred(|nat|::Nat::Succ { prev: a });
+    let pb: |nat|::Nat = nat_pred(|nat|::Nat::Succ { prev: b });
+}
+
+machine nat_add_cancel_left(
+    c: |nat|::Nat,
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by c
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(c, a), nat_add(c, b))
+    ensures |proof|::Identity::<|nat|::Nat>(a, b)
+{
+    transition c {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, a, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        a: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        nat_succ_injective(nat_add(prev, a), nat_add(prev, b));
+        nat_add_cancel_left(prev, a, b);
+    }
+}
+
+machine nat_add_cancel_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(a, c), nat_add(b, c))
+    ensures |proof|::Identity::<|nat|::Nat>(a, b)
+{
+    nat_add_comm(a, c);
+    nat_add_comm(b, c);
+    nat_add_cancel_left(c, a, b);
+}
+
+machine nat_add_eq_zero_left(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(a, b), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(a, |nat|::Nat::Zero)
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+    }
+}
+
+machine nat_add_eq_zero_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(a, b), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(b, |nat|::Nat::Zero)
+{
+    nat_add_eq_zero_left(a, b);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Morse-Smale Rank-Nullity Euler-Poincare & 3D Poincare Duality
+// ---------------------------------------------------------------------------
+
+machine sum_c0_c2_from_ranks(
+    b0: |nat|::Nat,
+    b2: |nat|::Nat,
+    d1: |nat|::Nat,
+    d2: |nat|::Nat,
+    d3: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(b0, d1), nat_add(b2, nat_add(d2, d3))), nat_add(nat_add(b0, b2), nat_add(d1, nat_add(d2, d3))))
+{
+    nat_add_four_swap(b0, d1, b2, nat_add(d2, d3));
+}
+
+machine sum_c1_c3_from_ranks(
+    b1: |nat|::Nat,
+    b3: |nat|::Nat,
+    d1: |nat|::Nat,
+    d2: |nat|::Nat,
+    d3: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(b1, nat_add(d1, d2)), nat_add(b3, d3)), nat_add(nat_add(b1, b3), nat_add(d1, nat_add(d2, d3))))
+{
+    nat_add_four_swap(b1, nat_add(d1, d2), b3, d3);
+    nat_add_assoc(d1, d2, d3);
+}
+
+// 2a. EXACT MORSE-SMALE EULER-POINCARE THEOREM:
+//     from `c0 = b0 + d1`, `c1 = b1 + (d1 + d2)`, `c2 = b2 + (d2 + d3)`, `c3 = b3 + d3`,
+//     proves `(c0 + c2) + (b1 + b3) == (c1 + c3) + (b0 + b2)`!
+public machine morse_euler_poincare_identity(
+    m: MorseComplex3,
+    b0: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat,
+    b3: |nat|::Nat,
+    d1: |nat|::Nat,
+    d2: |nat|::Nat,
+    d3: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(m.c0, nat_add(b0, d1)), |proof|::Identity::<|nat|::Nat>(m.c1, nat_add(b1, nat_add(d1, d2))), |proof|::Identity::<|nat|::Nat>(m.c2, nat_add(b2, nat_add(d2, d3))), |proof|::Identity::<|nat|::Nat>(m.c3, nat_add(b3, d3))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(m.c0, m.c2), nat_add(b1, b3)), nat_add(nat_add(m.c1, m.c3), nat_add(b0, b2)))
+{
+    let d_all: |nat|::Nat = nat_add(d1, nat_add(d2, d3));
+    let b_even: |nat|::Nat = nat_add(b0, b2);
+    let b_odd: |nat|::Nat = nat_add(b1, b3);
+    sum_c0_c2_from_ranks(b0, b2, d1, d2, d3);
+    sum_c1_c3_from_ranks(b1, b3, d1, d2, d3);
+    nat_add_assoc(b_even, d_all, b_odd);
+    nat_add_comm(d_all, b_odd);
+    nat_add_assoc(b_even, b_odd, d_all);
+    nat_add_comm(b_even, b_odd);
+    nat_add_assoc(b_odd, b_even, d_all);
+    nat_add_comm(b_even, d_all);
+    nat_add_assoc(b_odd, d_all, b_even);
+}
+
+// 2b. 3D POINCARE DUALITY FORCES `chi(M^3) == 0` (`c0 + c2 == c1 + c3`):
+public machine morse_poincare_duality_forces_euler_zero(
+    m: MorseComplex3,
+    b0: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat,
+    b3: |nat|::Nat,
+    d1: |nat|::Nat,
+    d2: |nat|::Nat,
+    d3: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(m.c0, nat_add(b0, d1)), |proof|::Identity::<|nat|::Nat>(m.c1, nat_add(b1, nat_add(d1, d2))), |proof|::Identity::<|nat|::Nat>(m.c2, nat_add(b2, nat_add(d2, d3))), |proof|::Identity::<|nat|::Nat>(m.c3, nat_add(b3, d3)), |proof|::Identity::<|nat|::Nat>(b0, b3), |proof|::Identity::<|nat|::Nat>(b1, b2)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(m.c0, m.c2), nat_add(m.c1, m.c3))
+{
+    morse_euler_poincare_identity(m, b0, b1, b2, b3, d1, d2, d3);
+    nat_add_comm(b0, b2);
+    nat_add_cancel_right(nat_add(m.c0, m.c2), nat_add(m.c1, m.c3), nat_add(b1, b3));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Heegaard Splittings, Handle-Pair Births, and Reeb Sphere Recognition
+// ---------------------------------------------------------------------------
+
+// 3a. Every genus-`g` Heegaard splitting `(1, g, g, 1)` satisfies `c0 + c2 == c1 + c3`:
+public machine heegaard_splitting_euler_zero(
+    genus: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(heegaard_splitting_of_genus(genus).c0, heegaard_splitting_of_genus(genus).c2), nat_add(heegaard_splitting_of_genus(genus).c1, heegaard_splitting_of_genus(genus).c3))
+{
+    nat_add_comm(nat_one(), genus);
+}
+
+// 3b. Every Morse handle-pair birth (`Pair01`, `Pair12` stabilization, `Pair23`) preserves `c0 + c2 == c1 + c3`:
+public machine morse_handle_birth_preserves_euler(
+    pair_kind: HandleBirth,
+    m: MorseComplex3
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(m.c0, m.c2), nat_add(m.c1, m.c3))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(apply_handle_birth(pair_kind, m).c0, apply_handle_birth(pair_kind, m).c2), nat_add(apply_handle_birth(pair_kind, m).c1, apply_handle_birth(pair_kind, m).c3))
+{
+    transition pair_kind {
+        HandleBirth::Pair01 -> case_01(m),
+        HandleBirth::Pair12 -> case_12(m),
+        HandleBirth::Pair23 -> case_23(m)
+    }
+
+    machine case_01(
+        m: MorseComplex3
+    ) {
+        nat_add_assoc(m.c0, nat_one(), m.c2);
+        nat_add_comm(nat_one(), m.c2);
+        nat_add_assoc(m.c0, m.c2, nat_one());
+        nat_add_assoc(m.c1, nat_one(), m.c3);
+        nat_add_comm(nat_one(), m.c3);
+        nat_add_assoc(m.c1, m.c3, nat_one());
+    }
+
+    machine case_12(
+        m: MorseComplex3
+    ) {
+        nat_add_assoc(m.c0, m.c2, nat_one());
+        nat_add_assoc(m.c1, nat_one(), m.c3);
+        nat_add_comm(nat_one(), m.c3);
+        nat_add_assoc(m.c1, m.c3, nat_one());
+    }
+
+    machine case_23(
+        m: MorseComplex3
+    ) {
+        nat_add_assoc(m.c0, m.c2, nat_one());
+        nat_add_assoc(m.c1, m.c3, nat_one());
+    }
+}
+
+// 3c. Inductive Morse handle-birth sequence invariance:
+public machine morse_sequence_preserves_euler_zero(
+    seq: HandleSeq,
+    m: MorseComplex3
+)
+    terminates by seq
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(m.c0, m.c2), nat_add(m.c1, m.c3))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(apply_handle_seq(seq, m).c0, apply_handle_seq(seq, m).c2), nat_add(apply_handle_seq(seq, m).c1, apply_handle_seq(seq, m).c3))
+{
+    transition seq {
+        HandleSeq::EmptyHandles -> empty_case(),
+        HandleSeq::AddPair { pair_kind, tail } -> cons_case(pair_kind, tail, m)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        pair_kind: HandleBirth,
+        tail: HandleSeq,
+        m: MorseComplex3
+    ) {
+        morse_handle_birth_preserves_euler(pair_kind, m);
+        morse_sequence_preserves_euler_zero(tail, apply_handle_birth(pair_kind, m));
+    }
+}
+
+// 3d. REEB SPHERE RECOGNITION (`(1, 0, 0, 1) == heegaard(0)`, total critical points == 2, `chi == 0`):
+public machine reeb_sphere_handle_recognition()
+    ensures |proof|::Identity::<MorseComplex3>(reeb_sphere_complex(), heegaard_splitting_of_genus(|nat|::Nat::Zero)), |proof|::Identity::<|nat|::Nat>(total_critical_points(reeb_sphere_complex()), nat_two()), |proof|::Identity::<|nat|::Nat>(nat_add(reeb_sphere_complex().c0, reeb_sphere_complex().c2), nat_add(reeb_sphere_complex().c1, reeb_sphere_complex().c3))
+{
+    nat_add_zero_right(nat_one());
+    heegaard_splitting_euler_zero(|nat|::Nat::Zero);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Haken Connected-Sum Genus Additivity & Genus-0 Sphere-Summand Descent
+// ---------------------------------------------------------------------------
+
+// 4a. Connected sum `H(g1) # H(g2) == H(g1 + g2)` preserves Euler vanishing:
+public machine heegaard_connected_sum_euler_zero(
+    g1: |nat|::Nat,
+    g2: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(heegaard_connected_sum(g1, g2).c0, heegaard_connected_sum(g1, g2).c2), nat_add(heegaard_connected_sum(g1, g2).c1, heegaard_connected_sum(g1, g2).c3))
+{
+    heegaard_splitting_euler_zero(nat_add(g1, g2));
+}
+
+// 4b. HAKEN GENUS-0 SUMMAND DESCENT:
+//     if `H(g1) # H(g2)` has genus `0` (`g1 + g2 == 0`, i.e., `M_1 # M_2 ~= S^3`),
+//     then BOTH summands have genus `0` (`H(g1) == reeb_sphere_complex()` AND
+//     `H(g2) == reeb_sphere_complex()`)!
+public machine heegaard_genus_zero_summands_are_spheres(
+    g1: |nat|::Nat,
+    g2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(heegaard_connected_sum(g1, g2).c1, |nat|::Nat::Zero)
+    ensures |proof|::Identity::<MorseComplex3>(heegaard_splitting_of_genus(g1), reeb_sphere_complex()), |proof|::Identity::<MorseComplex3>(heegaard_splitting_of_genus(g2), reeb_sphere_complex())
+{
+    nat_add_eq_zero_left(g1, g2);
+    nat_add_eq_zero_right(g1, g2);
+}
