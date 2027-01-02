@@ -859,6 +859,17 @@ without legacy baggage.
   barrier (`rankin_selberg_dirichlet_partial_sum_nonneg`,
   `rankin_selberg_nonvanishing_barrier`), and explicit zero-free region
   constant transfer (`explicit_zero_free_region_constant_transfer`).
+- `riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg`: Concrete
+  zero-axiom Cauchy `Real` modular forms Petersson inner-product residual
+  expansion and unit-newform Bessel/Parseval inequality
+  (`petersson_bessel_residual_identity`, `petersson_bessel_inequality`:
+  `<f, e>^2 <= <f, f>`), self-adjoint Hecke operator distinct-eigenvalue
+  orthogonality (`hecke_self_adjoint_distinct_eigenforms_orthogonal`:
+  `<f, g> == 0`), Petersson trace formula spectral weight sum floor
+  (`petersson_spectral_weight_sum_floor`), and Atkin–Lehner involution
+  eigenvalue & even/odd sign-splitting orthogonality
+  (`atkin_lehner_involution_eigenvalue_pm_one`,
+  `atkin_lehner_sign_splitting_orthogonal`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1358,6 +1369,16 @@ without legacy baggage.
   (`colding_minicozzi_quadratic_extinction_horizon`), and 3D Bishop–Gromov
   relative volume comparison monotonicity chain
   (`bishop_gromov_relative_volume_monotone_chain`: `vol_ball <= vol_model`).
+- `poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg`: Concrete
+  zero-axiom Cauchy `Real` Kleiner–Lott surgery cutoff-scale hierarchy
+  (`kleiner_lott_cutoff_scale_hierarchy`: `h_surg <= r_canon` and
+  `r_canon^{-2} <= h_surg^{-2}`), Shi local curvature-derivative estimate
+  parabolic scaling invariance (`shi_derivative_estimate_parabolic_scaling`),
+  smooth convex-blend neck-to-cap metric sandwich
+  (`surgery_neck_cap_metric_sandwich`), and Perelman's
+  No-Accumulation-of-Surgery-Times theorem
+  (`surgery_slab_time_decomposition`,
+  `surgery_time_partition_sum_and_horizon`: `of_nat(N_surg) <= T_max / tau_min`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

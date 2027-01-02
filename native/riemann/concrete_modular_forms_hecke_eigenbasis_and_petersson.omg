@@ -1,0 +1,469 @@
+// Concrete zero-axiom Modular Forms Petersson Inner-Product Bessel/Parseval Decomposition,
+// Self-Adjoint Hecke Operator Distinct-Eigenvalue Orthogonality,
+// Petersson Trace Formula Spectral Weight Floor, and Atkin-Lehner Involution Sign-Splitting
+// over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `petersson_bessel_inequality`:
+//    Over an arbitrary finite `FourierModeList` of weighted modes `(w_root, f_k, e_k)`
+//    defining `<f, e>_Pet = sum w_k^2 * f_k * e_k`, proves exact residual expansion
+//      `<f - c*e, f - c*e> == <f, f> - 2*c*<f, e> + c^2*<e, e>`,
+//    and for any unit-normalized Hecke newform (`<e, e> == 1`) with `c = <f, e>`, proves
+//    exact Pythagoras `<f, f> == <f, e>^2 + <f - c*e, f - c*e>` and Bessel's inequality
+//      `<f, e>^2 <= <f, f>`.
+// 2. `hecke_self_adjoint_distinct_eigenforms_orthogonal`:
+//    From Petersson self-adjointness `<T_p f, g> == <f, T_p g>`, eigenform relations
+//    `<T_p f, g> == lam_f * <f, g>`, `<f, T_p g> == lam_g * <f, g>`, and positive
+//    eigenvalue separation `inv_nat(b_gap) <= lam_f - lam_g`, proves exact orthogonality
+//      `<f, g> == 0`.
+// 3. `petersson_spectral_weight_sum_floor`:
+//    Over an arbitrary finite `NewformSpectrumList` of newforms `(alpha_k, coeff_k)`,
+//    proves inductively that tail spectral weights are nonnegative and any single newform's
+//    contribution `alpha_0^2 * coeff_0^2` is bounded above by the full Petersson trace.
+// 4. `atkin_lehner_involution_eigenvalue_pm_one` & `atkin_lehner_sign_splitting_orthogonal`:
+//    Proves `(eps - 1) * (eps + 1) == 0` whenever `eps^2 == 1`, and proves that any
+//    anti-self-equal inner product `ip == -ip` (e.g. `<f_+, f_->` under Atkin-Lehner `W_Q`)
+//    vanishes identically (`ip == 0`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(a, b), |real|::add(c, d)), |real|::add(|real|::add(a, c), |real|::add(b, d)))
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_mul_four_rearrange(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+machine real_mul_sub_left(
+    x: |real|::Real,
+    y: |real|::Real,
+    z: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(x, |real|::subtract(y, z)), |real|::subtract(|real|::multiply(x, y), |real|::multiply(x, z)))
+{
+    |real|::mul_add_left(x, y, |real|::negate(z));
+    |real|::negate_mul_right(x, z);
+}
+
+machine real_mul_sub_right(
+    x: |real|::Real,
+    y: |real|::Real,
+    z: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(x, y), z), |real|::subtract(|real|::multiply(x, z), |real|::multiply(y, z)))
+{
+    |real|::mul_add_right(x, |real|::negate(y), z);
+    |real|::negate_mul_left(y, z);
+}
+
+machine real_sq_sub_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(x, y), |real|::subtract(x, y)), |real|::subtract(|real|::add(|real|::multiply(x, x), |real|::multiply(y, y)), |real|::add(|real|::multiply(x, y), |real|::multiply(x, y))))
+{
+    let ny: |real|::Real = |real|::negate(y);
+    |real|::mul_add_right(x, ny, |real|::add(x, ny));
+    |real|::mul_add_left(x, x, ny);
+    |real|::mul_add_left(ny, x, ny);
+    |real|::mul_comm(ny, x);
+    |real|::negate_mul_left(y, ny);
+    |real|::negate_mul_right(y, y);
+    |real|::negate_involutive(|real|::multiply(y, y));
+    |real|::negate_mul_right(x, y);
+    |real|::add_comm(|real|::negate(|real|::multiply(x, y)), |real|::multiply(y, y));
+    real_add_four_swap(|real|::multiply(x, x), |real|::negate(|real|::multiply(x, y)), |real|::multiply(y, y), |real|::negate(|real|::multiply(x, y)));
+    |real|::negate_add(|real|::multiply(x, y), |real|::multiply(x, y));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Petersson Inner-Product Residual Expansion & Bessel Inequality
+// ---------------------------------------------------------------------------
+
+public data FourierModeList {
+    case EmptyModes;
+    case ConsMode(w_root: |real|::Real, f_val: |real|::Real, e_val: |real|::Real, tail: FourierModeList);
+}
+
+public machine petersson_norm_f_sq(
+    modes: FourierModeList
+) -> |real|::Real
+    terminates by modes
+{
+    let out: |real|::Real = match modes {
+        FourierModeList::EmptyModes -> |real|::zero(),
+        FourierModeList::ConsMode { w_root, f_val, e_val, tail } ->
+            |real|::add(|real|::multiply(|real|::multiply(w_root, w_root), |real|::multiply(f_val, f_val)), petersson_norm_f_sq(tail))
+    };
+    out
+}
+
+public machine petersson_norm_e_sq(
+    modes: FourierModeList
+) -> |real|::Real
+    terminates by modes
+{
+    let out: |real|::Real = match modes {
+        FourierModeList::EmptyModes -> |real|::zero(),
+        FourierModeList::ConsMode { w_root, f_val, e_val, tail } ->
+            |real|::add(|real|::multiply(|real|::multiply(w_root, w_root), |real|::multiply(e_val, e_val)), petersson_norm_e_sq(tail))
+    };
+    out
+}
+
+public machine petersson_inner_fe(
+    modes: FourierModeList
+) -> |real|::Real
+    terminates by modes
+{
+    let out: |real|::Real = match modes {
+        FourierModeList::EmptyModes -> |real|::zero(),
+        FourierModeList::ConsMode { w_root, f_val, e_val, tail } ->
+            |real|::add(|real|::multiply(|real|::multiply(w_root, w_root), |real|::multiply(f_val, e_val)), petersson_inner_fe(tail))
+    };
+    out
+}
+
+public machine petersson_residual_sq(
+    coeff: |real|::Real,
+    modes: FourierModeList
+) -> |real|::Real
+    terminates by modes
+{
+    let out: |real|::Real = match modes {
+        FourierModeList::EmptyModes -> |real|::zero(),
+        FourierModeList::ConsMode { w_root, f_val, e_val, tail } ->
+            |real|::add(
+                |real|::multiply(
+                    |real|::multiply(w_root, w_root),
+                    |real|::multiply(|real|::subtract(f_val, |real|::multiply(coeff, e_val)), |real|::subtract(f_val, |real|::multiply(coeff, e_val)))
+                ),
+                petersson_residual_sq(coeff, tail)
+            )
+    };
+    out
+}
+
+public machine petersson_residual_sq_nonneg(
+    coeff: |real|::Real,
+    modes: FourierModeList
+)
+    terminates by modes
+    ensures |real|::Nonneg(petersson_residual_sq(coeff, modes))
+{
+    transition modes {
+        FourierModeList::EmptyModes -> base(),
+        FourierModeList::ConsMode { w_root, f_val, e_val, tail } -> step(coeff, w_root, f_val, e_val, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        coeff: |real|::Real,
+        w_root: |real|::Real,
+        f_val: |real|::Real,
+        e_val: |real|::Real,
+        tail: FourierModeList
+    ) {
+        let diff: |real|::Real = |real|::subtract(f_val, |real|::multiply(coeff, e_val));
+        |real_order|::real_nonneg_sq(w_root);
+        |real_order|::real_nonneg_sq(diff);
+        |real_order|::real_nonneg_mul(|real|::multiply(w_root, w_root), |real|::multiply(diff, diff));
+        petersson_residual_sq_nonneg(coeff, tail);
+        |real_order|::real_nonneg_add(|real|::multiply(|real|::multiply(w_root, w_root), |real|::multiply(diff, diff)), petersson_residual_sq(coeff, tail));
+    }
+}
+
+machine petersson_mode_expand(
+    w_sq: |real|::Real,
+    coeff: |real|::Real,
+    f_val: |real|::Real,
+    e_val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(w_sq, |real|::multiply(|real|::subtract(f_val, |real|::multiply(coeff, e_val)), |real|::subtract(f_val, |real|::multiply(coeff, e_val)))), |real|::subtract(|real|::add(|real|::multiply(w_sq, |real|::multiply(f_val, f_val)), |real|::multiply(|real|::multiply(coeff, coeff), |real|::multiply(w_sq, |real|::multiply(e_val, e_val)))), |real|::add(|real|::multiply(coeff, |real|::multiply(w_sq, |real|::multiply(f_val, e_val))), |real|::multiply(coeff, |real|::multiply(w_sq, |real|::multiply(f_val, e_val))))))
+{
+    let ce: |real|::Real = |real|::multiply(coeff, e_val);
+    let ff: |real|::Real = |real|::multiply(f_val, f_val);
+    let ee: |real|::Real = |real|::multiply(e_val, e_val);
+    let fe: |real|::Real = |real|::multiply(f_val, e_val);
+    let cc: |real|::Real = |real|::multiply(coeff, coeff);
+    real_sq_sub_expand(f_val, ce);
+    real_mul_sub_left(w_sq, |real|::add(ff, |real|::multiply(ce, ce)), |real|::add(|real|::multiply(f_val, ce), |real|::multiply(f_val, ce)));
+    |real|::mul_add_left(w_sq, ff, |real|::multiply(ce, ce));
+    |real|::mul_add_left(w_sq, |real|::multiply(f_val, ce), |real|::multiply(f_val, ce));
+    // `w_sq * (ce * ce) == (c*c) * (w_sq * (e*e))`:
+    real_mul_four_rearrange(coeff, e_val, coeff, e_val);
+    |real|::mul_assoc(w_sq, cc, ee);
+    |real|::mul_comm(w_sq, cc);
+    |real|::mul_assoc(cc, w_sq, ee);
+    // `w_sq * (f * (c * e)) == c * (w_sq * (f * e))`:
+    |real|::mul_assoc(f_val, coeff, e_val);
+    |real|::mul_comm(f_val, coeff);
+    |real|::mul_assoc(coeff, f_val, e_val);
+    |real|::mul_assoc(w_sq, coeff, fe);
+    |real|::mul_comm(w_sq, coeff);
+    |real|::mul_assoc(coeff, w_sq, fe);
+}
+
+public machine petersson_bessel_residual_identity(
+    coeff: |real|::Real,
+    modes: FourierModeList
+)
+    terminates by modes
+    ensures |proof|::Identity::<|real|::Real>(petersson_residual_sq(coeff, modes), |real|::subtract(|real|::add(petersson_norm_f_sq(modes), |real|::multiply(|real|::multiply(coeff, coeff), petersson_norm_e_sq(modes))), |real|::add(|real|::multiply(coeff, petersson_inner_fe(modes)), |real|::multiply(coeff, petersson_inner_fe(modes)))))
+{
+    transition modes {
+        FourierModeList::EmptyModes -> base(coeff),
+        FourierModeList::ConsMode { w_root, f_val, e_val, tail } -> step(coeff, w_root, f_val, e_val, tail)
+    }
+
+    machine base(
+        coeff: |real|::Real
+    ) {
+        |real|::mul_zero_right(|real|::multiply(coeff, coeff));
+        |real|::mul_zero_right(coeff);
+        |real|::add_zero_right(|real|::zero());
+        |real|::negate_zero();
+    }
+
+    machine step(
+        coeff: |real|::Real,
+        w_root: |real|::Real,
+        f_val: |real|::Real,
+        e_val: |real|::Real,
+        tail: FourierModeList
+    ) {
+        let w_sq: |real|::Real = |real|::multiply(w_root, w_root);
+        let cc: |real|::Real = |real|::multiply(coeff, coeff);
+        let f_h: |real|::Real = |real|::multiply(w_sq, |real|::multiply(f_val, f_val));
+        let e_h: |real|::Real = |real|::multiply(w_sq, |real|::multiply(e_val, e_val));
+        let fe_h: |real|::Real = |real|::multiply(w_sq, |real|::multiply(f_val, e_val));
+        let f_t: |real|::Real = petersson_norm_f_sq(tail);
+        let e_t: |real|::Real = petersson_norm_e_sq(tail);
+        let fe_t: |real|::Real = petersson_inner_fe(tail);
+        let p_h: |real|::Real = |real|::add(f_h, |real|::multiply(cc, e_h));
+        let p_t: |real|::Real = |real|::add(f_t, |real|::multiply(cc, e_t));
+        let c_h: |real|::Real = |real|::add(|real|::multiply(coeff, fe_h), |real|::multiply(coeff, fe_h));
+        let c_t: |real|::Real = |real|::add(|real|::multiply(coeff, fe_t), |real|::multiply(coeff, fe_t));
+        petersson_bessel_residual_identity(coeff, tail);
+        petersson_mode_expand(w_sq, coeff, f_val, e_val);
+        real_add_four_swap(p_h, |real|::negate(c_h), p_t, |real|::negate(c_t));
+        |real|::negate_add(c_h, c_t);
+        real_add_four_swap(f_h, |real|::multiply(cc, e_h), f_t, |real|::multiply(cc, e_t));
+        |real|::mul_add_left(cc, e_h, e_t);
+        real_add_four_swap(|real|::multiply(coeff, fe_h), |real|::multiply(coeff, fe_h), |real|::multiply(coeff, fe_t), |real|::multiply(coeff, fe_t));
+        |real|::mul_add_left(coeff, fe_h, fe_t);
+    }
+}
+
+// Unit-normalized Hecke newform Bessel inequality: `<f, e>^2 <= <f, f>`:
+public machine petersson_bessel_inequality(
+    modes: FourierModeList
+)
+    requires |proof|::Identity::<|real|::Real>(petersson_norm_e_sq(modes), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(petersson_norm_f_sq(modes), |real|::add(|real|::multiply(petersson_inner_fe(modes), petersson_inner_fe(modes)), petersson_residual_sq(petersson_inner_fe(modes), modes))), |real|::Le(|real|::multiply(petersson_inner_fe(modes), petersson_inner_fe(modes)), petersson_norm_f_sq(modes))
+{
+    let c: |real|::Real = petersson_inner_fe(modes);
+    let c_sq: |real|::Real = |real|::multiply(c, c);
+    let f_sq: |real|::Real = petersson_norm_f_sq(modes);
+    let res: |real|::Real = petersson_residual_sq(c, modes);
+    petersson_bessel_residual_identity(c, modes);
+    |real|::mul_one_right(c_sq);
+    // `res == (f_sq + c_sq) - (c_sq + c_sq)` ==> `c_sq + res == f_sq`:
+    |real|::negate_add(c_sq, c_sq);
+    |real|::add_assoc(f_sq, c_sq, |real|::add(|real|::negate(c_sq), |real|::negate(c_sq)));
+    |real|::add_assoc(c_sq, |real|::negate(c_sq), |real|::negate(c_sq));
+    |real|::add_neg_right(c_sq);
+    |real|::add_zero_left(|real|::negate(c_sq));
+    // Now `res == f_sq - c_sq`, so `c_sq + res == f_sq`:
+    |real|::add_comm(c_sq, |real|::subtract(f_sq, c_sq));
+    |real|::add_assoc(f_sq, |real|::negate(c_sq), c_sq);
+    |real|::add_comm(|real|::negate(c_sq), c_sq);
+    |real|::add_zero_right(f_sq);
+    // Nonnegativity of `res` gives `c_sq <= f_sq`:
+    petersson_residual_sq_nonneg(c, modes);
+    real_zero_le_of_nonneg(res);
+    |real|::add_le_add_left(|real|::zero(), res, c_sq);
+    |real|::add_zero_right(c_sq);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Self-Adjoint Hecke Operator Distinct-Eigenvalue Orthogonality
+// ---------------------------------------------------------------------------
+
+public machine hecke_self_adjoint_distinct_eigenforms_orthogonal(
+    ip_tf_g: |real|::Real,
+    ip_f_tg: |real|::Real,
+    ip_f_g: |real|::Real,
+    lam_f: |real|::Real,
+    lam_g: |real|::Real,
+    b_gap: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(ip_tf_g, ip_f_tg), |proof|::Identity::<|real|::Real>(ip_tf_g, |real|::multiply(lam_f, ip_f_g)), |proof|::Identity::<|real|::Real>(ip_f_tg, |real|::multiply(lam_g, ip_f_g)), |real|::Le(|real|::inv_nat(b_gap), |real|::subtract(lam_f, lam_g))
+    ensures |proof|::Identity::<|real|::Real>(ip_f_g, |real|::zero())
+{
+    let gap: |real|::Real = |real|::subtract(lam_f, lam_g);
+    let inv_gap: |real|::Real = |real|::inv_clamped(gap, b_gap);
+    // `(lam_f - lam_g) * ip_f_g == lam_f * ip_f_g - lam_g * ip_f_g == 0`:
+    real_mul_sub_right(lam_f, lam_g, ip_f_g);
+    |real|::add_neg_right(|real|::multiply(lam_f, ip_f_g));
+    // Cancel `gap > 0` via `inv_gap`:
+    |real|::mul_assoc(inv_gap, gap, ip_f_g);
+    |real|::mul_comm(inv_gap, gap);
+    |real|::mul_inv_clamped_right(gap, b_gap);
+    |real|::mul_one_left(ip_f_g);
+    |real|::mul_zero_right(inv_gap);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Petersson Trace Formula Spectral Weight Sum Floor
+// ---------------------------------------------------------------------------
+
+public data NewformSpectrumList {
+    case EmptySpec;
+    case ConsSpec(alpha_root: |real|::Real, fourier_coeff: |real|::Real, tail: NewformSpectrumList);
+}
+
+public machine petersson_spectral_trace(
+    spec: NewformSpectrumList
+) -> |real|::Real
+    terminates by spec
+{
+    let out: |real|::Real = match spec {
+        NewformSpectrumList::EmptySpec -> |real|::zero(),
+        NewformSpectrumList::ConsSpec { alpha_root, fourier_coeff, tail } ->
+            |real|::add(
+                |real|::multiply(|real|::multiply(alpha_root, alpha_root), |real|::multiply(fourier_coeff, fourier_coeff)),
+                petersson_spectral_trace(tail)
+            )
+    };
+    out
+}
+
+public machine petersson_spectral_trace_nonneg(
+    spec: NewformSpectrumList
+)
+    terminates by spec
+    ensures |real|::Nonneg(petersson_spectral_trace(spec))
+{
+    transition spec {
+        NewformSpectrumList::EmptySpec -> base(),
+        NewformSpectrumList::ConsSpec { alpha_root, fourier_coeff, tail } -> step(alpha_root, fourier_coeff, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        alpha_root: |real|::Real,
+        fourier_coeff: |real|::Real,
+        tail: NewformSpectrumList
+    ) {
+        |real_order|::real_nonneg_sq(alpha_root);
+        |real_order|::real_nonneg_sq(fourier_coeff);
+        |real_order|::real_nonneg_mul(|real|::multiply(alpha_root, alpha_root), |real|::multiply(fourier_coeff, fourier_coeff));
+        petersson_spectral_trace_nonneg(tail);
+        |real_order|::real_nonneg_add(
+            |real|::multiply(|real|::multiply(alpha_root, alpha_root), |real|::multiply(fourier_coeff, fourier_coeff)),
+            petersson_spectral_trace(tail)
+        );
+    }
+}
+
+public machine petersson_spectral_weight_sum_floor(
+    alpha_0: |real|::Real,
+    coeff_0: |real|::Real,
+    rest: NewformSpectrumList
+)
+    ensures |real|::Le(|real|::multiply(|real|::multiply(alpha_0, alpha_0), |real|::multiply(coeff_0, coeff_0)), |real|::add(|real|::multiply(|real|::multiply(alpha_0, alpha_0), |real|::multiply(coeff_0, coeff_0)), petersson_spectral_trace(rest)))
+{
+    let lead: |real|::Real = |real|::multiply(|real|::multiply(alpha_0, alpha_0), |real|::multiply(coeff_0, coeff_0));
+    petersson_spectral_trace_nonneg(rest);
+    real_zero_le_of_nonneg(petersson_spectral_trace(rest));
+    |real|::add_le_add_left(|real|::zero(), petersson_spectral_trace(rest), lead);
+    |real|::add_zero_right(lead);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Atkin-Lehner Involution Eigenvalues & Even/Odd Sign-Splitting Orthogonality
+// ---------------------------------------------------------------------------
+
+public machine atkin_lehner_involution_eigenvalue_pm_one(
+    eps: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(eps, eps), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(eps, |real|::one()), |real|::add(eps, |real|::one())), |real|::zero())
+{
+    real_mul_sub_right(eps, |real|::one(), |real|::add(eps, |real|::one()));
+    |real|::mul_add_left(eps, eps, |real|::one());
+    |real|::mul_one_left(|real|::add(eps, |real|::one()));
+    |real|::mul_one_right(eps);
+    |real|::negate_add(eps, |real|::one());
+    real_add_four_swap(|real|::one(), eps, |real|::negate(eps), |real|::negate(|real|::one()));
+    |real|::add_comm(|real|::one(), |real|::negate(eps));
+    |real|::add_comm(|real|::negate(eps), |real|::negate(|real|::one()));
+    |real|::add_assoc(|real|::one(), eps, |real|::add(|real|::negate(eps), |real|::negate(|real|::one())));
+    |real|::add_assoc(eps, |real|::negate(eps), |real|::negate(|real|::one()));
+    |real|::add_neg_right(eps);
+    |real|::add_zero_left(|real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+}
+
+// Any inner product satisfying `ip == -ip` (e.g. `<f_+, f_->` under `W_Q`) vanishes identically:
+public machine atkin_lehner_sign_splitting_orthogonal(
+    ip: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(ip, |real|::negate(ip))
+    ensures |proof|::Identity::<|real|::Real>(ip, |real|::zero())
+{
+    // `ip + ip == ip + (-ip) == 0`, then multiply by `half()`:
+    |real|::add_neg_right(ip);
+    |real|::mul_add_right(|real|::half(), |real|::half(), ip);
+    |real|::half_add_half();
+    |real|::mul_one_left(ip);
+    |real|::mul_add_left(|real|::half(), ip, ip);
+    |real|::mul_zero_right(|real|::half());
+}

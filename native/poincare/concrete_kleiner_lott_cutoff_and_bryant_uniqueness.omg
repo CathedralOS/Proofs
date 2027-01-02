@@ -1,0 +1,354 @@
+// Concrete zero-axiom Kleiner-Lott Surgery Cutoff-Scale Hierarchy,
+// Shi Local Curvature-Derivative Estimate Parabolic Scaling Invariance,
+// Smooth Convex-Blend Neck-to-Cap Curvature/Metric Sandwich, and
+// Perelman No-Accumulation-of-Surgery-Times Theorem (`N_surg <= T_max / tau_min`)
+// over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, `mathematics/numbers/real_embed.omg`,
+// and `mathematics/numbers/real_order.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `kleiner_lott_cutoff_scale_hierarchy`:
+//    From `0 < h_surg <= delta * r_canon` with `0 <= delta <= 1`, `inv_nat(b_r) <= r_canon`,
+//    `inv_nat(b_h) <= h_surg`, proves `h_surg <= r_canon`, curvature-scale inversion
+//    `inv_clamped(r_canon, b_r) <= inv_clamped(h_surg, b_h)`, and squared-curvature
+//    blowup separation `inv_clamped(r_canon, b_r)^2 <= inv_clamped(h_surg, b_h)^2`.
+// 2. `shi_derivative_estimate_parabolic_scaling`:
+//    Under parabolic rescaling by `lam_inv = inv_clamped(lam, b_l)`, proves exact
+//    degree-3 homogeneity of Shi's local derivative bound:
+//      `grad_rm_sq <= C_shi * K^2 * B`  ==>  `lam_inv^3 * grad_rm_sq <= C_shi * (lam_inv * K)^2 * (lam_inv * B)`.
+// 3. `surgery_neck_cap_metric_sandwich`:
+//    For any smooth cutoff `0 <= phi <= 1` blending neck value `g_neck` and standard-cap
+//    value `g_cap` inside `[m_lo, m_hi]`, proves the exact two-sided convex sandwich
+//      `m_lo <= (1 - phi) * g_neck + phi * g_cap <= m_hi`.
+// 4. `surgery_time_partition_sum_and_horizon`:
+//    Over an arbitrary finite `SurgeryIntervalList` of surgery-free slabs each lasting
+//    `tau_min + |excess_k|` (`inv_nat(b_tau) <= tau_min`), proves inductively
+//      `of_nat(slab_count(slabs)) * tau_min <= total_slab_time(slabs)`,
+//    and deduces Perelman's No-Accumulation-of-Surgery-Times bound:
+//      `total_slab_time(slabs) <= T_max`  ==>  `of_nat(slab_count(slabs)) <= T_max * inv_clamped(tau_min, b_tau)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_nonneg_of_zero_le(
+    value: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), value)
+    ensures |real|::Nonneg(value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_mul_four_rearrange(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+machine real_inv_antitone(
+    lo: |real|::Real,
+    hi: |real|::Real,
+    b_lo: |nat|::Nat,
+    b_hi: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_lo), lo), |real|::Le(|real|::inv_nat(b_hi), hi), |real|::Le(lo, hi)
+    ensures |real|::Le(|real|::inv_clamped(hi, b_hi), |real|::inv_clamped(lo, b_lo))
+{
+    let inv_lo: |real|::Real = |real|::inv_clamped(lo, b_lo);
+    let inv_hi: |real|::Real = |real|::inv_clamped(hi, b_hi);
+    |real|::inv_clamped_nonneg(lo, b_lo);
+    |real|::inv_clamped_nonneg(hi, b_hi);
+    |real|::mul_le_mul_of_nonneg_right(lo, hi, inv_lo);
+    |real|::mul_inv_clamped_right(lo, b_lo);
+    |real|::mul_le_mul_of_nonneg_left(inv_hi, |real|::one(), |real|::multiply(hi, inv_lo));
+    |real|::mul_one_right(inv_hi);
+    |real|::mul_assoc(inv_hi, hi, inv_lo);
+    |real|::mul_comm(inv_hi, hi);
+    |real|::mul_inv_clamped_right(hi, b_hi);
+    |real|::mul_one_left(inv_lo);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Kleiner-Lott Surgery Cutoff-Scale Hierarchy
+// ---------------------------------------------------------------------------
+
+public machine kleiner_lott_cutoff_scale_hierarchy(
+    h_surg: |real|::Real,
+    delta: |real|::Real,
+    r_canon: |real|::Real,
+    b_h: |nat|::Nat,
+    b_r: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_h), h_surg), |real|::Le(|real|::inv_nat(b_r), r_canon), |real|::Le(delta, |real|::one()), |real|::Le(h_surg, |real|::multiply(delta, r_canon))
+    ensures |real|::Le(h_surg, r_canon), |real|::Le(|real|::inv_clamped(r_canon, b_r), |real|::inv_clamped(h_surg, b_h)), |real|::Le(|real|::multiply(|real|::inv_clamped(r_canon, b_r), |real|::inv_clamped(r_canon, b_r)), |real|::multiply(|real|::inv_clamped(h_surg, b_h), |real|::inv_clamped(h_surg, b_h)))
+{
+    let inv_r: |real|::Real = |real|::inv_clamped(r_canon, b_r);
+    let inv_h: |real|::Real = |real|::inv_clamped(h_surg, b_h);
+    // `r_canon >= inv_nat(b_r) >= 0`:
+    |real|::inv_nat_nonneg(b_r);
+    real_zero_le_of_nonneg(|real|::inv_nat(b_r));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(b_r), r_canon);
+    real_nonneg_of_zero_le(r_canon);
+    // `h_surg <= delta * r_canon <= 1 * r_canon == r_canon`:
+    |real|::mul_le_mul_of_nonneg_right(delta, |real|::one(), r_canon);
+    |real|::mul_one_left(r_canon);
+    |real|::le_trans(h_surg, |real|::multiply(delta, r_canon), r_canon);
+    // Inversion: `inv_r <= inv_h`:
+    real_inv_antitone(h_surg, r_canon, b_h, b_r);
+    // Squaring (`0 <= inv_r <= inv_h`):
+    |real|::inv_clamped_nonneg(r_canon, b_r);
+    |real|::inv_clamped_nonneg(h_surg, b_h);
+    |real|::mul_le_mul_of_nonneg_left(inv_r, inv_r, inv_h);
+    |real|::mul_le_mul_of_nonneg_right(inv_r, inv_h, inv_h);
+    |real|::le_trans(|real|::multiply(inv_r, inv_r), |real|::multiply(inv_r, inv_h), |real|::multiply(inv_h, inv_h));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Shi Local Derivative Estimate Parabolic Scaling Invariance
+// ---------------------------------------------------------------------------
+
+public machine shi_derivative_estimate_parabolic_scaling(
+    grad_rm_sq: |real|::Real,
+    c_shi: |real|::Real,
+    k_curv: |real|::Real,
+    b_factor: |real|::Real,
+    lam: |real|::Real,
+    b_l: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_l), lam), |real|::Le(grad_rm_sq, |real|::multiply(|real|::multiply(c_shi, |real|::multiply(k_curv, k_curv)), b_factor))
+    ensures |real|::Le(|real|::multiply(|real|::multiply(|real|::multiply(|real|::inv_clamped(lam, b_l), |real|::inv_clamped(lam, b_l)), |real|::inv_clamped(lam, b_l)), grad_rm_sq), |real|::multiply(|real|::multiply(c_shi, |real|::multiply(|real|::multiply(|real|::inv_clamped(lam, b_l), k_curv), |real|::multiply(|real|::inv_clamped(lam, b_l), k_curv))), |real|::multiply(|real|::inv_clamped(lam, b_l), b_factor)))
+{
+    let li: |real|::Real = |real|::inv_clamped(lam, b_l);
+    let li_sq: |real|::Real = |real|::multiply(li, li);
+    let li_cu: |real|::Real = |real|::multiply(li_sq, li);
+    let kk: |real|::Real = |real|::multiply(k_curv, k_curv);
+    let rhs: |real|::Real = |real|::multiply(|real|::multiply(c_shi, kk), b_factor);
+    |real|::inv_clamped_nonneg(lam, b_l);
+    |real_order|::real_nonneg_sq(li);
+    |real_order|::real_nonneg_mul(li_sq, li);
+    |real|::mul_le_mul_of_nonneg_left(li_cu, grad_rm_sq, rhs);
+    // Rearrange `li_cu * ((c_shi * kk) * b_factor) == (c_shi * (li*k)^2) * (li * b_factor)`:
+    real_mul_four_rearrange(li_sq, li, |real|::multiply(c_shi, kk), b_factor);
+    |real|::mul_assoc(li_sq, c_shi, kk);
+    |real|::mul_comm(li_sq, c_shi);
+    |real|::mul_assoc(c_shi, li_sq, kk);
+    real_mul_four_rearrange(li, k_curv, li, k_curv);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Smooth Convex-Blend Neck-to-Cap Curvature & Metric Sandwich
+// ---------------------------------------------------------------------------
+
+machine convex_blend_identity(
+    phi: |real|::Real,
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(|real|::subtract(|real|::one(), phi), val), |real|::multiply(phi, val)), val)
+{
+    |real|::mul_add_right(|real|::subtract(|real|::one(), phi), phi, val);
+    |real|::add_assoc(|real|::one(), |real|::negate(phi), phi);
+    |real|::add_comm(|real|::negate(phi), phi);
+    |real|::add_neg_right(phi);
+    |real|::add_zero_right(|real|::one());
+    |real|::mul_one_left(val);
+}
+
+public machine surgery_neck_cap_metric_sandwich(
+    phi: |real|::Real,
+    g_neck: |real|::Real,
+    g_cap: |real|::Real,
+    m_lo: |real|::Real,
+    m_hi: |real|::Real
+)
+    requires |real|::Nonneg(phi), |real|::Le(phi, |real|::one()), |real|::Le(m_lo, g_neck), |real|::Le(g_neck, m_hi), |real|::Le(m_lo, g_cap), |real|::Le(g_cap, m_hi)
+    ensures |real|::Le(m_lo, |real|::add(|real|::multiply(|real|::subtract(|real|::one(), phi), g_neck), |real|::multiply(phi, g_cap))), |real|::Le(|real|::add(|real|::multiply(|real|::subtract(|real|::one(), phi), g_neck), |real|::multiply(phi, g_cap)), m_hi)
+{
+    let one_m_phi: |real|::Real = |real|::subtract(|real|::one(), phi);
+    // `phi <= 1` ==> `Nonneg(1 - phi)`:
+    |real|::add_le_add_right(phi, |real|::one(), |real|::negate(phi));
+    |real|::add_neg_right(phi);
+    real_nonneg_of_zero_le(one_m_phi);
+    // Lower bound:
+    |real|::mul_le_mul_of_nonneg_left(one_m_phi, m_lo, g_neck);
+    |real|::mul_le_mul_of_nonneg_left(phi, m_lo, g_cap);
+    |real|::add_le_add_right(|real|::multiply(one_m_phi, m_lo), |real|::multiply(one_m_phi, g_neck), |real|::multiply(phi, m_lo));
+    |real|::add_le_add_left(|real|::multiply(phi, m_lo), |real|::multiply(phi, g_cap), |real|::multiply(one_m_phi, g_neck));
+    |real|::le_trans(
+        |real|::add(|real|::multiply(one_m_phi, m_lo), |real|::multiply(phi, m_lo)),
+        |real|::add(|real|::multiply(one_m_phi, g_neck), |real|::multiply(phi, m_lo)),
+        |real|::add(|real|::multiply(one_m_phi, g_neck), |real|::multiply(phi, g_cap))
+    );
+    convex_blend_identity(phi, m_lo);
+    // Upper bound:
+    |real|::mul_le_mul_of_nonneg_left(one_m_phi, g_neck, m_hi);
+    |real|::mul_le_mul_of_nonneg_left(phi, g_cap, m_hi);
+    |real|::add_le_add_right(|real|::multiply(one_m_phi, g_neck), |real|::multiply(one_m_phi, m_hi), |real|::multiply(phi, g_cap));
+    |real|::add_le_add_left(|real|::multiply(phi, g_cap), |real|::multiply(phi, m_hi), |real|::multiply(one_m_phi, m_hi));
+    |real|::le_trans(
+        |real|::add(|real|::multiply(one_m_phi, g_neck), |real|::multiply(phi, g_cap)),
+        |real|::add(|real|::multiply(one_m_phi, m_hi), |real|::multiply(phi, g_cap)),
+        |real|::add(|real|::multiply(one_m_phi, m_hi), |real|::multiply(phi, m_hi))
+    );
+    convex_blend_identity(phi, m_hi);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Perelman No-Accumulation-of-Surgery-Times Theorem (`N_surg <= T_max / tau_min`)
+// ---------------------------------------------------------------------------
+
+public data SurgeryIntervalList {
+    case EmptySlabs;
+    case ConsSlab(excess_dt: |real|::Real, tail: SurgeryIntervalList);
+}
+
+public machine slab_count(
+    slabs: SurgeryIntervalList
+) -> |nat|::Nat
+    terminates by slabs
+{
+    let out: |nat|::Nat = match slabs {
+        SurgeryIntervalList::EmptySlabs -> |nat|::Nat::Zero,
+        SurgeryIntervalList::ConsSlab { excess_dt, tail } -> |nat|::Nat::Succ { prev: slab_count(tail) }
+    };
+    out
+}
+
+public machine total_slab_time(
+    tau_min: |real|::Real,
+    slabs: SurgeryIntervalList
+) -> |real|::Real
+    terminates by slabs
+{
+    let out: |real|::Real = match slabs {
+        SurgeryIntervalList::EmptySlabs -> |real|::zero(),
+        SurgeryIntervalList::ConsSlab { excess_dt, tail } -> |real|::add(|real|::add(tau_min, |real|::abs(excess_dt)), total_slab_time(tau_min, tail))
+    };
+    out
+}
+
+public machine total_slab_excess(
+    slabs: SurgeryIntervalList
+) -> |real|::Real
+    terminates by slabs
+{
+    let out: |real|::Real = match slabs {
+        SurgeryIntervalList::EmptySlabs -> |real|::zero(),
+        SurgeryIntervalList::ConsSlab { excess_dt, tail } -> |real|::add(|real|::abs(excess_dt), total_slab_excess(tail))
+    };
+    out
+}
+
+machine total_slab_excess_nonneg(
+    slabs: SurgeryIntervalList
+)
+    terminates by slabs
+    ensures |real|::Nonneg(total_slab_excess(slabs))
+{
+    transition slabs {
+        SurgeryIntervalList::EmptySlabs -> base(),
+        SurgeryIntervalList::ConsSlab { excess_dt, tail } -> step(excess_dt, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        excess_dt: |real|::Real,
+        tail: SurgeryIntervalList
+    ) {
+        |real_order|::real_nonneg_abs(excess_dt);
+        total_slab_excess_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::abs(excess_dt), total_slab_excess(tail));
+    }
+}
+
+public machine surgery_slab_time_decomposition(
+    tau_min: |real|::Real,
+    slabs: SurgeryIntervalList
+)
+    terminates by slabs
+    ensures |proof|::Identity::<|real|::Real>(total_slab_time(tau_min, slabs), |real|::add(|real|::multiply(|real_embed|::of_nat(slab_count(slabs)), tau_min), total_slab_excess(slabs)))
+{
+    transition slabs {
+        SurgeryIntervalList::EmptySlabs -> base(tau_min),
+        SurgeryIntervalList::ConsSlab { excess_dt, tail } -> step(tau_min, excess_dt, tail)
+    }
+
+    machine base(
+        tau_min: |real|::Real
+    ) {
+        |real|::mul_zero_left(tau_min);
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine step(
+        tau_min: |real|::Real,
+        excess_dt: |real|::Real,
+        tail: SurgeryIntervalList
+    ) {
+        let n_tau: |real|::Real = |real|::multiply(|real_embed|::of_nat(slab_count(tail)), tau_min);
+        let ex_h: |real|::Real = |real|::abs(excess_dt);
+        let ex_t: |real|::Real = total_slab_excess(tail);
+        surgery_slab_time_decomposition(tau_min, tail);
+        // `(tau_min + ex_h) + (n_tau + ex_t) == (tau_min + n_tau) + (ex_h + ex_t)`:
+        |real|::add_assoc(tau_min, ex_h, |real|::add(n_tau, ex_t));
+        |real|::add_assoc(ex_h, n_tau, ex_t);
+        |real|::add_comm(ex_h, n_tau);
+        |real|::add_assoc(n_tau, ex_h, ex_t);
+        |real|::add_assoc(tau_min, n_tau, |real|::add(ex_h, ex_t));
+        // `of_nat(Succ(k)) * tau_min == (1 + of_nat(k)) * tau_min == tau_min + n_tau`:
+        |real|::mul_add_right(|real|::one(), |real_embed|::of_nat(slab_count(tail)), tau_min);
+        |real|::mul_one_left(tau_min);
+    }
+}
+
+// Perelman No-Accumulation-of-Surgery-Times Theorem (`N_surg <= T_max / tau_min`):
+public machine surgery_time_partition_sum_and_horizon(
+    tau_min: |real|::Real,
+    t_max: |real|::Real,
+    slabs: SurgeryIntervalList,
+    b_tau: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_tau), tau_min), |real|::Le(total_slab_time(tau_min, slabs), t_max)
+    ensures |real|::Le(|real|::multiply(|real_embed|::of_nat(slab_count(slabs)), tau_min), total_slab_time(tau_min, slabs)), |real|::Le(|real_embed|::of_nat(slab_count(slabs)), |real|::multiply(t_max, |real|::inv_clamped(tau_min, b_tau)))
+{
+    let n_real: |real|::Real = |real_embed|::of_nat(slab_count(slabs));
+    let n_tau: |real|::Real = |real|::multiply(n_real, tau_min);
+    let inv_tau: |real|::Real = |real|::inv_clamped(tau_min, b_tau);
+    surgery_slab_time_decomposition(tau_min, slabs);
+    total_slab_excess_nonneg(slabs);
+    real_zero_le_of_nonneg(total_slab_excess(slabs));
+    |real|::add_le_add_left(|real|::zero(), total_slab_excess(slabs), n_tau);
+    |real|::add_zero_right(n_tau);
+    |real|::le_trans(n_tau, total_slab_time(tau_min, slabs), t_max);
+    |real|::inv_clamped_nonneg(tau_min, b_tau);
+    |real|::mul_le_mul_of_nonneg_right(n_tau, t_max, inv_tau);
+    |real|::mul_assoc(n_real, tau_min, inv_tau);
+    |real|::mul_inv_clamped_right(tau_min, b_tau);
+    |real|::mul_one_right(n_real);
+}

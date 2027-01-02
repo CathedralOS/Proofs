@@ -109,6 +109,7 @@
     {"path": "riemann/concrete_theta_mellin_and_poisson_summation.omg", "check_at_root": true},
     {"path": "riemann/concrete_eisenstein_and_cubic_jacobi_sum_mod7.omg", "check_at_root": true},
     {"path": "riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg", "check_at_root": true},
+    {"path": "riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -167,6 +168,7 @@
     {"path": "poincare/concrete_ricci_flow_maximum_principle_and_scalar_blowup.omg", "check_at_root": true},
     {"path": "poincare/concrete_bochner_weitzenbock_and_ricci_solitons.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg", "check_at_root": true},
+    {"path": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2191,6 +2193,34 @@
       "name": "concrete_bishop_gromov_missing_ih",
       "source": "poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg",
       "old": "        shell_total_ratio_drop_nonneg(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_petersson_bessel_missing_residual",
+      "source": "riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg",
+      "old": "    petersson_bessel_residual_identity(c, modes);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hecke_self_adjoint_missing_gap",
+      "source": "riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg",
+      "old": ", |real|::Le(|real|::inv_nat(b_gap), |real|::subtract(lam_f, lam_g))",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_kleiner_lott_cutoff_missing_antitone",
+      "source": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg",
+      "old": "    real_inv_antitone(h_surg, r_canon, b_h, b_r);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_surgery_time_partition_missing_ih",
+      "source": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg",
+      "old": "        surgery_slab_time_decomposition(tau_min, tail);\n",
       "new": "",
       "expect": "cannot prove"
     }
