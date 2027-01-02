@@ -94,6 +94,7 @@
     {"path": "riemann/concrete_selberg_orthogonality_and_mertens.omg", "check_at_root": true},
     {"path": "riemann/concrete_xi_functional_equation_and_symmetry.omg", "check_at_root": true},
     {"path": "riemann/concrete_explicit_formula_and_von_mangoldt.omg", "check_at_root": true},
+    {"path": "riemann/concrete_gauss_sums_and_polya_vinogradov.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -138,6 +139,7 @@
     {"path": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg", "check_at_root": true},
     {"path": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg", "check_at_root": true},
     {"path": "poincare/concrete_van_kampen_and_fundamental_group.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_w_entropy_and_surgery.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1757,6 +1759,34 @@
       "source": "poincare/concrete_van_kampen_and_fundamental_group.omg",
       "old": "    requires |proof|::Identity::<|nat|::Nat>(nontrivial_letter_count(word_concat(summand_left_loop, summand_right_loop)), |nat|::Nat::Zero)\n",
       "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_gauss_sum_energy_missing_ih",
+      "source": "riemann/concrete_gauss_sums_and_polya_vinogradov.omg",
+      "old": "        gauss_sum_separable_energy_sum(tau_seq, chi_seq, tau_chi, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_gauss_sum_parseval_missing_pos_energy",
+      "source": "riemann/concrete_gauss_sums_and_polya_vinogradov.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(gauss_sep_defect(tau_seq, chi_seq, tau_chi, modulus), |real|::zero()), |proof|::Identity::<|real|::Real>(complex_norm_sq_sum(tau_seq, modulus), |real|::multiply(|real_embed|::of_nat(modulus), complex_norm_sq_sum(chi_seq, modulus))), |real|::Le(|real|::inv_nat(b_energy), complex_norm_sq_sum(chi_seq, modulus))",
+      "new": "    requires |proof|::Identity::<|real|::Real>(gauss_sep_defect(tau_seq, chi_seq, tau_chi, modulus), |real|::zero()), |proof|::Identity::<|real|::Real>(complex_norm_sq_sum(tau_seq, modulus), |real|::multiply(|real_embed|::of_nat(modulus), complex_norm_sq_sum(chi_seq, modulus)))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_w_entropy_surgery_chain_missing_ih",
+      "source": "poincare/concrete_perelman_w_entropy_and_surgery.omg",
+      "old": "        perelman_w_entropy_monotone_chain_with_surgery(w_seq, drop_seq, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_w_entropy_surgery_count_missing_delta_pos",
+      "source": "poincare/concrete_perelman_w_entropy_and_surgery.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(b_delta), delta_min), |proof|::Identity::<|real|::Real>(seq_lower_floor_defect(drop_seq, delta_min, surgeries), |real|::zero()), |real|::Le(real_prefix_sum(drop_seq, surgeries), vol_zero)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(seq_lower_floor_defect(drop_seq, delta_min, surgeries), |real|::zero()), |real|::Le(real_prefix_sum(drop_seq, surgeries), vol_zero)",
       "expect": "cannot prove"
     }
   ]

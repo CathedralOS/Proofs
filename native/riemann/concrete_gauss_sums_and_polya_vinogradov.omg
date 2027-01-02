@@ -1,0 +1,420 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Primitive Dirichlet Gauss Sums
+// (`tau(chi)`), Separability & Parseval Exact Modulus Identity (`|tau(chi)|^2 == q`),
+// Gauss Conjugate Product (`tau(chi) * tau(conj(chi)) == chi(-1) * q`), Root-Number
+// Unit Modulus (`|eps(chi)|^2 == 1`), and Polya-Vinogradov Character-Sum Cancellation
+// (`|sum chi(n)| <= sqrt(q) * C_log`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `gauss_sum_separability_norm_sq`:
+//    for any primitive character `chi` with `tau(chi, a) == conj(chi(a)) * tau(chi)`,
+//    proves `|tau(chi, a)|^2 == |chi(a)|^2 * |tau(chi)|^2` (and `|tau(chi, a)|^2 == |tau(chi)|^2`
+//    when `|chi(a)|^2 == 1`).
+// 2. `gauss_sum_separable_energy_sum`:
+//    summing over all `a < q` by `Nat` induction: if `tau_a(a) == conj(chi(a)) * tau_chi`
+//    for every `a < q`, then
+//      `sum_{a < q} |tau_a(a)|^2 == |tau_chi|^2 * sum_{a < q} |chi(a)|^2`!
+// 3. `gauss_sum_parseval_modulus_sq`:
+//    EXACT GAUSS SUM MODULUS `|tau(chi)|^2 == of_nat(q)`:
+//    combining the finite `Z/qZ` DFT Parseval identity
+//      `sum_{a < q} |tau_a(a)|^2 == of_nat(q) * sum_{a < q} |chi(a)|^2`
+//    with separability and nonvanishing character energy `inv_nat(b) <= sum_{a < q} |chi(a)|^2`
+//    (e.g. `phi(q) >= 1`), proves `|tau(chi)|^2 == of_nat(q)`!
+// 4. `gauss_sum_conjugate_product_and_modulus`:
+//    from `tau(conj(chi)) == chi_neg1 * conjugate(tau(chi))` (`|chi_neg1|^2 == 1`), proves:
+//      `|tau(conj(chi))|^2 == |tau(chi)|^2` AND
+//      `tau(chi) * tau(conj(chi)) == chi_neg1 * of_real(|tau(chi)|^2)`
+//    (so `tau(chi) * tau(conj(chi)) == chi(-1) * q`)!
+// 5. `gauss_sum_root_number_unit_modulus`:
+//    from `eps(chi) * (i^a * of_real(sqrt_q)) == tau(chi)` with `|i^a|^2 == 1`,
+//    `sqrt_q^2 == of_nat(q)`, `|tau(chi)|^2 == of_nat(q)`, and `0 < of_nat(q)`:
+//    proves `|eps(chi)|^2 == 1`!
+// 6. `polya_vinogradov_character_sum_bound`:
+//    POLYA-VINOGRADOV CHARACTER-SUM CANCELLATION:
+//    from the finite Fourier inversion bound `sqrt_q * S_abs <= sum_{a < q} cap_a`
+//    and harmonic Dirichlet-kernel sum bound `sum_{a < q} cap_a <= q * C_log` with
+//    `q == sqrt_q * sqrt_q` (`sqrt_q > 0`), proves exact cancellation:
+//      `S_abs <= sqrt_q * C_log`!
+// 7. `polya_vinogradov_subtrivial_cancellation_ratio`:
+//    whenever `sqrt_q * C_log <= eps * N` (`N > 0`), proves the normalized
+//    character-sum average satisfies `S_abs / N <= eps`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_embed.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Complex/Real Prefix Sums, Defect Helpers, and Cancellation Lemmas
+// ---------------------------------------------------------------------------
+
+machine c_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+machine c_mul_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(b, a))
+{
+    |complex|::mul_comm_re(a, b);
+    |complex|::mul_comm_im(a, b);
+    c_eq_of_parts(|complex|::multiply(a, b), |complex|::multiply(b, a));
+}
+
+machine c_mul_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_assoc_re(a, b, c);
+    |complex_norm|::mul_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)));
+}
+
+machine c_mul_conj_eq_of_real_norm_sq(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z, |complex|::conjugate(z)), |complex|::of_real(|complex|::norm_sq(z)))
+{
+    |real|::negate_mul_right(z.im, z.im);
+    |real|::negate_involutive(|real|::multiply(z.im, z.im));
+    |real|::negate_mul_right(z.re, z.im);
+    |real|::mul_comm(z.im, z.re);
+    |real|::add_neg_left(|real|::multiply(z.re, z.im));
+    c_eq_of_parts(|complex|::multiply(z, |complex|::conjugate(z)), |complex|::of_real(|complex|::norm_sq(z)));
+}
+
+machine real_eq_zero_of_abs_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(x), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::le_abs_self(x);
+    |real|::neg_le_abs_self(x);
+    |real|::zero_sub(|real|::negate(x));
+    |real|::negate_involutive(x);
+    |real|::sub_zero_right(x);
+    |real|::le_antisymm(x, |real|::zero());
+}
+
+machine eq_of_abs_sub_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(|real|::subtract(a, b)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    real_eq_zero_of_abs_zero(|real|::subtract(a, b));
+    |real|::add_assoc(a, |real|::negate(b), b);
+    |real|::add_neg_left(b);
+    |real|::add_zero_right(a);
+    |real|::add_zero_left(b);
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+machine real_mul_cancel_pos_right(
+    a: |real|::Real,
+    b: |real|::Real,
+    pos: |real|::Real,
+    b_pos: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_pos), pos), |proof|::Identity::<|real|::Real>(|real|::multiply(a, pos), |real|::multiply(b, pos))
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    let inv_p: |real|::Real = |real|::inv_clamped(pos, b_pos);
+    |real|::mul_assoc(a, pos, inv_p);
+    |real|::mul_assoc(b, pos, inv_p);
+    |real|::mul_inv_clamped_right(pos, b_pos);
+    |real|::mul_one_right(a);
+    |real|::mul_one_right(b);
+}
+
+public machine complex_norm_sq_sum(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(complex_norm_sq_sum(seq, prev), |complex|::norm_sq(invoke seq(prev)))
+    };
+    outcome
+}
+
+public machine real_prefix_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(real_prefix_sum(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Primitive Character Gauss Sum Separability & Parseval Exact Modulus `|tau|^2 == q`
+// ---------------------------------------------------------------------------
+
+// 1a. Gauss sum separability on norm-squared:
+//     if `tau_a == conj(chi_a) * tau_chi`, then `|tau_a|^2 == |tau_chi|^2 * |chi_a|^2`!
+public machine gauss_sum_separability_norm_sq(
+    tau_a: |complex|::Complex,
+    chi_a: |complex|::Complex,
+    tau_chi: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(tau_a, |complex|::multiply(|complex|::conjugate(chi_a), tau_chi))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(tau_a), |real|::multiply(|complex|::norm_sq(tau_chi), |complex|::norm_sq(chi_a)))
+{
+    |complex_norm|::norm_sq_mul(|complex|::conjugate(chi_a), tau_chi);
+    |complex|::norm_sq_conjugate(chi_a);
+    |real|::mul_comm(|complex|::norm_sq(chi_a), |complex|::norm_sq(tau_chi));
+}
+
+public machine gauss_sep_defect(
+    tau_seq: |complex_dirichlet|::ComplexSeq,
+    chi_seq: |complex_dirichlet|::ComplexSeq,
+    tau_chi: |complex|::Complex,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                gauss_sep_defect(tau_seq, chi_seq, tau_chi, prev),
+                |real|::abs(|real|::subtract(
+                    |complex|::norm_sq(invoke tau_seq(prev)),
+                    |real|::multiply(|complex|::norm_sq(tau_chi), |complex|::norm_sq(invoke chi_seq(prev)))
+                ))
+            )
+    };
+    outcome
+}
+
+machine gauss_sep_defect_nonneg(
+    tau_seq: |complex_dirichlet|::ComplexSeq,
+    chi_seq: |complex_dirichlet|::ComplexSeq,
+    tau_chi: |complex|::Complex,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(gauss_sep_defect(tau_seq, chi_seq, tau_chi, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(tau_seq, chi_seq, tau_chi, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        tau_seq: |complex_dirichlet|::ComplexSeq,
+        chi_seq: |complex_dirichlet|::ComplexSeq,
+        tau_chi: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(
+            |complex|::norm_sq(invoke tau_seq(prev)),
+            |real|::multiply(|complex|::norm_sq(tau_chi), |complex|::norm_sq(invoke chi_seq(prev)))
+        );
+        gauss_sep_defect_nonneg(tau_seq, chi_seq, tau_chi, prev);
+        |real|::nonneg_abs(diff);
+        |real|::nonneg_add(gauss_sep_defect(tau_seq, chi_seq, tau_chi, prev), |real|::abs(diff));
+    }
+}
+
+// 1b. Inductive Gauss-Sum Energy Factorization over `Z/qZ`:
+//     `sum_{a < q} |tau(chi, a)|^2 == |tau(chi)|^2 * sum_{a < q} |chi(a)|^2`!
+public machine gauss_sum_separable_energy_sum(
+    tau_seq: |complex_dirichlet|::ComplexSeq,
+    chi_seq: |complex_dirichlet|::ComplexSeq,
+    tau_chi: |complex|::Complex,
+    modulus: |nat|::Nat
+)
+    terminates by modulus
+    requires |proof|::Identity::<|real|::Real>(gauss_sep_defect(tau_seq, chi_seq, tau_chi, modulus), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(complex_norm_sq_sum(tau_seq, modulus), |real|::multiply(|complex|::norm_sq(tau_chi), complex_norm_sq_sum(chi_seq, modulus)))
+{
+    transition modulus {
+        |nat|::Nat::Zero -> zero_case(tau_chi),
+        |nat|::Nat::Succ { prev } -> succ_case(tau_seq, chi_seq, tau_chi, prev)
+    }
+
+    machine zero_case(
+        tau_chi: |complex|::Complex
+    ) {
+        |real|::mul_zero_right(|complex|::norm_sq(tau_chi));
+    }
+
+    machine succ_case(
+        tau_seq: |complex_dirichlet|::ComplexSeq,
+        chi_seq: |complex_dirichlet|::ComplexSeq,
+        tau_chi: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        let tau_norm: |real|::Real = |complex|::norm_sq(tau_chi);
+        let term_lhs: |real|::Real = |complex|::norm_sq(invoke tau_seq(prev));
+        let term_rhs: |real|::Real = |real|::multiply(tau_norm, |complex|::norm_sq(invoke chi_seq(prev)));
+        let diff: |real|::Real = |real|::subtract(term_lhs, term_rhs);
+        gauss_sep_defect_nonneg(tau_seq, chi_seq, tau_chi, prev);
+        |real|::nonneg_abs(diff);
+        split_nonneg_sum_zero(gauss_sep_defect(tau_seq, chi_seq, tau_chi, prev), |real|::abs(diff));
+        gauss_sum_separable_energy_sum(tau_seq, chi_seq, tau_chi, prev);
+        eq_of_abs_sub_zero(term_lhs, term_rhs);
+        |real|::mul_add_left(tau_norm, complex_norm_sq_sum(chi_seq, prev), |complex|::norm_sq(invoke chi_seq(prev)));
+    }
+}
+
+// 1c. EXACT GAUSS SUM MODULUS THEOREM (`|tau(chi)|^2 == of_nat(q)`):
+//     combining finite `Z/qZ` Parseval `sum |tau(chi, a)|^2 == q * sum |chi(a)|^2`,
+//     primitive separability `sum |tau(chi, a)|^2 == |tau(chi)|^2 * sum |chi(a)|^2`,
+//     and positive character energy `inv_nat(b_e) <= sum |chi(a)|^2` forces
+//       `|tau(chi)|^2 == of_nat(q)`!
+public machine gauss_sum_parseval_modulus_sq(
+    tau_seq: |complex_dirichlet|::ComplexSeq,
+    chi_seq: |complex_dirichlet|::ComplexSeq,
+    tau_chi: |complex|::Complex,
+    modulus: |nat|::Nat,
+    b_energy: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(gauss_sep_defect(tau_seq, chi_seq, tau_chi, modulus), |real|::zero()), |proof|::Identity::<|real|::Real>(complex_norm_sq_sum(tau_seq, modulus), |real|::multiply(|real_embed|::of_nat(modulus), complex_norm_sq_sum(chi_seq, modulus))), |real|::Le(|real|::inv_nat(b_energy), complex_norm_sq_sum(chi_seq, modulus))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(tau_chi), |real_embed|::of_nat(modulus))
+{
+    gauss_sum_separable_energy_sum(tau_seq, chi_seq, tau_chi, modulus);
+    real_mul_cancel_pos_right(|complex|::norm_sq(tau_chi), |real_embed|::of_nat(modulus), complex_norm_sq_sum(chi_seq, modulus), b_energy);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Gauss Conjugate Product (`tau(chi)*tau(conj(chi)) == chi(-1)*q`) & Root Number `|eps(chi)|^2 == 1`
+// ---------------------------------------------------------------------------
+
+// 2a. Gauss conjugate relation:
+//     from `tau_conj == chi_neg1 * conj(tau_chi)` with `|chi_neg1|^2 == 1`:
+//     proves `|tau_conj|^2 == |tau_chi|^2` AND `tau_chi * tau_conj == chi_neg1 * of_real(|tau_chi|^2)`!
+public machine gauss_sum_conjugate_product_and_modulus(
+    tau_chi: |complex|::Complex,
+    tau_conj: |complex|::Complex,
+    chi_neg1: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(tau_conj, |complex|::multiply(chi_neg1, |complex|::conjugate(tau_chi))), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(chi_neg1), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(tau_conj), |complex|::norm_sq(tau_chi)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(tau_chi, tau_conj), |complex|::multiply(chi_neg1, |complex|::of_real(|complex|::norm_sq(tau_chi))))
+{
+    |complex_norm|::norm_sq_mul(chi_neg1, |complex|::conjugate(tau_chi));
+    |complex|::norm_sq_conjugate(tau_chi);
+    |real|::mul_one_left(|complex|::norm_sq(tau_chi));
+    c_mul_comm(chi_neg1, |complex|::conjugate(tau_chi));
+    c_mul_assoc(tau_chi, |complex|::conjugate(tau_chi), chi_neg1);
+    c_mul_conj_eq_of_real_norm_sq(tau_chi);
+    c_mul_comm(|complex|::of_real(|complex|::norm_sq(tau_chi)), chi_neg1);
+}
+
+// 2b. Root-number unit modulus (`|eps(chi)|^2 == 1`):
+//     from `eps_chi * (i_pow * of_real(sqrt_q)) == tau_chi` with `|i_pow|^2 == 1`,
+//     `sqrt_q * sqrt_q == q`, `|tau_chi|^2 == q`, and `0 < q`:
+//     proves `|eps_chi|^2 == 1`!
+public machine gauss_sum_root_number_unit_modulus(
+    eps_chi: |complex|::Complex,
+    i_pow: |complex|::Complex,
+    tau_chi: |complex|::Complex,
+    sqrt_q: |real|::Real,
+    q_real: |real|::Real,
+    b_q: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(eps_chi, |complex|::multiply(i_pow, |complex|::of_real(sqrt_q))), tau_chi), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(i_pow), |real|::one()), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_q, sqrt_q), q_real), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(tau_chi), q_real), |real|::Le(|real|::inv_nat(b_q), q_real)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(eps_chi), |real|::one())
+{
+    let scale: |complex|::Complex = |complex|::multiply(i_pow, |complex|::of_real(sqrt_q));
+    |complex_norm|::norm_sq_mul(eps_chi, scale);
+    |complex_norm|::norm_sq_mul(i_pow, |complex|::of_real(sqrt_q));
+    |complex|::norm_sq_of_real(sqrt_q);
+    |real|::mul_one_left(q_real);
+    real_mul_cancel_pos_right(|complex|::norm_sq(eps_chi), |real|::one(), q_real, b_q);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Polya-Vinogradov Character-Sum Cancellation (`|S_chi| <= sqrt(q) * C_log`)
+// ---------------------------------------------------------------------------
+
+// 3a. POLYA-VINOGRADOV CHARACTER-SUM CANCELLATION BOUND:
+//     from `sqrt_q * S_abs <= kernel_sum` and `kernel_sum <= q * C_log` with
+//     `q == sqrt_q * sqrt_q` and `0 < sqrt_q`, proves exact `sqrt(q)` cancellation:
+//       `S_abs <= sqrt_q * C_log`!
+public machine polya_vinogradov_character_sum_bound(
+    s_abs: |real|::Real,
+    kernel_sum: |real|::Real,
+    sqrt_q: |real|::Real,
+    q_real: |real|::Real,
+    c_log: |real|::Real,
+    b_sq: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_sq), sqrt_q), |proof|::Identity::<|real|::Real>(q_real, |real|::multiply(sqrt_q, sqrt_q)), |real|::Le(|real|::multiply(sqrt_q, s_abs), kernel_sum), |real|::Le(kernel_sum, |real|::multiply(q_real, c_log))
+    ensures |real|::Le(s_abs, |real|::multiply(sqrt_q, c_log))
+{
+    let inv_sq: |real|::Real = |real|::inv_clamped(sqrt_q, b_sq);
+    |real|::le_trans(|real|::multiply(sqrt_q, s_abs), kernel_sum, |real|::multiply(q_real, c_log));
+    |real|::inv_clamped_nonneg(sqrt_q, b_sq);
+    |real|::mul_le_mul_of_nonneg_left(inv_sq, |real|::multiply(sqrt_q, s_abs), |real|::multiply(|real|::multiply(sqrt_q, sqrt_q), c_log));
+    |real|::mul_assoc(inv_sq, sqrt_q, s_abs);
+    |real|::mul_inv_clamped_left(sqrt_q, b_sq);
+    |real|::mul_one_left(s_abs);
+    |real|::mul_assoc(sqrt_q, sqrt_q, c_log);
+    |real|::mul_assoc(inv_sq, sqrt_q, |real|::multiply(sqrt_q, c_log));
+    |real|::mul_one_left(|real|::multiply(sqrt_q, c_log));
+}
+
+// 3b. Sub-trivial character-sum cancellation ratio:
+//     whenever `S_abs <= sqrt_q * C_log` and `sqrt_q * C_log <= eps * len_n` (`len_n > 0`),
+//     the normalized character-sum average satisfies `S_abs / len_n <= eps`!
+public machine polya_vinogradov_subtrivial_cancellation_ratio(
+    s_abs: |real|::Real,
+    sqrt_q: |real|::Real,
+    c_log: |real|::Real,
+    eps: |real|::Real,
+    len_n: |real|::Real,
+    b_n: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_n), len_n), |real|::Le(s_abs, |real|::multiply(sqrt_q, c_log)), |real|::Le(|real|::multiply(sqrt_q, c_log), |real|::multiply(eps, len_n))
+    ensures |real|::Le(|real|::multiply(s_abs, |real|::inv_clamped(len_n, b_n)), eps)
+{
+    let inv_n: |real|::Real = |real|::inv_clamped(len_n, b_n);
+    |real|::le_trans(s_abs, |real|::multiply(sqrt_q, c_log), |real|::multiply(eps, len_n));
+    |real|::inv_clamped_nonneg(len_n, b_n);
+    |real|::mul_le_mul_of_nonneg_right(s_abs, |real|::multiply(eps, len_n), inv_n);
+    |real|::mul_assoc(eps, len_n, inv_n);
+    |real|::mul_inv_clamped_right(len_n, b_n);
+    |real|::mul_one_right(eps);
+}
