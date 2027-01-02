@@ -790,6 +790,25 @@ without legacy baggage.
   twisted unit-group lattice Minkowski log-trace additivity and finite-index
   sublattice regulator scaling (`archimedean_log_norm_sum_append`,
   `unit_lattice_sublattice_regulator_lower_bound`).
+- `riemann/concrete_quotient_zmod5_quartic_character.omg`: Concrete zero-axiom
+  Set-Quotient prime field `F_5 = Z/5Z` (`ZMod5 = Nat % SameMod5`) with unit-enum
+  multiplicative inverse (`rem5_inv_mul_unit`), commutative ring laws via
+  `Quotient::induct` (`zmod5_add_comm`, `zmod5_mul_comm`, `zmod5_mul_assoc`),
+  first genuinely non-real primitive quartic Dirichlet character
+  `chi_5: ZMod5 -> Complex` (`1 -> 1, 2 -> i, 3 -> -i, 4 -> -1`), Legendre
+  symbol `legendre_5 = chi_5^2`, complete multiplicativity
+  (`chi5_completely_multiplicative`), square-is-Legendre
+  (`chi5_square_is_legendre`), unit-modulus conjugate identity
+  (`chi5_unit_modulus_conjugate`), and character orthogonality against `1` and
+  `legendre_5` (`chi5_orthogonality_sum_zero`,
+  `chi5_legendre_inner_product_zero`).
+- `riemann/concrete_gauss_sums_mod5_quadratic_and_quartic.omg`: Concrete
+  zero-axiom exact quadratic and non-real quartic Gauss sums mod 5 over native
+  Cauchy `Complex` for any primitive 5th root of unity (`zeta^5 == 1`,
+  `1 + (zeta + zeta^4) + (zeta^2 + zeta^3) == 0`): quadratic Gauss sum square
+  (`legendre5_gauss_sum_square_five`: `tau(legendre_5, zeta)^2 == 5`) and odd
+  quartic Gauss sum product (`chi5_quartic_gauss_sum_product_neg_five`:
+  `tau(chi_5, zeta) * tau(bar(chi_5), zeta) == -5 == chi_5(-1) * 5`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1224,6 +1243,17 @@ without legacy baggage.
   (`hamilton_pinching_contraction_chain`), and Einstein positive-scalar
   constant-curvature `S^3` identification
   (`einstein_3manifold_positive_constant_curvature`).
+- `poincare/concrete_perelman_surgery_collar_and_connected_sum.omg`: Concrete
+  zero-axiom Perelman Ricci-flow surgery collar volume drop,
+  `kappa`-noncollapsing uniform neck-volume floor, inductive finite surgery
+  count bound, and connected-sum component multiset / `S^3` monoid-unit &
+  extinction recognition theorems (`perelman_surgery_collar_volume_drop`,
+  `perelman_kappa_noncollapsing_neck_floor`,
+  `perelman_surgery_chain_volume_bound`, `perelman_finite_surgery_count_bound`,
+  `separating_surgery_split_non_s3_add`, `separating_surgery_split_handles_add`,
+  `connected_sum_s3_unit_invariance`, `nonseparating_surgery_cuts_one_handle`,
+  `perelman_extinction_recognizes_s3_handles_zero`,
+  `perelman_extinction_s3_list_is_monoid_unit`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

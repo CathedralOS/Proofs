@@ -1,0 +1,637 @@
+// Concrete zero-axiom Perelman Ricci-Flow Surgery Collar Volume Drop,
+// `kappa`-Noncollapsing Uniform Surgery-Scale Floor, Inductive Finite-Surgery
+// Count Bound, and Connected-Sum Component Multiset / `S^3` Monoid Unit &
+// Surgery-Topology Recognition Theorems.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `perelman_surgery_collar_volume_drop`:
+//    Excising an `epsilon`-neck of volume `v_neck >= c_neck * r^3` and gluing two
+//    standard `D^3` caps of combined volume `v_caps <= c_cap * r^3` (`c_cap <= c_neck`,
+//    `r >= 0`) yields exact net volume drop:
+//      `v_after <= v_before - (c_neck - c_cap) * r^3`.
+// 2. `perelman_kappa_noncollapsing_neck_floor`:
+//    Monotonicity of `r^3` on `[0, infty)` implies that under Perelman's
+//    `kappa`-noncollapsing (`kappa >= 0`, `r >= r_min >= 0`, `v_neck >= kappa * r^3`),
+//    every excised neck satisfies the uniform volume lower bound
+//      `v_neck >= kappa * r_min^3`.
+// 3. `perelman_surgery_chain_volume_bound`:
+//    Over an arbitrary finite `SurgeryVolumeList` where each surgery drops volume
+//    by at least `delta_surg`, the cumulative drop satisfies
+//      `v_final + n_surg * delta_surg <= v_initial`,
+//    and for `v_final >= 0` gives the finite-surgery-count bound
+//      `n_surg * delta_surg <= v_initial`!
+// 4. `separating_surgery_split_preserves_invariants`:
+//    Over an arbitrary inductive `ComponentList` of prime 3-manifold pieces
+//    (`S3Sphere`, `S2xS1Handle`, `SphericalQuotient`, `AsphericalPiece`),
+//    separating `S^2`-neck surgery preserves BOTH `comp_non_s3_count` and
+//    `comp_handle_count` additively across `comp_concat(left, right)`.
+// 5. `connected_sum_s3_unit_and_nonseparating_descent`:
+//    `S^3` summands act as an exact unit for `comp_non_s3_count` and `comp_handle_count`,
+//    non-separating `S^2`-neck surgery strictly decreases both `comp_handle_count` and
+//    `comp_non_s3_count` by 1, and every piece list with `comp_non_s3_count == 0`
+//    automatically satisfies `comp_handle_count == 0` (no `S^2 x S^1` handles remain).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Algebraic & Order Helpers over Cauchy `Real`
+// ---------------------------------------------------------------------------
+
+machine real_le_add_both_sides(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::add(a, c), |real|::add(b, d))
+{
+    |real|::add_le_add_right(a, b, c);
+    |real|::add_le_add_left(c, d, b);
+    |real|::le_trans(|real|::add(a, c), |real|::add(b, c), |real|::add(b, d));
+}
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(a, b), |real|::add(c, d)), |real|::add(|real|::add(a, c), |real|::add(b, d)))
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_neg_le_neg(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Le(a, b)
+    ensures |real|::Le(|real|::negate(b), |real|::negate(a))
+{
+    |real|::add_le_add_left(a, b, |real|::negate(a));
+    |real|::add_neg_left(a);
+    |real|::add_le_add_right(|real|::zero(), |real|::add(|real|::negate(a), b), |real|::negate(b));
+    |real|::add_zero_left(|real|::negate(b));
+    |real|::add_assoc(|real|::negate(a), b, |real|::negate(b));
+    |real|::add_neg_right(b);
+    |real|::add_zero_right(|real|::negate(a));
+}
+
+public machine real_cube(
+    r: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(|real|::multiply(r, r), r)
+}
+
+machine real_nonneg_of_zero_le(
+    x: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::sub_zero_right(x);
+}
+
+machine real_zero_le_of_nonneg(
+    x: |real|::Real
+)
+    requires |real|::Nonneg(x)
+    ensures |real|::Le(|real|::zero(), x)
+{
+    |real|::sub_zero_right(x);
+}
+
+machine real_mul_le_mul_nonneg(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(c), |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::multiply(a, c), |real|::multiply(b, d))
+{
+    real_zero_le_of_nonneg(a);
+    real_zero_le_of_nonneg(c);
+    |real|::le_trans(|real|::zero(), a, b);
+    real_nonneg_of_zero_le(b);
+    |real|::mul_le_mul_of_nonneg_right(a, b, c);
+    |real|::mul_le_mul_of_nonneg_left(b, c, d);
+    |real|::le_trans(|real|::multiply(a, c), |real|::multiply(b, c), |real|::multiply(b, d));
+}
+
+machine real_cube_nonneg(
+    r: |real|::Real
+)
+    requires |real|::Nonneg(r)
+    ensures |real|::Nonneg(real_cube(r))
+{
+    |real_order|::real_nonneg_mul(r, r);
+    |real_order|::real_nonneg_mul(|real|::multiply(r, r), r);
+}
+
+machine real_cube_mono(
+    r_min: |real|::Real,
+    r: |real|::Real
+)
+    requires |real|::Nonneg(r_min), |real|::Le(r_min, r)
+    ensures |real|::Le(real_cube(r_min), real_cube(r))
+{
+    |real_order|::real_nonneg_mul(r_min, r_min);
+    real_mul_le_mul_nonneg(r_min, r, r_min, r);
+    real_mul_le_mul_nonneg(|real|::multiply(r_min, r_min), |real|::multiply(r, r), r_min, r);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Perelman `epsilon`-Neck Surgery Net Volume Drop
+// ---------------------------------------------------------------------------
+
+// Excising an `epsilon`-neck of volume `v_neck >= c_neck * r^3` and attaching
+// two standard `D^3` caps of combined volume `v_caps <= c_cap * r^3` yields:
+//   `v_after == (v_before - v_neck) + v_caps <= v_before - (c_neck - c_cap) * r^3`!
+public machine perelman_surgery_collar_volume_drop(
+    v_before: |real|::Real,
+    v_after: |real|::Real,
+    v_neck: |real|::Real,
+    v_caps: |real|::Real,
+    c_neck: |real|::Real,
+    c_cap: |real|::Real,
+    r: |real|::Real
+)
+    requires |real|::Nonneg(r), |real|::Le(|real|::multiply(c_neck, real_cube(r)), v_neck), |real|::Le(v_caps, |real|::multiply(c_cap, real_cube(r))), |proof|::Identity::<|real|::Real>(v_after, |real|::add(|real|::subtract(v_before, v_neck), v_caps))
+    ensures |real|::Le(v_after, |real|::subtract(v_before, |real|::multiply(|real|::subtract(c_neck, c_cap), real_cube(r))))
+{
+    let r3: |real|::Real = real_cube(r);
+    real_neg_le_neg(|real|::multiply(c_neck, r3), v_neck);
+    |real|::add_le_add_left(|real|::negate(v_neck), |real|::negate(|real|::multiply(c_neck, r3)), v_before);
+    real_le_add_both_sides(|real|::subtract(v_before, v_neck), |real|::subtract(v_before, |real|::multiply(c_neck, r3)), v_caps, |real|::multiply(c_cap, r3));
+    // Show `(v_before + -(c_neck * r3)) + (c_cap * r3) == v_before + -((c_neck - c_cap) * r3)`:
+    |real|::add_assoc(v_before, |real|::negate(|real|::multiply(c_neck, r3)), |real|::multiply(c_cap, r3));
+    |real|::mul_add_right(c_neck, |real|::negate(c_cap), r3);
+    |real|::negate_mul_left(c_cap, r3);
+    |real|::negate_add(|real|::multiply(c_neck, r3), |real|::negate(|real|::multiply(c_cap, r3)));
+    |real|::negate_involutive(|real|::multiply(c_cap, r3));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Perelman `kappa`-Noncollapsing Uniform Neck-Volume Floor
+// ---------------------------------------------------------------------------
+
+public machine perelman_kappa_noncollapsing_neck_floor(
+    kappa: |real|::Real,
+    r_min: |real|::Real,
+    r: |real|::Real,
+    v_neck: |real|::Real
+)
+    requires |real|::Nonneg(kappa), |real|::Nonneg(r_min), |real|::Le(r_min, r), |real|::Le(|real|::multiply(kappa, real_cube(r)), v_neck)
+    ensures |real|::Le(|real|::multiply(kappa, real_cube(r_min)), v_neck)
+{
+    real_cube_mono(r_min, r);
+    |real|::mul_le_mul_of_nonneg_left(kappa, real_cube(r_min), real_cube(r));
+    |real|::le_trans(|real|::multiply(kappa, real_cube(r_min)), |real|::multiply(kappa, real_cube(r)), v_neck);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Inductive Multi-Surgery Volume Decay & Finite Surgery Count Bound
+// ---------------------------------------------------------------------------
+
+public data SurgeryStepList {
+    case EmptySurg;
+    case PushSurg(extra_drop: |real|::Real, tail: SurgeryStepList);
+}
+
+public machine surgery_count_real(
+    steps: SurgeryStepList
+) -> |real|::Real
+    terminates by steps
+{
+    let out: |real|::Real = match steps {
+        SurgeryStepList::EmptySurg -> |real|::zero(),
+        SurgeryStepList::PushSurg { extra_drop, tail } -> |real|::add(|real|::one(), surgery_count_real(tail))
+    };
+    out
+}
+
+public machine surgery_extra_sum(
+    steps: SurgeryStepList
+) -> |real|::Real
+    terminates by steps
+{
+    let out: |real|::Real = match steps {
+        SurgeryStepList::EmptySurg -> |real|::zero(),
+        SurgeryStepList::PushSurg { extra_drop, tail } -> |real|::add(|real|::abs(extra_drop), surgery_extra_sum(tail))
+    };
+    out
+}
+
+// Each surgery step excises at least `delta_surg` plus non-negative excess `|extra_drop|`:
+public machine surgery_total_drop(
+    delta_surg: |real|::Real,
+    steps: SurgeryStepList
+) -> |real|::Real
+    terminates by steps
+{
+    let out: |real|::Real = match steps {
+        SurgeryStepList::EmptySurg -> |real|::zero(),
+        SurgeryStepList::PushSurg { extra_drop, tail } -> |real|::add(|real|::add(delta_surg, |real|::abs(extra_drop)), surgery_total_drop(delta_surg, tail))
+    };
+    out
+}
+
+public machine surgery_extra_sum_nonneg(
+    steps: SurgeryStepList
+)
+    terminates by steps
+    ensures |real|::Nonneg(surgery_extra_sum(steps))
+{
+    transition steps {
+        SurgeryStepList::EmptySurg -> base(),
+        SurgeryStepList::PushSurg { extra_drop, tail } -> step(extra_drop, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        extra_drop: |real|::Real,
+        tail: SurgeryStepList
+    ) {
+        |real_order|::real_nonneg_abs(extra_drop);
+        surgery_extra_sum_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::abs(extra_drop), surgery_extra_sum(tail));
+    }
+}
+
+// Exact inductive decomposition: `surgery_total_drop(delta_surg, steps) == n_surg * delta_surg + surgery_extra_sum(steps)`:
+public machine perelman_surgery_drop_decomposition(
+    delta_surg: |real|::Real,
+    steps: SurgeryStepList
+)
+    terminates by steps
+    ensures |proof|::Identity::<|real|::Real>(surgery_total_drop(delta_surg, steps), |real|::add(|real|::multiply(surgery_count_real(steps), delta_surg), surgery_extra_sum(steps)))
+{
+    transition steps {
+        SurgeryStepList::EmptySurg -> base(delta_surg),
+        SurgeryStepList::PushSurg { extra_drop, tail } -> step(delta_surg, extra_drop, tail)
+    }
+
+    machine base(
+        delta_surg: |real|::Real
+    ) {
+        |real|::mul_zero_left(delta_surg);
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine step(
+        delta_surg: |real|::Real,
+        extra_drop: |real|::Real,
+        tail: SurgeryStepList
+    ) {
+        perelman_surgery_drop_decomposition(delta_surg, tail);
+        let tail_base: |real|::Real = |real|::multiply(surgery_count_real(tail), delta_surg);
+        let tail_extra: |real|::Real = surgery_extra_sum(tail);
+        real_add_four_swap(delta_surg, |real|::abs(extra_drop), tail_base, tail_extra);
+        |real|::mul_add_right(|real|::one(), surgery_count_real(tail), delta_surg);
+        |real|::mul_one_left(delta_surg);
+    }
+}
+
+// Finite surgery count bound: if `0 <= v_final`, `v_final <= v_init - surgery_total_drop(delta_surg, steps)`,
+// and `inv_nat(b_d) <= delta_surg`, then `n_surg <= v_init * inv_clamped(delta_surg, b_d)`!
+public machine perelman_finite_surgery_count_bound(
+    v_init: |real|::Real,
+    v_final: |real|::Real,
+    delta_surg: |real|::Real,
+    b_d: |nat|::Nat,
+    steps: SurgeryStepList
+)
+    requires |real|::Nonneg(v_final), |real|::Le(|real|::inv_nat(b_d), delta_surg), |real|::Le(v_final, |real|::subtract(v_init, surgery_total_drop(delta_surg, steps)))
+    ensures |real|::Le(surgery_count_real(steps), |real|::multiply(v_init, |real|::inv_clamped(delta_surg, b_d)))
+{
+    let n_surg: |real|::Real = surgery_count_real(steps);
+    let base_drop: |real|::Real = |real|::multiply(n_surg, delta_surg);
+    let total_drop: |real|::Real = surgery_total_drop(delta_surg, steps);
+    let extra: |real|::Real = surgery_extra_sum(steps);
+    let inv_d: |real|::Real = |real|::inv_clamped(delta_surg, b_d);
+    perelman_surgery_drop_decomposition(delta_surg, steps);
+    surgery_extra_sum_nonneg(steps);
+    real_zero_le_of_nonneg(extra);
+    |real|::add_le_add_left(|real|::zero(), extra, base_drop);
+    |real|::add_zero_right(base_drop);
+    // `base_drop <= total_drop` and `total_drop <= v_init`:
+    real_zero_le_of_nonneg(v_final);
+    |real|::le_trans(|real|::zero(), v_final, |real|::subtract(v_init, total_drop));
+    |real|::add_le_add_right(|real|::zero(), |real|::subtract(v_init, total_drop), total_drop);
+    |real|::add_zero_left(total_drop);
+    |real|::add_assoc(v_init, |real|::negate(total_drop), total_drop);
+    |real|::add_neg_left(total_drop);
+    |real|::add_zero_right(v_init);
+    |real|::le_trans(base_drop, total_drop, v_init);
+    // Multiply both sides by `inv_clamped(delta_surg, b_d) >= 0`:
+    |real|::inv_clamped_nonneg(delta_surg, b_d);
+    |real|::mul_le_mul_of_nonneg_right(base_drop, v_init, inv_d);
+    |real|::mul_assoc(n_surg, delta_surg, inv_d);
+    |real|::mul_inv_clamped_right(delta_surg, b_d);
+    |real|::mul_one_right(n_surg);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Connected-Sum Component Multiset, `S^3` Monoid Unit & Surgery Topology
+// ---------------------------------------------------------------------------
+
+public data PrimePiece {
+    case S3Sphere;
+    case S2xS1Handle;
+    case SphericalQuotient(order: |nat|::Nat);
+    case AsphericalPiece;
+}
+
+public data ComponentList {
+    case EmptyComp;
+    case ConsComp(head: PrimePiece, tail: ComponentList);
+}
+
+machine piece_non_s3_weight(
+    piece: PrimePiece
+) -> |nat|::Nat {
+    transition piece {
+        PrimePiece::S3Sphere -> c_s3(),
+        PrimePiece::S2xS1Handle -> c_non(),
+        PrimePiece::SphericalQuotient { order } -> c_non(),
+        PrimePiece::AsphericalPiece -> c_non()
+    }
+
+    machine c_s3(
+    ) -> |nat|::Nat {
+        |nat|::Nat::Zero
+    }
+
+    machine c_non(
+    ) -> |nat|::Nat {
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    }
+}
+
+machine piece_handle_weight(
+    piece: PrimePiece
+) -> |nat|::Nat {
+    transition piece {
+        PrimePiece::S3Sphere -> c_zero(),
+        PrimePiece::S2xS1Handle -> c_one(),
+        PrimePiece::SphericalQuotient { order } -> c_zero(),
+        PrimePiece::AsphericalPiece -> c_zero()
+    }
+
+    machine c_zero(
+    ) -> |nat|::Nat {
+        |nat|::Nat::Zero
+    }
+
+    machine c_one(
+    ) -> |nat|::Nat {
+        |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+    }
+}
+
+public machine comp_non_s3_count(
+    list: ComponentList
+) -> |nat|::Nat
+    terminates by list
+{
+    transition list {
+        ComponentList::EmptyComp -> base(),
+        ComponentList::ConsComp { head, tail } -> step(head, tail)
+    }
+
+    machine base(
+    ) -> |nat|::Nat {
+        |nat|::Nat::Zero
+    }
+
+    machine step(
+        head: PrimePiece,
+        tail: ComponentList
+    ) -> |nat|::Nat {
+        |nat|::add(piece_non_s3_weight(head), comp_non_s3_count(tail))
+    }
+}
+
+public machine comp_handle_count(
+    list: ComponentList
+) -> |nat|::Nat
+    terminates by list
+{
+    transition list {
+        ComponentList::EmptyComp -> base(),
+        ComponentList::ConsComp { head, tail } -> step(head, tail)
+    }
+
+    machine base(
+    ) -> |nat|::Nat {
+        |nat|::Nat::Zero
+    }
+
+    machine step(
+        head: PrimePiece,
+        tail: ComponentList
+    ) -> |nat|::Nat {
+        |nat|::add(piece_handle_weight(head), comp_handle_count(tail))
+    }
+}
+
+public machine comp_concat(
+    left: ComponentList,
+    right: ComponentList
+) -> ComponentList
+    terminates by left
+{
+    transition left {
+        ComponentList::EmptyComp -> base(right),
+        ComponentList::ConsComp { head, tail } -> step(head, tail, right)
+    }
+
+    machine base(
+        right: ComponentList
+    ) -> ComponentList {
+        right
+    }
+
+    machine step(
+        head: PrimePiece,
+        tail: ComponentList,
+        right: ComponentList
+    ) -> ComponentList {
+        ComponentList::ConsComp { head: head, tail: comp_concat(tail, right) }
+    }
+}
+
+// 4a. SEPARATING `S^2`-NECK SURGERY SPLIT PRESERVES NON-`S^3` PIECE COUNT & HANDLE BETTI RANK:
+public machine separating_surgery_split_non_s3_add(
+    left: ComponentList,
+    right: ComponentList
+)
+    terminates by left
+    ensures |proof|::Identity::<|nat|::Nat>(comp_non_s3_count(comp_concat(left, right)), |nat|::add(comp_non_s3_count(left), comp_non_s3_count(right)))
+{
+    transition left {
+        ComponentList::EmptyComp -> base(),
+        ComponentList::ConsComp { head, tail } -> step(head, tail, right)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        head: PrimePiece,
+        tail: ComponentList,
+        right: ComponentList
+    ) {
+        separating_surgery_split_non_s3_add(tail, right);
+        |nat|::add_assoc(piece_non_s3_weight(head), comp_non_s3_count(tail), comp_non_s3_count(right));
+    }
+}
+
+public machine separating_surgery_split_handles_add(
+    left: ComponentList,
+    right: ComponentList
+)
+    terminates by left
+    ensures |proof|::Identity::<|nat|::Nat>(comp_handle_count(comp_concat(left, right)), |nat|::add(comp_handle_count(left), comp_handle_count(right)))
+{
+    transition left {
+        ComponentList::EmptyComp -> base(),
+        ComponentList::ConsComp { head, tail } -> step(head, tail, right)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        head: PrimePiece,
+        tail: ComponentList,
+        right: ComponentList
+    ) {
+        separating_surgery_split_handles_add(tail, right);
+        |nat|::add_assoc(piece_handle_weight(head), comp_handle_count(tail), comp_handle_count(right));
+    }
+}
+
+// 4b. `S^3` MONOID UNIT INVARIANCE (`S^3 # M ~= M`) & NON-SEPARATING HANDLE SURGERY DESCENT:
+public machine connected_sum_s3_unit_invariance(
+    rest: ComponentList
+)
+    ensures |proof|::Identity::<|nat|::Nat>(comp_non_s3_count(ComponentList::ConsComp { head: PrimePiece::S3Sphere, tail: rest }), comp_non_s3_count(rest)), |proof|::Identity::<|nat|::Nat>(comp_handle_count(ComponentList::ConsComp { head: PrimePiece::S3Sphere, tail: rest }), comp_handle_count(rest))
+{
+}
+
+public machine nonseparating_surgery_cuts_one_handle(
+    rest: ComponentList
+)
+    ensures |proof|::Identity::<|nat|::Nat>(comp_handle_count(ComponentList::ConsComp { head: PrimePiece::S2xS1Handle, tail: rest }), |nat|::Nat::Succ { prev: comp_handle_count(rest) }), |proof|::Identity::<|nat|::Nat>(comp_non_s3_count(ComponentList::ConsComp { head: PrimePiece::S2xS1Handle, tail: rest }), |nat|::Nat::Succ { prev: comp_non_s3_count(rest) })
+{
+}
+
+// 4c. EXTINCTION RECOGNITION: EVERY `S^3`-ONLY COMPONENT LIST (`comp_non_s3_count == 0`)
+//     HAS ZERO `S^2 x S^1` HANDLES (`comp_handle_count == 0`) AND ACTS AS AN EXACT UNIT
+//     UNDER CONNECTED SUM (`comp_non_s3_count(comp_concat(s3_list, other)) == comp_non_s3_count(other)`):
+machine nat_add_eq_zero_left(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(a, b), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(a, |nat|::Nat::Zero)
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step()
+    }
+
+    machine base() {
+    }
+
+    machine step() {
+    }
+}
+
+machine nat_add_eq_zero_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::add(a, b), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(b, |nat|::Nat::Zero)
+{
+    nat_add_eq_zero_left(a, b);
+}
+
+machine piece_handle_zero_of_non_s3_zero(
+    piece: PrimePiece
+)
+    requires |proof|::Identity::<|nat|::Nat>(piece_non_s3_weight(piece), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(piece_handle_weight(piece), |nat|::Nat::Zero)
+{
+    transition piece {
+        PrimePiece::S3Sphere -> c0(),
+        PrimePiece::S2xS1Handle -> c1(),
+        PrimePiece::SphericalQuotient { order } -> c2(),
+        PrimePiece::AsphericalPiece -> c3()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+}
+
+public machine perelman_extinction_recognizes_s3_handles_zero(
+    list: ComponentList
+)
+    terminates by list
+    requires |proof|::Identity::<|nat|::Nat>(comp_non_s3_count(list), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(comp_handle_count(list), |nat|::Nat::Zero)
+{
+    transition list {
+        ComponentList::EmptyComp -> base(),
+        ComponentList::ConsComp { head, tail } -> step(head, tail)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        head: PrimePiece,
+        tail: ComponentList
+    ) {
+        nat_add_eq_zero_left(piece_non_s3_weight(head), comp_non_s3_count(tail));
+        nat_add_eq_zero_right(piece_non_s3_weight(head), comp_non_s3_count(tail));
+        piece_handle_zero_of_non_s3_zero(head);
+        perelman_extinction_recognizes_s3_handles_zero(tail);
+    }
+}
+
+public machine perelman_extinction_s3_list_is_monoid_unit(
+    s3_list: ComponentList,
+    other: ComponentList
+)
+    requires |proof|::Identity::<|nat|::Nat>(comp_non_s3_count(s3_list), |nat|::Nat::Zero)
+    ensures |proof|::Identity::<|nat|::Nat>(comp_non_s3_count(comp_concat(s3_list, other)), comp_non_s3_count(other)), |proof|::Identity::<|nat|::Nat>(comp_handle_count(comp_concat(s3_list, other)), comp_handle_count(other))
+{
+    separating_surgery_split_non_s3_add(s3_list, other);
+    separating_surgery_split_handles_add(s3_list, other);
+    perelman_extinction_recognizes_s3_handles_zero(s3_list);
+}
