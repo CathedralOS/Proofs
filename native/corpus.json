@@ -112,6 +112,7 @@
     {"path": "riemann/concrete_modular_forms_hecke_eigenbasis_and_petersson.omg", "check_at_root": true},
     {"path": "riemann/concrete_gaussian_integers_and_quadratic_reciprocity.omg", "check_at_root": true},
     {"path": "riemann/concrete_hilbert_matrices_and_montgomery_pair_correlation.omg", "check_at_root": true},
+    {"path": "riemann/concrete_pell_regulator_and_zmod8_gauss_sums.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -173,6 +174,7 @@
     {"path": "poincare/concrete_kleiner_lott_cutoff_and_bryant_uniqueness.omg", "check_at_root": true},
     {"path": "poincare/concrete_3d_weyl_vanishing_and_yamabe_conformal.omg", "check_at_root": true},
     {"path": "poincare/concrete_3d_hamilton_ivey_pinching_and_volume_collapsing.omg", "check_at_root": true},
+    {"path": "poincare/concrete_hamilton_3d_curvature_ode_and_perelman_w_entropy.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2281,6 +2283,34 @@
       "name": "concrete_piece_vol_missing_ih",
       "source": "poincare/concrete_3d_hamilton_ivey_pinching_and_volume_collapsing.omg",
       "old": "        excised_collars_vol_nonneg(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pell_tower_missing_ih",
+      "source": "riemann/concrete_pell_regulator_and_zmod8_gauss_sums.omg",
+      "old": "        pell_unit_tower_all_norm_one(prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zmod8_gauss_sum_missing_exact",
+      "source": "riemann/concrete_pell_regulator_and_zmod8_gauss_sums.omg",
+      "old": "    gauss_sum_chi8_plus_exact();\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hamilton_3d_pinching_missing_inner",
+      "source": "poincare/concrete_hamilton_3d_curvature_ode_and_perelman_w_entropy.omg",
+      "old": "    hamilton_3d_pinching_inner_factor(l1, l2, l3);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_schoen_yau_missing_stability_chain",
+      "source": "poincare/concrete_hamilton_3d_curvature_ode_and_perelman_w_entropy.omg",
+      "old": "    |real|::mul_inv_clamped_left(two_pi, b_pi);\n",
       "new": "",
       "expect": "cannot prove"
     }
