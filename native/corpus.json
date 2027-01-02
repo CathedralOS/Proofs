@@ -77,6 +77,7 @@
     {"path": "riemann/concrete_functional_eq_and_strip.omg", "check_at_root": true},
     {"path": "riemann/concrete_complex_zeros_and_twists.omg", "check_at_root": true},
     {"path": "riemann/concrete_thresholds_and_heights.omg", "check_at_root": true},
+    {"path": "riemann/concrete_gauss_sums_and_characters.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -104,6 +105,7 @@
     {"path": "poincare/concrete_ricci_and_surgery_end_to_end.omg", "check_at_root": true},
     {"path": "poincare/concrete_metric_tensor_and_volume.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_entropy_and_gluing.omg", "check_at_root": true},
+    {"path": "poincare/concrete_diffeo_and_morse_surgery.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1247,6 +1249,34 @@
       "source": "poincare/concrete_perelman_entropy_and_gluing.omg",
       "old": "    requires |real|::Le(l_min, eig1), |real|::Le(eig1, l_max), |real|::Le(l_min, eig2), |real|::Le(eig2, l_max), |real|::Le(l_min, eig3), |real|::Le(eig3, l_max)",
       "new": "    requires |real|::Le(l_min, eig1), |real|::Le(eig1, l_max), |real|::Le(l_min, eig2), |real|::Le(eig2, l_max), |real|::Le(l_min, eig3)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_gauss_root_of_unity_missing_sep",
+      "source": "riemann/concrete_gauss_sums_and_characters.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(|complex_sums|::complex_pow(omega, count), |complex|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), omega)))",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(|complex_sums|::complex_pow(omega, count), |complex|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_gauss_root_number_missing_tau_norm",
+      "source": "riemann/concrete_gauss_sums_and_characters.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(tau), conductor_q), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_q, sqrt_q), conductor_q), |real|::Le(|real|::inv_nat(bound), sqrt_q)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_q, sqrt_q), conductor_q), |real|::Le(|real|::inv_nat(bound), sqrt_q)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hopf_u1_invariance_missing_unit_phase",
+      "source": "poincare/concrete_diffeo_and_morse_surgery.omg",
+      "old": "public machine hopf_fiber_u1_invariance(\n    phase: |complex|::Complex,\n    q: |sphere3_geometry|::Quat\n)\n    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(phase), |real|::one())",
+      "new": "public machine hopf_fiber_u1_invariance(\n    phase: |complex|::Complex,\n    q: |sphere3_geometry|::Quat\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hopf_s3_isometry_missing_unit_p",
+      "source": "poincare/concrete_diffeo_and_morse_surgery.omg",
+      "old": "public machine s3_left_translation_isometry(\n    p: |sphere3_geometry|::Quat,\n    q1: |sphere3_geometry|::Quat,\n    q2: |sphere3_geometry|::Quat\n)\n    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(p), |real|::one())",
+      "new": "public machine s3_left_translation_isometry(\n    p: |sphere3_geometry|::Quat,\n    q1: |sphere3_geometry|::Quat,\n    q2: |sphere3_geometry|::Quat\n)",
       "expect": "cannot prove"
     }
   ]
