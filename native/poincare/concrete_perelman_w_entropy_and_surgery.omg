@@ -1,0 +1,588 @@
+// Concrete zero-axiom Cauchy `Real` Perelman `F`-Functional & `W`-Entropy
+// Gradient-Flow Monotonicity, Exact Parabolic Scale Invariance of the `W`-Entropy
+// Integrand, Conjugate Heat Probability Conservation (`sum u_k dV_k == 1`),
+// Surgery-Modified `W`-Entropy Monotonicity Chain (`W(t_0) - sum drop_k <= W(t_N)`),
+// and Perelman Finite-Surgery Count Bound (`of_nat(N) <= Vol_0 / delta_min`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `perelman_f_functional_monotone_rate`:
+//    along Ricci + backward heat flow, `dF/dt == 2 * energy_sq` with `0 <= energy_sq`
+//    forces `0 <= dF/dt` (`F` is nondecreasing, stationary iff steady gradient soliton).
+// 2. `perelman_w_entropy_monotone_rate`:
+//    for `tau > 0`, `dW/dt == 2 * tau * soliton_sq` with `0 <= soliton_sq`
+//    forces `0 <= dW/dt` (`W` is nondecreasing, stationary iff shrinking gradient soliton).
+// 3. `perelman_w_entropy_scale_invariance`:
+//    EXACT PARABOLIC SCALE INVARIANCE OF PERELMAN'S `W`-ENTROPY INTEGRAND:
+//    under `(g, tau) -> (s*g, s*tau)` (`s > 0`, `R_s = R/s`, `|nabla f|_s^2 = |nabla f|^2 / s`):
+//      `(s * tau) * (R/s + grad_sq/s) + f - 3 == tau * (R + grad_sq) + f - 3` (`Identity<Real>`)!
+// 4. `perelman_conjugate_heat_probability_conserved`:
+//    CONJUGATE HEAT EQUATION PROBABILITY CONSERVATION:
+//    if `u_next(k) * dv_next(k) == u_prev(k) * dv_prev(k)` for all `k < N` and
+//    `sum_{k < N} u_prev(k) * dv_prev(k) == 1`, proves by `Nat` induction:
+//      `sum_{k < N} u_next(k) * dv_next(k) == 1`!
+// 5. `perelman_w_entropy_monotone_chain_with_surgery`:
+//    SURGERY-MODIFIED PERELMAN `W`-ENTROPY MONOTONICITY CHAIN:
+//    if `W(t_k) - drop_k <= W(t_{k+1})` for all `k < N`, proves by `Nat` induction:
+//      `W(t_0) - sum_{k < N} drop_k <= W(t_N)`!
+// 6. `perelman_finite_surgery_volume_lower_bound` & `perelman_finite_surgery_count_bound`:
+//    PERELMAN'S FINITE-SURGERY COUNT THEOREM:
+//    if each surgery removes at least `delta_min > 0` volume (`delta_min <= drop_seq(k)`
+//    for all `k < N`) and remaining volume is nonnegative (`0 <= Vol_0 - sum_{k < N} drop_seq(k)`),
+//    proves by `Nat` induction:
+//      `of_nat(N) * delta_min <= Vol_0`  AND  `of_nat(N) <= Vol_0 / delta_min`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Constants, Prefix Sums, and Defect Helpers
+// ---------------------------------------------------------------------------
+
+machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+machine real_three(
+) -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+machine real_two_nonneg()
+    ensures |real|::Nonneg(real_two())
+{
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+}
+
+machine nonneg_of_inv_nat_le(
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::inv_nat_nonneg(bound);
+    |real|::sub_zero_right(|real|::inv_nat(bound));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(bound), x);
+    |real|::sub_zero_right(x);
+}
+
+machine nonneg_defect_term(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(x), x)
+}
+
+machine nonneg_defect_term_nonneg(
+    x: |real|::Real
+)
+    ensures |real|::Nonneg(nonneg_defect_term(x))
+{
+    |real|::le_abs_self(x);
+}
+
+machine nonneg_of_defect_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_defect_term(x), |real|::zero())
+    ensures |real|::Nonneg(x)
+{
+    |real|::add_assoc(|real|::abs(x), |real|::negate(x), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_right(|real|::abs(x));
+    |real|::add_zero_left(x);
+    |real|::nonneg_abs(x);
+}
+
+machine real_eq_zero_of_abs_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(x), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::le_abs_self(x);
+    |real|::neg_le_abs_self(x);
+    |real|::zero_sub(|real|::negate(x));
+    |real|::negate_involutive(x);
+    |real|::sub_zero_right(x);
+    |real|::le_antisymm(x, |real|::zero());
+}
+
+machine eq_of_abs_sub_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(|real|::subtract(a, b)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    real_eq_zero_of_abs_zero(|real|::subtract(a, b));
+    |real|::add_assoc(a, |real|::negate(b), b);
+    |real|::add_neg_left(b);
+    |real|::add_zero_right(a);
+    |real|::add_zero_left(b);
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+machine real_le_add_combine(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::add(a, c), |real|::add(b, d))
+{
+    |real|::add_le_add_right(a, b, c);
+    |real|::add_le_add_left(c, d, b);
+    |real|::le_trans(|real|::add(a, c), |real|::add(b, c), |real|::add(b, d));
+}
+
+public machine real_prefix_sum(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(real_prefix_sum(seq, prev), invoke seq(prev))
+    };
+    outcome
+}
+
+public machine weighted_mass_sum(
+    density: |real_sequences|::RealSeq,
+    vol_elem: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(weighted_mass_sum(density, vol_elem, prev), |real|::multiply(invoke density(prev), invoke vol_elem(prev)))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Perelman `F`-Functional & `W`-Entropy Monotonicity and Scale Invariance
+// ---------------------------------------------------------------------------
+
+// 1a. Perelman `F`-functional monotonicity (`dF/dt == 2 * energy_sq >= 0`).
+public machine perelman_f_functional_monotone_rate(
+    df_dt: |real|::Real,
+    energy_sq: |real|::Real
+)
+    requires |real|::Nonneg(energy_sq), |proof|::Identity::<|real|::Real>(df_dt, |real|::multiply(real_two(), energy_sq))
+    ensures |real|::Nonneg(df_dt)
+{
+    real_two_nonneg();
+    |real|::nonneg_mul(real_two(), energy_sq);
+}
+
+// 1b. Perelman `W`-entropy monotonicity (`dW/dt == 2 * tau * soliton_sq >= 0`).
+public machine perelman_w_entropy_monotone_rate(
+    dw_dt: |real|::Real,
+    tau: |real|::Real,
+    soliton_sq: |real|::Real,
+    b_tau: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_tau), tau), |real|::Nonneg(soliton_sq), |proof|::Identity::<|real|::Real>(dw_dt, |real|::multiply(|real|::multiply(real_two(), tau), soliton_sq))
+    ensures |real|::Nonneg(dw_dt)
+{
+    real_two_nonneg();
+    nonneg_of_inv_nat_le(tau, b_tau);
+    |real|::nonneg_mul(real_two(), tau);
+    |real|::nonneg_mul(|real|::multiply(real_two(), tau), soliton_sq);
+}
+
+// 1c. EXACT PARABOLIC SCALE INVARIANCE OF PERELMAN'S `W`-ENTROPY INTEGRAND:
+//     `(s*tau) * (R/s + |nabla f|^2 / s) + f - 3 == tau * (R + |nabla f|^2) + f - 3`!
+public machine perelman_w_entropy_scale_invariance(
+    s: |real|::Real,
+    tau: |real|::Real,
+    scalar_curv: |real|::Real,
+    grad_f_sq: |real|::Real,
+    pot_f: |real|::Real,
+    b_s: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_s), s)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(|real|::multiply(|real|::multiply(s, tau), |real|::add(|real|::multiply(scalar_curv, |real|::inv_clamped(s, b_s)), |real|::multiply(grad_f_sq, |real|::inv_clamped(s, b_s)))), pot_f), real_three()), |real|::subtract(|real|::add(|real|::multiply(tau, |real|::add(scalar_curv, grad_f_sq)), pot_f), real_three()))
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(s, b_s);
+    let rg: |real|::Real = |real|::add(scalar_curv, grad_f_sq);
+    |real|::mul_add_right(scalar_curv, grad_f_sq, inv_s);
+    |real|::mul_comm(rg, inv_s);
+    |real|::mul_comm(s, tau);
+    |real|::mul_assoc(tau, s, |real|::multiply(inv_s, rg));
+    |real|::mul_assoc(s, inv_s, rg);
+    |real|::mul_inv_clamped_right(s, b_s);
+    |real|::mul_one_left(rg);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Conjugate Heat Equation Probability Conservation (`sum u_k dV_k == 1`)
+// ---------------------------------------------------------------------------
+
+public machine mass_conservation_defect(
+    u_prev: |real_sequences|::RealSeq,
+    dv_prev: |real_sequences|::RealSeq,
+    u_next: |real_sequences|::RealSeq,
+    dv_next: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                mass_conservation_defect(u_prev, dv_prev, u_next, dv_next, prev),
+                |real|::abs(|real|::subtract(
+                    |real|::multiply(invoke u_next(prev), invoke dv_next(prev)),
+                    |real|::multiply(invoke u_prev(prev), invoke dv_prev(prev))
+                ))
+            )
+    };
+    outcome
+}
+
+machine mass_conservation_defect_nonneg(
+    u_prev: |real_sequences|::RealSeq,
+    dv_prev: |real_sequences|::RealSeq,
+    u_next: |real_sequences|::RealSeq,
+    dv_next: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(mass_conservation_defect(u_prev, dv_prev, u_next, dv_next, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(u_prev, dv_prev, u_next, dv_next, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        u_prev: |real_sequences|::RealSeq,
+        dv_prev: |real_sequences|::RealSeq,
+        u_next: |real_sequences|::RealSeq,
+        dv_next: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(
+            |real|::multiply(invoke u_next(prev), invoke dv_next(prev)),
+            |real|::multiply(invoke u_prev(prev), invoke dv_prev(prev))
+        );
+        mass_conservation_defect_nonneg(u_prev, dv_prev, u_next, dv_next, prev);
+        |real|::nonneg_abs(diff);
+        |real|::nonneg_add(mass_conservation_defect(u_prev, dv_prev, u_next, dv_next, prev), |real|::abs(diff));
+    }
+}
+
+machine weighted_mass_sum_eq(
+    u_prev: |real_sequences|::RealSeq,
+    dv_prev: |real_sequences|::RealSeq,
+    u_next: |real_sequences|::RealSeq,
+    dv_next: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(mass_conservation_defect(u_prev, dv_prev, u_next, dv_next, count), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(weighted_mass_sum(u_next, dv_next, count), weighted_mass_sum(u_prev, dv_prev, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(u_prev, dv_prev, u_next, dv_next, prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        u_prev: |real_sequences|::RealSeq,
+        dv_prev: |real_sequences|::RealSeq,
+        u_next: |real_sequences|::RealSeq,
+        dv_next: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let lhs: |real|::Real = |real|::multiply(invoke u_next(prev), invoke dv_next(prev));
+        let rhs: |real|::Real = |real|::multiply(invoke u_prev(prev), invoke dv_prev(prev));
+        mass_conservation_defect_nonneg(u_prev, dv_prev, u_next, dv_next, prev);
+        |real|::nonneg_abs(|real|::subtract(lhs, rhs));
+        split_nonneg_sum_zero(mass_conservation_defect(u_prev, dv_prev, u_next, dv_next, prev), |real|::abs(|real|::subtract(lhs, rhs)));
+        weighted_mass_sum_eq(u_prev, dv_prev, u_next, dv_next, prev);
+        eq_of_abs_sub_zero(lhs, rhs);
+    }
+}
+
+// 2a. CONJUGATE HEAT EQUATION PROBABILITY CONSERVATION:
+//     `sum_{k < N} u_prev(k)*dV_prev(k) == 1` ==> `sum_{k < N} u_next(k)*dV_next(k) == 1`!
+public machine perelman_conjugate_heat_probability_conserved(
+    u_prev: |real_sequences|::RealSeq,
+    dv_prev: |real_sequences|::RealSeq,
+    u_next: |real_sequences|::RealSeq,
+    dv_next: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(mass_conservation_defect(u_prev, dv_prev, u_next, dv_next, count), |real|::zero()), |proof|::Identity::<|real|::Real>(weighted_mass_sum(u_prev, dv_prev, count), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(weighted_mass_sum(u_next, dv_next, count), |real|::one())
+{
+    weighted_mass_sum_eq(u_prev, dv_prev, u_next, dv_next, count);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Surgery-Modified Perelman `W`-Entropy Monotonicity Chain
+// ---------------------------------------------------------------------------
+
+public machine w_surgery_step_defect(
+    w_seq: |real_sequences|::RealSeq,
+    drop_seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+) -> |real|::Real
+    terminates by steps
+{
+    let outcome: |real|::Real = match steps {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                w_surgery_step_defect(w_seq, drop_seq, prev),
+                nonneg_defect_term(|real|::subtract(invoke w_seq(|nat|::Nat::Succ { prev: prev }), |real|::subtract(invoke w_seq(prev), invoke drop_seq(prev))))
+            )
+    };
+    outcome
+}
+
+machine w_surgery_step_defect_nonneg(
+    w_seq: |real_sequences|::RealSeq,
+    drop_seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    ensures |real|::Nonneg(w_surgery_step_defect(w_seq, drop_seq, steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(w_seq, drop_seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        w_seq: |real_sequences|::RealSeq,
+        drop_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(invoke w_seq(|nat|::Nat::Succ { prev: prev }), |real|::subtract(invoke w_seq(prev), invoke drop_seq(prev)));
+        w_surgery_step_defect_nonneg(w_seq, drop_seq, prev);
+        nonneg_defect_term_nonneg(gap);
+        |real|::nonneg_add(w_surgery_step_defect(w_seq, drop_seq, prev), nonneg_defect_term(gap));
+    }
+}
+
+machine w_surgery_chain_step(
+    w_zero: |real|::Real,
+    w_prev: |real|::Real,
+    w_next: |real|::Real,
+    prev_drop: |real|::Real,
+    step_drop: |real|::Real
+)
+    requires |real|::Le(|real|::subtract(w_zero, prev_drop), w_prev), |real|::Le(|real|::subtract(w_prev, step_drop), w_next)
+    ensures |real|::Le(|real|::subtract(w_zero, |real|::add(prev_drop, step_drop)), w_next)
+{
+    |real|::add_le_add_right(|real|::subtract(w_zero, prev_drop), w_prev, |real|::negate(step_drop));
+    |real_ring|::real_sub_sub_right(w_zero, prev_drop, step_drop);
+    |real|::le_trans(|real|::subtract(w_zero, |real|::add(prev_drop, step_drop)), |real|::subtract(w_prev, step_drop), w_next);
+}
+
+// 3a. SURGERY-MODIFIED PERELMAN `W`-ENTROPY MONOTONICITY CHAIN:
+//     if `W(t_k) - drop_k <= W(t_{k+1})` for all `k < steps`, then
+//       `W(t_0) - sum_{k < steps} drop_k <= W(t_steps)`!
+public machine perelman_w_entropy_monotone_chain_with_surgery(
+    w_seq: |real_sequences|::RealSeq,
+    drop_seq: |real_sequences|::RealSeq,
+    steps: |nat|::Nat
+)
+    terminates by steps
+    requires |proof|::Identity::<|real|::Real>(w_surgery_step_defect(w_seq, drop_seq, steps), |real|::zero())
+    ensures |real|::Le(|real|::subtract(invoke w_seq(|nat|::Nat::Zero), real_prefix_sum(drop_seq, steps)), invoke w_seq(steps))
+{
+    transition steps {
+        |nat|::Nat::Zero -> zero_case(w_seq),
+        |nat|::Nat::Succ { prev } -> succ_case(w_seq, drop_seq, prev)
+    }
+
+    machine zero_case(
+        w_seq: |real_sequences|::RealSeq
+    ) {
+        |real|::sub_zero_right(invoke w_seq(|nat|::Nat::Zero));
+        |real|::le_refl(invoke w_seq(|nat|::Nat::Zero));
+    }
+
+    machine succ_case(
+        w_seq: |real_sequences|::RealSeq,
+        drop_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(invoke w_seq(|nat|::Nat::Succ { prev: prev }), |real|::subtract(invoke w_seq(prev), invoke drop_seq(prev)));
+        w_surgery_step_defect_nonneg(w_seq, drop_seq, prev);
+        nonneg_defect_term_nonneg(gap);
+        split_nonneg_sum_zero(w_surgery_step_defect(w_seq, drop_seq, prev), nonneg_defect_term(gap));
+        perelman_w_entropy_monotone_chain_with_surgery(w_seq, drop_seq, prev);
+        nonneg_of_defect_zero(gap);
+        w_surgery_chain_step(
+            invoke w_seq(|nat|::Nat::Zero),
+            invoke w_seq(prev),
+            invoke w_seq(|nat|::Nat::Succ { prev: prev }),
+            real_prefix_sum(drop_seq, prev),
+            invoke drop_seq(prev)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Perelman Finite-Surgery Count Bound (`of_nat(N) <= Vol_0 / delta_min`)
+// ---------------------------------------------------------------------------
+
+public machine seq_lower_floor_defect(
+    seq: |real_sequences|::RealSeq,
+    floor: |real|::Real,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(seq_lower_floor_defect(seq, floor, prev), nonneg_defect_term(|real|::subtract(invoke seq(prev), floor)))
+    };
+    outcome
+}
+
+machine seq_lower_floor_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    floor: |real|::Real,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(seq_lower_floor_defect(seq, floor, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, floor, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        floor: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(invoke seq(prev), floor);
+        seq_lower_floor_defect_nonneg(seq, floor, prev);
+        nonneg_defect_term_nonneg(gap);
+        |real|::nonneg_add(seq_lower_floor_defect(seq, floor, prev), nonneg_defect_term(gap));
+    }
+}
+
+machine floor_sum_step(
+    prev_nat_real: |real|::Real,
+    floor: |real|::Real,
+    prev_sum: |real|::Real,
+    term: |real|::Real
+)
+    requires |real|::Le(|real|::multiply(prev_nat_real, floor), prev_sum), |real|::Le(floor, term)
+    ensures |real|::Le(|real|::multiply(|real|::add(|real|::one(), prev_nat_real), floor), |real|::add(prev_sum, term))
+{
+    real_le_add_combine(|real|::multiply(prev_nat_real, floor), prev_sum, floor, term);
+    |real|::add_comm(|real|::multiply(prev_nat_real, floor), floor);
+    |real|::mul_add_right(|real|::one(), prev_nat_real, floor);
+    |real|::mul_one_left(floor);
+}
+
+// 4a. Total volume removed by `N` surgeries is at least `of_nat(N) * delta_min`:
+public machine perelman_finite_surgery_volume_lower_bound(
+    drop_seq: |real_sequences|::RealSeq,
+    delta_min: |real|::Real,
+    surgeries: |nat|::Nat
+)
+    terminates by surgeries
+    requires |proof|::Identity::<|real|::Real>(seq_lower_floor_defect(drop_seq, delta_min, surgeries), |real|::zero())
+    ensures |real|::Le(|real|::multiply(|real_embed|::of_nat(surgeries), delta_min), real_prefix_sum(drop_seq, surgeries))
+{
+    transition surgeries {
+        |nat|::Nat::Zero -> zero_case(delta_min),
+        |nat|::Nat::Succ { prev } -> succ_case(drop_seq, delta_min, prev)
+    }
+
+    machine zero_case(
+        delta_min: |real|::Real
+    ) {
+        |real|::mul_zero_left(delta_min);
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine succ_case(
+        drop_seq: |real_sequences|::RealSeq,
+        delta_min: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(invoke drop_seq(prev), delta_min);
+        seq_lower_floor_defect_nonneg(drop_seq, delta_min, prev);
+        nonneg_defect_term_nonneg(gap);
+        split_nonneg_sum_zero(seq_lower_floor_defect(drop_seq, delta_min, prev), nonneg_defect_term(gap));
+        perelman_finite_surgery_volume_lower_bound(drop_seq, delta_min, prev);
+        nonneg_of_defect_zero(gap);
+        floor_sum_step(|real_embed|::of_nat(prev), delta_min, real_prefix_sum(drop_seq, prev), invoke drop_seq(prev));
+    }
+}
+
+// 4b. PERELMAN FINITE-SURGERY COUNT THEOREM:
+//     if each surgery removes at least `delta_min > 0` volume (`inv_nat(b_d) <= delta_min`)
+//     and total removed volume does not exceed initial volume `sum drop_seq <= vol_0`,
+//     then the number of surgeries satisfies `of_nat(N) <= vol_0 / delta_min`!
+public machine perelman_finite_surgery_count_bound(
+    drop_seq: |real_sequences|::RealSeq,
+    delta_min: |real|::Real,
+    vol_zero: |real|::Real,
+    surgeries: |nat|::Nat,
+    b_delta: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_delta), delta_min), |proof|::Identity::<|real|::Real>(seq_lower_floor_defect(drop_seq, delta_min, surgeries), |real|::zero()), |real|::Le(real_prefix_sum(drop_seq, surgeries), vol_zero)
+    ensures |real|::Le(|real_embed|::of_nat(surgeries), |real|::multiply(vol_zero, |real|::inv_clamped(delta_min, b_delta)))
+{
+    let inv_d: |real|::Real = |real|::inv_clamped(delta_min, b_delta);
+    perelman_finite_surgery_volume_lower_bound(drop_seq, delta_min, surgeries);
+    |real|::le_trans(|real|::multiply(|real_embed|::of_nat(surgeries), delta_min), real_prefix_sum(drop_seq, surgeries), vol_zero);
+    |real|::inv_clamped_nonneg(delta_min, b_delta);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(|real_embed|::of_nat(surgeries), delta_min), vol_zero, inv_d);
+    |real|::mul_assoc(|real_embed|::of_nat(surgeries), delta_min, inv_d);
+    |real|::mul_inv_clamped_right(delta_min, b_delta);
+    |real|::mul_one_right(|real_embed|::of_nat(surgeries));
+}

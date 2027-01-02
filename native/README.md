@@ -695,6 +695,18 @@ without legacy baggage.
   (`explicit_formula_rh_end_to_end_chebyshev_bound`:
   `|psi(x) - x| <= sqrt(x) * sum (1/|rho_k|) + C_0`), and off-line growth
   dominance (`off_line_zero_dominates_sqrt_x_growth`).
+- `riemann/concrete_gauss_sums_and_polya_vinogradov.omg`: 7 concrete
+  zero-axiom Cauchy `Complex`/`Real` primitive Dirichlet Gauss-sum and
+  Pólya–Vinogradov theorems: separability norm-squared identity
+  (`gauss_sum_separability_norm_sq`), inductive `Z/qZ` separable energy
+  factorization (`gauss_sum_separable_energy_sum`), exact Parseval Gauss-sum
+  modulus (`gauss_sum_parseval_modulus_sq`: `|tau(chi)|^2 == of_nat(q)`),
+  Gauss conjugate product (`gauss_sum_conjugate_product_and_modulus`:
+  `tau(chi)*tau(conj(chi)) == chi(-1)*q`), root-number unit modulus
+  (`gauss_sum_root_number_unit_modulus`: `|eps(chi)|^2 == 1`), and
+  Pólya–Vinogradov character-sum cancellation
+  (`polya_vinogradov_character_sum_bound`: `S_abs <= sqrt(q) * C_log`,
+  `polya_vinogradov_subtrivial_cancellation_ratio`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1029,6 +1041,18 @@ without legacy baggage.
   and connected-sum simple-connectivity descent
   (`connected_sum_trivial_pi1_descends_to_summands`:
   `pi_1(M_1 # M_2) == 1 ==> pi_1(M_1) == 1 AND pi_1(M_2) == 1`).
+- `poincare/concrete_perelman_w_entropy_and_surgery.omg`: 7 concrete
+  zero-axiom Cauchy `Real` Perelman `F`-functional, `W`-entropy, and surgery
+  count theorems: `F`-functional and `W`-entropy gradient-flow monotonicity
+  (`perelman_f_functional_monotone_rate`, `perelman_w_entropy_monotone_rate`),
+  exact parabolic scale invariance of the `W`-entropy integrand
+  (`perelman_w_entropy_scale_invariance`), inductive conjugate-heat probability
+  conservation (`perelman_conjugate_heat_probability_conserved`:
+  `sum u_k dV_k == 1`), inductive surgery-modified `W`-entropy monotonicity
+  chain (`perelman_w_entropy_monotone_chain_with_surgery`:
+  `W(t_0) - sum drop_k <= W(t_N)`), and Perelman's finite-surgery count theorem
+  (`perelman_finite_surgery_volume_lower_bound`,
+  `perelman_finite_surgery_count_bound`: `of_nat(N) <= Vol_0 / delta_min`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
