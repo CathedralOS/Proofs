@@ -1,0 +1,2096 @@
+// Concrete zero-axiom Eisenstein Integer Ring `Z[omega]` over Cauchy `Real`,
+// Set-Quotient Prime Field `F_7 = Z/7Z` (`ZMod7 = Nat % SameMod7`),
+// Primitive Cubic Dirichlet Character `chi_7: ZMod7 -> Z[omega]`,
+// Exact Character Orthogonality, and Exact Cubic Jacobi Sum & Weil RH for
+// the Fermat Cubic Curve `x^3 + y^3 = 1` over `F_7` (`|J(chi_7, chi_7)|^2 == 7`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, `{omega}/language/core/proof/relation.omg`,
+// and `mathematics/numbers/real_order.omg` with ZERO axioms and ZERO `sorry`:
+// 1. Concrete Eisenstein ring `Eisenstein { a, b }` representing `a + b*omega`
+//    with `omega^2 + omega + 1 == 0`:
+//    - Commutative associative ring (`eis_mul_comm`, `eis_mul_assoc`),
+//    - Conjugation homomorphism (`eis_conj_mul`),
+//    - Exact norm identity (`eis_mul_conj_eq_norm`: `x * conj(x) == of_real(N(x))`),
+//    - Unconditional norm nonnegativity (`eis_norm_nonneg`: `a^2 - a*b + b^2 >= 0`
+//      via exact 4-square decomposition `(a - b/2)^2 + 3*(b/2)^2`),
+//    - Exact norm multiplicativity (`eis_norm_mul`: `N(x * y) == N(x) * N(y)`).
+// 2. Concrete prime field `F_7 = Z/7Z` (`Rem7` unit-enum + Set-Quotient `ZMod7 = Nat % SameMod7`):
+//    - Field multiplicative inverse (`rem7_inv_mul_unit`),
+//    - Commutative ring laws on `ZMod7` via `Quotient::induct` (`zmod7_add_comm`,
+//      `zmod7_mul_comm`, `zmod7_mul_assoc`), and canonical quotient multiplication
+//      (`zmod7_canon_mul`).
+// 3. Concrete primitive cubic Dirichlet character `chi_7: ZMod7 -> Eisenstein`
+//    (`0 -> 0; 1, 6 -> 1; 3, 4 -> omega; 2, 5 -> omega^2`):
+//    - Complete multiplicativity on `ZMod7` (`chi7_completely_multiplicative`),
+//    - Unit-norm identity (`chi7_unit_norm_one`),
+//    - Exact character orthogonality (`chi7_orthogonality_sum_zero`: `sum_{x in F_7} chi_7(x) == 0`).
+// 4. Exact Cubic Jacobi Sum & Weil RH for `x^3 + y^3 = 1` over `F_7`
+//    (`jacobi_sum_chi7_exact_and_weil_norm_seven`):
+//    - `J(chi_7, chi_7) = sum_{a=2..6} chi_7(a)*chi_7(1-a) == -1 - 3*omega`,
+//    - Exact Eisenstein prime factorization `J(chi_7, chi_7) * conj(J(chi_7, chi_7)) == 7`,
+//    - Exact Weil norm `eis_norm(J(chi_7, chi_7)) == 7` (`|J(chi_7, chi_7)| = sqrt(7)`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use {omega}/language/core/proof/relation.omg;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_add_four_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), |real|::add(third, fourth)), |real|::add(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    |real|::add_assoc(first, second, |real|::add(third, fourth));
+    |real|::add_assoc(second, third, fourth);
+    |real|::add_comm(second, third);
+    |real|::add_assoc(third, second, fourth);
+    |real|::add_assoc(first, third, |real|::add(second, fourth));
+}
+
+machine real_mul_sub_left(
+    x: |real|::Real,
+    y: |real|::Real,
+    z: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(x, |real|::subtract(y, z)), |real|::subtract(|real|::multiply(x, y), |real|::multiply(x, z)))
+{
+    |real|::mul_add_left(x, y, |real|::negate(z));
+    |real|::negate_mul_right(x, z);
+}
+
+machine real_mul_sub_right(
+    x: |real|::Real,
+    y: |real|::Real,
+    z: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(x, y), z), |real|::subtract(|real|::multiply(x, z), |real|::multiply(y, z)))
+{
+    |real|::mul_add_right(x, |real|::negate(y), z);
+    |real|::negate_mul_left(y, z);
+}
+
+machine real_neg_mul_neg(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::negate(x), |real|::negate(y)), |real|::multiply(x, y))
+{
+    |real|::negate_mul_left(x, |real|::negate(y));
+    |real|::negate_mul_right(x, y);
+    |real|::negate_involutive(|real|::multiply(x, y));
+}
+
+machine real_sub_cancel_tail(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(x, y), y), x)
+{
+    |real|::add_assoc(x, |real|::negate(y), y);
+    |real|::add_comm(|real|::negate(y), y);
+    |real|::add_neg_right(y);
+    |real|::add_zero_right(x);
+}
+
+machine real_add_sub_cancel_tail(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::add(x, y), y), x)
+{
+    |real|::add_assoc(x, y, |real|::negate(y));
+    |real|::add_neg_right(y);
+    |real|::add_zero_right(x);
+}
+
+machine real_neg_sub(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::negate(|real|::subtract(x, y)), |real|::add(|real|::negate(x), y))
+{
+    |real|::negate_add(x, |real|::negate(y));
+    |real|::negate_involutive(y);
+}
+
+machine real_sub_sub_cancel(
+    x: |real|::Real,
+    y: |real|::Real,
+    z: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::subtract(x, y), |real|::subtract(z, y)), |real|::subtract(x, z))
+{
+    real_neg_sub(z, y);
+    real_add_four_swap(x, |real|::negate(y), |real|::negate(z), y);
+    |real|::add_comm(|real|::negate(y), y);
+    |real|::add_neg_right(y);
+    |real|::add_zero_right(|real|::subtract(x, z));
+}
+
+public machine real_three(
+) -> |real|::Real {
+    |real|::add(|real|::add(|real|::one(), |real|::one()), |real|::one())
+}
+
+public machine real_seven(
+) -> |real|::Real {
+    |real|::add(|real|::add(real_three(), real_three()), |real|::one())
+}
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Eisenstein Integer Ring `Z[omega]` (`omega^2 + omega + 1 == 0`)
+// ---------------------------------------------------------------------------
+
+public data Eisenstein [copy] {
+    a: |real|::Real;
+    b: |real|::Real;
+}
+
+public machine eis_zero(
+) -> Eisenstein {
+    Eisenstein { a: |real|::zero(), b: |real|::zero() }
+}
+
+public machine eis_one(
+) -> Eisenstein {
+    Eisenstein { a: |real|::one(), b: |real|::zero() }
+}
+
+public machine eis_omega(
+) -> Eisenstein {
+    Eisenstein { a: |real|::zero(), b: |real|::one() }
+}
+
+public machine eis_omega2(
+) -> Eisenstein {
+    Eisenstein {
+        a: |real|::negate(|real|::one()),
+        b: |real|::negate(|real|::one())
+    }
+}
+
+public machine eis_of_real(
+    r: |real|::Real
+) -> Eisenstein {
+    Eisenstein { a: r, b: |real|::zero() }
+}
+
+public machine eis_add(
+    x: Eisenstein,
+    y: Eisenstein
+) -> Eisenstein {
+    Eisenstein { a: |real|::add(x.a, y.a), b: |real|::add(x.b, y.b) }
+}
+
+public machine eis_conj(
+    x: Eisenstein
+) -> Eisenstein {
+    Eisenstein { a: |real|::subtract(x.a, x.b), b: |real|::negate(x.b) }
+}
+
+public machine eis_mul(
+    x: Eisenstein,
+    y: Eisenstein
+) -> Eisenstein {
+    Eisenstein {
+        a: |real|::subtract(|real|::multiply(x.a, y.a), |real|::multiply(x.b, y.b)),
+        b: |real|::subtract(|real|::add(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a)), |real|::multiply(x.b, y.b))
+    }
+}
+
+public machine eis_norm(
+    x: Eisenstein
+) -> |real|::Real {
+    |real|::add(|real|::subtract(|real|::multiply(x.a, x.a), |real|::multiply(x.a, x.b)), |real|::multiply(x.b, x.b))
+}
+
+public machine eis_eq_of_parts(
+    x: Eisenstein,
+    y: Eisenstein
+)
+    requires |proof|::Identity::<|real|::Real>(x.a, y.a), |proof|::Identity::<|real|::Real>(x.b, y.b)
+    ensures |proof|::Identity::<Eisenstein>(x, y)
+{
+}
+
+public machine eis_mul_zero_left(
+    x: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_zero(), x), eis_zero())
+{
+    |real|::mul_zero_left(x.a);
+    |real|::mul_zero_left(x.b);
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::zero());
+    eis_eq_of_parts(eis_mul(eis_zero(), x), eis_zero());
+}
+
+public machine eis_mul_one_left(
+    x: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_one(), x), x)
+{
+    |real|::mul_one_left(x.a);
+    |real|::mul_one_left(x.b);
+    |real|::mul_zero_left(x.a);
+    |real|::mul_zero_left(x.b);
+    |real|::negate_zero();
+    |real|::add_zero_right(x.a);
+    |real|::add_zero_right(x.b);
+    eis_eq_of_parts(eis_mul(eis_one(), x), x);
+}
+
+public machine eis_mul_one_right(
+    x: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(x, eis_one()), x)
+{
+    |real|::mul_one_right(x.a);
+    |real|::mul_one_right(x.b);
+    |real|::mul_zero_right(x.a);
+    |real|::mul_zero_right(x.b);
+    |real|::negate_zero();
+    |real|::add_zero_right(x.a);
+    |real|::add_zero_left(x.b);
+    |real|::add_zero_right(x.b);
+    eis_eq_of_parts(eis_mul(x, eis_one()), x);
+}
+
+public machine eis_mul_comm(
+    x: Eisenstein,
+    y: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(x, y), eis_mul(y, x))
+{
+    |real|::mul_comm(x.a, y.a);
+    |real|::mul_comm(x.b, y.b);
+    |real|::mul_comm(x.a, y.b);
+    |real|::mul_comm(x.b, y.a);
+    |real|::add_comm(|real|::multiply(x.a, y.b), |real|::multiply(x.b, y.a));
+    eis_eq_of_parts(eis_mul(x, y), eis_mul(y, x));
+}
+
+machine eis_mul_assoc_a(
+    x: Eisenstein,
+    y: Eisenstein,
+    z: Eisenstein
+)
+    ensures |proof|::Identity::<|real|::Real>(eis_mul(eis_mul(x, y), z).a, eis_mul(x, eis_mul(y, z)).a)
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let c: |real|::Real = y.a;
+    let d: |real|::Real = y.b;
+    let e: |real|::Real = z.a;
+    let f: |real|::Real = z.b;
+    let ace: |real|::Real = |real|::multiply(|real|::multiply(a, c), e);
+    let bde: |real|::Real = |real|::multiply(|real|::multiply(b, d), e);
+    let adf: |real|::Real = |real|::multiply(|real|::multiply(a, d), f);
+    let bcf: |real|::Real = |real|::multiply(|real|::multiply(b, c), f);
+    let bdf: |real|::Real = |real|::multiply(|real|::multiply(b, d), f);
+    // LHS: `(ac - bd)e - ((ad + bc) - bd)f = (ace - bde) + (-(adf + bcf) + bdf)`
+    real_mul_sub_right(|real|::multiply(a, c), |real|::multiply(b, d), e);
+    real_mul_sub_right(|real|::add(|real|::multiply(a, d), |real|::multiply(b, c)), |real|::multiply(b, d), f);
+    |real|::mul_add_right(|real|::multiply(a, d), |real|::multiply(b, c), f);
+    real_neg_sub(|real|::add(adf, bcf), bdf);
+    |real|::negate_add(adf, bcf);
+    // RHS: `a(ce - df) - b((cf + de) - df) = (ace - adf) + (-(bcf + bde) + bdf)`
+    real_mul_sub_left(a, |real|::multiply(c, e), |real|::multiply(d, f));
+    real_mul_sub_left(b, |real|::add(|real|::multiply(c, f), |real|::multiply(d, e)), |real|::multiply(d, f));
+    |real|::mul_add_left(b, |real|::multiply(c, f), |real|::multiply(d, e));
+    |real|::mul_assoc(a, c, e);
+    |real|::mul_assoc(a, d, f);
+    |real|::mul_assoc(b, c, f);
+    |real|::mul_assoc(b, d, e);
+    |real|::mul_assoc(b, d, f);
+    real_neg_sub(|real|::add(bcf, bde), bdf);
+    |real|::negate_add(bcf, bde);
+    // Match `((ace + -bde) + ((-adf + -bcf) + bdf))` with `((ace + -adf) + ((-bcf + -bde) + bdf))`:
+    |real|::add_assoc(|real|::add(ace, |real|::negate(bde)), |real|::add(|real|::negate(adf), |real|::negate(bcf)), bdf);
+    |real|::add_assoc(|real|::add(ace, |real|::negate(adf)), |real|::add(|real|::negate(bcf), |real|::negate(bde)), bdf);
+    real_add_four_swap(ace, |real|::negate(bde), |real|::negate(adf), |real|::negate(bcf));
+    |real|::add_comm(|real|::negate(bde), |real|::negate(bcf));
+}
+
+machine eis_mul_assoc_b(
+    x: Eisenstein,
+    y: Eisenstein,
+    z: Eisenstein
+)
+    ensures |proof|::Identity::<|real|::Real>(eis_mul(eis_mul(x, y), z).b, eis_mul(x, eis_mul(y, z)).b)
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let c: |real|::Real = y.a;
+    let d: |real|::Real = y.b;
+    let e: |real|::Real = z.a;
+    let f: |real|::Real = z.b;
+    let acf: |real|::Real = |real|::multiply(|real|::multiply(a, c), f);
+    let ade: |real|::Real = |real|::multiply(|real|::multiply(a, d), e);
+    let bce: |real|::Real = |real|::multiply(|real|::multiply(b, c), e);
+    let bde: |real|::Real = |real|::multiply(|real|::multiply(b, d), e);
+    let adf: |real|::Real = |real|::multiply(|real|::multiply(a, d), f);
+    let bcf: |real|::Real = |real|::multiply(|real|::multiply(b, c), f);
+    let bdf: |real|::Real = |real|::multiply(|real|::multiply(b, d), f);
+    // LHS: `((ac - bd)f + ((ad + bc) - bd)e) - ((ad + bc) - bd)f`
+    real_mul_sub_right(|real|::multiply(a, c), |real|::multiply(b, d), f);
+    real_mul_sub_right(|real|::add(|real|::multiply(a, d), |real|::multiply(b, c)), |real|::multiply(b, d), e);
+    real_mul_sub_right(|real|::add(|real|::multiply(a, d), |real|::multiply(b, c)), |real|::multiply(b, d), f);
+    |real|::mul_add_right(|real|::multiply(a, d), |real|::multiply(b, c), e);
+    |real|::mul_add_right(|real|::multiply(a, d), |real|::multiply(b, c), f);
+    |real|::add_comm(|real|::subtract(acf, bdf), |real|::subtract(|real|::add(ade, bce), bde));
+    |real|::add_assoc(|real|::subtract(|real|::add(ade, bce), bde), |real|::subtract(acf, bdf), |real|::negate(|real|::subtract(|real|::add(adf, bcf), bdf)));
+    real_sub_sub_cancel(acf, bdf, |real|::add(adf, bcf));
+    // RHS: `(a((cf + de) - df) + b(ce - df)) - b((cf + de) - df)`
+    real_mul_sub_left(a, |real|::add(|real|::multiply(c, f), |real|::multiply(d, e)), |real|::multiply(d, f));
+    real_mul_sub_left(b, |real|::multiply(c, e), |real|::multiply(d, f));
+    real_mul_sub_left(b, |real|::add(|real|::multiply(c, f), |real|::multiply(d, e)), |real|::multiply(d, f));
+    |real|::mul_add_left(a, |real|::multiply(c, f), |real|::multiply(d, e));
+    |real|::mul_add_left(b, |real|::multiply(c, f), |real|::multiply(d, e));
+    |real|::mul_assoc(a, c, f);
+    |real|::mul_assoc(a, d, e);
+    |real|::mul_assoc(a, d, f);
+    |real|::mul_assoc(b, c, e);
+    |real|::mul_assoc(b, c, f);
+    |real|::mul_assoc(b, d, e);
+    |real|::mul_assoc(b, d, f);
+    |real|::add_assoc(|real|::subtract(|real|::add(acf, ade), adf), |real|::subtract(bce, bdf), |real|::negate(|real|::subtract(|real|::add(bcf, bde), bdf)));
+    real_sub_sub_cancel(bce, bdf, |real|::add(bcf, bde));
+    // Now compare `((ade + bce) - bde) + (acf - (adf + bcf))` vs `((acf + ade) - adf) + (bce - (bcf + bde))`:
+    |real|::negate_add(adf, bcf);
+    |real|::negate_add(bcf, bde);
+    real_add_four_swap(|real|::add(ade, bce), |real|::negate(bde), acf, |real|::add(|real|::negate(adf), |real|::negate(bcf)));
+    real_add_four_swap(|real|::add(acf, ade), |real|::negate(adf), bce, |real|::add(|real|::negate(bcf), |real|::negate(bde)));
+    // Match positive halves `(ade + bce) + acf == (acf + ade) + bce`:
+    |real|::add_comm(|real|::add(ade, bce), acf);
+    |real|::add_assoc(acf, ade, bce);
+    // Match negative halves `-bde + (-adf + -bcf) == -adf + (-bcf + -bde)`:
+    |real|::add_comm(|real|::negate(bde), |real|::add(|real|::negate(adf), |real|::negate(bcf)));
+    |real|::add_assoc(|real|::negate(adf), |real|::negate(bcf), |real|::negate(bde));
+}
+
+public machine eis_mul_assoc(
+    x: Eisenstein,
+    y: Eisenstein,
+    z: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_mul(x, y), z), eis_mul(x, eis_mul(y, z)))
+{
+    eis_mul_assoc_a(x, y, z);
+    eis_mul_assoc_b(x, y, z);
+    eis_eq_of_parts(eis_mul(eis_mul(x, y), z), eis_mul(x, eis_mul(y, z)));
+}
+
+public machine eis_of_real_mul(
+    r: |real|::Real,
+    s: |real|::Real
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_of_real(r), eis_of_real(s)), eis_of_real(|real|::multiply(r, s)))
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::mul_zero_right(r);
+    |real|::mul_zero_left(s);
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::multiply(r, s));
+    |real|::add_zero_right(|real|::zero());
+    eis_eq_of_parts(eis_mul(eis_of_real(r), eis_of_real(s)), eis_of_real(|real|::multiply(r, s)));
+}
+
+public machine eis_mul_conj_eq_norm(
+    x: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(x, eis_conj(x)), eis_of_real(eis_norm(x)))
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    // `.a`: `a*(a - b) - b*(-b) == (a*a - a*b) + b*b`:
+    real_mul_sub_left(a, a, b);
+    |real|::negate_mul_right(b, b);
+    |real|::negate_involutive(|real|::multiply(b, b));
+    // `.b`: `(a*(-b) + b*(a - b)) - b*(-b) == 0`:
+    |real|::negate_mul_right(a, b);
+    real_mul_sub_left(b, a, b);
+    |real|::mul_comm(b, a);
+    |real|::add_assoc(|real|::negate(|real|::multiply(a, b)), |real|::multiply(a, b), |real|::negate(|real|::multiply(b, b)));
+    |real|::add_comm(|real|::negate(|real|::multiply(a, b)), |real|::multiply(a, b));
+    |real|::add_neg_right(|real|::multiply(a, b));
+    |real|::add_zero_left(|real|::negate(|real|::multiply(b, b)));
+    |real|::add_comm(|real|::negate(|real|::multiply(b, b)), |real|::multiply(b, b));
+    |real|::add_neg_right(|real|::multiply(b, b));
+    eis_eq_of_parts(eis_mul(x, eis_conj(x)), eis_of_real(eis_norm(x)));
+}
+
+machine eis_conj_mul_a(
+    x: Eisenstein,
+    y: Eisenstein
+)
+    ensures |proof|::Identity::<|real|::Real>(eis_conj(eis_mul(x, y)).a, eis_mul(eis_conj(x), eis_conj(y)).a)
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let c: |real|::Real = y.a;
+    let d: |real|::Real = y.b;
+    let ac: |real|::Real = |real|::multiply(a, c);
+    let ad: |real|::Real = |real|::multiply(a, d);
+    let bc: |real|::Real = |real|::multiply(b, c);
+    let bd: |real|::Real = |real|::multiply(b, d);
+    // LHS: `(ac - bd) - ((ad + bc) - bd) == ac - (ad + bc)`:
+    real_sub_sub_cancel(ac, bd, |real|::add(ad, bc));
+    // RHS: `(a - b)(c - d) - (-b)(-d) == ((ac + (-ad + -bc)) + bd) - bd == ac - (ad + bc)`:
+    real_mul_sub_right(a, b, |real|::subtract(c, d));
+    real_mul_sub_left(a, c, d);
+    real_mul_sub_left(b, c, d);
+    real_neg_sub(bc, bd);
+    real_neg_mul_neg(b, d);
+    |real|::add_assoc(ac, |real|::negate(ad), |real|::add(|real|::negate(bc), bd));
+    |real|::add_assoc(|real|::negate(ad), |real|::negate(bc), bd);
+    |real|::add_assoc(ac, |real|::add(|real|::negate(ad), |real|::negate(bc)), bd);
+    |real|::negate_add(ad, bc);
+    real_add_sub_cancel_tail(|real|::add(ac, |real|::negate(|real|::add(ad, bc))), bd);
+}
+
+machine eis_conj_mul_b(
+    x: Eisenstein,
+    y: Eisenstein
+)
+    ensures |proof|::Identity::<|real|::Real>(eis_conj(eis_mul(x, y)).b, eis_mul(eis_conj(x), eis_conj(y)).b)
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let c: |real|::Real = y.a;
+    let d: |real|::Real = y.b;
+    let ad: |real|::Real = |real|::multiply(a, d);
+    let bc: |real|::Real = |real|::multiply(b, c);
+    let bd: |real|::Real = |real|::multiply(b, d);
+    // LHS: `-((ad + bc) - bd) == -(ad + bc) + bd`:
+    real_neg_sub(|real|::add(ad, bc), bd);
+    // RHS: `((a-b)(-d) + (-b)(c-d)) - (-b)(-d)`:
+    real_mul_sub_right(a, b, |real|::negate(d));
+    |real|::negate_mul_right(a, d);
+    |real|::negate_mul_right(b, d);
+    |real|::negate_involutive(bd);
+    real_mul_sub_left(|real|::negate(b), c, d);
+    |real|::negate_mul_left(b, c);
+    |real|::negate_mul_left(b, d);
+    |real|::negate_involutive(bd);
+    real_neg_mul_neg(b, d);
+    real_add_four_swap(|real|::negate(ad), bd, |real|::negate(bc), bd);
+    |real|::negate_add(ad, bc);
+    |real|::add_assoc(|real|::negate(|real|::add(ad, bc)), bd, bd);
+    real_add_sub_cancel_tail(|real|::add(|real|::negate(|real|::add(ad, bc)), bd), bd);
+}
+
+public machine eis_conj_mul(
+    x: Eisenstein,
+    y: Eisenstein
+)
+    ensures |proof|::Identity::<Eisenstein>(eis_conj(eis_mul(x, y)), eis_mul(eis_conj(x), eis_conj(y)))
+{
+    eis_conj_mul_a(x, y);
+    eis_conj_mul_b(x, y);
+    eis_eq_of_parts(eis_conj(eis_mul(x, y)), eis_mul(eis_conj(x), eis_conj(y)));
+}
+
+// Unconditional norm nonnegativity: `N(a + b*omega) = (a - b/2)^2 + 3*(b/2)^2 >= 0`:
+public machine eis_norm_nonneg(
+    x: Eisenstein
+)
+    ensures |real|::Nonneg(eis_norm(x))
+{
+    let a: |real|::Real = x.a;
+    let b: |real|::Real = x.b;
+    let hb: |real|::Real = |real|::multiply(|real|::half(), b);
+    let ahb: |real|::Real = |real|::multiply(a, hb);
+    let hb_sq: |real|::Real = |real|::multiply(hb, hb);
+    let two_hb_sq: |real|::Real = |real|::add(hb_sq, hb_sq);
+    let diff: |real|::Real = |real|::subtract(a, hb);
+    let diff_sq: |real|::Real = |real|::multiply(diff, diff);
+    // `hb + hb == b`:
+    |real|::mul_add_right(|real|::half(), |real|::half(), b);
+    |real|::half_add_half();
+    |real|::mul_one_left(b);
+    // `two_hb_sq + two_hb_sq == b * b`:
+    |real|::mul_add_left(hb, hb, hb);
+    |real|::mul_add_right(hb, hb, b);
+    // `diff_sq == (a*a - a*b) + hb_sq`:
+    real_mul_sub_right(a, hb, diff);
+    real_mul_sub_left(a, a, hb);
+    real_mul_sub_left(hb, a, hb);
+    |real|::mul_comm(hb, a);
+    real_neg_sub(ahb, hb_sq);
+    |real|::add_assoc(|real|::multiply(a, a), |real|::negate(ahb), |real|::add(|real|::negate(ahb), hb_sq));
+    |real|::add_assoc(|real|::negate(ahb), |real|::negate(ahb), hb_sq);
+    |real|::add_assoc(|real|::multiply(a, a), |real|::add(|real|::negate(ahb), |real|::negate(ahb)), hb_sq);
+    |real|::negate_add(ahb, ahb);
+    |real|::mul_add_left(a, hb, hb);
+    // Add `hb_sq + two_hb_sq`:
+    |real|::add_assoc(|real|::subtract(|real|::multiply(a, a), |real|::multiply(a, b)), hb_sq, |real|::add(hb_sq, two_hb_sq));
+    |real|::add_assoc(hb_sq, hb_sq, two_hb_sq);
+    // Now `eis_norm(x) == diff_sq + (hb_sq + two_hb_sq)`:
+    |real_order|::real_nonneg_sq(diff);
+    |real_order|::real_nonneg_sq(hb);
+    |real_order|::real_nonneg_add(hb_sq, hb_sq);
+    |real_order|::real_nonneg_add(hb_sq, two_hb_sq);
+    |real_order|::real_nonneg_add(diff_sq, |real|::add(hb_sq, two_hb_sq));
+}
+
+// Exact Eisenstein norm multiplicativity: `N(x * y) == N(x) * N(y)`:
+public machine eis_norm_mul(
+    x: Eisenstein,
+    y: Eisenstein
+)
+    ensures |proof|::Identity::<|real|::Real>(eis_norm(eis_mul(x, y)), |real|::multiply(eis_norm(x), eis_norm(y)))
+{
+    let cx: Eisenstein = eis_conj(x);
+    let cy: Eisenstein = eis_conj(y);
+    eis_mul_conj_eq_norm(eis_mul(x, y));
+    eis_conj_mul(x, y);
+    eis_mul_assoc(x, y, eis_mul(cx, cy));
+    eis_mul_assoc(y, cx, cy);
+    eis_mul_comm(y, cx);
+    eis_mul_assoc(cx, y, cy);
+    eis_mul_assoc(x, cx, eis_mul(y, cy));
+    eis_mul_conj_eq_norm(x);
+    eis_mul_conj_eq_norm(y);
+    eis_of_real_mul(eis_norm(x), eis_norm(y));
+}
+
+// Exact unit-cube-root identities in `Z[omega]`:
+public machine eis_omega_mul_omega()
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_omega(), eis_omega()), eis_omega2())
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_zero_left(|real|::one());
+    |real|::mul_one_left(|real|::zero());
+    |real|::add_zero_left(|real|::negate(|real|::one()));
+    |real|::add_zero_right(|real|::zero());
+    eis_eq_of_parts(eis_mul(eis_omega(), eis_omega()), eis_omega2());
+}
+
+public machine eis_omega_mul_omega2()
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_omega(), eis_omega2()), eis_one())
+{
+    let neg_one: |real|::Real = |real|::negate(|real|::one());
+    |real|::mul_zero_left(neg_one);
+    |real|::mul_one_left(neg_one);
+    |real|::negate_involutive(|real|::one());
+    |real|::add_zero_left(|real|::one());
+    |real|::add_zero_left(neg_one);
+    |real|::add_comm(neg_one, |real|::one());
+    |real|::add_neg_right(|real|::one());
+    eis_eq_of_parts(eis_mul(eis_omega(), eis_omega2()), eis_one());
+}
+
+public machine eis_omega2_mul_omega()
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_omega2(), eis_omega()), eis_one())
+{
+    eis_mul_comm(eis_omega2(), eis_omega());
+    eis_omega_mul_omega2();
+}
+
+public machine eis_omega2_mul_omega2()
+    ensures |proof|::Identity::<Eisenstein>(eis_mul(eis_omega2(), eis_omega2()), eis_omega())
+{
+    let neg_one: |real|::Real = |real|::negate(|real|::one());
+    real_neg_mul_neg(|real|::one(), |real|::one());
+    |real|::mul_one_left(|real|::one());
+    |real|::add_neg_right(|real|::one());
+    real_add_sub_cancel_tail(|real|::one(), |real|::one());
+    eis_eq_of_parts(eis_mul(eis_omega2(), eis_omega2()), eis_omega());
+}
+
+public machine eis_one_plus_omega_plus_omega2()
+    ensures |proof|::Identity::<Eisenstein>(eis_add(eis_add(eis_one(), eis_omega()), eis_omega2()), eis_zero())
+{
+    |real|::add_zero_right(|real|::one());
+    |real|::add_zero_left(|real|::one());
+    |real|::add_neg_right(|real|::one());
+    eis_eq_of_parts(eis_add(eis_add(eis_one(), eis_omega()), eis_omega2()), eis_zero());
+}
+
+// ---------------------------------------------------------------------------
+// 2. Unit-Enum `Rem7` Prime Field (`F_7`) & Set-Quotient `ZMod7 = Nat % SameMod7`
+// ---------------------------------------------------------------------------
+
+public data Rem7 [copy] {
+    case R0;
+    case R1;
+    case R2;
+    case R3;
+    case R4;
+    case R5;
+    case R6;
+}
+
+public machine rem7_succ(
+    r: Rem7
+) -> Rem7 {
+    let outcome: Rem7 = match r {
+        Rem7::R0 -> Rem7::R1,
+        Rem7::R1 -> Rem7::R2,
+        Rem7::R2 -> Rem7::R3,
+        Rem7::R3 -> Rem7::R4,
+        Rem7::R4 -> Rem7::R5,
+        Rem7::R5 -> Rem7::R6,
+        Rem7::R6 -> Rem7::R0
+    };
+    outcome
+}
+
+public machine rem7_add(
+    left: Rem7,
+    right: Rem7
+) -> Rem7 {
+    let outcome: Rem7 = match left {
+        Rem7::R0 -> right,
+        Rem7::R1 -> rem7_succ(right),
+        Rem7::R2 -> rem7_succ(rem7_succ(right)),
+        Rem7::R3 -> rem7_succ(rem7_succ(rem7_succ(right))),
+        Rem7::R4 -> rem7_succ(rem7_succ(rem7_succ(rem7_succ(right)))),
+        Rem7::R5 -> rem7_succ(rem7_succ(rem7_succ(rem7_succ(rem7_succ(right))))),
+        Rem7::R6 -> rem7_succ(rem7_succ(rem7_succ(rem7_succ(rem7_succ(rem7_succ(right))))))
+    };
+    outcome
+}
+
+public machine rem7_mul(
+    left: Rem7,
+    right: Rem7
+) -> Rem7 {
+    let outcome: Rem7 = match left {
+        Rem7::R0 -> Rem7::R0,
+        Rem7::R1 -> right,
+        Rem7::R2 -> rem7_add(right, right),
+        Rem7::R3 -> rem7_add(right, rem7_add(right, right)),
+        Rem7::R4 -> rem7_add(rem7_add(right, right), rem7_add(right, right)),
+        Rem7::R5 -> rem7_add(right, rem7_add(rem7_add(right, right), rem7_add(right, right))),
+        Rem7::R6 -> rem7_add(rem7_add(right, rem7_add(right, right)), rem7_add(right, rem7_add(right, right)))
+    };
+    outcome
+}
+
+public machine rem7_inv(
+    r: Rem7
+) -> Rem7 {
+    let outcome: Rem7 = match r {
+        Rem7::R0 -> Rem7::R0,
+        Rem7::R1 -> Rem7::R1,
+        Rem7::R2 -> Rem7::R4,
+        Rem7::R3 -> Rem7::R5,
+        Rem7::R4 -> Rem7::R2,
+        Rem7::R5 -> Rem7::R3,
+        Rem7::R6 -> Rem7::R6
+    };
+    outcome
+}
+
+// Every element of `F_7` satisfies `(r * inv(r)) * r == r` (and every nonzero unit has `r * inv(r) == 1`):
+public machine rem7_inv_mul_unit(
+    r: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_mul(rem7_mul(r, rem7_inv(r)), r), r)
+{
+    transition r {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6() {
+    }
+}
+
+machine rem7_succ_seven(
+    r: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_succ(rem7_succ(rem7_succ(rem7_succ(rem7_succ(rem7_succ(rem7_succ(r))))))), r)
+{
+    transition r {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6() {
+    }
+}
+
+machine rem7_add_succ_left(
+    a: Rem7,
+    b: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_add(rem7_succ(a), b), rem7_succ(rem7_add(a, b)))
+{
+    transition a {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6(b)
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6(
+        b: Rem7
+    ) {
+        rem7_succ_seven(b);
+    }
+}
+
+machine rem7_add_r0_right(
+    a: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_add(a, Rem7::R0), a)
+{
+    transition a {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6() {
+    }
+}
+
+machine rem7_mul_succ_r3(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_add(rem7_add(b, b), rem7_add(b, b)), rem7_add(b, rem7_add(b, rem7_add(b, b))))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6() {
+    }
+}
+
+machine rem7_mul_succ_r5(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_add(rem7_add(b, rem7_add(b, b)), rem7_add(b, rem7_add(b, b))), rem7_add(b, rem7_add(b, rem7_add(rem7_add(b, b), rem7_add(b, b)))))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6() {
+    }
+}
+
+machine rem7_seven_times_zero(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_add(b, rem7_add(rem7_add(b, rem7_add(b, b)), rem7_add(b, rem7_add(b, b)))), Rem7::R0)
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3() {
+    }
+
+    machine c4() {
+    }
+
+    machine c5() {
+    }
+
+    machine c6() {
+    }
+}
+
+machine rem7_mul_succ_left(
+    a: Rem7,
+    b: Rem7
+)
+    ensures |proof|::Identity::<Rem7>(rem7_mul(rem7_succ(a), b), rem7_add(b, rem7_mul(a, b)))
+{
+    transition a {
+        Rem7::R0 -> c0(b),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(b),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(b),
+        Rem7::R6 -> c6(b)
+    }
+
+    machine c0(
+        b: Rem7
+    ) {
+        rem7_add_r0_right(b);
+    }
+
+    machine c1() {
+    }
+
+    machine c2() {
+    }
+
+    machine c3(
+        b: Rem7
+    ) {
+        rem7_mul_succ_r3(b);
+    }
+
+    machine c4() {
+    }
+
+    machine c5(
+        b: Rem7
+    ) {
+        rem7_mul_succ_r5(b);
+    }
+
+    machine c6(
+        b: Rem7
+    ) {
+        rem7_seven_times_zero(b);
+    }
+}
+
+// Pass-1 `Nat`-only mod-7 canonical remainder (separated cleanly from Pass-2 `Rem7`):
+machine nat_1_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+}
+
+machine nat_2_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_1_val() }
+}
+
+machine nat_3_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_2_val() }
+}
+
+machine nat_4_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_3_val() }
+}
+
+machine nat_5_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_4_val() }
+}
+
+machine nat_6_val(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_5_val() }
+}
+
+machine inc_mod7_ge6(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    |nat|::Nat::Zero
+}
+
+machine inc_mod7_ge5(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_6_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod7_ge6(prev)
+    };
+    outcome
+}
+
+machine inc_mod7_ge4(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_5_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod7_ge5(prev)
+    };
+    outcome
+}
+
+machine inc_mod7_ge3(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_4_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod7_ge4(prev)
+    };
+    outcome
+}
+
+machine inc_mod7_ge2(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_3_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod7_ge3(prev)
+    };
+    outcome
+}
+
+machine inc_mod7_ge1(
+    rest: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match rest {
+        |nat|::Nat::Zero -> nat_2_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod7_ge2(prev)
+    };
+    outcome
+}
+
+machine inc_mod7_num(
+    r: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match r {
+        |nat|::Nat::Zero -> nat_1_val(),
+        |nat|::Nat::Succ { prev } -> inc_mod7_ge1(prev)
+    };
+    outcome
+}
+
+public machine nat_mod7_num(
+    n: |nat|::Nat
+) -> |nat|::Nat
+    terminates by n
+{
+    let outcome: |nat|::Nat = match n {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> inc_mod7_num(nat_mod7_num(prev))
+    };
+    outcome
+}
+
+machine nat_mod7_num_add_congr_right(
+    a: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    terminates by a
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(b1), nat_mod7_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(|nat|::add(a, b1)), nat_mod7_num(|nat|::add(a, b2)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b1, b2)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat,
+        b1: |nat|::Nat,
+        b2: |nat|::Nat
+    ) {
+        nat_mod7_num_add_congr_right(p, b1, b2);
+    }
+}
+
+public machine nat_mod7_num_add_congr(
+    a1: |nat|::Nat,
+    a2: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(a1), nat_mod7_num(a2)), |proof|::Identity::<|nat|::Nat>(nat_mod7_num(b1), nat_mod7_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(|nat|::add(a1, b1)), nat_mod7_num(|nat|::add(a2, b2)))
+{
+    nat_mod7_num_add_congr_right(a1, b1, b2);
+    |nat|::add_comm(a1, b2);
+    |nat|::add_comm(a2, b2);
+    nat_mod7_num_add_congr_right(b2, a1, a2);
+}
+
+machine nat_mod7_num_mul_congr_right(
+    a: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    terminates by a
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(b1), nat_mod7_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(|nat|::mul(a, b1)), nat_mod7_num(|nat|::mul(a, b2)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b1, b2)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat,
+        b1: |nat|::Nat,
+        b2: |nat|::Nat
+    ) {
+        nat_mod7_num_mul_congr_right(p, b1, b2);
+        nat_mod7_num_add_congr(b1, b2, |nat|::mul(p, b1), |nat|::mul(p, b2));
+    }
+}
+
+public machine nat_mod7_num_mul_congr(
+    a1: |nat|::Nat,
+    a2: |nat|::Nat,
+    b1: |nat|::Nat,
+    b2: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(a1), nat_mod7_num(a2)), |proof|::Identity::<|nat|::Nat>(nat_mod7_num(b1), nat_mod7_num(b2))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(|nat|::mul(a1, b1)), nat_mod7_num(|nat|::mul(a2, b2)))
+{
+    nat_mod7_num_mul_congr_right(a1, b1, b2);
+    |nat|::mul_comm(a1, b2);
+    |nat|::mul_comm(a2, b2);
+    nat_mod7_num_mul_congr_right(b2, a1, a2);
+}
+
+// Pass-2 bridge from `Nat` to `Rem7`:
+public machine rem7_of_nat(
+    n: |nat|::Nat
+) -> Rem7
+    terminates by n
+{
+    let outcome: Rem7 = match n {
+        |nat|::Nat::Zero -> Rem7::R0,
+        |nat|::Nat::Succ { prev } -> rem7_succ(rem7_of_nat(prev))
+    };
+    outcome
+}
+
+machine rem7_clamped_ge6(
+    rest: |nat|::Nat
+) -> Rem7 {
+    Rem7::R6
+}
+
+machine rem7_clamped_ge5(
+    rest: |nat|::Nat
+) -> Rem7 {
+    let outcome: Rem7 = match rest {
+        |nat|::Nat::Zero -> Rem7::R5,
+        |nat|::Nat::Succ { prev } -> rem7_clamped_ge6(prev)
+    };
+    outcome
+}
+
+machine rem7_clamped_ge4(
+    rest: |nat|::Nat
+) -> Rem7 {
+    let outcome: Rem7 = match rest {
+        |nat|::Nat::Zero -> Rem7::R4,
+        |nat|::Nat::Succ { prev } -> rem7_clamped_ge5(prev)
+    };
+    outcome
+}
+
+machine rem7_clamped_ge3(
+    rest: |nat|::Nat
+) -> Rem7 {
+    let outcome: Rem7 = match rest {
+        |nat|::Nat::Zero -> Rem7::R3,
+        |nat|::Nat::Succ { prev } -> rem7_clamped_ge4(prev)
+    };
+    outcome
+}
+
+machine rem7_clamped_ge2(
+    rest: |nat|::Nat
+) -> Rem7 {
+    let outcome: Rem7 = match rest {
+        |nat|::Nat::Zero -> Rem7::R2,
+        |nat|::Nat::Succ { prev } -> rem7_clamped_ge3(prev)
+    };
+    outcome
+}
+
+machine rem7_clamped_ge1(
+    rest: |nat|::Nat
+) -> Rem7 {
+    let outcome: Rem7 = match rest {
+        |nat|::Nat::Zero -> Rem7::R1,
+        |nat|::Nat::Succ { prev } -> rem7_clamped_ge2(prev)
+    };
+    outcome
+}
+
+public machine rem7_clamped(
+    n: |nat|::Nat
+) -> Rem7 {
+    let outcome: Rem7 = match n {
+        |nat|::Nat::Zero -> Rem7::R0,
+        |nat|::Nat::Succ { prev } -> rem7_clamped_ge1(prev)
+    };
+    outcome
+}
+
+machine rem7_clamped_inc_mod7_ge6(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_ge6(rest)), rem7_succ(rem7_clamped_ge6(rest)))
+{
+}
+
+machine rem7_clamped_inc_mod7_ge5(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_ge5(rest)), rem7_succ(rem7_clamped_ge5(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_ge6(prev);
+    }
+}
+
+machine rem7_clamped_inc_mod7_ge4(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_ge4(rest)), rem7_succ(rem7_clamped_ge4(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_ge5(prev);
+    }
+}
+
+machine rem7_clamped_inc_mod7_ge3(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_ge3(rest)), rem7_succ(rem7_clamped_ge3(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_ge4(prev);
+    }
+}
+
+machine rem7_clamped_inc_mod7_ge2(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_ge2(rest)), rem7_succ(rem7_clamped_ge2(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_ge3(prev);
+    }
+}
+
+machine rem7_clamped_inc_mod7_ge1(
+    rest: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_ge1(rest)), rem7_succ(rem7_clamped_ge1(rest)))
+{
+    transition rest {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_ge2(prev);
+    }
+}
+
+machine rem7_clamped_inc_mod7_num(
+    r: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(inc_mod7_num(r)), rem7_succ(rem7_clamped(r)))
+{
+    transition r {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_ge1(prev);
+    }
+}
+
+public machine rem7_clamped_nat_mod7_eq(
+    n: |nat|::Nat
+)
+    terminates by n
+    ensures |proof|::Identity::<Rem7>(rem7_clamped(nat_mod7_num(n)), rem7_of_nat(n))
+{
+    transition n {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat
+    ) {
+        rem7_clamped_inc_mod7_num(nat_mod7_num(prev));
+        rem7_clamped_nat_mod7_eq(prev);
+    }
+}
+
+machine rem7_add_hom_nat(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<Rem7>(rem7_of_nat(|nat|::add(a, b)), rem7_add(rem7_of_nat(a), rem7_of_nat(b)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        rem7_add_hom_nat(p, b);
+        rem7_add_succ_left(rem7_of_nat(p), rem7_of_nat(b));
+    }
+}
+
+public machine rem7_mul_hom_nat(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<Rem7>(rem7_of_nat(|nat|::mul(a, b)), rem7_mul(rem7_of_nat(a), rem7_of_nat(b)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        p: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        rem7_mul_hom_nat(p, b);
+        rem7_add_hom_nat(b, |nat|::mul(p, b));
+        rem7_mul_succ_left(rem7_of_nat(p), rem7_of_nat(b));
+    }
+}
+
+// Set-Quotient Prime Field `ZMod7 = Nat % SameMod7`:
+public let SameMod7(left: |nat|::Nat, right: |nat|::Nat): |proof|::Type<0> = |proof|::Identity::<|nat|::Nat>(nat_mod7_num(left), nat_mod7_num(right));
+
+public SameMod7Equiv satisfies |relation|::MereEquivalence<|nat|::Nat, SameMod7> {
+    machine proofs_agree(
+        a: |nat|::Nat,
+        b: |nat|::Nat
+    )
+        ensures |relation|::IsMere(SameMod7(a, b))
+    {
+    }
+
+    machine reflexive(
+        value: |nat|::Nat
+    )
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(value), nat_mod7_num(value))
+    {
+    }
+
+    machine symmetric(
+        left: |nat|::Nat,
+        right: |nat|::Nat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(left), nat_mod7_num(right))
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(right), nat_mod7_num(left))
+    {
+    }
+
+    machine transitive(
+        left: |nat|::Nat,
+        middle: |nat|::Nat,
+        right: |nat|::Nat
+    )
+        requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(left), nat_mod7_num(middle)), |proof|::Identity::<|nat|::Nat>(nat_mod7_num(middle), nat_mod7_num(right))
+        ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(left), nat_mod7_num(right))
+    {
+    }
+}
+
+public data ZMod7 = |nat|::Nat % SameMod7 requires SameMod7 satisfies |relation|::MereEquivalence<|nat|::Nat, SameMod7> as SameMod7Equiv;
+
+public machine zmod7_of_nat(
+    n: |nat|::Nat
+) -> ZMod7 {
+    n as ZMod7
+}
+
+public machine zmod7_add(
+    x: ZMod7,
+    y: ZMod7
+) -> ZMod7 {
+    Quotient::define::<|nat|::add, nat_mod7_num_add_congr>(x, y)
+}
+
+public machine zmod7_mul(
+    x: ZMod7,
+    y: ZMod7
+) -> ZMod7 {
+    Quotient::define::<|nat|::mul, nat_mod7_num_mul_congr>(x, y)
+}
+
+machine zmod7_canon_respects(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_mod7_num(a), nat_mod7_num(b))
+    ensures |proof|::Identity::<|nat|::Nat>(nat_mod7_num(a), nat_mod7_num(b))
+{
+}
+
+public machine zmod7_canon_num(
+    x: ZMod7
+) -> |nat|::Nat {
+    Quotient::define::<nat_mod7_num, zmod7_canon_respects>(x)
+}
+
+public machine zmod7_canon(
+    x: ZMod7
+) -> Rem7 {
+    rem7_clamped(zmod7_canon_num(x))
+}
+
+machine zmod7_add_comm_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod7>(|nat|::add(a, b) as ZMod7, |nat|::add(b, a) as ZMod7)
+{
+    |nat|::add_comm(a, b);
+}
+
+public machine zmod7_add_comm(
+    x: ZMod7,
+    y: ZMod7
+)
+    ensures |proof|::Identity::<ZMod7>(zmod7_add(x, y), zmod7_add(y, x))
+{
+    Quotient::induct::<zmod7_add_comm_rep>(x, y);
+}
+
+machine zmod7_mul_comm_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod7>(|nat|::mul(a, b) as ZMod7, |nat|::mul(b, a) as ZMod7)
+{
+    |nat|::mul_comm(a, b);
+}
+
+public machine zmod7_mul_comm(
+    x: ZMod7,
+    y: ZMod7
+)
+    ensures |proof|::Identity::<ZMod7>(zmod7_mul(x, y), zmod7_mul(y, x))
+{
+    Quotient::induct::<zmod7_mul_comm_rep>(x, y);
+}
+
+machine nat_mul_add_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::add(a, b), c), |nat|::add(|nat|::mul(a, c), |nat|::mul(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b, c)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_mul_add_right(prev, b, c);
+        |nat|::add_assoc(c, |nat|::mul(prev, c), |nat|::mul(b, c));
+    }
+}
+
+machine nat_mul_assoc(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(|nat|::mul(|nat|::mul(a, b), c), |nat|::mul(a, |nat|::mul(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> base(),
+        |nat|::Nat::Succ { prev } -> step(prev, b, c)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_mul_add_right(b, |nat|::mul(prev, b), c);
+        nat_mul_assoc(prev, b, c);
+    }
+}
+
+machine zmod7_mul_assoc_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    ensures |proof|::Identity::<ZMod7>(|nat|::mul(|nat|::mul(a, b), c) as ZMod7, |nat|::mul(a, |nat|::mul(b, c)) as ZMod7)
+{
+    nat_mul_assoc(a, b, c);
+}
+
+public machine zmod7_mul_assoc(
+    x: ZMod7,
+    y: ZMod7,
+    z: ZMod7
+)
+    ensures |proof|::Identity::<ZMod7>(zmod7_mul(zmod7_mul(x, y), z), zmod7_mul(x, zmod7_mul(y, z)))
+{
+    Quotient::induct::<zmod7_mul_assoc_rep>(x, y, z);
+}
+
+machine zmod7_canon_mul_rep(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    ensures |proof|::Identity::<Rem7>(zmod7_canon(zmod7_mul(a as ZMod7, b as ZMod7)), rem7_mul(zmod7_canon(a as ZMod7), zmod7_canon(b as ZMod7)))
+{
+    rem7_clamped_nat_mod7_eq(|nat|::mul(a, b));
+    rem7_clamped_nat_mod7_eq(a);
+    rem7_clamped_nat_mod7_eq(b);
+    rem7_mul_hom_nat(a, b);
+}
+
+public machine zmod7_canon_mul(
+    x: ZMod7,
+    y: ZMod7
+)
+    ensures |proof|::Identity::<Rem7>(zmod7_canon(zmod7_mul(x, y)), rem7_mul(zmod7_canon(x), zmod7_canon(y)))
+{
+    Quotient::induct::<zmod7_canon_mul_rep>(x, y);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Primitive Cubic Dirichlet Character `chi_7: ZMod7 -> Z[omega]`
+//    (`0 -> 0; 1, 6 -> 1; 3, 4 -> omega; 2, 5 -> omega^2`)
+// ---------------------------------------------------------------------------
+
+public machine chi7_rem(
+    r: Rem7
+) -> Eisenstein {
+    let outcome: Eisenstein = match r {
+        Rem7::R0 -> eis_zero(),
+        Rem7::R1 -> eis_one(),
+        Rem7::R2 -> eis_omega2(),
+        Rem7::R3 -> eis_omega(),
+        Rem7::R4 -> eis_omega(),
+        Rem7::R5 -> eis_omega2(),
+        Rem7::R6 -> eis_one()
+    };
+    outcome
+}
+
+public machine chi7(
+    x: ZMod7
+) -> Eisenstein {
+    chi7_rem(zmod7_canon(x))
+}
+
+machine chi7_rem_mul_r2(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7_rem(rem7_mul(Rem7::R2, b)), eis_mul(eis_omega2(), chi7_rem(b)))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+        eis_mul_comm(eis_omega2(), eis_zero());
+        eis_mul_zero_left(eis_omega2());
+    }
+
+    machine c1() {
+        eis_mul_one_right(eis_omega2());
+    }
+
+    machine c2() {
+        eis_omega2_mul_omega2();
+    }
+
+    machine c3() {
+        eis_omega2_mul_omega();
+    }
+
+    machine c4() {
+        eis_omega2_mul_omega();
+    }
+
+    machine c5() {
+        eis_omega2_mul_omega2();
+    }
+
+    machine c6() {
+        eis_mul_one_right(eis_omega2());
+    }
+}
+
+machine chi7_rem_mul_r3(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7_rem(rem7_mul(Rem7::R3, b)), eis_mul(eis_omega(), chi7_rem(b)))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+        eis_mul_comm(eis_omega(), eis_zero());
+        eis_mul_zero_left(eis_omega());
+    }
+
+    machine c1() {
+        eis_mul_one_right(eis_omega());
+    }
+
+    machine c2() {
+        eis_omega_mul_omega2();
+    }
+
+    machine c3() {
+        eis_omega_mul_omega();
+    }
+
+    machine c4() {
+        eis_omega_mul_omega();
+    }
+
+    machine c5() {
+        eis_omega_mul_omega2();
+    }
+
+    machine c6() {
+        eis_mul_one_right(eis_omega());
+    }
+}
+
+machine chi7_rem_mul_r4(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7_rem(rem7_mul(Rem7::R4, b)), eis_mul(eis_omega(), chi7_rem(b)))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+        eis_mul_comm(eis_omega(), eis_zero());
+        eis_mul_zero_left(eis_omega());
+    }
+
+    machine c1() {
+        eis_mul_one_right(eis_omega());
+    }
+
+    machine c2() {
+        eis_omega_mul_omega2();
+    }
+
+    machine c3() {
+        eis_omega_mul_omega();
+    }
+
+    machine c4() {
+        eis_omega_mul_omega();
+    }
+
+    machine c5() {
+        eis_omega_mul_omega2();
+    }
+
+    machine c6() {
+        eis_mul_one_right(eis_omega());
+    }
+}
+
+machine chi7_rem_mul_r5(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7_rem(rem7_mul(Rem7::R5, b)), eis_mul(eis_omega2(), chi7_rem(b)))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+        eis_mul_comm(eis_omega2(), eis_zero());
+        eis_mul_zero_left(eis_omega2());
+    }
+
+    machine c1() {
+        eis_mul_one_right(eis_omega2());
+    }
+
+    machine c2() {
+        eis_omega2_mul_omega2();
+    }
+
+    machine c3() {
+        eis_omega2_mul_omega();
+    }
+
+    machine c4() {
+        eis_omega2_mul_omega();
+    }
+
+    machine c5() {
+        eis_omega2_mul_omega2();
+    }
+
+    machine c6() {
+        eis_mul_one_right(eis_omega2());
+    }
+}
+
+machine chi7_rem_mul_r6(
+    b: Rem7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7_rem(rem7_mul(Rem7::R6, b)), eis_mul(eis_one(), chi7_rem(b)))
+{
+    transition b {
+        Rem7::R0 -> c0(),
+        Rem7::R1 -> c1(),
+        Rem7::R2 -> c2(),
+        Rem7::R3 -> c3(),
+        Rem7::R4 -> c4(),
+        Rem7::R5 -> c5(),
+        Rem7::R6 -> c6()
+    }
+
+    machine c0() {
+        eis_mul_one_left(eis_zero());
+    }
+
+    machine c1() {
+        eis_mul_one_left(eis_one());
+    }
+
+    machine c2() {
+        eis_mul_one_left(eis_omega2());
+    }
+
+    machine c3() {
+        eis_mul_one_left(eis_omega());
+    }
+
+    machine c4() {
+        eis_mul_one_left(eis_omega());
+    }
+
+    machine c5() {
+        eis_mul_one_left(eis_omega2());
+    }
+
+    machine c6() {
+        eis_mul_one_left(eis_one());
+    }
+}
+
+public machine chi7_rem_multiplicative(
+    a: Rem7,
+    b: Rem7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7_rem(rem7_mul(a, b)), eis_mul(chi7_rem(a), chi7_rem(b)))
+{
+    transition a {
+        Rem7::R0 -> c0(b),
+        Rem7::R1 -> c1(b),
+        Rem7::R2 -> c2(b),
+        Rem7::R3 -> c3(b),
+        Rem7::R4 -> c4(b),
+        Rem7::R5 -> c5(b),
+        Rem7::R6 -> c6(b)
+    }
+
+    machine c0(
+        b: Rem7
+    ) {
+        eis_mul_zero_left(chi7_rem(b));
+    }
+
+    machine c1(
+        b: Rem7
+    ) {
+        eis_mul_one_left(chi7_rem(b));
+    }
+
+    machine c2(
+        b: Rem7
+    ) {
+        chi7_rem_mul_r2(b);
+    }
+
+    machine c3(
+        b: Rem7
+    ) {
+        chi7_rem_mul_r3(b);
+    }
+
+    machine c4(
+        b: Rem7
+    ) {
+        chi7_rem_mul_r4(b);
+    }
+
+    machine c5(
+        b: Rem7
+    ) {
+        chi7_rem_mul_r5(b);
+    }
+
+    machine c6(
+        b: Rem7
+    ) {
+        chi7_rem_mul_r6(b);
+    }
+}
+
+// Complete multiplicativity lifted onto the Set-Quotient prime field `ZMod7 = Z/7Z`:
+public machine chi7_completely_multiplicative(
+    x: ZMod7,
+    y: ZMod7
+)
+    ensures |proof|::Identity::<Eisenstein>(chi7(zmod7_mul(x, y)), eis_mul(chi7(x), chi7(y)))
+{
+    zmod7_canon_mul(x, y);
+    chi7_rem_multiplicative(zmod7_canon(x), zmod7_canon(y));
+}
+
+// Exact character orthogonality over `F_7`: `sum_{r in F_7} chi_7(r) == 0`:
+public machine chi7_orthogonality_sum_zero()
+    ensures |proof|::Identity::<Eisenstein>(eis_add(eis_add(eis_add(chi7_rem(Rem7::R1), chi7_rem(Rem7::R3)), chi7_rem(Rem7::R2)), eis_add(eis_add(chi7_rem(Rem7::R6), chi7_rem(Rem7::R4)), chi7_rem(Rem7::R5))), eis_zero())
+{
+    eis_one_plus_omega_plus_omega2();
+    |real|::add_zero_right(|real|::zero());
+    eis_eq_of_parts(eis_add(eis_zero(), eis_zero()), eis_zero());
+}
+
+// ---------------------------------------------------------------------------
+// 4. Exact Cubic Jacobi Sum `J(chi_7, chi_7) == -1 - 3*omega` &
+//    Weil's Riemann Hypothesis for `x^3 + y^3 = 1` over `F_7`:
+//    `|J(chi_7, chi_7)|^2 == eis_norm(J(chi_7, chi_7)) == 7`!
+// ---------------------------------------------------------------------------
+
+public machine jacobi_sum_chi7(
+) -> Eisenstein {
+    let t2: Eisenstein = eis_mul(chi7_rem(Rem7::R2), chi7_rem(Rem7::R6));
+    let t3: Eisenstein = eis_mul(chi7_rem(Rem7::R3), chi7_rem(Rem7::R5));
+    let t4: Eisenstein = eis_mul(chi7_rem(Rem7::R4), chi7_rem(Rem7::R4));
+    let t5: Eisenstein = eis_mul(chi7_rem(Rem7::R5), chi7_rem(Rem7::R3));
+    let t6: Eisenstein = eis_mul(chi7_rem(Rem7::R6), chi7_rem(Rem7::R2));
+    eis_add(eis_add(eis_add(t2, t3), eis_add(t4, t5)), t6)
+}
+
+public machine eis_neg_one_sub_three_omega(
+) -> Eisenstein {
+    Eisenstein {
+        a: |real|::negate(|real|::one()),
+        b: |real|::negate(real_three())
+    }
+}
+
+public machine jacobi_sum_chi7_exact_value()
+    ensures |proof|::Identity::<Eisenstein>(jacobi_sum_chi7(), eis_neg_one_sub_three_omega())
+{
+    let n1: |real|::Real = |real|::negate(|real|::one());
+    eis_mul_one_right(eis_omega2());
+    eis_omega_mul_omega2();
+    eis_omega_mul_omega();
+    eis_omega2_mul_omega();
+    eis_mul_one_left(eis_omega2());
+    // `.a`: `((-1 + 1) + (-1 + 1)) + -1 == -1`:
+    |real|::add_comm(n1, |real|::one());
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_right(|real|::zero());
+    |real|::add_zero_left(n1);
+    // `.b`: `((-1 + 0) + (-1 + 0)) + -1 == -(1 + 1 + 1)`:
+    |real|::add_zero_right(n1);
+    |real|::negate_add(|real|::one(), |real|::one());
+    |real|::negate_add(|real|::add(|real|::one(), |real|::one()), |real|::one());
+    eis_eq_of_parts(jacobi_sum_chi7(), eis_neg_one_sub_three_omega());
+}
+
+// Exact Eisenstein norm of `-1 - 3*omega` is `7`:
+public machine eis_norm_neg_one_sub_three_omega()
+    ensures |proof|::Identity::<|real|::Real>(eis_norm(eis_neg_one_sub_three_omega()), real_seven())
+{
+    let one: |real|::Real = |real|::one();
+    let three: |real|::Real = real_three();
+    let six: |real|::Real = |real|::add(three, three);
+    // Compute `eis_norm(Eisenstein { a: -1, b: -3 }) = ((-1)*(-1) - (-1)*(-3)) + (-3)*(-3)`:
+    real_neg_mul_neg(one, one);
+    |real|::mul_one_left(one);
+    real_neg_mul_neg(one, three);
+    |real|::mul_one_left(three);
+    real_neg_mul_neg(three, three);
+    // `3 * 3 == 3 + (3 + 3)`:
+    |real|::mul_add_right(|real|::add(one, one), one, three);
+    |real|::mul_add_right(one, one, three);
+    |real|::mul_one_left(three);
+    |real|::add_comm(six, three);
+    // `(1 - 3) + (3 + 6) == ((1 - 3) + 3) + 6 == 1 + 6 == 6 + 1 == 7`:
+    |real|::add_assoc(|real|::subtract(one, three), three, six);
+    real_sub_cancel_tail(one, three);
+    |real|::add_comm(one, six);
+}
+
+// Weil RH for the Fermat cubic curve over `F_7`:
+//   `eis_norm(J(chi_7, chi_7)) == 7` AND `J(chi_7, chi_7) * conj(J(chi_7, chi_7)) == of_real(7)`!
+public machine jacobi_sum_chi7_exact_and_weil_norm_seven()
+    ensures |proof|::Identity::<|real|::Real>(eis_norm(jacobi_sum_chi7()), real_seven()), |proof|::Identity::<Eisenstein>(eis_mul(jacobi_sum_chi7(), eis_conj(jacobi_sum_chi7())), eis_of_real(real_seven()))
+{
+    jacobi_sum_chi7_exact_value();
+    eis_norm_neg_one_sub_three_omega();
+    eis_mul_conj_eq_norm(jacobi_sum_chi7());
+}
