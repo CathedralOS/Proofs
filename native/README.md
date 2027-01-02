@@ -734,6 +734,17 @@ without legacy baggage.
   `quad_negative_pell_unit_inverse`), inductive norm multiplicativity
   (`quad_norm_product_chain`), and imaginary quadratic norm definiteness
   (`quad_imaginary_norm_nonneg`, `quad_imaginary_norm_zero_forces_sq_zero`).
+- `riemann/concrete_cyclotomic_and_artin_reciprocity.omg`: 8 concrete
+  zero-axiom Cauchy `Complex`/`Real` cyclotomic-polynomial and finite `Z/qZ`
+  DFT orthogonality theorems: exact geometric-sum identity
+  (`root_of_unity_geom_sum_identity`: `(1 - z) * sum z^k == 1 - z^n`),
+  root-of-unity sum vanishing (`root_of_unity_sum_vanishes`), cyclotomic
+  `Phi_3`, `Phi_4`, and `Phi_6` factorizations & roots
+  (`cyclotomic_phi3_implies_cube_one`, `cyclotomic_phi4_factorization`,
+  `cyclotomic_phi4_roots_pm_i`, `cyclotomic_phi6_factorization`), finite `Z/qZ`
+  DFT character orthogonality (`dft_unit_root_orthogonality_sum_zero`), and
+  diagonal unit-circle energy (`dft_diagonal_energy_eq_modulus`:
+  `sum |z^k|^2 == of_nat(n)`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1107,6 +1118,18 @@ without legacy baggage.
   (`pachner_sequence_preserves_closed_3manifold_invariants`), and arbitrary PL
   triangulation invariants of `S^3`
   (`s3_arbitrary_pachner_pl_triangulation_invariants`).
+- `poincare/concrete_morse_theory_and_heegaard_splittings.omg`: 8 concrete
+  zero-axiom Peano `Nat` 3-manifold Morse theory and Heegaard splitting theorems
+  (exercising `Omega #31255` non-recursive `HandleBirth` inside recursive
+  `HandleSeq`): exact Morse–Smale rank-nullity Euler–Poincaré identity
+  (`morse_euler_poincare_identity`), 3D Poincaré-duality Euler vanishing
+  (`morse_poincare_duality_forces_euler_zero`: `c0 + c2 == c1 + c3`), genus-`g`
+  Heegaard Euler vanishing (`heegaard_splitting_euler_zero`), handle-pair birth
+  and inductive sequence invariance (`morse_handle_birth_preserves_euler`,
+  `morse_sequence_preserves_euler_zero`), Reeb sphere recognition
+  (`reeb_sphere_handle_recognition`), and Haken connected-sum genus-0 summand
+  descent (`heegaard_connected_sum_euler_zero`,
+  `heegaard_genus_zero_summands_are_spheres`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

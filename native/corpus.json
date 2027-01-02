@@ -97,6 +97,7 @@
     {"path": "riemann/concrete_gauss_sums_and_polya_vinogradov.omg", "check_at_root": true},
     {"path": "riemann/concrete_hecke_operators_and_ramanujan_petersson.omg", "check_at_root": true},
     {"path": "riemann/concrete_quadratic_number_fields_and_galois.omg", "check_at_root": true},
+    {"path": "riemann/concrete_cyclotomic_and_artin_reciprocity.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -144,6 +145,7 @@
     {"path": "poincare/concrete_perelman_w_entropy_and_surgery.omg", "check_at_root": true},
     {"path": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg", "check_at_root": true},
     {"path": "poincare/concrete_3manifold_triangulations_and_pachner.omg", "check_at_root": true},
+    {"path": "poincare/concrete_morse_theory_and_heegaard_splittings.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1847,6 +1849,34 @@
       "source": "poincare/concrete_3manifold_triangulations_and_pachner.omg",
       "old": "    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))\n    ensures |proof|::Identity::<|nat|::Nat>(tri.edges, nat_add(tri.vertices, tri.tetrahedra))",
       "new": "    requires |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))\n    ensures |proof|::Identity::<|nat|::Nat>(tri.edges, nat_add(tri.vertices, tri.tetrahedra))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_cyclotomic_dft_energy_missing_ih",
+      "source": "riemann/concrete_cyclotomic_and_artin_reciprocity.omg",
+      "old": "        dft_diagonal_energy_eq_modulus(z, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_cyclotomic_dft_orth_missing_distinct",
+      "source": "riemann/concrete_cyclotomic_and_artin_reciprocity.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(c_pow(|complex|::multiply(z_a, |complex|::conjugate(z_b)), count), |complex|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), |complex|::multiply(z_a, |complex|::conjugate(z_b)))))",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(c_pow(|complex|::multiply(z_a, |complex|::conjugate(z_b)), count), |complex|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_morse_seq_missing_ih",
+      "source": "poincare/concrete_morse_theory_and_heegaard_splittings.omg",
+      "old": "        morse_sequence_preserves_euler_zero(tail, apply_handle_birth(pair_kind, m));\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_morse_poincare_duality_missing_b1_b2",
+      "source": "poincare/concrete_morse_theory_and_heegaard_splittings.omg",
+      "old": "    requires |proof|::Identity::<|nat|::Nat>(m.c0, nat_add(b0, d1)), |proof|::Identity::<|nat|::Nat>(m.c1, nat_add(b1, nat_add(d1, d2))), |proof|::Identity::<|nat|::Nat>(m.c2, nat_add(b2, nat_add(d2, d3))), |proof|::Identity::<|nat|::Nat>(m.c3, nat_add(b3, d3)), |proof|::Identity::<|nat|::Nat>(b0, b3), |proof|::Identity::<|nat|::Nat>(b1, b2)",
+      "new": "    requires |proof|::Identity::<|nat|::Nat>(m.c0, nat_add(b0, d1)), |proof|::Identity::<|nat|::Nat>(m.c1, nat_add(b1, nat_add(d1, d2))), |proof|::Identity::<|nat|::Nat>(m.c2, nat_add(b2, nat_add(d2, d3))), |proof|::Identity::<|nat|::Nat>(m.c3, nat_add(b3, d3)), |proof|::Identity::<|nat|::Nat>(b0, b3)",
       "expect": "cannot prove"
     }
   ]
