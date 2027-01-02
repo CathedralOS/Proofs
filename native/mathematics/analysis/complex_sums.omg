@@ -1,0 +1,835 @@
+// Concrete zero-axiom Cauchy `Complex` finite sums, complex powers,
+// Hermitian inner products (`⟨z, w⟩ = ∑ z_k * conj(w_k)`), complex
+// parallelogram law, complex Lagrange sum-of-squares identity, Hermitian
+// Cauchy-Schwarz inequality (`|⟨z, w⟩|^2 <= ||z||^2 * ||w||^2`), and 2x2
+// Hermitian Gram determinant nonnegativity over `mathematics/numbers/complex.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/complex_order.omg;
+
+public data ComplexList {
+    case Empty;
+    case Cons(head: |complex|::Complex, tail: ComplexList);
+}
+
+public data ComplexPairs {
+    case Empty;
+    case Cons(left: |complex|::Complex, right: |complex|::Complex, tail: ComplexPairs);
+}
+
+public machine complex_sum(
+    items: ComplexList
+) -> |complex|::Complex
+    terminates by items
+{
+    let outcome: |complex|::Complex = match items {
+        ComplexList::Empty -> |complex|::zero(),
+        ComplexList::Cons { head, tail } -> |complex|::add(head, complex_sum(tail))
+    };
+    outcome
+}
+
+public machine complex_scale_list(
+    factor: |complex|::Complex,
+    items: ComplexList
+) -> ComplexList
+    terminates by items
+{
+    let outcome: ComplexList = match items {
+        ComplexList::Empty -> ComplexList::Empty,
+        ComplexList::Cons { head, tail } -> ComplexList::Cons {
+                head: |complex|::multiply(factor, head),
+                tail: complex_scale_list(factor, tail)
+            }
+    };
+    outcome
+}
+
+public machine complex_conj_list(
+    items: ComplexList
+) -> ComplexList
+    terminates by items
+{
+    let outcome: ComplexList = match items {
+        ComplexList::Empty -> ComplexList::Empty,
+        ComplexList::Cons { head, tail } -> ComplexList::Cons {
+                head: |complex|::conjugate(head),
+                tail: complex_conj_list(tail)
+            }
+    };
+    outcome
+}
+
+public machine complex_pow(
+    base: |complex|::Complex,
+    exponent: |nat|::Nat
+) -> |complex|::Complex
+    terminates by exponent
+{
+    let outcome: |complex|::Complex = match exponent {
+        |nat|::Nat::Zero -> |complex|::one(),
+        |nat|::Nat::Succ { prev } -> |complex|::multiply(base, complex_pow(base, prev))
+    };
+    outcome
+}
+
+public machine real_inner(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+) -> |real|::Real {
+    |real|::add(|real|::multiply(left.re, right.re), |real|::multiply(left.im, right.im))
+}
+
+public machine hermitian_dot(
+    pairs: ComplexPairs
+) -> |complex|::Complex
+    terminates by pairs
+{
+    let outcome: |complex|::Complex = match pairs {
+        ComplexPairs::Empty -> |complex|::zero(),
+        ComplexPairs::Cons { left, right, tail } -> |complex|::add(|complex|::multiply(left, |complex|::conjugate(right)), hermitian_dot(tail))
+    };
+    outcome
+}
+
+public machine hermitian_norm_sq_left(
+    pairs: ComplexPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        ComplexPairs::Empty -> |real|::zero(),
+        ComplexPairs::Cons { left, right, tail } -> |real|::add(|complex|::norm_sq(left), hermitian_norm_sq_left(tail))
+    };
+    outcome
+}
+
+public machine hermitian_norm_sq_right(
+    pairs: ComplexPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        ComplexPairs::Empty -> |real|::zero(),
+        ComplexPairs::Cons { left, right, tail } -> |real|::add(|complex|::norm_sq(right), hermitian_norm_sq_right(tail))
+    };
+    outcome
+}
+
+public machine hermitian_norm_sq_add(
+    pairs: ComplexPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        ComplexPairs::Empty -> |real|::zero(),
+        ComplexPairs::Cons { left, right, tail } -> |real|::add(|complex|::norm_sq(|complex|::add(left, right)), hermitian_norm_sq_add(tail))
+    };
+    outcome
+}
+
+public machine hermitian_norm_sq_sub(
+    pairs: ComplexPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        ComplexPairs::Empty -> |real|::zero(),
+        ComplexPairs::Cons { left, right, tail } -> |real|::add(|complex|::norm_sq(|complex|::subtract(left, right)), hermitian_norm_sq_sub(tail))
+    };
+    outcome
+}
+
+// Complex Lagrange cross-square sum: `∑ |left_head * right_k - right_head * left_k|^2`.
+public machine complex_cross_sq(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    pairs: ComplexPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        ComplexPairs::Empty -> |real|::zero(),
+        ComplexPairs::Cons { left, right, tail } -> {
+            let det_term: |complex|::Complex = |complex|::subtract(|complex|::multiply(left_head, right), |complex|::multiply(right_head, left));
+            |real|::add(|complex|::norm_sq(det_term), complex_cross_sq(left_head, right_head, tail))
+        }
+    };
+    outcome
+}
+
+// Helper: `(a + b) + (c + d) == (a + c) + (b + d)`.
+machine real_add_add_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), |real|::add(third, fourth)), |real|::add(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    |real|::add_assoc(first, second, |real|::add(third, fourth));
+    |real|::add_assoc(second, third, fourth);
+    |real|::add_comm(second, third);
+    |real|::add_assoc(third, second, fourth);
+    |real|::add_assoc(first, third, |real|::add(second, fourth));
+}
+
+// Helper: `x + z == y` implies `y - z == x`.
+machine real_sub_eq_of_add_eq(
+    left: |real|::Real,
+    right: |real|::Real,
+    total: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(left, right), total)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(total, right), left)
+{
+    |real|::add_assoc(left, right, |real|::negate(right));
+    |real|::add_neg_right(right);
+    |real|::add_zero_right(left);
+}
+
+// Helper: `(a - b) + b == a`.
+machine real_sub_add_cancel(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(left, right), right), left)
+{
+    |real|::add_assoc(left, |real|::negate(right), right);
+    |real|::add_neg_left(right);
+    |real|::add_zero_right(left);
+}
+
+// Helper: `(a + b)^2 == (a^2 + b^2) + (ab + ab)`.
+machine real_sq_add_grouped(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(left, right), |real|::add(left, right)), |real|::add(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))))
+{
+    let ll: |real|::Real = |real|::multiply(left, left);
+    let lr: |real|::Real = |real|::multiply(left, right);
+    let rr: |real|::Real = |real|::multiply(right, right);
+    |real|::mul_add_right(left, right, |real|::add(left, right));
+    |real|::mul_add_left(left, left, right);
+    |real|::mul_add_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::add_comm(lr, rr);
+    real_add_add_swap(ll, lr, rr, lr);
+}
+
+// Helper: `(a - b)^2 + (ab + ab) == a^2 + b^2`.
+machine real_sq_sub_add_twice(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right)), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))), |real|::add(|real|::multiply(left, left), |real|::multiply(right, right)))
+{
+    let neg_right: |real|::Real = |real|::negate(right);
+    let lr: |real|::Real = |real|::multiply(left, right);
+    let neg_lr: |real|::Real = |real|::negate(lr);
+    let ll: |real|::Real = |real|::multiply(left, left);
+    let rr: |real|::Real = |real|::multiply(right, right);
+    real_sq_add_grouped(left, neg_right);
+    |real|::negate_mul_right(left, right);
+    |real|::negate_mul_negate(right, right);
+    |real|::negate_add(lr, lr);
+    |real|::add_assoc(|real|::add(ll, rr), |real|::negate(|real|::add(lr, lr)), |real|::add(lr, lr));
+    |real|::add_neg_left(|real|::add(lr, lr));
+    |real|::add_zero_right(|real|::add(ll, rr));
+}
+
+// Helper: `|u + v|^2 == (|u|^2 + |v|^2) + (real_inner(u, v) + real_inner(u, v))`.
+machine complex_norm_sq_add_identity(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::add(left, right)), |real|::add(|real|::add(|complex|::norm_sq(left), |complex|::norm_sq(right)), |real|::add(real_inner(left, right), real_inner(left, right))))
+{
+    real_sq_add_grouped(left.re, right.re);
+    real_sq_add_grouped(left.im, right.im);
+    let lre_sq: |real|::Real = |real|::multiply(left.re, left.re);
+    let rre_sq: |real|::Real = |real|::multiply(right.re, right.re);
+    let lim_sq: |real|::Real = |real|::multiply(left.im, left.im);
+    let rim_sq: |real|::Real = |real|::multiply(right.im, right.im);
+    let re_prod: |real|::Real = |real|::multiply(left.re, right.re);
+    let im_prod: |real|::Real = |real|::multiply(left.im, right.im);
+    real_add_add_swap(|real|::add(lre_sq, rre_sq), |real|::add(re_prod, re_prod), |real|::add(lim_sq, rim_sq), |real|::add(im_prod, im_prod));
+    real_add_add_swap(lre_sq, rre_sq, lim_sq, rim_sq);
+    real_add_add_swap(re_prod, re_prod, im_prod, im_prod);
+}
+
+// Helper: `|u - v|^2 + (real_inner(u, v) + real_inner(u, v)) == |u|^2 + |v|^2`.
+machine complex_norm_sq_sub_add_twice(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|complex|::norm_sq(|complex|::subtract(left, right)), |real|::add(real_inner(left, right), real_inner(left, right))), |real|::add(|complex|::norm_sq(left), |complex|::norm_sq(right)))
+{
+    let re_diff: |real|::Real = |real|::subtract(left.re, right.re);
+    let im_diff: |real|::Real = |real|::subtract(left.im, right.im);
+    let re_prod: |real|::Real = |real|::multiply(left.re, right.re);
+    let im_prod: |real|::Real = |real|::multiply(left.im, right.im);
+    let lre_sq: |real|::Real = |real|::multiply(left.re, left.re);
+    let rre_sq: |real|::Real = |real|::multiply(right.re, right.re);
+    let lim_sq: |real|::Real = |real|::multiply(left.im, left.im);
+    let rim_sq: |real|::Real = |real|::multiply(right.im, right.im);
+    real_sq_sub_add_twice(left.re, right.re);
+    real_sq_sub_add_twice(left.im, right.im);
+    real_add_add_swap(re_prod, im_prod, re_prod, im_prod);
+    real_add_add_swap(|real|::multiply(re_diff, re_diff), |real|::multiply(im_diff, im_diff), |real|::add(re_prod, re_prod), |real|::add(im_prod, im_prod));
+    real_add_add_swap(lre_sq, rre_sq, lim_sq, rim_sq);
+}
+
+// Helper: `|u + v|^2 + |u - v|^2 == (|u|^2 + |v|^2) + (|u|^2 + |v|^2)`.
+machine complex_parallelogram_scalar(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|complex|::norm_sq(|complex|::add(left, right)), |complex|::norm_sq(|complex|::subtract(left, right))), |real|::add(|real|::add(|complex|::norm_sq(left), |complex|::norm_sq(right)), |real|::add(|complex|::norm_sq(left), |complex|::norm_sq(right))))
+{
+    let sum_norms: |real|::Real = |real|::add(|complex|::norm_sq(left), |complex|::norm_sq(right));
+    let two_inner: |real|::Real = |real|::add(real_inner(left, right), real_inner(left, right));
+    let sub_norm: |real|::Real = |complex|::norm_sq(|complex|::subtract(left, right));
+    complex_norm_sq_add_identity(left, right);
+    complex_norm_sq_sub_add_twice(left, right);
+    |real|::add_assoc(sum_norms, two_inner, sub_norm);
+    |real|::add_comm(two_inner, sub_norm);
+}
+
+// Helper: `real_inner(u, v) == (u * conj(v)).re`.
+machine real_inner_eq_mul_conj_re(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(real_inner(left, right), |complex|::multiply(left, |complex|::conjugate(right)).re)
+{
+    |real|::negate_mul_right(left.im, right.im);
+    |real|::negate_involutive(|real|::multiply(left.im, right.im));
+}
+
+// Helper: `real_inner` is additive in the right argument.
+machine real_inner_add_right(
+    fixed: |complex|::Complex,
+    first: |complex|::Complex,
+    second: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(real_inner(fixed, |complex|::add(first, second)), |real|::add(real_inner(fixed, first), real_inner(fixed, second)))
+{
+    |real|::mul_add_left(fixed.re, first.re, second.re);
+    |real|::mul_add_left(fixed.im, first.im, second.im);
+    real_add_add_swap(
+        |real|::multiply(fixed.re, first.re),
+        |real|::multiply(fixed.re, second.re),
+        |real|::multiply(fixed.im, first.im),
+        |real|::multiply(fixed.im, second.im)
+    );
+}
+
+// Helper: `real_inner(z, 0) == 0`.
+machine real_inner_zero_right(
+    fixed: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(real_inner(fixed, |complex|::zero()), |real|::zero())
+{
+    |real|::mul_zero_right(fixed.re);
+    |real|::mul_zero_right(fixed.im);
+    |real|::add_zero_left(|real|::zero());
+}
+
+// Helper: complex multiplication congruence on `.re` and `.im`.
+machine complex_mul_cong_re(
+    left_one: |complex|::Complex,
+    left_two: |complex|::Complex,
+    right_one: |complex|::Complex,
+    right_two: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left_one.re, left_two.re), |proof|::Identity::<|real|::Real>(left_one.im, left_two.im), |proof|::Identity::<|real|::Real>(right_one.re, right_two.re), |proof|::Identity::<|real|::Real>(right_one.im, right_two.im)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(left_one, right_one).re, |complex|::multiply(left_two, right_two).re)
+{
+}
+
+machine complex_mul_cong_im(
+    left_one: |complex|::Complex,
+    left_two: |complex|::Complex,
+    right_one: |complex|::Complex,
+    right_two: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left_one.re, left_two.re), |proof|::Identity::<|real|::Real>(left_one.im, left_two.im), |proof|::Identity::<|real|::Real>(right_one.re, right_two.re), |proof|::Identity::<|real|::Real>(right_one.im, right_two.im)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(left_one, right_one).im, |complex|::multiply(left_two, right_two).im)
+{
+}
+
+// Helper: `real_inner(a*d, b*c) == real_inner(a*conj(b), c*conj(d))`.
+machine complex_real_inner_cross_eq(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    left_elem: |complex|::Complex,
+    right_elem: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(real_inner(|complex|::multiply(left_head, right_elem), |complex|::multiply(right_head, left_elem)), real_inner(|complex|::multiply(left_head, |complex|::conjugate(right_head)), |complex|::multiply(left_elem, |complex|::conjugate(right_elem))))
+{
+    let ad: |complex|::Complex = |complex|::multiply(left_head, right_elem);
+    let bc: |complex|::Complex = |complex|::multiply(right_head, left_elem);
+    let conj_b: |complex|::Complex = |complex|::conjugate(right_head);
+    let conj_c: |complex|::Complex = |complex|::conjugate(left_elem);
+    let conj_d: |complex|::Complex = |complex|::conjugate(right_elem);
+    let a_conj_b: |complex|::Complex = |complex|::multiply(left_head, conj_b);
+    let c_conj_d: |complex|::Complex = |complex|::multiply(left_elem, conj_d);
+    let conj_b_conj_c: |complex|::Complex = |complex|::multiply(conj_b, conj_c);
+    let conj_c_d: |complex|::Complex = |complex|::multiply(conj_c, right_elem);
+    // Express both sides as `.re` of products of `a, d, conj(b), conj(c)`.
+    real_inner_eq_mul_conj_re(ad, bc);
+    real_inner_eq_mul_conj_re(a_conj_b, c_conj_d);
+    // `conj(b*c) == conj(b)*conj(c)`.
+    |complex_norm|::conjugate_mul_re(right_head, left_elem);
+    |complex_norm|::conjugate_mul_im(right_head, left_elem);
+    complex_mul_cong_re(ad, ad, |complex|::conjugate(bc), conj_b_conj_c);
+    // `(a*d)*(conj(b)*conj(c)) == a*(d*(conj(b)*conj(c)))`.
+    |complex_norm|::mul_assoc_re(left_head, right_elem, conj_b_conj_c);
+    // `d*(conj(b)*conj(c)) == (d*conj(b))*conj(c) == (conj(b)*d)*conj(c) == conj(b)*(d*conj(c)) == conj(b)*(conj(c)*d)`.
+    |complex_norm|::mul_assoc_re(right_elem, conj_b, conj_c);
+    |complex_norm|::mul_assoc_im(right_elem, conj_b, conj_c);
+    |complex|::mul_comm_re(right_elem, conj_b);
+    |complex|::mul_comm_im(right_elem, conj_b);
+    complex_mul_cong_re(|complex|::multiply(right_elem, conj_b), |complex|::multiply(conj_b, right_elem), conj_c, conj_c);
+    complex_mul_cong_im(|complex|::multiply(right_elem, conj_b), |complex|::multiply(conj_b, right_elem), conj_c, conj_c);
+    |complex_norm|::mul_assoc_re(conj_b, right_elem, conj_c);
+    |complex_norm|::mul_assoc_im(conj_b, right_elem, conj_c);
+    |complex|::mul_comm_re(right_elem, conj_c);
+    |complex|::mul_comm_im(right_elem, conj_c);
+    complex_mul_cong_re(conj_b, conj_b, |complex|::multiply(right_elem, conj_c), conj_c_d);
+    complex_mul_cong_im(conj_b, conj_b, |complex|::multiply(right_elem, conj_c), conj_c_d);
+    // Combine: `a*(d*(conj(b)*conj(c))) == a*(conj(b)*(conj(c)*d)) == (a*conj(b))*(conj(c)*d)`.
+    complex_mul_cong_re(left_head, left_head, |complex|::multiply(right_elem, conj_b_conj_c), |complex|::multiply(conj_b, conj_c_d));
+    |complex_norm|::mul_assoc_re(left_head, conj_b, conj_c_d);
+    // Show `conj(c*conj(d)) == conj(c)*d`.
+    |complex_norm|::conjugate_mul_re(left_elem, conj_d);
+    |complex_norm|::conjugate_mul_im(left_elem, conj_d);
+    |complex|::conjugate_involutive_re(right_elem);
+    |complex|::conjugate_involutive_im(right_elem);
+    complex_mul_cong_re(conj_c, conj_c, |complex|::conjugate(conj_d), right_elem);
+    complex_mul_cong_im(conj_c, conj_c, |complex|::conjugate(conj_d), right_elem);
+    complex_mul_cong_re(a_conj_b, a_conj_b, |complex|::conjugate(c_conj_d), conj_c_d);
+}
+
+// Helper: `|a*d - b*c|^2 + 2*real_inner(a*conj(b), c*conj(d)) == |a|^2*|d|^2 + |b|^2*|c|^2`.
+machine complex_lagrange_term_identity(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    left_elem: |complex|::Complex,
+    right_elem: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|complex|::norm_sq(|complex|::subtract(|complex|::multiply(left_head, right_elem), |complex|::multiply(right_head, left_elem))), |real|::add(real_inner(|complex|::multiply(left_head, |complex|::conjugate(right_head)), |complex|::multiply(left_elem, |complex|::conjugate(right_elem))), real_inner(|complex|::multiply(left_head, |complex|::conjugate(right_head)), |complex|::multiply(left_elem, |complex|::conjugate(right_elem))))), |real|::add(|real|::multiply(|complex|::norm_sq(left_head), |complex|::norm_sq(right_elem)), |real|::multiply(|complex|::norm_sq(right_head), |complex|::norm_sq(left_elem))))
+{
+    let ad: |complex|::Complex = |complex|::multiply(left_head, right_elem);
+    let bc: |complex|::Complex = |complex|::multiply(right_head, left_elem);
+    complex_norm_sq_sub_add_twice(ad, bc);
+    complex_real_inner_cross_eq(left_head, right_head, left_elem, right_elem);
+    |complex_norm|::norm_sq_mul(left_head, right_elem);
+    |complex_norm|::norm_sq_mul(right_head, left_elem);
+}
+
+// Helper: `(|a|^2 + A)(|b|^2 + B) == (A*B + |a*conj(b)|^2) + (|a|^2*B + |b|^2*A)`.
+machine complex_cauchy_product_expand(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    norm_left: |real|::Real,
+    norm_right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(|complex|::norm_sq(left_head), norm_left), |real|::add(|complex|::norm_sq(right_head), norm_right)), |real|::add(|real|::add(|real|::multiply(norm_left, norm_right), |complex|::norm_sq(|complex|::multiply(left_head, |complex|::conjugate(right_head)))), |real|::add(|real|::multiply(|complex|::norm_sq(left_head), norm_right), |real|::multiply(|complex|::norm_sq(right_head), norm_left))))
+{
+    let na: |real|::Real = |complex|::norm_sq(left_head);
+    let nb: |real|::Real = |complex|::norm_sq(right_head);
+    let nab: |real|::Real = |complex|::norm_sq(|complex|::multiply(left_head, |complex|::conjugate(right_head)));
+    |real|::mul_add_right(na, norm_left, |real|::add(nb, norm_right));
+    |real|::mul_add_left(na, nb, norm_right);
+    |real|::mul_add_left(norm_left, nb, norm_right);
+    |real|::mul_comm(norm_left, nb);
+    |complex_norm|::norm_sq_mul(left_head, |complex|::conjugate(right_head));
+    |complex|::norm_sq_conjugate(right_head);
+    |real|::add_comm(|real|::multiply(nb, norm_left), |real|::multiply(norm_left, norm_right));
+    real_add_add_swap(nab, |real|::multiply(na, norm_right), |real|::multiply(norm_left, norm_right), |real|::multiply(nb, norm_left));
+    |real|::add_comm(nab, |real|::multiply(norm_left, norm_right));
+}
+
+// 1. Scalar linearity of finite complex sums (real part).
+public machine complex_sum_scale_re(
+    factor: |complex|::Complex,
+    items: ComplexList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(complex_sum(complex_scale_list(factor, items)).re, |complex|::multiply(factor, complex_sum(items)).re)
+{
+    transition items {
+        ComplexList::Empty -> empty_case(factor),
+        ComplexList::Cons { head, tail } -> cons_case(factor, head, tail)
+    }
+
+    machine empty_case(
+        factor: |complex|::Complex
+    ) {
+        |complex|::mul_zero_right_re(factor);
+    }
+
+    machine cons_case(
+        factor: |complex|::Complex,
+        head: |complex|::Complex,
+        tail: ComplexList
+    ) {
+        complex_sum_scale_re(factor, tail);
+        |complex_norm|::mul_add_left_re(factor, head, complex_sum(tail));
+    }
+}
+
+// 2. Scalar linearity of finite complex sums (imaginary part).
+public machine complex_sum_scale_im(
+    factor: |complex|::Complex,
+    items: ComplexList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(complex_sum(complex_scale_list(factor, items)).im, |complex|::multiply(factor, complex_sum(items)).im)
+{
+    transition items {
+        ComplexList::Empty -> empty_case(factor),
+        ComplexList::Cons { head, tail } -> cons_case(factor, head, tail)
+    }
+
+    machine empty_case(
+        factor: |complex|::Complex
+    ) {
+        |complex|::mul_zero_right_im(factor);
+    }
+
+    machine cons_case(
+        factor: |complex|::Complex,
+        head: |complex|::Complex,
+        tail: ComplexList
+    ) {
+        complex_sum_scale_im(factor, tail);
+        |complex_norm|::mul_add_left_im(factor, head, complex_sum(tail));
+    }
+}
+
+// 3. Conjugation distributes over finite complex sums (real part).
+public machine complex_sum_conj_re(
+    items: ComplexList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(complex_sum(complex_conj_list(items)).re, |complex|::conjugate(complex_sum(items)).re)
+{
+    transition items {
+        ComplexList::Empty -> empty_case(),
+        ComplexList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: ComplexList
+    ) {
+        complex_sum_conj_re(tail);
+    }
+}
+
+// 4. Conjugation distributes over finite complex sums (imaginary part).
+public machine complex_sum_conj_im(
+    items: ComplexList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(complex_sum(complex_conj_list(items)).im, |complex|::conjugate(complex_sum(items)).im)
+{
+    transition items {
+        ComplexList::Empty -> empty_case(),
+        ComplexList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |real|::negate_zero();
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: ComplexList
+    ) {
+        complex_sum_conj_im(tail);
+        |real|::negate_add(head.im, complex_sum(tail).im);
+    }
+}
+
+// 5. Norm-square of complex powers: `|z^n|^2 == (|z|^2)^n` (step law `|z^(n+1)|^2 == |z|^2 * |z^n|^2`).
+public machine complex_pow_norm_sq_succ(
+    base: |complex|::Complex,
+    exponent: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(complex_pow(base, |nat|::Nat::Succ { prev: exponent })), |real|::multiply(|complex|::norm_sq(base), |complex|::norm_sq(complex_pow(base, exponent))))
+{
+    |complex_norm|::norm_sq_mul(base, complex_pow(base, exponent));
+}
+
+// 6. Unit-modulus closure under complex powers: `|z|^2 == 1 -> |z^n|^2 == 1`.
+public machine complex_pow_unit_norm_sq(
+    base: |complex|::Complex,
+    exponent: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(base), |real|::one())
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(complex_pow(base, exponent)), |real|::one())
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev)
+    }
+
+    machine zero_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine succ_case(
+        base: |complex|::Complex,
+        prev: |nat|::Nat
+    ) {
+        complex_pow_unit_norm_sq(base, prev);
+        |complex_norm|::norm_sq_mul(base, complex_pow(base, prev));
+        |real|::mul_one_left(|real|::one());
+    }
+}
+
+// 7. Hermitian squared norm is nonnegative.
+public machine hermitian_norm_sq_nonneg(
+    pairs: ComplexPairs
+)
+    terminates by pairs
+    ensures |real|::Nonneg(hermitian_norm_sq_left(pairs))
+{
+    transition pairs {
+        ComplexPairs::Empty -> empty_case(),
+        ComplexPairs::Cons { left, right, tail } -> cons_case(left, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        left: |complex|::Complex,
+        tail: ComplexPairs
+    ) {
+        hermitian_norm_sq_nonneg(tail);
+        |complex_order|::norm_sq_nonneg(left);
+        |real|::nonneg_add(|complex|::norm_sq(left), hermitian_norm_sq_left(tail));
+    }
+}
+
+// 8. Complex Parallelogram Law in `ℂ^n`: `||z + w||^2 + ||z - w||^2 == 2 (||z||^2 + ||w||^2)`.
+public machine complex_parallelogram_law(
+    pairs: ComplexPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(hermitian_norm_sq_add(pairs), hermitian_norm_sq_sub(pairs)), |real|::add(|real|::add(hermitian_norm_sq_left(pairs), hermitian_norm_sq_right(pairs)), |real|::add(hermitian_norm_sq_left(pairs), hermitian_norm_sq_right(pairs))))
+{
+    transition pairs {
+        ComplexPairs::Empty -> empty_case(),
+        ComplexPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |complex|::Complex,
+        right: |complex|::Complex,
+        tail: ComplexPairs
+    ) {
+        let nl: |real|::Real = |complex|::norm_sq(left);
+        let nr: |real|::Real = |complex|::norm_sq(right);
+        complex_parallelogram_law(tail);
+        complex_parallelogram_scalar(left, right);
+        real_add_add_swap(
+            |complex|::norm_sq(|complex|::add(left, right)),
+            hermitian_norm_sq_add(tail),
+            |complex|::norm_sq(|complex|::subtract(left, right)),
+            hermitian_norm_sq_sub(tail)
+        );
+        real_add_add_swap(
+            |real|::add(nl, nr),
+            |real|::add(nl, nr),
+            |real|::add(hermitian_norm_sq_left(tail), hermitian_norm_sq_right(tail)),
+            |real|::add(hermitian_norm_sq_left(tail), hermitian_norm_sq_right(tail))
+        );
+        real_add_add_swap(nl, nr, hermitian_norm_sq_left(tail), hermitian_norm_sq_right(tail));
+    }
+}
+
+// 9. Complex cross-square sum is nonnegative.
+public machine complex_cross_sq_nonneg(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    pairs: ComplexPairs
+)
+    terminates by pairs
+    ensures |real|::Nonneg(complex_cross_sq(left_head, right_head, pairs))
+{
+    transition pairs {
+        ComplexPairs::Empty -> empty_case(),
+        ComplexPairs::Cons { left, right, tail } -> cons_case(left_head, right_head, left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        left_head: |complex|::Complex,
+        right_head: |complex|::Complex,
+        left: |complex|::Complex,
+        right: |complex|::Complex,
+        tail: ComplexPairs
+    ) {
+        let det_term: |complex|::Complex = |complex|::subtract(|complex|::multiply(left_head, right), |complex|::multiply(right_head, left));
+        complex_cross_sq_nonneg(left_head, right_head, tail);
+        |complex_order|::norm_sq_nonneg(det_term);
+        |real|::nonneg_add(|complex|::norm_sq(det_term), complex_cross_sq(left_head, right_head, tail));
+    }
+}
+
+// 10. Complex Lagrange Sum-of-Squares Identity in `ℂ^n`:
+//     `∑ |a d_k - b c_k|^2 + 2 Re(a conj(b) conj(⟨c, d⟩)) == |a|^2 ||d||^2 + |b|^2 ||c||^2`.
+public machine complex_cross_sq_identity(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    pairs: ComplexPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(complex_cross_sq(left_head, right_head, pairs), |real|::add(real_inner(|complex|::multiply(left_head, |complex|::conjugate(right_head)), hermitian_dot(pairs)), real_inner(|complex|::multiply(left_head, |complex|::conjugate(right_head)), hermitian_dot(pairs)))), |real|::add(|real|::multiply(|complex|::norm_sq(left_head), hermitian_norm_sq_right(pairs)), |real|::multiply(|complex|::norm_sq(right_head), hermitian_norm_sq_left(pairs))))
+{
+    transition pairs {
+        ComplexPairs::Empty -> empty_case(left_head, right_head),
+        ComplexPairs::Cons { left, right, tail } -> cons_case(left_head, right_head, left, right, tail)
+    }
+
+    machine empty_case(
+        left_head: |complex|::Complex,
+        right_head: |complex|::Complex
+    ) {
+        let a_conj_b: |complex|::Complex = |complex|::multiply(left_head, |complex|::conjugate(right_head));
+        real_inner_zero_right(a_conj_b);
+        |real|::mul_zero_right(|complex|::norm_sq(left_head));
+        |real|::mul_zero_right(|complex|::norm_sq(right_head));
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine cons_case(
+        left_head: |complex|::Complex,
+        right_head: |complex|::Complex,
+        left: |complex|::Complex,
+        right: |complex|::Complex,
+        tail: ComplexPairs
+    ) {
+        let a_conj_b: |complex|::Complex = |complex|::multiply(left_head, |complex|::conjugate(right_head));
+        let c_conj_d: |complex|::Complex = |complex|::multiply(left, |complex|::conjugate(right));
+        let na: |real|::Real = |complex|::norm_sq(left_head);
+        let nb: |real|::Real = |complex|::norm_sq(right_head);
+        let det_term: |complex|::Complex = |complex|::subtract(|complex|::multiply(left_head, right), |complex|::multiply(right_head, left));
+        let inner_head: |real|::Real = real_inner(a_conj_b, c_conj_d);
+        let inner_tail: |real|::Real = real_inner(a_conj_b, hermitian_dot(tail));
+        complex_cross_sq_identity(left_head, right_head, tail);
+        complex_lagrange_term_identity(left_head, right_head, left, right);
+        real_inner_add_right(a_conj_b, c_conj_d, hermitian_dot(tail));
+        real_add_add_swap(inner_head, inner_tail, inner_head, inner_tail);
+        |real|::mul_add_left(na, |complex|::norm_sq(right), hermitian_norm_sq_right(tail));
+        |real|::mul_add_left(nb, |complex|::norm_sq(left), hermitian_norm_sq_left(tail));
+        real_add_add_swap(
+            |complex|::norm_sq(det_term),
+            complex_cross_sq(left_head, right_head, tail),
+            |real|::add(inner_head, inner_head),
+            |real|::add(inner_tail, inner_tail)
+        );
+        real_add_add_swap(
+            |real|::multiply(na, |complex|::norm_sq(right)),
+            |real|::multiply(nb, |complex|::norm_sq(left)),
+            |real|::multiply(na, hermitian_norm_sq_right(tail)),
+            |real|::multiply(nb, hermitian_norm_sq_left(tail))
+        );
+    }
+}
+
+// Helper for the Hermitian Cauchy-Schwarz inductive step:
+// `(|a|^2 + A)(|b|^2 + B) - |a*conj(b) + D|^2 == (A*B - |D|^2) + complex_cross_sq(a, b, tail)`.
+machine hermitian_cauchy_schwarz_step_gap(
+    left_head: |complex|::Complex,
+    right_head: |complex|::Complex,
+    tail: ComplexPairs
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::add(|complex|::norm_sq(left_head), hermitian_norm_sq_left(tail)), |real|::add(|complex|::norm_sq(right_head), hermitian_norm_sq_right(tail))), |complex|::norm_sq(|complex|::add(|complex|::multiply(left_head, |complex|::conjugate(right_head)), hermitian_dot(tail)))), |real|::add(|real|::subtract(|real|::multiply(hermitian_norm_sq_left(tail), hermitian_norm_sq_right(tail)), |complex|::norm_sq(hermitian_dot(tail))), complex_cross_sq(left_head, right_head, tail)))
+{
+    let a_conj_b: |complex|::Complex = |complex|::multiply(left_head, |complex|::conjugate(right_head));
+    let dot_tail: |complex|::Complex = hermitian_dot(tail);
+    let norm_l: |real|::Real = hermitian_norm_sq_left(tail);
+    let norm_r: |real|::Real = hermitian_norm_sq_right(tail);
+    let nab: |real|::Real = |complex|::norm_sq(a_conj_b);
+    let dot_norm: |real|::Real = |complex|::norm_sq(dot_tail);
+    let gap_tail: |real|::Real = |real|::subtract(|real|::multiply(norm_l, norm_r), dot_norm);
+    let cross: |real|::Real = complex_cross_sq(left_head, right_head, tail);
+    let two_inner: |real|::Real = |real|::add(real_inner(a_conj_b, dot_tail), real_inner(a_conj_b, dot_tail));
+    let next_dot: |complex|::Complex = |complex|::add(a_conj_b, dot_tail);
+    let next_prod: |real|::Real = |real|::multiply(|real|::add(|complex|::norm_sq(left_head), norm_l), |real|::add(|complex|::norm_sq(right_head), norm_r));
+    complex_cross_sq_identity(left_head, right_head, tail);
+    complex_cauchy_product_expand(left_head, right_head, norm_l, norm_r);
+    complex_norm_sq_add_identity(a_conj_b, dot_tail);
+    real_sub_add_cancel(|real|::multiply(norm_l, norm_r), dot_norm);
+    |real|::add_comm(nab, dot_norm);
+    real_add_add_swap(gap_tail, cross, |real|::add(dot_norm, nab), two_inner);
+    |real|::add_assoc(gap_tail, dot_norm, nab);
+    real_sub_eq_of_add_eq(|real|::add(gap_tail, cross), |complex|::norm_sq(next_dot), next_prod);
+}
+
+// 11. Concrete Hermitian Cauchy-Schwarz Inequality in `ℂ^n`:
+//     `|⟨z, w⟩|^2 <= (∑ |z_k|^2) * (∑ |w_k|^2)`.
+public machine hermitian_cauchy_schwarz(
+    pairs: ComplexPairs
+)
+    terminates by pairs
+    ensures |real|::Le(|complex|::norm_sq(hermitian_dot(pairs)), |real|::multiply(hermitian_norm_sq_left(pairs), hermitian_norm_sq_right(pairs)))
+{
+    transition pairs {
+        ComplexPairs::Empty -> empty_case(),
+        ComplexPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |complex|::norm_sq_zero();
+        |real|::mul_zero_right(|real|::zero());
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |complex|::Complex,
+        right: |complex|::Complex,
+        tail: ComplexPairs
+    ) {
+        hermitian_cauchy_schwarz(tail);
+        complex_cross_sq_nonneg(left, right, tail);
+        hermitian_cauchy_schwarz_step_gap(left, right, tail);
+        |real|::nonneg_add(
+            |real|::subtract(|real|::multiply(hermitian_norm_sq_left(tail), hermitian_norm_sq_right(tail)), |complex|::norm_sq(hermitian_dot(tail))),
+            complex_cross_sq(left, right, tail)
+        );
+    }
+}
+
+// 12. Concrete 2x2 Hermitian Gram Determinant Nonnegativity:
+//     `0 <= (∑ |z_k|^2)(∑ |w_k|^2) - |⟨z, w⟩|^2`.
+public machine hermitian_gram2_det_nonneg(
+    pairs: ComplexPairs
+)
+    ensures |real|::Nonneg(|real|::subtract(|real|::multiply(hermitian_norm_sq_left(pairs), hermitian_norm_sq_right(pairs)), |complex|::norm_sq(hermitian_dot(pairs))))
+{
+    hermitian_cauchy_schwarz(pairs);
+}

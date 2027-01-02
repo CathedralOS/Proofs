@@ -1,0 +1,957 @@
+// Concrete zero-axiom Cauchy `Real` finite sums, powers, finite triangle
+// inequality, Euclidean inner-product identities (parallelogram law), Lagrange
+// sum-of-squares identity, Cauchy-Schwarz inequality, and 2x2 Gram determinant
+// nonnegativity over `{omega}/language/core/math/real.omg`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+public data RealList {
+    case Empty;
+    case Cons(head: |real|::Real, tail: RealList);
+}
+
+public data RealPairs {
+    case Empty;
+    case Cons(left: |real|::Real, right: |real|::Real, tail: RealPairs);
+}
+
+public machine sum_list(
+    items: RealList
+) -> |real|::Real
+    terminates by items
+{
+    let outcome: |real|::Real = match items {
+        RealList::Empty -> |real|::zero(),
+        RealList::Cons { head, tail } -> |real|::add(head, sum_list(tail))
+    };
+    outcome
+}
+
+public machine sum_abs(
+    items: RealList
+) -> |real|::Real
+    terminates by items
+{
+    let outcome: |real|::Real = match items {
+        RealList::Empty -> |real|::zero(),
+        RealList::Cons { head, tail } -> |real|::add(|real|::abs(head), sum_abs(tail))
+    };
+    outcome
+}
+
+public machine sum_squares(
+    items: RealList
+) -> |real|::Real
+    terminates by items
+{
+    let outcome: |real|::Real = match items {
+        RealList::Empty -> |real|::zero(),
+        RealList::Cons { head, tail } -> |real|::add(|real|::multiply(head, head), sum_squares(tail))
+    };
+    outcome
+}
+
+public machine scale_list(
+    factor: |real|::Real,
+    items: RealList
+) -> RealList
+    terminates by items
+{
+    let outcome: RealList = match items {
+        RealList::Empty -> RealList::Empty,
+        RealList::Cons { head, tail } -> RealList::Cons {
+                head: |real|::multiply(factor, head),
+                tail: scale_list(factor, tail)
+            }
+    };
+    outcome
+}
+
+public machine negate_list(
+    items: RealList
+) -> RealList
+    terminates by items
+{
+    let outcome: RealList = match items {
+        RealList::Empty -> RealList::Empty,
+        RealList::Cons { head, tail } -> RealList::Cons { head: |real|::negate(head), tail: negate_list(tail) }
+    };
+    outcome
+}
+
+public machine append_list(
+    left: RealList,
+    right: RealList
+) -> RealList
+    terminates by left
+{
+    let outcome: RealList = match left {
+        RealList::Empty -> right,
+        RealList::Cons { head, tail } -> RealList::Cons { head: head, tail: append_list(tail, right) }
+    };
+    outcome
+}
+
+public machine pow_real(
+    base: |real|::Real,
+    exponent: |nat|::Nat
+) -> |real|::Real
+    terminates by exponent
+{
+    let outcome: |real|::Real = match exponent {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(base, pow_real(base, prev))
+    };
+    outcome
+}
+
+public machine dot_product(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(|real|::multiply(left, right), dot_product(tail))
+    };
+    outcome
+}
+
+public machine norm_sq_left(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(|real|::multiply(left, left), norm_sq_left(tail))
+    };
+    outcome
+}
+
+public machine norm_sq_right(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(|real|::multiply(right, right), norm_sq_right(tail))
+    };
+    outcome
+}
+
+public machine sum_left(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(left, sum_left(tail))
+    };
+    outcome
+}
+
+public machine sum_right(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(right, sum_right(tail))
+    };
+    outcome
+}
+
+public machine sum_pair_add(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(|real|::add(left, right), sum_pair_add(tail))
+    };
+    outcome
+}
+
+public machine sum_pair_sub(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> |real|::add(|real|::subtract(left, right), sum_pair_sub(tail))
+    };
+    outcome
+}
+
+public machine norm_sq_add(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> {
+            let pair_sum: |real|::Real = |real|::add(left, right);
+            |real|::add(|real|::multiply(pair_sum, pair_sum), norm_sq_add(tail))
+        }
+    };
+    outcome
+}
+
+public machine norm_sq_sub(
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> {
+            let pair_diff: |real|::Real = |real|::subtract(left, right);
+            |real|::add(|real|::multiply(pair_diff, pair_diff), norm_sq_sub(tail))
+        }
+    };
+    outcome
+}
+
+// Sum of cross-product squares `∑ (left_head * right_k - right_head * left_k)^2`,
+// powering the Lagrange identity and zero-axiom Cauchy-Schwarz proof.
+public machine cross_sq(
+    left_head: |real|::Real,
+    right_head: |real|::Real,
+    pairs: RealPairs
+) -> |real|::Real
+    terminates by pairs
+{
+    let outcome: |real|::Real = match pairs {
+        RealPairs::Empty -> |real|::zero(),
+        RealPairs::Cons { left, right, tail } -> {
+            let det_term: |real|::Real = |real|::subtract(|real|::multiply(left_head, right), |real|::multiply(right_head, left));
+            |real|::add(|real|::multiply(det_term, det_term), cross_sq(left_head, right_head, tail))
+        }
+    };
+    outcome
+}
+
+// Ring helper: `(a + b) + (c + d) == (a + c) + (b + d)`.
+machine real_add_add_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), |real|::add(third, fourth)), |real|::add(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    |real|::add_assoc(first, second, |real|::add(third, fourth));
+    |real|::add_assoc(second, third, fourth);
+    |real|::add_comm(second, third);
+    |real|::add_assoc(third, second, fourth);
+    |real|::add_assoc(first, third, |real|::add(second, fourth));
+}
+
+// Ring helper: `x + z == y` implies `y - z == x`.
+machine real_sub_eq_of_add_eq(
+    left: |real|::Real,
+    right: |real|::Real,
+    total: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(left, right), total)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(total, right), left)
+{
+    |real|::add_assoc(left, right, |real|::negate(right));
+    |real|::add_neg_right(right);
+    |real|::add_zero_right(left);
+}
+
+// Ring helper: `(a - b) + b == a`.
+machine real_sub_add_cancel(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(left, right), right), left)
+{
+    |real|::add_assoc(left, |real|::negate(right), right);
+    |real|::add_neg_left(right);
+    |real|::add_zero_right(left);
+}
+
+// Ring helper: `(a + b)^2 == (a^2 + 2ab) + b^2`.
+machine real_sq_add(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(left, right), |real|::add(left, right)), |real|::add(|real|::add(|real|::multiply(left, left), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))), |real|::multiply(right, right)))
+{
+    |real|::mul_add_right(left, right, |real|::add(left, right));
+    |real|::mul_add_left(left, left, right);
+    |real|::mul_add_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::add_assoc(|real|::multiply(left, left), |real|::multiply(left, right), |real|::add(|real|::multiply(left, right), |real|::multiply(right, right)));
+    |real|::add_assoc(|real|::multiply(left, right), |real|::multiply(left, right), |real|::multiply(right, right));
+    |real|::add_assoc(|real|::multiply(left, left), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right)), |real|::multiply(right, right));
+}
+
+// Ring helper: `(a - b)^2 + (ab + ab) == a^2 + b^2`.
+machine real_sq_sub_add_twice(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right)), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))), |real|::add(|real|::multiply(left, left), |real|::multiply(right, right)))
+{
+    let neg_right: |real|::Real = |real|::negate(right);
+    let lr: |real|::Real = |real|::multiply(left, right);
+    let neg_lr: |real|::Real = |real|::negate(lr);
+    let ll: |real|::Real = |real|::multiply(left, left);
+    let rr: |real|::Real = |real|::multiply(right, right);
+    real_sq_add(left, neg_right);
+    |real|::negate_mul_right(left, right);
+    |real|::negate_mul_negate(right, right);
+    |real|::negate_add(lr, lr);
+    |real|::add_comm(|real|::add(ll, |real|::add(neg_lr, neg_lr)), rr);
+    |real|::add_assoc(rr, ll, |real|::add(neg_lr, neg_lr));
+    |real|::add_assoc(|real|::add(rr, ll), |real|::negate(|real|::add(lr, lr)), |real|::add(lr, lr));
+    |real|::add_neg_left(|real|::add(lr, lr));
+    |real|::add_zero_right(|real|::add(rr, ll));
+    |real|::add_comm(rr, ll);
+}
+
+// Ring helper: `(a + b)^2 + (a - b)^2 == (a^2 + b^2) + (a^2 + b^2)`.
+machine real_parallelogram_scalar(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(|real|::add(left, right), |real|::add(left, right)), |real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right))), |real|::add(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)), |real|::add(|real|::multiply(left, left), |real|::multiply(right, right))))
+{
+    let ll: |real|::Real = |real|::multiply(left, left);
+    let rr: |real|::Real = |real|::multiply(right, right);
+    let two_lr: |real|::Real = |real|::add(|real|::multiply(left, right), |real|::multiply(left, right));
+    let sub_sq: |real|::Real = |real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right));
+    real_sq_add(left, right);
+    real_sq_sub_add_twice(left, right);
+    |real|::add_assoc(ll, two_lr, rr);
+    |real|::add_comm(two_lr, rr);
+    |real|::add_assoc(ll, rr, two_lr);
+    |real|::add_assoc(|real|::add(ll, rr), two_lr, sub_sq);
+    |real|::add_comm(two_lr, sub_sq);
+}
+
+// Ring helper: `(ad - bc)^2 + (ab + ab)(cd) == a^2 d^2 + b^2 c^2`.
+machine real_lagrange_term_identity(
+    left_head: |real|::Real,
+    right_head: |real|::Real,
+    left_elem: |real|::Real,
+    right_elem: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(|real|::subtract(|real|::multiply(left_head, right_elem), |real|::multiply(right_head, left_elem)), |real|::subtract(|real|::multiply(left_head, right_elem), |real|::multiply(right_head, left_elem))), |real|::multiply(|real|::add(|real|::multiply(left_head, right_head), |real|::multiply(left_head, right_head)), |real|::multiply(left_elem, right_elem))), |real|::add(|real|::multiply(|real|::multiply(left_head, left_head), |real|::multiply(right_elem, right_elem)), |real|::multiply(|real|::multiply(right_head, right_head), |real|::multiply(left_elem, left_elem))))
+{
+    let ad: |real|::Real = |real|::multiply(left_head, right_elem);
+    let bc: |real|::Real = |real|::multiply(right_head, left_elem);
+    let ab: |real|::Real = |real|::multiply(left_head, right_head);
+    let cd: |real|::Real = |real|::multiply(left_elem, right_elem);
+    real_sq_sub_add_twice(ad, bc);
+    // Show `ad * bc == ab * cd`.
+    |real|::mul_assoc(left_head, right_elem, bc);
+    |real|::mul_assoc(right_elem, right_head, left_elem);
+    |real|::mul_comm(right_elem, right_head);
+    |real|::mul_assoc(right_head, right_elem, left_elem);
+    |real|::mul_comm(right_elem, left_elem);
+    |real|::mul_assoc(left_head, right_head, cd);
+    |real|::mul_add_right(ab, ab, cd);
+    // Show `ad * ad == (a*a) * (d*d)`.
+    |real|::mul_assoc(left_head, right_elem, ad);
+    |real|::mul_assoc(right_elem, left_head, right_elem);
+    |real|::mul_comm(right_elem, left_head);
+    |real|::mul_assoc(left_head, right_elem, right_elem);
+    |real|::mul_assoc(left_head, left_head, |real|::multiply(right_elem, right_elem));
+    // Show `bc * bc == (b*b) * (c*c)`.
+    |real|::mul_assoc(right_head, left_elem, bc);
+    |real|::mul_assoc(left_elem, right_head, left_elem);
+    |real|::mul_comm(left_elem, right_head);
+    |real|::mul_assoc(right_head, left_elem, left_elem);
+    |real|::mul_assoc(right_head, right_head, |real|::multiply(left_elem, left_elem));
+}
+
+// Ring helper: `(a^2 + A)(b^2 + B) == (A*B + a^2*b^2) + (a^2*B + b^2*A)`.
+machine real_cauchy_product_expand(
+    left_head: |real|::Real,
+    right_head: |real|::Real,
+    norm_left: |real|::Real,
+    norm_right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(|real|::multiply(left_head, left_head), norm_left), |real|::add(|real|::multiply(right_head, right_head), norm_right)), |real|::add(|real|::add(|real|::multiply(norm_left, norm_right), |real|::multiply(|real|::multiply(left_head, right_head), |real|::multiply(left_head, right_head))), |real|::add(|real|::multiply(|real|::multiply(left_head, left_head), norm_right), |real|::multiply(|real|::multiply(right_head, right_head), norm_left))))
+{
+    let aa: |real|::Real = |real|::multiply(left_head, left_head);
+    let bb: |real|::Real = |real|::multiply(right_head, right_head);
+    let ab: |real|::Real = |real|::multiply(left_head, right_head);
+    |real|::mul_add_right(aa, norm_left, |real|::add(bb, norm_right));
+    |real|::mul_add_left(aa, bb, norm_right);
+    |real|::mul_add_left(norm_left, bb, norm_right);
+    |real|::mul_comm(norm_left, bb);
+    // `aa * bb == ab * ab`.
+    |real|::mul_assoc(left_head, right_head, ab);
+    |real|::mul_assoc(right_head, left_head, right_head);
+    |real|::mul_comm(right_head, left_head);
+    |real|::mul_assoc(left_head, right_head, right_head);
+    |real|::mul_assoc(left_head, left_head, bb);
+    // Rearrange `(aa*bb + aa*B) + (bb*A + A*B) == (A*B + ab*ab) + (aa*B + bb*A)`.
+    |real|::add_comm(|real|::multiply(bb, norm_left), |real|::multiply(norm_left, norm_right));
+    real_add_add_swap(|real|::multiply(ab, ab), |real|::multiply(aa, norm_right), |real|::multiply(norm_left, norm_right), |real|::multiply(bb, norm_left));
+    |real|::add_comm(|real|::multiply(ab, ab), |real|::multiply(norm_left, norm_right));
+}
+
+// 1. Finite sum over concatenated lists.
+public machine sum_append(
+    left: RealList,
+    right: RealList
+)
+    terminates by left
+    ensures |proof|::Identity::<|real|::Real>(sum_list(append_list(left, right)), |real|::add(sum_list(left), sum_list(right)))
+{
+    transition left {
+        RealList::Empty -> empty_case(right),
+        RealList::Cons { head, tail } -> cons_case(head, tail, right)
+    }
+
+    machine empty_case(
+        right: RealList
+    ) {
+        |real|::add_zero_left(sum_list(right));
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: RealList,
+        right: RealList
+    ) {
+        sum_append(tail, right);
+        |real|::add_assoc(head, sum_list(tail), sum_list(right));
+    }
+}
+
+// 2. Scalar linearity of finite sums.
+public machine sum_scale(
+    factor: |real|::Real,
+    items: RealList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(sum_list(scale_list(factor, items)), |real|::multiply(factor, sum_list(items)))
+{
+    transition items {
+        RealList::Empty -> empty_case(factor),
+        RealList::Cons { head, tail } -> cons_case(factor, head, tail)
+    }
+
+    machine empty_case(
+        factor: |real|::Real
+    ) {
+        |real|::mul_zero_right(factor);
+    }
+
+    machine cons_case(
+        factor: |real|::Real,
+        head: |real|::Real,
+        tail: RealList
+    ) {
+        sum_scale(factor, tail);
+        |real|::mul_add_left(factor, head, sum_list(tail));
+    }
+}
+
+// 3. Negation linearity of finite sums.
+public machine sum_negate(
+    items: RealList
+)
+    terminates by items
+    ensures |proof|::Identity::<|real|::Real>(sum_list(negate_list(items)), |real|::negate(sum_list(items)))
+{
+    transition items {
+        RealList::Empty -> empty_case(),
+        RealList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |real|::negate_zero();
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: RealList
+    ) {
+        sum_negate(tail);
+        |real|::negate_add(head, sum_list(tail));
+    }
+}
+
+// 4. Additivity of paired finite sums: `∑ (a_k + b_k) == ∑ a_k + ∑ b_k`.
+public machine sum_pair_add_eq(
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(sum_pair_add(pairs), |real|::add(sum_left(pairs), sum_right(pairs)))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(),
+        RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        sum_pair_add_eq(tail);
+        real_add_add_swap(left, right, sum_left(tail), sum_right(tail));
+    }
+}
+
+// 5. Difference of paired finite sums: `∑ (a_k - b_k) == ∑ a_k - ∑ b_k`.
+public machine sum_pair_sub_eq(
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(sum_pair_sub(pairs), |real|::subtract(sum_left(pairs), sum_right(pairs)))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(),
+        RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::sub_self(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        sum_pair_sub_eq(tail);
+        |real|::negate_add(right, sum_right(tail));
+        real_add_add_swap(left, |real|::negate(right), sum_left(tail), |real|::negate(sum_right(tail)));
+    }
+}
+
+// 6. Exponent addition law for real powers: `x^(m + n) == x^m * x^n`.
+public machine pow_real_add(
+    base: |real|::Real,
+    left: |nat|::Nat,
+    right: |nat|::Nat
+)
+    terminates by left
+    ensures |proof|::Identity::<|real|::Real>(pow_real(base, |nat|::add(left, right)), |real|::multiply(pow_real(base, left), pow_real(base, right)))
+{
+    transition left {
+        |nat|::Nat::Zero -> zero_case(base, right),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev, right)
+    }
+
+    machine zero_case(
+        base: |real|::Real,
+        right: |nat|::Nat
+    ) {
+        |real|::mul_one_left(pow_real(base, right));
+    }
+
+    machine succ_case(
+        base: |real|::Real,
+        prev: |nat|::Nat,
+        right: |nat|::Nat
+    ) {
+        pow_real_add(base, prev, right);
+        |real|::mul_assoc(base, pow_real(base, prev), pow_real(base, right));
+    }
+}
+
+// 7. Nonnegativity of powers of a nonnegative real.
+public machine pow_real_nonneg(
+    base: |real|::Real,
+    exponent: |nat|::Nat
+)
+    requires |real|::Nonneg(base)
+    terminates by exponent
+    ensures |real|::Nonneg(pow_real(base, exponent))
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_one();
+    }
+
+    machine succ_case(
+        base: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        pow_real_nonneg(base, prev);
+        |real|::nonneg_mul(base, pow_real(base, prev));
+    }
+}
+
+// 8. Multiplicativity of absolute value on real powers: `|x^n| == |x|^n`.
+public machine pow_real_abs(
+    base: |real|::Real,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(|real|::abs(pow_real(base, exponent)), pow_real(|real|::abs(base), exponent))
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(base, prev)
+    }
+
+    machine zero_case() {
+        |real|::abs_one();
+    }
+
+    machine succ_case(
+        base: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        pow_real_abs(base, prev);
+        |real|::abs_mul(base, pow_real(base, prev));
+    }
+}
+
+// 9. Sum of absolute values is nonnegative.
+public machine sum_abs_nonneg(
+    items: RealList
+)
+    terminates by items
+    ensures |real|::Nonneg(sum_abs(items))
+{
+    transition items {
+        RealList::Empty -> empty_case(),
+        RealList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: RealList
+    ) {
+        sum_abs_nonneg(tail);
+        |real|::nonneg_abs(head);
+        |real|::nonneg_add(|real|::abs(head), sum_abs(tail));
+    }
+}
+
+// 10. Sum of squares is nonnegative.
+public machine sum_squares_nonneg(
+    items: RealList
+)
+    terminates by items
+    ensures |real|::Nonneg(sum_squares(items))
+{
+    transition items {
+        RealList::Empty -> empty_case(),
+        RealList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: RealList
+    ) {
+        sum_squares_nonneg(tail);
+        |real|::nonneg_sq(head);
+        |real|::nonneg_add(|real|::multiply(head, head), sum_squares(tail));
+    }
+}
+
+// 11. Finite Triangle Inequality: `|∑ a_k| <= ∑ |a_k|`.
+public machine abs_sum_le_sum_abs(
+    items: RealList
+)
+    terminates by items
+    ensures |real|::Le(|real|::abs(sum_list(items)), sum_abs(items))
+{
+    transition items {
+        RealList::Empty -> empty_case(),
+        RealList::Cons { head, tail } -> cons_case(head, tail)
+    }
+
+    machine empty_case() {
+        |real|::abs_zero();
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine cons_case(
+        head: |real|::Real,
+        tail: RealList
+    ) {
+        abs_sum_le_sum_abs(tail);
+        |real|::abs_add_le(head, sum_list(tail));
+        |real|::add_le_add_left(|real|::abs(sum_list(tail)), sum_abs(tail), |real|::abs(head));
+        |real|::le_trans(
+            |real|::abs(|real|::add(head, sum_list(tail))),
+            |real|::add(|real|::abs(head), |real|::abs(sum_list(tail))),
+            |real|::add(|real|::abs(head), sum_abs(tail))
+        );
+    }
+}
+
+// 12. Expansion of squared norm of a sum: `∑ (a_k + b_k)^2 == (∑ a_k^2 + 2 ∑ a_k b_k) + ∑ b_k^2`.
+public machine norm_sq_add_expansion(
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(norm_sq_add(pairs), |real|::add(|real|::add(norm_sq_left(pairs), |real|::add(dot_product(pairs), dot_product(pairs))), norm_sq_right(pairs)))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(),
+        RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        let ll: |real|::Real = |real|::multiply(left, left);
+        let lr: |real|::Real = |real|::multiply(left, right);
+        let rr: |real|::Real = |real|::multiply(right, right);
+        norm_sq_add_expansion(tail);
+        real_sq_add(left, right);
+        real_add_add_swap(
+            |real|::add(ll, |real|::add(lr, lr)),
+            rr,
+            |real|::add(norm_sq_left(tail), |real|::add(dot_product(tail), dot_product(tail))),
+            norm_sq_right(tail)
+        );
+        real_add_add_swap(ll, |real|::add(lr, lr), norm_sq_left(tail), |real|::add(dot_product(tail), dot_product(tail)));
+        real_add_add_swap(lr, lr, dot_product(tail), dot_product(tail));
+    }
+}
+
+// 13. Parallelogram Law in `ℝ^n`: `∑ (a_k + b_k)^2 + ∑ (a_k - b_k)^2 == 2 (∑ a_k^2 + ∑ b_k^2)`.
+public machine parallelogram_law(
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(norm_sq_add(pairs), norm_sq_sub(pairs)), |real|::add(|real|::add(norm_sq_left(pairs), norm_sq_right(pairs)), |real|::add(norm_sq_left(pairs), norm_sq_right(pairs))))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(),
+        RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        let pair_sum: |real|::Real = |real|::add(left, right);
+        let pair_diff: |real|::Real = |real|::subtract(left, right);
+        let ll: |real|::Real = |real|::multiply(left, left);
+        let rr: |real|::Real = |real|::multiply(right, right);
+        parallelogram_law(tail);
+        real_parallelogram_scalar(left, right);
+        real_add_add_swap(|real|::multiply(pair_sum, pair_sum), norm_sq_add(tail), |real|::multiply(pair_diff, pair_diff), norm_sq_sub(tail));
+        real_add_add_swap(
+            |real|::add(ll, rr),
+            |real|::add(ll, rr),
+            |real|::add(norm_sq_left(tail), norm_sq_right(tail)),
+            |real|::add(norm_sq_left(tail), norm_sq_right(tail))
+        );
+        real_add_add_swap(ll, rr, norm_sq_left(tail), norm_sq_right(tail));
+    }
+}
+
+// 14. Cross-square sum is always nonnegative.
+public machine cross_sq_nonneg(
+    left_head: |real|::Real,
+    right_head: |real|::Real,
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |real|::Nonneg(cross_sq(left_head, right_head, pairs))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(),
+        RealPairs::Cons { left, right, tail } -> cons_case(left_head, right_head, left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        left_head: |real|::Real,
+        right_head: |real|::Real,
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        let det_term: |real|::Real = |real|::subtract(|real|::multiply(left_head, right), |real|::multiply(right_head, left));
+        cross_sq_nonneg(left_head, right_head, tail);
+        |real|::nonneg_sq(det_term);
+        |real|::nonneg_add(|real|::multiply(det_term, det_term), cross_sq(left_head, right_head, tail));
+    }
+}
+
+// 15. Lagrange Sum-of-Squares Identity:
+//     `∑ (a d_k - b c_k)^2 + 2ab (∑ c_k d_k) == a^2 (∑ d_k^2) + b^2 (∑ c_k^2)`.
+public machine cross_sq_identity(
+    left_head: |real|::Real,
+    right_head: |real|::Real,
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(cross_sq(left_head, right_head, pairs), |real|::multiply(|real|::add(|real|::multiply(left_head, right_head), |real|::multiply(left_head, right_head)), dot_product(pairs))), |real|::add(|real|::multiply(|real|::multiply(left_head, left_head), norm_sq_right(pairs)), |real|::multiply(|real|::multiply(right_head, right_head), norm_sq_left(pairs))))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(left_head, right_head),
+        RealPairs::Cons { left, right, tail } -> cons_case(left_head, right_head, left, right, tail)
+    }
+
+    machine empty_case(
+        left_head: |real|::Real,
+        right_head: |real|::Real
+    ) {
+        let aa: |real|::Real = |real|::multiply(left_head, left_head);
+        let bb: |real|::Real = |real|::multiply(right_head, right_head);
+        let two_ab: |real|::Real = |real|::add(|real|::multiply(left_head, right_head), |real|::multiply(left_head, right_head));
+        |real|::mul_zero_right(two_ab);
+        |real|::mul_zero_right(aa);
+        |real|::mul_zero_right(bb);
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine cons_case(
+        left_head: |real|::Real,
+        right_head: |real|::Real,
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        let aa: |real|::Real = |real|::multiply(left_head, left_head);
+        let bb: |real|::Real = |real|::multiply(right_head, right_head);
+        let two_ab: |real|::Real = |real|::add(|real|::multiply(left_head, right_head), |real|::multiply(left_head, right_head));
+        let det_term: |real|::Real = |real|::subtract(|real|::multiply(left_head, right), |real|::multiply(right_head, left));
+        cross_sq_identity(left_head, right_head, tail);
+        real_lagrange_term_identity(left_head, right_head, left, right);
+        |real|::mul_add_left(two_ab, |real|::multiply(left, right), dot_product(tail));
+        |real|::mul_add_left(aa, |real|::multiply(right, right), norm_sq_right(tail));
+        |real|::mul_add_left(bb, |real|::multiply(left, left), norm_sq_left(tail));
+        real_add_add_swap(
+            |real|::multiply(det_term, det_term),
+            cross_sq(left_head, right_head, tail),
+            |real|::multiply(two_ab, |real|::multiply(left, right)),
+            |real|::multiply(two_ab, dot_product(tail))
+        );
+        real_add_add_swap(
+            |real|::multiply(aa, |real|::multiply(right, right)),
+            |real|::multiply(bb, |real|::multiply(left, left)),
+            |real|::multiply(aa, norm_sq_right(tail)),
+            |real|::multiply(bb, norm_sq_left(tail))
+        );
+    }
+}
+
+// Helper for the Cauchy-Schwarz inductive step:
+// `(a^2 + A)(b^2 + B) - (ab + D)^2 == (A*B - D^2) + cross_sq(a, b, tail)`.
+machine cauchy_schwarz_step_gap(
+    left_head: |real|::Real,
+    right_head: |real|::Real,
+    tail: RealPairs
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::add(|real|::multiply(left_head, left_head), norm_sq_left(tail)), |real|::add(|real|::multiply(right_head, right_head), norm_sq_right(tail))), |real|::multiply(|real|::add(|real|::multiply(left_head, right_head), dot_product(tail)), |real|::add(|real|::multiply(left_head, right_head), dot_product(tail)))), |real|::add(|real|::subtract(|real|::multiply(norm_sq_left(tail), norm_sq_right(tail)), |real|::multiply(dot_product(tail), dot_product(tail))), cross_sq(left_head, right_head, tail)))
+{
+    let ab: |real|::Real = |real|::multiply(left_head, right_head);
+    let dot_tail: |real|::Real = dot_product(tail);
+    let norm_l: |real|::Real = norm_sq_left(tail);
+    let norm_r: |real|::Real = norm_sq_right(tail);
+    let gap_tail: |real|::Real = |real|::subtract(|real|::multiply(norm_l, norm_r), |real|::multiply(dot_tail, dot_tail));
+    let cross: |real|::Real = cross_sq(left_head, right_head, tail);
+    let two_ab_dot: |real|::Real = |real|::add(|real|::multiply(ab, dot_tail), |real|::multiply(ab, dot_tail));
+    let ab_sq: |real|::Real = |real|::multiply(ab, ab);
+    let dot_sq: |real|::Real = |real|::multiply(dot_tail, dot_tail);
+    let next_dot: |real|::Real = |real|::add(ab, dot_tail);
+    let next_prod: |real|::Real = |real|::multiply(
+        |real|::add(|real|::multiply(left_head, left_head), norm_l),
+        |real|::add(|real|::multiply(right_head, right_head), norm_r)
+    );
+    cross_sq_identity(left_head, right_head, tail);
+    real_cauchy_product_expand(left_head, right_head, norm_l, norm_r);
+    real_sq_add(ab, dot_tail);
+    |real|::mul_add_right(ab, ab, dot_tail);
+    real_sub_add_cancel(|real|::multiply(norm_l, norm_r), dot_sq);
+    // Show `(gap_tail + cross) + (ab + D)^2 == (a^2 + A)(b^2 + B)`.
+    |real|::add_comm(ab_sq, two_ab_dot);
+    |real|::add_assoc(two_ab_dot, ab_sq, dot_sq);
+    |real|::add_comm(ab_sq, dot_sq);
+    |real|::add_comm(two_ab_dot, |real|::add(dot_sq, ab_sq));
+    real_add_add_swap(gap_tail, cross, |real|::add(dot_sq, ab_sq), two_ab_dot);
+    |real|::add_assoc(gap_tail, dot_sq, ab_sq);
+    real_sub_eq_of_add_eq(|real|::add(gap_tail, cross), |real|::multiply(next_dot, next_dot), next_prod);
+}
+
+// 16. Concrete Cauchy-Schwarz Inequality in `ℝ^n`:
+//     `(∑ a_k b_k)^2 <= (∑ a_k^2) * (∑ b_k^2)`.
+public machine cauchy_schwarz(
+    pairs: RealPairs
+)
+    terminates by pairs
+    ensures |real|::Le(|real|::multiply(dot_product(pairs), dot_product(pairs)), |real|::multiply(norm_sq_left(pairs), norm_sq_right(pairs)))
+{
+    transition pairs {
+        RealPairs::Empty -> empty_case(),
+        RealPairs::Cons { left, right, tail } -> cons_case(left, right, tail)
+    }
+
+    machine empty_case() {
+        |real|::mul_zero_right(|real|::zero());
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine cons_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        tail: RealPairs
+    ) {
+        cauchy_schwarz(tail);
+        cross_sq_nonneg(left, right, tail);
+        cauchy_schwarz_step_gap(left, right, tail);
+        |real|::nonneg_add(
+            |real|::subtract(|real|::multiply(norm_sq_left(tail), norm_sq_right(tail)), |real|::multiply(dot_product(tail), dot_product(tail))),
+            cross_sq(left, right, tail)
+        );
+    }
+}
+
+// 17. Concrete 2x2 Gram Determinant Nonnegativity:
+//     `0 <= (∑ a_k^2)(∑ b_k^2) - (∑ a_k b_k)^2`.
+public machine gram2_det_nonneg(
+    pairs: RealPairs
+)
+    ensures |real|::Nonneg(|real|::subtract(|real|::multiply(norm_sq_left(pairs), norm_sq_right(pairs)), |real|::multiply(dot_product(pairs), dot_product(pairs))))
+{
+    cauchy_schwarz(pairs);
+}
