@@ -1,0 +1,709 @@
+// Concrete zero-axiom Exact Quadratic & Non-Real Quartic Gauss Sums mod 5 over
+// Native Cauchy `Complex` (`tau(legendre_5, zeta)^2 == 5` and
+// `tau(chi_5, zeta) * tau(bar(chi_5), zeta) == -5 == chi_5(-1) * 5`).
+//
+// Companion to `riemann/concrete_quotient_zmod5_quartic_character.omg`.
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. Full `Complex` commutative-ring laws (`c_add_comm`, `c_add_assoc`, `c_mul_comm`,
+//    `c_mul_assoc`, `c_mul_add_left`, `c_mul_add_right`, `c_sq_add`, `c_sq_sub`,
+//    `c_diff_of_squares`, and `(a + i*b) * (a - i*b) == a^2 + b^2`).
+// 2. Primitive 5th root-of-unity cyclotomic power identities for `(z1, z2, z3, z4)`
+//    satisfying `z2 == z1^2`, `z3 == z2*z1`, `z4 == z3*z1`, `z4*z1 == 1`, and
+//    `1 + (z1 + z4) + (z2 + z3) == 0`, yielding exact Gaussian period squares
+//    (`eta_0^2 == eta_1 + 2`, `eta_1^2 == eta_0 + 2`, `eta_0 * eta_1 == -1`)
+//    and odd-period squares (`(z1 - z4)^2 == eta_1 - 2`, `(z2 - z3)^2 == eta_0 - 2`).
+// 3. `legendre5_gauss_sum_square_five`:
+//    The quadratic Gauss sum `tau(legendre_5, zeta) = (z1 + z4) - (z2 + z3)` satisfies
+//      `tau(legendre_5, zeta)^2 == 5`!
+// 4. `chi5_quartic_gauss_sum_product_neg_five`:
+//    The non-real odd quartic Gauss sum `tau(chi_5, zeta) = (z1 - z4) + i*(z2 - z3)`
+//    and its conjugate character Gauss sum `tau(bar(chi_5), zeta) = (z1 - z4) - i*(z2 - z3)`
+//    satisfy
+//      `tau(chi_5, zeta) * tau(bar(chi_5), zeta) == -5 == chi_5(-1) * 5`!
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Complex Ring Algebra Helpers over Cauchy `Real`
+// ---------------------------------------------------------------------------
+
+machine c_eq_of_parts(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(a.re, b.re), |proof|::Identity::<|real|::Real>(a.im, b.im)
+    ensures |proof|::Identity::<|complex|::Complex>(a, b)
+{
+}
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(a, b), |real|::add(c, d)), |real|::add(|real|::add(a, c), |real|::add(b, d)))
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine c_mul_one_left(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), z), z)
+{
+    |real|::mul_one_left(z.re);
+    |real|::mul_one_left(z.im);
+    |real|::mul_zero_left(z.re);
+    |real|::mul_zero_left(z.im);
+    |real|::negate_zero();
+    |real|::add_zero_right(z.re);
+    |real|::add_zero_right(z.im);
+    c_eq_of_parts(|complex|::multiply(|complex|::one(), z), z);
+}
+
+machine c_mul_neg_one_left(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::negate(|complex|::one()), z), |complex|::negate(z))
+{
+    |real|::negate_zero();
+    |real|::negate_mul_left(|real|::one(), z.re);
+    |real|::negate_mul_left(|real|::one(), z.im);
+    |real|::mul_one_left(z.re);
+    |real|::mul_one_left(z.im);
+    |real|::mul_zero_left(z.re);
+    |real|::mul_zero_left(z.im);
+    |real|::add_zero_right(|real|::negate(z.re));
+    |real|::add_zero_right(|real|::negate(z.im));
+    c_eq_of_parts(|complex|::multiply(|complex|::negate(|complex|::one()), z), |complex|::negate(z));
+}
+
+machine c_mul_i_left(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::imaginary_unit(), z), |complex|::Complex { re: |real|::negate(z.im), im: z.re })
+{
+    |real|::mul_zero_left(z.re);
+    |real|::mul_zero_left(z.im);
+    |real|::mul_one_left(z.re);
+    |real|::mul_one_left(z.im);
+    |real|::add_zero_left(|real|::negate(z.im));
+    |real|::add_zero_left(z.re);
+    c_eq_of_parts(|complex|::multiply(|complex|::imaginary_unit(), z), |complex|::Complex { re: |real|::negate(z.im), im: z.re });
+}
+
+machine c_neg_one_eq_parts()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::negate(|complex|::one()), |complex|::Complex { re: |real|::negate(|real|::one()), im: |real|::zero() })
+{
+    |real|::negate_zero();
+    c_eq_of_parts(|complex|::negate(|complex|::one()), |complex|::Complex { re: |real|::negate(|real|::one()), im: |real|::zero() });
+}
+
+machine c_neg_involutive(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::negate(|complex|::negate(z)), z)
+{
+    |real|::negate_involutive(z.re);
+    |real|::negate_involutive(z.im);
+    c_eq_of_parts(|complex|::negate(|complex|::negate(z)), z);
+}
+
+machine c_i_mul_i()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::imaginary_unit(), |complex|::imaginary_unit()), |complex|::negate(|complex|::one()))
+{
+    c_mul_i_left(|complex|::imaginary_unit());
+    c_neg_one_eq_parts();
+    c_eq_of_parts(|complex|::multiply(|complex|::imaginary_unit(), |complex|::imaginary_unit()), |complex|::negate(|complex|::one()));
+}
+
+machine c_add_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(a, b), |complex|::add(b, a))
+{
+    |real|::add_comm(a.re, b.re);
+    |real|::add_comm(a.im, b.im);
+    c_eq_of_parts(|complex|::add(a, b), |complex|::add(b, a));
+}
+
+machine c_add_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(a, b), c), |complex|::add(a, |complex|::add(b, c)))
+{
+    |real|::add_assoc(a.re, b.re, c.re);
+    |real|::add_assoc(a.im, b.im, c.im);
+    c_eq_of_parts(|complex|::add(|complex|::add(a, b), c), |complex|::add(a, |complex|::add(b, c)));
+}
+
+machine c_add_zero_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::zero(), a), a)
+{
+    |real|::add_zero_left(a.re);
+    |real|::add_zero_left(a.im);
+    c_eq_of_parts(|complex|::add(|complex|::zero(), a), a);
+}
+
+machine c_add_zero_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(a, |complex|::zero()), a)
+{
+    |real|::add_zero_right(a.re);
+    |real|::add_zero_right(a.im);
+    c_eq_of_parts(|complex|::add(a, |complex|::zero()), a);
+}
+
+machine c_add_neg_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(a, |complex|::negate(a)), |complex|::zero())
+{
+    |real|::add_neg_right(a.re);
+    |real|::add_neg_right(a.im);
+    c_eq_of_parts(|complex|::add(a, |complex|::negate(a)), |complex|::zero());
+}
+
+machine c_neg_add(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::negate(|complex|::add(a, b)), |complex|::add(|complex|::negate(a), |complex|::negate(b)))
+{
+    |real|::negate_add(a.re, b.re);
+    |real|::negate_add(a.im, b.im);
+    c_eq_of_parts(|complex|::negate(|complex|::add(a, b)), |complex|::add(|complex|::negate(a), |complex|::negate(b)));
+}
+
+machine c_add_four_swap(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(a, b), |complex|::add(c, d)), |complex|::add(|complex|::add(a, c), |complex|::add(b, d)))
+{
+    c_add_assoc(a, b, |complex|::add(c, d));
+    c_add_assoc(b, c, d);
+    c_add_comm(b, c);
+    c_add_assoc(c, b, d);
+    c_add_assoc(a, c, |complex|::add(b, d));
+}
+
+machine c_mul_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(b, a))
+{
+    |real|::mul_comm(a.re, b.re);
+    |real|::mul_comm(a.im, b.im);
+    |real|::mul_comm(a.re, b.im);
+    |real|::mul_comm(a.im, b.re);
+    |real|::add_comm(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re));
+    c_eq_of_parts(|complex|::multiply(a, b), |complex|::multiply(b, a));
+}
+
+machine c_mul_assoc_re(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::multiply(a, b), c).re, |complex|::multiply(a, |complex|::multiply(b, c)).re)
+{
+    let t1: |real|::Real = |real|::multiply(|real|::multiply(a.re, b.re), c.re);
+    let t2: |real|::Real = |real|::multiply(|real|::multiply(a.im, b.im), c.re);
+    let t3: |real|::Real = |real|::multiply(|real|::multiply(a.re, b.im), c.im);
+    let t4: |real|::Real = |real|::multiply(|real|::multiply(a.im, b.re), c.im);
+    |real|::mul_add_right(|real|::multiply(a.re, b.re), |real|::negate(|real|::multiply(a.im, b.im)), c.re);
+    |real|::negate_mul_left(|real|::multiply(a.im, b.im), c.re);
+    |real|::mul_add_right(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re), c.im);
+    |real|::negate_add(t3, t4);
+    real_add_four_swap(t1, |real|::negate(t2), |real|::negate(t3), |real|::negate(t4));
+    |real|::add_comm(|real|::negate(t2), |real|::negate(t4));
+    |real|::negate_add(t4, t2);
+    |real|::mul_assoc(a.re, b.re, c.re);
+    |real|::mul_assoc(a.re, b.im, c.im);
+    |real|::mul_assoc(a.im, b.re, c.im);
+    |real|::mul_assoc(a.im, b.im, c.re);
+    |real|::negate_mul_right(a.re, |real|::multiply(b.im, c.im));
+    |real|::mul_add_left(a.re, |real|::multiply(b.re, c.re), |real|::negate(|real|::multiply(b.im, c.im)));
+    |real|::mul_add_left(a.im, |real|::multiply(b.re, c.im), |real|::multiply(b.im, c.re));
+}
+
+machine c_mul_assoc_im(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::multiply(a, b), c).im, |complex|::multiply(a, |complex|::multiply(b, c)).im)
+{
+    let t1: |real|::Real = |real|::multiply(|real|::multiply(a.re, b.re), c.im);
+    let t2: |real|::Real = |real|::multiply(|real|::multiply(a.im, b.im), c.im);
+    let t3: |real|::Real = |real|::multiply(|real|::multiply(a.re, b.im), c.re);
+    let t4: |real|::Real = |real|::multiply(|real|::multiply(a.im, b.re), c.re);
+    |real|::mul_add_right(|real|::multiply(a.re, b.re), |real|::negate(|real|::multiply(a.im, b.im)), c.im);
+    |real|::negate_mul_left(|real|::multiply(a.im, b.im), c.im);
+    |real|::mul_add_right(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re), c.re);
+    real_add_four_swap(t1, |real|::negate(t2), t3, t4);
+    |real|::add_comm(|real|::negate(t2), t4);
+    |real|::mul_assoc(a.re, b.re, c.im);
+    |real|::mul_assoc(a.re, b.im, c.re);
+    |real|::mul_assoc(a.im, b.re, c.re);
+    |real|::mul_assoc(a.im, b.im, c.im);
+    |real|::negate_mul_right(a.im, |real|::multiply(b.im, c.im));
+    |real|::mul_add_left(a.re, |real|::multiply(b.re, c.im), |real|::multiply(b.im, c.re));
+    |real|::mul_add_left(a.im, |real|::multiply(b.re, c.re), |real|::negate(|real|::multiply(b.im, c.im)));
+}
+
+machine c_mul_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)))
+{
+    c_mul_assoc_re(a, b, c);
+    c_mul_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)));
+}
+
+machine c_mul_add_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)))
+{
+    |real|::mul_add_left(a.re, b.re, c.re);
+    |real|::mul_add_left(a.im, b.im, c.im);
+    |real|::negate_add(|real|::multiply(a.im, b.im), |real|::multiply(a.im, c.im));
+    real_add_four_swap(
+        |real|::multiply(a.re, b.re),
+        |real|::multiply(a.re, c.re),
+        |real|::negate(|real|::multiply(a.im, b.im)),
+        |real|::negate(|real|::multiply(a.im, c.im))
+    );
+    |real|::mul_add_left(a.re, b.im, c.im);
+    |real|::mul_add_left(a.im, b.re, c.re);
+    real_add_four_swap(|real|::multiply(a.re, b.im), |real|::multiply(a.re, c.im), |real|::multiply(a.im, b.re), |real|::multiply(a.im, c.re));
+    c_eq_of_parts(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)));
+}
+
+machine c_mul_add_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)))
+{
+    c_mul_comm(|complex|::add(a, b), c);
+    c_mul_add_left(c, a, b);
+    c_mul_comm(c, a);
+    c_mul_comm(c, b);
+}
+
+machine c_neg_mul_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)))
+{
+    |real|::negate_mul_left(a.re, b.re);
+    |real|::negate_mul_left(a.im, b.im);
+    |real|::negate_add(|real|::multiply(a.re, b.re), |real|::negate(|real|::multiply(a.im, b.im)));
+    |real|::negate_mul_left(a.re, b.im);
+    |real|::negate_mul_left(a.im, b.re);
+    |real|::negate_add(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re));
+    c_eq_of_parts(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)));
+}
+
+machine c_neg_mul_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::negate(b)), |complex|::negate(|complex|::multiply(a, b)))
+{
+    c_mul_comm(a, |complex|::negate(b));
+    c_neg_mul_left(b, a);
+    c_mul_comm(b, a);
+}
+
+public machine c_two(
+) -> |complex|::Complex {
+    |complex|::add(|complex|::one(), |complex|::one())
+}
+
+machine c_one_plus_one_eq_two()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::one(), |complex|::one()), c_two())
+{
+}
+
+public machine c_five(
+) -> |complex|::Complex {
+    |complex|::add(|complex|::add(c_two(), c_two()), |complex|::one())
+}
+
+machine c_sq_add(
+    u: |complex|::Complex,
+    v: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(u, v), |complex|::add(u, v)), |complex|::add(|complex|::add(|complex|::multiply(u, u), |complex|::multiply(v, v)), |complex|::add(|complex|::multiply(u, v), |complex|::multiply(u, v))))
+{
+    c_mul_add_right(u, v, |complex|::add(u, v));
+    c_mul_add_left(u, u, v);
+    c_mul_add_left(v, u, v);
+    c_mul_comm(v, u);
+    c_add_comm(|complex|::multiply(u, v), |complex|::multiply(v, v));
+    c_add_four_swap(|complex|::multiply(u, u), |complex|::multiply(u, v), |complex|::multiply(v, v), |complex|::multiply(u, v));
+}
+
+machine c_sq_sub(
+    u: |complex|::Complex,
+    v: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(u, v), |complex|::subtract(u, v)), |complex|::subtract(|complex|::add(|complex|::multiply(u, u), |complex|::multiply(v, v)), |complex|::add(|complex|::multiply(u, v), |complex|::multiply(u, v))))
+{
+    let nv: |complex|::Complex = |complex|::negate(v);
+    c_sq_add(u, nv);
+    c_neg_mul_left(v, nv);
+    c_neg_mul_right(v, v);
+    c_neg_involutive(|complex|::multiply(v, v));
+    c_neg_mul_right(u, v);
+    c_neg_add(|complex|::multiply(u, v), |complex|::multiply(u, v));
+}
+
+machine c_diff_of_squares(
+    u: |complex|::Complex,
+    v: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(u, v), |complex|::subtract(u, v)), |complex|::subtract(|complex|::multiply(u, u), |complex|::multiply(v, v)))
+{
+    let nv: |complex|::Complex = |complex|::negate(v);
+    let uu: |complex|::Complex = |complex|::multiply(u, u);
+    let uv: |complex|::Complex = |complex|::multiply(u, v);
+    let vv: |complex|::Complex = |complex|::multiply(v, v);
+    c_mul_add_right(u, v, |complex|::add(u, nv));
+    c_mul_add_left(u, u, nv);
+    c_mul_add_left(v, u, nv);
+    c_neg_mul_right(u, v);
+    c_mul_comm(v, u);
+    c_neg_mul_right(v, v);
+    c_add_comm(uv, |complex|::negate(vv));
+    c_add_four_swap(uu, |complex|::negate(uv), |complex|::negate(vv), uv);
+    c_add_comm(|complex|::negate(uv), uv);
+    c_add_neg_right(uv);
+    c_add_zero_right(|complex|::subtract(uu, vv));
+}
+
+machine c_ib_sq(
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(|complex|::imaginary_unit(), b), |complex|::multiply(|complex|::imaginary_unit(), b)), |complex|::negate(|complex|::multiply(b, b)))
+{
+    let ib: |complex|::Complex = |complex|::multiply(|complex|::imaginary_unit(), b);
+    c_mul_assoc(|complex|::imaginary_unit(), b, ib);
+    c_mul_comm(b, ib);
+    c_mul_assoc(|complex|::imaginary_unit(), b, b);
+    c_mul_assoc(|complex|::imaginary_unit(), |complex|::imaginary_unit(), |complex|::multiply(b, b));
+    c_i_mul_i();
+    c_mul_neg_one_left(|complex|::multiply(b, b));
+}
+
+// `(a + i*b) * (a - i*b) == a^2 + b^2`:
+public machine c_prod_plus_minus_i(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(a, |complex|::multiply(|complex|::imaginary_unit(), b)), |complex|::subtract(a, |complex|::multiply(|complex|::imaginary_unit(), b))), |complex|::add(|complex|::multiply(a, a), |complex|::multiply(b, b)))
+{
+    let ib: |complex|::Complex = |complex|::multiply(|complex|::imaginary_unit(), b);
+    c_diff_of_squares(a, ib);
+    c_ib_sq(b);
+    c_neg_involutive(|complex|::multiply(b, b));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Primitive 5th Root of Unity Cyclotomic Power & Gaussian Period Laws
+// ---------------------------------------------------------------------------
+
+machine zeta5_z1_z4(
+    z1: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z1, z4), |complex|::one())
+{
+    c_mul_comm(z1, z4);
+}
+
+machine zeta5_z2_z3(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z2, z3), |complex|::one())
+{
+    c_mul_assoc(z1, z1, z3);
+    c_mul_comm(z1, z3);
+    c_mul_comm(z1, z4);
+}
+
+machine zeta5_z4_sq(
+    z1: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z4), z3)
+{
+    c_mul_comm(z3, z1);
+    c_mul_assoc(z4, z1, z3);
+    c_mul_one_left(z3);
+}
+
+machine zeta5_z3_sq(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z3, z3), z1)
+{
+    zeta5_z2_z3(z1, z2, z3, z4);
+    c_mul_comm(z2, z3);
+    c_mul_assoc(z3, z2, z1);
+    c_mul_one_left(z1);
+}
+
+machine zeta5_z2_sq(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z2, z2), z4)
+{
+    c_mul_assoc(z2, z1, z1);
+}
+
+machine zeta5_nonunit_sum_neg_one(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::one(), |complex|::add(|complex|::add(z1, z4), |complex|::add(z2, z3))), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(z1, z4), |complex|::add(z2, z3)), |complex|::negate(|complex|::one()))
+{
+    let sum: |complex|::Complex = |complex|::add(|complex|::add(z1, z4), |complex|::add(z2, z3));
+    let neg_one: |complex|::Complex = |complex|::negate(|complex|::one());
+    c_add_assoc(neg_one, |complex|::one(), sum);
+    c_add_comm(neg_one, |complex|::one());
+    c_add_neg_right(|complex|::one());
+    c_add_zero_left(sum);
+    c_add_zero_right(neg_one);
+}
+
+machine zeta5_eta0_sq(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(z1, z4), |complex|::add(z1, z4)), |complex|::add(|complex|::add(z2, z3), c_two()))
+{
+    c_sq_add(z1, z4);
+    zeta5_z4_sq(z1, z3, z4);
+    zeta5_z1_z4(z1, z4);
+    c_one_plus_one_eq_two();
+}
+
+machine zeta5_eta1_sq(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(z2, z3), |complex|::add(z2, z3)), |complex|::add(|complex|::add(z1, z4), c_two()))
+{
+    c_sq_add(z2, z3);
+    zeta5_z2_sq(z1, z2, z3, z4);
+    zeta5_z3_sq(z1, z2, z3, z4);
+    zeta5_z2_z3(z1, z2, z3, z4);
+    c_add_comm(z4, z1);
+    c_one_plus_one_eq_two();
+}
+
+machine zeta5_eta0_mul_eta1(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(z1, z4), |complex|::add(z2, z3)), |complex|::add(|complex|::add(z1, z4), |complex|::add(z2, z3)))
+{
+    c_mul_add_right(z1, z4, |complex|::add(z2, z3));
+    c_mul_add_left(z1, z2, z3);
+    c_mul_add_left(z4, z2, z3);
+    c_mul_comm(z1, z2);
+    c_mul_comm(z1, z3);
+    c_mul_assoc(z4, z1, z1);
+    c_mul_one_left(z1);
+    c_mul_comm(z2, z1);
+    c_mul_assoc(z4, z1, z2);
+    c_mul_one_left(z2);
+    c_add_comm(z3, z4);
+    c_add_four_swap(z4, z3, z1, z2);
+    c_add_comm(z4, z1);
+    c_add_comm(z3, z2);
+}
+
+machine c_neg1_plus_four_plus_two()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(|complex|::negate(|complex|::one()), |complex|::add(c_two(), c_two())), c_two()), c_five())
+{
+    let four: |complex|::Complex = |complex|::add(c_two(), c_two());
+    c_add_assoc(|complex|::negate(|complex|::one()), four, c_two());
+    c_add_comm(four, c_two());
+    c_add_assoc(|complex|::negate(|complex|::one()), c_two(), four);
+    c_add_assoc(|complex|::negate(|complex|::one()), |complex|::one(), |complex|::one());
+    c_add_comm(|complex|::negate(|complex|::one()), |complex|::one());
+    c_add_neg_right(|complex|::one());
+    c_add_zero_left(|complex|::one());
+    c_add_comm(|complex|::one(), four);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Exact Quadratic Gauss Sum mod 5: `tau(legendre_5, zeta)^2 == 5`
+// ---------------------------------------------------------------------------
+
+public machine legendre5_gauss_sum(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::add(z1, z4), |complex|::add(z2, z3))
+}
+
+public machine legendre5_gauss_sum_square_five(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one()), |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::one(), |complex|::add(|complex|::add(z1, z4), |complex|::add(z2, z3))), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(legendre5_gauss_sum(z1, z2, z3, z4), legendre5_gauss_sum(z1, z2, z3, z4)), c_five())
+{
+    let eta0: |complex|::Complex = |complex|::add(z1, z4);
+    let eta1: |complex|::Complex = |complex|::add(z2, z3);
+    c_sq_sub(eta0, eta1);
+    zeta5_eta0_sq(z1, z2, z3, z4);
+    zeta5_eta1_sq(z1, z2, z3, z4);
+    zeta5_eta0_mul_eta1(z1, z2, z3, z4);
+    zeta5_nonunit_sum_neg_one(z1, z2, z3, z4);
+    c_add_four_swap(eta1, c_two(), eta0, c_two());
+    c_add_comm(eta1, eta0);
+    c_neg_add(|complex|::negate(|complex|::one()), |complex|::negate(|complex|::one()));
+    c_neg_involutive(|complex|::one());
+    c_neg1_plus_four_plus_two();
+}
+
+// ---------------------------------------------------------------------------
+// 3. Exact Non-Real Quartic Gauss Sum mod 5: `tau(chi_5) * tau(bar(chi_5)) == -5`
+// ---------------------------------------------------------------------------
+
+machine zeta5_diff14_sq(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(z1, z4), |complex|::subtract(z1, z4)), |complex|::subtract(|complex|::add(z2, z3), c_two()))
+{
+    c_sq_sub(z1, z4);
+    zeta5_z4_sq(z1, z3, z4);
+    zeta5_z1_z4(z1, z4);
+    c_one_plus_one_eq_two();
+}
+
+machine zeta5_diff23_sq(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(z2, z3), |complex|::subtract(z2, z3)), |complex|::subtract(|complex|::add(z1, z4), c_two()))
+{
+    c_sq_sub(z2, z3);
+    zeta5_z2_sq(z1, z2, z3, z4);
+    zeta5_z3_sq(z1, z2, z3, z4);
+    zeta5_z2_z3(z1, z2, z3, z4);
+    c_add_comm(z4, z1);
+    c_one_plus_one_eq_two();
+}
+
+public machine chi5_gauss_sum(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::add(|complex|::subtract(z1, z4), |complex|::multiply(|complex|::imaginary_unit(), |complex|::subtract(z2, z3)))
+}
+
+public machine chi5_conj_gauss_sum(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::subtract(z1, z4), |complex|::multiply(|complex|::imaginary_unit(), |complex|::subtract(z2, z3)))
+}
+
+public machine chi5_quartic_gauss_sum_product_neg_five(
+    z1: |complex|::Complex,
+    z2: |complex|::Complex,
+    z3: |complex|::Complex,
+    z4: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(z2, |complex|::multiply(z1, z1)), |proof|::Identity::<|complex|::Complex>(z3, |complex|::multiply(z2, z1)), |proof|::Identity::<|complex|::Complex>(z4, |complex|::multiply(z3, z1)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z4, z1), |complex|::one()), |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::one(), |complex|::add(|complex|::add(z1, z4), |complex|::add(z2, z3))), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(chi5_gauss_sum(z1, z2, z3, z4), chi5_conj_gauss_sum(z1, z2, z3, z4)), |complex|::negate(c_five()))
+{
+    let a: |complex|::Complex = |complex|::subtract(z1, z4);
+    let b: |complex|::Complex = |complex|::subtract(z2, z3);
+    let eta0: |complex|::Complex = |complex|::add(z1, z4);
+    let eta1: |complex|::Complex = |complex|::add(z2, z3);
+    c_prod_plus_minus_i(a, b);
+    zeta5_diff14_sq(z1, z2, z3, z4);
+    zeta5_diff23_sq(z1, z2, z3, z4);
+    zeta5_nonunit_sum_neg_one(z1, z2, z3, z4);
+    c_add_four_swap(eta1, |complex|::negate(c_two()), eta0, |complex|::negate(c_two()));
+    c_add_comm(eta1, eta0);
+    c_neg_add(c_two(), c_two());
+    let four: |complex|::Complex = |complex|::add(c_two(), c_two());
+    c_add_comm(|complex|::negate(|complex|::one()), |complex|::negate(four));
+    c_neg_add(four, |complex|::one());
+}

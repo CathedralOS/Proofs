@@ -102,6 +102,8 @@
     {"path": "riemann/concrete_crt_and_dirichlet_conductor_mod6.omg", "check_at_root": true},
     {"path": "riemann/concrete_large_sieve_bilinear_and_bombieri_vinogradov.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_class_number_and_regulator.omg", "check_at_root": true},
+    {"path": "riemann/concrete_quotient_zmod5_quartic_character.omg", "check_at_root": true},
+    {"path": "riemann/concrete_gauss_sums_mod5_quadratic_and_quartic.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -154,6 +156,7 @@
     {"path": "poincare/concrete_poincare_alexander_duality_and_betti.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_extinction_width_minmax.omg", "check_at_root": true},
     {"path": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_surgery_collar_and_connected_sum.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1996,6 +1999,48 @@
       "name": "concrete_hamilton_3d_contraction_missing_ih",
       "source": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg",
       "old": "        hamilton_pinching_contraction_chain(theta, phi0, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zmod5_chi5_mul_missing_canon_mul",
+      "source": "riemann/concrete_quotient_zmod5_quartic_character.omg",
+      "old": "    zmod5_canon_mul(x, y);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zmod5_chi5_orth_missing_eval4",
+      "source": "riemann/concrete_quotient_zmod5_quartic_character.omg",
+      "old": "    chi5_eval_4();\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mod5_legendre_gauss_missing_nonunit",
+      "source": "riemann/concrete_gauss_sums_mod5_quadratic_and_quartic.omg",
+      "old": "    zeta5_nonunit_sum_neg_one(z1, z2, z3, z4);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_mod5_quartic_gauss_missing_prod_i",
+      "source": "riemann/concrete_gauss_sums_mod5_quadratic_and_quartic.omg",
+      "old": "    c_prod_plus_minus_i(a, b);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_surgery_chain_missing_ih",
+      "source": "poincare/concrete_perelman_surgery_collar_and_connected_sum.omg",
+      "old": "        perelman_surgery_drop_decomposition(delta_surg, tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_extinction_missing_handle_ih",
+      "source": "poincare/concrete_perelman_surgery_collar_and_connected_sum.omg",
+      "old": "        perelman_extinction_recognizes_s3_handles_zero(tail);\n",
       "new": "",
       "expect": "cannot prove"
     }
