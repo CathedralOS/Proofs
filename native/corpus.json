@@ -92,6 +92,7 @@
     {"path": "riemann/concrete_hilbert_polya_and_weil_positivity.omg", "check_at_root": true},
     {"path": "riemann/concrete_dedekind_zeta_factorization.omg", "check_at_root": true},
     {"path": "riemann/concrete_selberg_orthogonality_and_mertens.omg", "check_at_root": true},
+    {"path": "riemann/concrete_xi_functional_equation_and_symmetry.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -134,6 +135,7 @@
     {"path": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg", "check_at_root": true},
     {"path": "poincare/concrete_spherical_space_forms_and_quaternions.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg", "check_at_root": true},
+    {"path": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1697,6 +1699,34 @@
       "source": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg",
       "old": "    requires |real|::Nonneg(diam_sq), |real|::Le(|real|::inv_nat(b_c), c_pinch), |real|::Le(|real|::inv_nat(b_rem), time_rem), |real|::Le(|real|::inv_clamped(time_rem, b_rem), scalar_r), |real|::Le(|real|::multiply(|real|::multiply(c_pinch, scalar_r), diam_sq), |real|::multiply(real_two(), pi_sq))",
       "new": "    requires |real|::Nonneg(diam_sq), |real|::Le(|real|::inv_nat(b_c), c_pinch), |real|::Le(|real|::inv_nat(b_rem), time_rem), |real|::Le(|real|::multiply(|real|::multiply(c_pinch, scalar_r), diam_sq), |real|::multiply(real_two(), pi_sq))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_xi_real_missing_coincidence",
+      "source": "riemann/concrete_xi_functional_equation_and_symmetry.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(xi_ref, xi_s), |proof|::Identity::<|complex|::Complex>(xi_conj, |complex|::conjugate(xi_s)), |proof|::Identity::<|complex|::Complex>(xi_ref, xi_conj)",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(xi_ref, xi_s), |proof|::Identity::<|complex|::Complex>(xi_conj, |complex|::conjugate(xi_s))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_xi_root_number_missing_nonzero",
+      "source": "riemann/concrete_xi_functional_equation_and_symmetry.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(lam_s, |complex|::multiply(eps_chi, lam_ref)), |proof|::Identity::<|complex|::Complex>(lam_ref, |complex|::multiply(eps_bar, lam_s)), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(lam_s))",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(lam_s, |complex|::multiply(eps_chi, lam_ref)), |proof|::Identity::<|complex|::Complex>(lam_ref, |complex|::multiply(eps_bar, lam_s))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_harnack_ancient_missing_ih",
+      "source": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg",
+      "old": "        ancient_solution_harnack_scalar_nondecreasing(r_seq, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_harnack_kappa_ratio_missing_ih",
+      "source": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg",
+      "old": "        perelman_kappa_solution_curvature_ratio_chain(r_seq, ratio, prev);\n",
+      "new": "",
       "expect": "cannot prove"
     }
   ]

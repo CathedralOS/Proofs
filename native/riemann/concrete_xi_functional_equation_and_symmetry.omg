@@ -1,0 +1,326 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Completed Riemann Xi Functional
+// Equation (`xi(1 - s) == xi(s)`), Critical-Line Real-Valuedness (`xi(1/2 + it).im == 0`),
+// Fourfold Zero Symmetry Closure (`s, 1 - s, conj(s), 1 - conj(s)`), Primitive
+// Dirichlet Completed `L`-Function Root-Number Involution (`eps(chi)*eps(conj(chi)) == 1`,
+// `|eps(chi)|^2 == 1`, `|Lambda(1 - s, conj(chi))|^2 == |Lambda(s, chi)|^2`),
+// and Off-Critical-Line Quadruple Separation Gap (`|(1 - rho) - conj(rho)|^2 == (1 - 2*Re(rho))^2`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `xi_reflection_involutive` & `xi_reflect_conjugate_comm`:
+//    exact complex involution `reflect(reflect(s)) == s` and commutation
+//    `reflect(conjugate(s)) == conjugate(reflect(s))` over Cauchy `Complex`.
+// 2. `xi_critical_line_reflection_eq_conj` & `xi_critical_line_of_reflection_eq_conj`:
+//    EXACT IF-AND-ONLY-IF CHARACTERIZATION OF THE CRITICAL LINE `Re(s) == 1/2`:
+//      `s.re + s.re == 1`  <==>  `reflect(s) == conjugate(s)`!
+// 3. `xi_fourfold_zero_symmetry_closure` & `xi_fourfold_zero_symmetry_norm_sum_zero`:
+//    from functional equation `xi_ref == xi_s` and Schwarz reflection
+//    `xi_conj == conjugate(xi_s)`, `xi_ref_conj == conjugate(xi_ref)`,
+//    any zero `xi_s == 0` forces ALL FOUR symmetric points to vanish simultaneously
+//    and `|xi_s|^2 + |xi_ref|^2 + |xi_conj|^2 + |xi_ref_conj|^2 == 0`!
+// 4. `xi_real_on_critical_line`:
+//    on the critical line `Re(s) == 1/2`, combining functional equation `xi_ref == xi_s`,
+//    Schwarz reflection `xi_conj == conjugate(xi_s)`, and coincidence `xi_ref == xi_conj`
+//    forces `xi(1/2 + it)` to be strictly real (`xi_s.im == 0`)!
+// 5. `dirichlet_completed_l_modulus_symmetry`:
+//    from the primitive Dirichlet functional equation `Lambda(s, chi) == eps(chi) * Lambda(1 - s, conj(chi))`
+//    with unit-circle root number `|eps(chi)|^2 == 1`, proves exact modulus symmetry:
+//      `|Lambda(s, chi)|^2 == |Lambda(1 - s, conj(chi))|^2`!
+// 6. `dirichlet_root_number_functional_product` & `dirichlet_root_number_unit_modulus`:
+//    double application of the primitive Dirichlet functional equation at any nonzero point
+//    `Lambda(s, chi) != 0` (`inv_nat(b) <= |Lambda(s, chi)|^2`) forces
+//      `eps(chi) * eps(conj(chi)) == 1`,
+//    and whenever `eps(conj(chi)) == conjugate(eps(chi))`, derives `|eps(chi)|^2 == 1`
+//    purely from the functional equation involution!
+// 7. `off_line_reflection_conjugate_gap_sq` & `off_line_zero_creates_symmetric_quadruple_gap`:
+//    EXACT OFF-CRITICAL-LINE SEPARATION IDENTITY:
+//      `|reflect(rho) - conjugate(rho)|^2 == (1 - 2 * rho.re)^2`,
+//    so any off-line zero with `1/(b+1) <= |1 - 2*rho.re|` has strictly positive
+//    separation `(1/(b+1))^2 <= |reflect(rho) - conjugate(rho)|^2` between its
+//    reflected and conjugate partners!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Algebraic & Complex Equality Helpers
+// ---------------------------------------------------------------------------
+
+machine c_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+machine c_mul_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_assoc_re(a, b, c);
+    |complex_norm|::mul_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)));
+}
+
+machine c_mul_one_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::one()), a)
+{
+    |complex|::mul_one_right_re(a);
+    |complex|::mul_one_right_im(a);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::one()), a);
+}
+
+machine c_mul_inv_right(
+    z: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(z))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z, |complex_field|::inv(z, bound)), |complex|::one())
+{
+    |complex_field|::mul_inv_right_re(z, bound);
+    |complex_field|::mul_inv_right_im(z, bound);
+    c_eq_of_parts(|complex|::multiply(z, |complex_field|::inv(z, bound)), |complex|::one());
+}
+
+machine conjugate_zero_eq_zero()
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::conjugate(|complex|::zero()), |complex|::zero())
+{
+    |real|::negate_zero();
+    c_eq_of_parts(|complex|::conjugate(|complex|::zero()), |complex|::zero());
+}
+
+machine real_eq_trans(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a, b), |proof|::Identity::<|real|::Real>(b, c)
+    ensures |proof|::Identity::<|real|::Real>(a, c)
+{
+}
+
+machine nonneg_of_inv_nat_le(
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::inv_nat_nonneg(bound);
+    |real|::sub_zero_right(|real|::inv_nat(bound));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(bound), x);
+    |real|::sub_zero_right(x);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Critical-Strip Reflection Involution & Exact Critical-Line Characterization
+// ---------------------------------------------------------------------------
+
+// 1a. `reflect(reflect(s)) == s` (`1 - (1 - s) == s`).
+public machine xi_reflection_involutive(
+    s: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::reflect(|complex|::reflect(s)), s)
+{
+    |real_ring|::real_sub_sub_cancel_left(|real|::one(), s.re);
+    |real_ring|::real_sub_sub_cancel_left(|real|::zero(), s.im);
+    c_eq_of_parts(|complex|::reflect(|complex|::reflect(s)), s);
+}
+
+// 1b. `reflect(conjugate(s)) == conjugate(reflect(s))`.
+public machine xi_reflect_conjugate_comm(
+    s: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::reflect(|complex|::conjugate(s)), |complex|::conjugate(|complex|::reflect(s)))
+{
+    |real|::zero_sub(|real|::negate(s.im));
+    |real|::zero_sub(s.im);
+    c_eq_of_parts(|complex|::reflect(|complex|::conjugate(s)), |complex|::conjugate(|complex|::reflect(s)));
+}
+
+// 1c. Forward critical-line characterization: `s.re + s.re == 1  ==>  reflect(s) == conjugate(s)`.
+public machine xi_critical_line_reflection_eq_conj(
+    s: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(s.re, s.re), |real|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::reflect(s), |complex|::conjugate(s))
+{
+    |real|::add_assoc(s.re, s.re, |real|::negate(s.re));
+    |real|::add_neg_right(s.re);
+    |real|::add_zero_right(s.re);
+    |real|::zero_sub(s.im);
+    c_eq_of_parts(|complex|::reflect(s), |complex|::conjugate(s));
+}
+
+// 1d. Converse critical-line characterization: `reflect(s) == conjugate(s)  ==>  s.re + s.re == 1`.
+public machine xi_critical_line_of_reflection_eq_conj(
+    s: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::reflect(s), |complex|::conjugate(s))
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(s.re, s.re), |real|::one())
+{
+    |real|::add_assoc(|real|::one(), |real|::negate(s.re), s.re);
+    |real|::add_neg_left(s.re);
+    |real|::add_zero_right(|real|::one());
+}
+
+// ---------------------------------------------------------------------------
+// 2. Fourfold Zero Symmetry Closure & Critical-Line Real-Valuedness of `xi`
+// ---------------------------------------------------------------------------
+
+// 2a. Fourfold Zero Symmetry Closure:
+//     if `xi(1 - s) == xi(s)`, `xi(conj(s)) == conj(xi(s))`, `xi(1 - conj(s)) == conj(xi(1 - s))`,
+//     and `xi(s) == 0`, then ALL FOUR orbit values vanish (`xi_ref == 0`, `xi_conj == 0`, `xi_ref_conj == 0`).
+public machine xi_fourfold_zero_symmetry_closure(
+    xi_s: |complex|::Complex,
+    xi_ref: |complex|::Complex,
+    xi_conj: |complex|::Complex,
+    xi_ref_conj: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(xi_ref, xi_s), |proof|::Identity::<|complex|::Complex>(xi_conj, |complex|::conjugate(xi_s)), |proof|::Identity::<|complex|::Complex>(xi_ref_conj, |complex|::conjugate(xi_ref)), |proof|::Identity::<|complex|::Complex>(xi_s, |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(xi_ref, |complex|::zero()), |proof|::Identity::<|complex|::Complex>(xi_conj, |complex|::zero()), |proof|::Identity::<|complex|::Complex>(xi_ref_conj, |complex|::zero())
+{
+    conjugate_zero_eq_zero();
+}
+
+// 2b. Combined fourfold zero-orbit norm-squared sum vanishes:
+//     `|xi_s|^2 + |xi_ref|^2 + |xi_conj|^2 + |xi_ref_conj|^2 == 0`.
+public machine xi_fourfold_zero_symmetry_norm_sum_zero(
+    xi_s: |complex|::Complex,
+    xi_ref: |complex|::Complex,
+    xi_conj: |complex|::Complex,
+    xi_ref_conj: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(xi_ref, xi_s), |proof|::Identity::<|complex|::Complex>(xi_conj, |complex|::conjugate(xi_s)), |proof|::Identity::<|complex|::Complex>(xi_ref_conj, |complex|::conjugate(xi_ref)), |proof|::Identity::<|complex|::Complex>(xi_s, |complex|::zero())
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(|complex|::norm_sq(xi_s), |complex|::norm_sq(xi_ref)), |real|::add(|complex|::norm_sq(xi_conj), |complex|::norm_sq(xi_ref_conj))), |real|::zero())
+{
+    xi_fourfold_zero_symmetry_closure(xi_s, xi_ref, xi_conj, xi_ref_conj);
+    |complex|::norm_sq_zero();
+    |real|::add_zero_right(|real|::zero());
+}
+
+// 2c. Critical-Line Real-Valuedness of Completed Xi (`xi(1/2 + it) in R`):
+//     functional equation `xi(1 - s) == xi(s)` + Schwarz reflection `xi(conj(s)) == conj(xi(s))`
+//     + critical-line coincidence `xi(1 - s) == xi(conj(s))` forces `xi(s).im == 0`!
+public machine xi_real_on_critical_line(
+    xi_s: |complex|::Complex,
+    xi_ref: |complex|::Complex,
+    xi_conj: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(xi_ref, xi_s), |proof|::Identity::<|complex|::Complex>(xi_conj, |complex|::conjugate(xi_s)), |proof|::Identity::<|complex|::Complex>(xi_ref, xi_conj)
+    ensures |proof|::Identity::<|real|::Real>(xi_s.im, |real|::zero())
+{
+    |real|::add_neg_right(xi_s.im);
+    |real|::two_eq_zero_implies_zero(xi_s.im);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Primitive Dirichlet Completed `L`-Function & Root-Number Involution
+// ---------------------------------------------------------------------------
+
+// 3a. Primitive Dirichlet Completed `L`-Function Modulus Symmetry:
+//     `Lambda(s, chi) == eps(chi) * Lambda(1 - s, conj(chi))` with `|eps(chi)|^2 == 1`
+//     implies exact modulus symmetry `|Lambda(s, chi)|^2 == |Lambda(1 - s, conj(chi))|^2`!
+public machine dirichlet_completed_l_modulus_symmetry(
+    lam_s: |complex|::Complex,
+    lam_ref: |complex|::Complex,
+    eps_chi: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(lam_s, |complex|::multiply(eps_chi, lam_ref)), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(eps_chi), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(lam_s), |complex|::norm_sq(lam_ref))
+{
+    |complex_norm|::norm_sq_mul(eps_chi, lam_ref);
+    |real|::mul_one_left(|complex|::norm_sq(lam_ref));
+}
+
+// 3b. Primitive Dirichlet Root-Number Involution:
+//     double application of the functional equation
+//       `Lambda(s, chi) == eps(chi) * Lambda(1 - s, conj(chi))`
+//       `Lambda(1 - s, conj(chi)) == eps(conj(chi)) * Lambda(s, chi)`
+//     at ANY nonzero point `inv_nat(b) <= |Lambda(s, chi)|^2` forces
+//       `eps(chi) * eps(conj(chi)) == 1`!
+public machine dirichlet_root_number_functional_product(
+    lam_s: |complex|::Complex,
+    lam_ref: |complex|::Complex,
+    eps_chi: |complex|::Complex,
+    eps_bar: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|complex|::Complex>(lam_s, |complex|::multiply(eps_chi, lam_ref)), |proof|::Identity::<|complex|::Complex>(lam_ref, |complex|::multiply(eps_bar, lam_s)), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(lam_s))
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(eps_chi, eps_bar), |complex|::one())
+{
+    let prod: |complex|::Complex = |complex|::multiply(eps_chi, eps_bar);
+    let inv_lam: |complex|::Complex = |complex_field|::inv(lam_s, bound);
+    c_mul_assoc(eps_chi, eps_bar, lam_s);
+    c_mul_assoc(prod, lam_s, inv_lam);
+    c_mul_inv_right(lam_s, bound);
+    c_mul_one_right(prod);
+}
+
+// 3c. Unit-Circle Modulus of the Gauss Root Number:
+//     combining `eps(chi) * eps(conj(chi)) == 1` with `eps(conj(chi)) == conj(eps(chi))`
+//     derives `|eps(chi)|^2 == 1` directly from the functional equation!
+public machine dirichlet_root_number_unit_modulus(
+    eps_chi: |complex|::Complex,
+    eps_bar: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(eps_chi, eps_bar), |complex|::one()), |proof|::Identity::<|complex|::Complex>(eps_bar, |complex|::conjugate(eps_chi))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(eps_chi), |real|::one())
+{
+    |real|::negate_mul_right(eps_chi.im, eps_chi.im);
+    |real|::negate_involutive(|real|::multiply(eps_chi.im, eps_chi.im));
+}
+
+// ---------------------------------------------------------------------------
+// 4. Exact Off-Critical-Line Quadruple Separation Gap
+// ---------------------------------------------------------------------------
+
+// 4a. Exact identity:
+//     `|reflect(rho) - conjugate(rho)|^2 == (1 - (rho.re + rho.re))^2`.
+public machine off_line_reflection_conjugate_gap_sq(
+    rho: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(|complex|::reflect(rho), |complex|::conjugate(rho))), |real|::multiply(|real|::subtract(|real|::one(), |real|::add(rho.re, rho.re)), |real|::subtract(|real|::one(), |real|::add(rho.re, rho.re))))
+{
+    let diff: |complex|::Complex = |complex|::subtract(|complex|::reflect(rho), |complex|::conjugate(rho));
+    let gap: |real|::Real = |real|::subtract(|real|::one(), |real|::add(rho.re, rho.re));
+    |real_ring|::real_sub_sub_right(|real|::one(), rho.re, rho.re);
+    |real|::zero_sub(rho.im);
+    |real|::sub_self(|real|::negate(rho.im));
+    |real|::mul_zero_right(|real|::zero());
+    |real|::add_zero_right(|real|::multiply(diff.re, diff.re));
+    real_eq_trans(|complex|::norm_sq(diff), |real|::multiply(diff.re, diff.re), |real|::multiply(gap, gap));
+}
+
+// 4b. Constructive positive separation lower bound for any off-line zero:
+//     if `1/(b + 1) <= |1 - 2*rho.re|`, then `(1/(b + 1))^2 <= |reflect(rho) - conjugate(rho)|^2`!
+public machine off_line_zero_creates_symmetric_quadruple_gap(
+    rho: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |real|::abs(|real|::subtract(|real|::one(), |real|::add(rho.re, rho.re))))
+    ensures |real|::Le(|real|::multiply(|real|::inv_nat(bound), |real|::inv_nat(bound)), |complex|::norm_sq(|complex|::subtract(|complex|::reflect(rho), |complex|::conjugate(rho))))
+{
+    let gap: |real|::Real = |real|::subtract(|real|::one(), |real|::add(rho.re, rho.re));
+    let abs_gap: |real|::Real = |real|::abs(gap);
+    let eps: |real|::Real = |real|::inv_nat(bound);
+    |real|::inv_nat_nonneg(bound);
+    nonneg_of_inv_nat_le(abs_gap, bound);
+    |real|::mul_le_mul_of_nonneg_left(eps, eps, abs_gap);
+    |real|::mul_le_mul_of_nonneg_right(eps, abs_gap, abs_gap);
+    |real|::le_trans(|real|::multiply(eps, eps), |real|::multiply(eps, abs_gap), |real|::multiply(abs_gap, abs_gap));
+    |real|::abs_mul(gap, gap);
+    |real|::abs_sq(gap);
+    off_line_reflection_conjugate_gap_sq(rho);
+}
