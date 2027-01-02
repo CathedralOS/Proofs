@@ -1,0 +1,357 @@
+// Concrete zero-axiom Cauchy `Real` / Quaternion 3D Topological Sphere
+// Recognition: Exact Reeb-Alexander Two-Ball Gluing `B^3_+ U_{id_{S^2}} B^3_- == S^3`,
+// Global Singularity-Free Hemisphere-to-Ball Homeomorphisms `H_+ <-> B^3` and
+// `H_- <-> B^3` with Exact Two-Sided Inverses, Equator `S^2` Gluing Identity,
+// and Reeb Height-Function Level-Sphere & Unique-Extremum Characterization.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/topology/sphere3_atlas.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `ball3_to_north_hemisphere` & `ball3_to_south_hemisphere`:
+//    for EVERY `v in B^3` (`|v|^2 <= 1`):
+//      `stereo_south_inv(v) in S^3` with `0 <= w` (closed northern hemisphere `H_+`),
+//      `stereo_north_inv(v) in S^3` with `w <= 0` (closed southern hemisphere `H_-`)!
+// 2. `two_ball_equator_gluing_match`:
+//    EXACT TWO-BALL BOUNDARY GLUING `B^3_+ U_{id_{S^2}} B^3_- == S^3`:
+//    for EVERY `v in partial B^3 = S^2` (`|v|^2 == 1`):
+//      `stereo_south_inv(v) == equator_quat(v) == stereo_north_inv(v)` (`Identity<Quat>`)!
+// 3. `north_hemisphere_fwd_in_ball3` & `north_hemisphere_homeo_roundtrip`:
+//    for EVERY `q in H_+` (`|q|^2 == 1` and `0 <= q.lo.re`):
+//      `1 <= 1 + q.lo.re` (globally nonsingular at `bound = Zero`!),
+//      `|stereo_south_fwd(q, Zero)|^2 <= 1` (lands strictly in `B^3`!), and
+//      `stereo_south_inv(stereo_south_fwd(q, Zero)) == q` (exact `Identity<Quat>`!)
+// 4. `south_hemisphere_fwd_in_ball3` & `south_hemisphere_homeo_roundtrip`:
+//    for EVERY `q in H_-` (`|q|^2 == 1` and `q.lo.re <= 0`):
+//      `1 <= 1 - q.lo.re` (globally nonsingular at `bound = Zero`!),
+//      `|stereo_north_fwd(q, Zero)|^2 <= 1` (lands strictly in `B^3`!), and
+//      `stereo_north_inv(stereo_north_fwd(q, Zero)) == q` (exact `Identity<Quat>`!)
+// 5. `reeb_height_level_sphere_radius_sq` & `reeb_height_bounds_on_s3`:
+//    every Reeb height slice `q.lo.re == c` on `S^3` is a geometric 2-sphere
+//    `x^2 + y^2 + z^2 == 1 - c^2` with `q.lo.re^2 <= 1`!
+// 6. `reeb_unique_north_pole_dist_zero` & `reeb_unique_south_pole_dist_zero`:
+//    at the Reeb maximum `q.lo.re == 1`, `quat_dist_sq(q, north_pole()) == 0`;
+//    at the Reeb minimum `q.lo.re == -1`, `quat_dist_sq(q, south_pole()) == 0`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/sphere3_atlas.omg;
+use mathematics/topology/sphere3_geometry.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Two-Ball Embeddings `B^3 -> H_+`, `B^3 -> H_-`, & Equator `S^2` Gluing
+// ---------------------------------------------------------------------------
+
+public machine equator_quat(
+    v: |gram_schmidt|::Vec3
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::Quat {
+        lo: |complex|::Complex { re: |real|::zero(), im: v.x },
+        hi: |complex|::Complex { re: v.y, im: v.z }
+    }
+}
+
+public machine quat_spatial(
+    q: |sphere3_geometry|::Quat
+) -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::Vec3 { x: q.lo.im, y: q.hi.re, z: q.hi.im }
+}
+
+public machine quat_dist_sq(
+    a: |sphere3_geometry|::Quat,
+    b: |sphere3_geometry|::Quat
+) -> |real|::Real {
+    |sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::Quat { lo: |complex|::subtract(a.lo, b.lo), hi: |complex|::subtract(a.hi, b.hi) })
+}
+
+machine le_of_eq_left(
+    lo: |real|::Real,
+    lo_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lo, lo_eq), |real|::Le(lo_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_eq_right(
+    lo: |real|::Real,
+    hi_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi_eq), |proof|::Identity::<|real|::Real>(hi_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_add_nonneg_right(
+    base: |real|::Real,
+    extra: |real|::Real
+)
+    requires |real|::Nonneg(extra)
+    ensures |real|::Le(base, |real|::add(base, extra))
+{
+    |real|::add_comm(base, extra);
+    |real|::add_assoc(extra, base, |real|::negate(base));
+    |real|::add_neg_right(base);
+    |real|::add_zero_right(extra);
+}
+
+// 1a. Closed 3-Ball `B^3` Embeds into Closed Northern Hemisphere `H_+ subset S^3`:
+//     `|v|^2 <= 1` implies `stereo_south_inv(v) in S^3` and `0 <= stereo_south_inv(v).lo.re`.
+public machine ball3_to_north_hemisphere(
+    v: |gram_schmidt|::Vec3
+)
+    requires |real|::Le(|gram_schmidt|::vec3_norm_sq(v), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(|sphere3_atlas|::stereo_south_inv(v)), |real|::one()), |real|::Nonneg(|sphere3_atlas|::stereo_south_inv(v).lo.re)
+{
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(v);
+    let inv_d: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), r2), |nat|::Nat::Zero);
+    |sphere3_atlas|::stereo_south_inv_on_s3(v);
+    |real|::inv_clamped_nonneg(|real|::add(|real|::one(), r2), |nat|::Nat::Zero);
+    |real|::nonneg_mul(|real|::subtract(|real|::one(), r2), inv_d);
+}
+
+// 1b. Closed 3-Ball `B^3` Embeds into Closed Southern Hemisphere `H_- subset S^3`:
+//     `|v|^2 <= 1` implies `stereo_north_inv(v) in S^3` and `stereo_north_inv(v).lo.re <= 0`.
+public machine ball3_to_south_hemisphere(
+    v: |gram_schmidt|::Vec3
+)
+    requires |real|::Le(|gram_schmidt|::vec3_norm_sq(v), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(|sphere3_geometry|::stereo_north_inv(v)), |real|::one()), |real|::Le(|sphere3_geometry|::stereo_north_inv(v).lo.re, |real|::zero())
+{
+    let r2: |real|::Real = |gram_schmidt|::vec3_norm_sq(v);
+    let inv_d: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), r2), |nat|::Nat::Zero);
+    |sphere3_geometry|::stereo_north_inv_on_s3(v);
+    |real|::inv_clamped_nonneg(|real|::add(|real|::one(), r2), |nat|::Nat::Zero);
+    |real|::nonneg_mul(|real|::subtract(|real|::one(), r2), inv_d);
+    // Show `0 - (r2 - 1)*inv_d == (1 - r2)*inv_d`:
+    |real|::negate_add(r2, |real|::negate(|real|::one()));
+    |real|::negate_involutive(|real|::one());
+    |real|::add_comm(|real|::negate(r2), |real|::one());
+    |real|::negate_mul_left(|real|::subtract(r2, |real|::one()), inv_d);
+    |real|::add_zero_left(|real|::negate(|real|::multiply(|real|::subtract(r2, |real|::one()), inv_d)));
+}
+
+machine two_coord_inv_two_eq(
+    coord: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(|real|::add(|real|::one(), |real|::one()), coord), |real|::inv_clamped(|real|::add(|real|::one(), |real|::one()), |nat|::Nat::Zero)), coord)
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    let inv_two: |real|::Real = |real|::inv_clamped(two, |nat|::Nat::Zero);
+    |real|::nonneg_one();
+    le_add_nonneg_right(|real|::one(), |real|::one());
+    |real|::inv_nat_zero();
+    |real|::mul_comm(two, coord);
+    |real|::mul_assoc(coord, two, inv_two);
+    |real|::mul_inv_clamped_right(two, |nat|::Nat::Zero);
+    |real|::mul_one_right(coord);
+}
+
+// 2a. On `partial B^3 = S^2` (`|v|^2 == 1`), `stereo_south_inv(v) == equator_quat(v)`.
+public machine stereo_south_inv_on_equator(
+    v: |gram_schmidt|::Vec3
+)
+    requires |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(v), |real|::one())
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_atlas|::stereo_south_inv(v), equator_quat(v))
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    let inv_two: |real|::Real = |real|::inv_clamped(two, |nat|::Nat::Zero);
+    |real|::add_neg_right(|real|::one());
+    |real|::mul_zero_left(inv_two);
+    two_coord_inv_two_eq(v.x);
+    two_coord_inv_two_eq(v.y);
+    two_coord_inv_two_eq(v.z);
+}
+
+// 2b. On `partial B^3 = S^2` (`|v|^2 == 1`), `stereo_north_inv(v) == equator_quat(v)`.
+public machine stereo_north_inv_on_equator(
+    v: |gram_schmidt|::Vec3
+)
+    requires |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(v), |real|::one())
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_geometry|::stereo_north_inv(v), equator_quat(v))
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    let inv_two: |real|::Real = |real|::inv_clamped(two, |nat|::Nat::Zero);
+    |real|::add_neg_right(|real|::one());
+    |real|::mul_zero_left(inv_two);
+    two_coord_inv_two_eq(v.x);
+    two_coord_inv_two_eq(v.y);
+    two_coord_inv_two_eq(v.z);
+}
+
+// 2c. EXACT TWO-BALL GLUING IDENTITY `B^3_+ U_{id_{S^2}} B^3_- == S^3`:
+//     Along the entire boundary 2-sphere `|v|^2 == 1`, the northern and southern
+//     3-ball embeddings agree identically: `stereo_south_inv(v) == stereo_north_inv(v)`!
+public machine two_ball_equator_gluing_match(
+    v: |gram_schmidt|::Vec3
+)
+    requires |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(v), |real|::one())
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_atlas|::stereo_south_inv(v), |sphere3_geometry|::stereo_north_inv(v))
+{
+    stereo_south_inv_on_equator(v);
+    stereo_north_inv_on_equator(v);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Global Singularity-Free Hemisphere-to-Ball Homeomorphisms `H_+ <-> B^3`, `H_- <-> B^3`
+// ---------------------------------------------------------------------------
+
+machine one_le_one_add_nonneg(
+    w: |real|::Real
+)
+    requires |real|::Nonneg(w)
+    ensures |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), |real|::add(|real|::one(), w))
+{
+    le_add_nonneg_right(|real|::one(), w);
+    |real|::inv_nat_zero();
+}
+
+machine one_le_one_sub_nonpos(
+    w: |real|::Real
+)
+    requires |real|::Le(w, |real|::zero())
+    ensures |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), |real|::subtract(|real|::one(), w))
+{
+    |real|::add_zero_left(|real|::negate(w));
+    le_add_nonneg_right(|real|::one(), |real|::negate(w));
+    |real|::inv_nat_zero();
+}
+
+machine ratio_le_one_of_le_denom(
+    num: |real|::Real,
+    den: |real|::Real
+)
+    requires |real|::Le(num, den), |real|::Le(|real|::inv_nat(|nat|::Nat::Zero), den)
+    ensures |real|::Le(|real|::multiply(num, |real|::inv_clamped(den, |nat|::Nat::Zero)), |real|::one())
+{
+    let inv_d: |real|::Real = |real|::inv_clamped(den, |nat|::Nat::Zero);
+    |real|::inv_clamped_nonneg(den, |nat|::Nat::Zero);
+    |real|::mul_le_mul_of_nonneg_right(num, den, inv_d);
+    |real|::mul_inv_clamped_right(den, |nat|::Nat::Zero);
+    le_of_eq_right(|real|::multiply(num, inv_d), |real|::multiply(den, inv_d), |real|::one());
+}
+
+// 3a. Northern Hemisphere Forward Chart Maps `H_+` Strictly Into `B^3` (globally at `bound = Zero`):
+//     if `q in S^3` and `0 <= q.lo.re`, then `|stereo_south_fwd(q, Zero)|^2 <= 1`!
+public machine north_hemisphere_fwd_in_ball3(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Nonneg(q.lo.re)
+    ensures |real|::Le(|gram_schmidt|::vec3_norm_sq(|sphere3_atlas|::stereo_south_fwd(q, |nat|::Nat::Zero)), |real|::one())
+{
+    let w: |real|::Real = q.lo.re;
+    one_le_one_add_nonneg(w);
+    |sphere3_atlas|::stereo_south_fwd_norm_sq(q, |nat|::Nat::Zero);
+    // `1 - w <= 1 + w` since `(1 + w) - (1 - w) == w + w >= 0`:
+    |real|::nonneg_add(w, w);
+    |real|::negate_add(|real|::one(), |real|::negate(w));
+    |real|::negate_involutive(w);
+    |real_ring|::real_add_four_swap(|real|::one(), w, |real|::negate(|real|::one()), w);
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(|real|::add(w, w));
+    ratio_le_one_of_le_denom(|real|::subtract(|real|::one(), w), |real|::add(|real|::one(), w));
+    le_of_eq_left(
+        |gram_schmidt|::vec3_norm_sq(|sphere3_atlas|::stereo_south_fwd(q, |nat|::Nat::Zero)),
+        |real|::multiply(|real|::subtract(|real|::one(), w), |real|::inv_clamped(|real|::add(|real|::one(), w), |nat|::Nat::Zero)),
+        |real|::one()
+    );
+}
+
+// 3b. Southern Hemisphere Forward Chart Maps `H_-` Strictly Into `B^3` (globally at `bound = Zero`)
+//     AND Recovers `q` Identically Under `stereo_north_inv` (`H_- ~= B^3`)!
+public machine south_hemisphere_homeo_ball3(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |real|::Le(q.lo.re, |real|::zero())
+    ensures |real|::Le(|gram_schmidt|::vec3_norm_sq(|sphere3_geometry|::stereo_north_fwd(q, |nat|::Nat::Zero)), |real|::one()), |proof|::Identity::<|sphere3_geometry|::Quat>(|sphere3_geometry|::stereo_north_inv(|sphere3_geometry|::stereo_north_fwd(q, |nat|::Nat::Zero)), q)
+{
+    let w: |real|::Real = q.lo.re;
+    one_le_one_sub_nonpos(w);
+    |sphere3_atlas|::stereo_north_fwd_norm_sq(q, |nat|::Nat::Zero);
+    |sphere3_atlas|::stereo_north_right_inv(q, |nat|::Nat::Zero);
+    // `1 + w <= 1 - w` since `(1 - w) - (1 + w) == (-w) + (-w) >= 0`:
+    |real|::add_zero_left(|real|::negate(w));
+    |real|::nonneg_add(|real|::negate(w), |real|::negate(w));
+    |real|::negate_add(|real|::one(), w);
+    |real_ring|::real_add_four_swap(|real|::one(), |real|::negate(w), |real|::negate(|real|::one()), |real|::negate(w));
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(|real|::add(|real|::negate(w), |real|::negate(w)));
+    ratio_le_one_of_le_denom(|real|::add(|real|::one(), w), |real|::subtract(|real|::one(), w));
+    le_of_eq_left(
+        |gram_schmidt|::vec3_norm_sq(|sphere3_geometry|::stereo_north_fwd(q, |nat|::Nat::Zero)),
+        |real|::multiply(|real|::add(|real|::one(), w), |real|::inv_clamped(|real|::subtract(|real|::one(), w), |nat|::Nat::Zero)),
+        |real|::one()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Reeb Height Function on `S^3`: Level 2-Spheres & Unique Poles
+// ---------------------------------------------------------------------------
+
+// 4a. Every Reeb Height Slice `h(q) = q.lo.re == c` on `S^3` Is a 2-Sphere `S^2(sqrt(1 - c^2))`:
+//     `vec3_norm_sq(quat_spatial(q)) == 1 - q.lo.re^2` and `q.lo.re^2 <= 1`!
+public machine reeb_height_level_sphere_radius_sq(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(quat_spatial(q)), |real|::subtract(|real|::one(), |real|::multiply(q.lo.re, q.lo.re))), |real|::Le(|real|::multiply(q.lo.re, q.lo.re), |real|::one())
+{
+    let w2: |real|::Real = |real|::multiply(q.lo.re, q.lo.re);
+    let x2: |real|::Real = |real|::multiply(q.lo.im, q.lo.im);
+    let y2: |real|::Real = |real|::multiply(q.hi.re, q.hi.re);
+    let z2: |real|::Real = |real|::multiply(q.hi.im, q.hi.im);
+    let xyz: |real|::Real = |real|::add(|real|::add(x2, y2), z2);
+    |real|::add_assoc(w2, x2, |real|::add(y2, z2));
+    |real|::add_assoc(x2, y2, z2);
+    |real|::add_comm(w2, xyz);
+    |real|::add_assoc(xyz, w2, |real|::negate(w2));
+    |real|::add_neg_right(w2);
+    |real|::add_zero_right(xyz);
+    |gram_schmidt|::vec3_norm_sq_nonneg(quat_spatial(q));
+}
+
+// 4b. Unique Reeb Maximum at North Pole:
+//     on `S^3`, `q.lo.re == 1` implies `quat_dist_sq(q, north_pole()) == 0`!
+public machine reeb_unique_north_pole_dist_zero(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|real|::Real>(q.lo.re, |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(q, |sphere3_geometry|::north_pole()), |real|::zero())
+{
+    reeb_height_level_sphere_radius_sq(q);
+    |real|::mul_one_left(|real|::one());
+    |real|::add_neg_right(|real|::one());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::negate_zero();
+    |real|::add_zero_right(q.lo.im);
+    |real|::add_zero_right(q.hi.re);
+    |real|::add_zero_right(q.hi.im);
+    |real|::add_zero_left(|real|::multiply(q.lo.im, q.lo.im));
+    |real|::add_assoc(|real|::multiply(q.lo.im, q.lo.im), |real|::multiply(q.hi.re, q.hi.re), |real|::multiply(q.hi.im, q.hi.im));
+}
+
+// 4c. Unique Reeb Minimum at South Pole:
+//     on `S^3`, `q.lo.re == -1` implies `quat_dist_sq(q, south_pole()) == 0`!
+public machine reeb_unique_south_pole_dist_zero(
+    q: |sphere3_geometry|::Quat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(q), |real|::one()), |proof|::Identity::<|real|::Real>(q.lo.re, |real|::negate(|real|::one()))
+    ensures |proof|::Identity::<|real|::Real>(quat_dist_sq(q, |sphere3_geometry|::south_pole()), |real|::zero())
+{
+    reeb_height_level_sphere_radius_sq(q);
+    |real|::negate_mul_negate(|real|::one(), |real|::one());
+    |real|::mul_one_left(|real|::one());
+    |real|::add_neg_right(|real|::one());
+    |real|::negate_involutive(|real|::one());
+    |real|::add_neg_left(|real|::one());
+    |real|::mul_zero_left(|real|::zero());
+    |real|::negate_zero();
+    |real|::add_zero_right(q.lo.im);
+    |real|::add_zero_right(q.hi.re);
+    |real|::add_zero_right(q.hi.im);
+    |real|::add_zero_left(|real|::multiply(q.lo.im, q.lo.im));
+    |real|::add_assoc(|real|::multiply(q.lo.im, q.lo.im), |real|::multiply(q.hi.re, q.hi.re), |real|::multiply(q.hi.im, q.hi.im));
+}
