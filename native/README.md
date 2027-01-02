@@ -331,6 +331,14 @@ without legacy baggage.
   `s3_north_contraction_on_s3/at_zero/at_one/fixes_south_pole`,
   `s3_south_contraction_on_s3/at_one/fixes_north_pole`, and concrete
   path-connectedness `s3_north_path_on_s3/at_zero/at_one`).
+- `mathematics/topology/concrete_van_kampen.omg`: 8 concrete zero-axiom Cauchy
+  `Real`/`Vec3`/`Quat` theorems proving explicit path-connectedness of
+  `R^3 \ {0}` and `U_N \cap U_S = S^3 \ {N, S}` (`convex_sq_sum_ge_half`,
+  `linear_homotopy_norm_sq_expand`, `r3_punctured_segment_norm_sq_lower_bound`,
+  antipodal-safe orthogonal waypoint legs `r3_punctured_ortho_first_leg/second_leg`,
+  exact pole gaps `s3_overlap_north_gap_eq/south_gap_eq`), plus concrete
+  two-chart Seifert–van Kampen loop-word triviality `van_kampen_s3_word_trivial`
+  (`pi_1(S^3) = 1`).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified
@@ -432,6 +440,15 @@ without legacy baggage.
   `prime_euler_product_norm_sq_lower_bound`, exact `Identity<Complex>`
   invertibility `prime_euler_product_invertible`, and concrete conductor-descent
   zero cancellation `prime_euler_product_zero_cancel`.
+- `riemann/concrete_second_moment.omg`: 9 concrete zero-axiom Cauchy `Real`
+  finite-sum theorems over arbitrary `RealSeq`: AM-GM (`real_am_gm_two`),
+  exact `n`-dimensional Lagrange identity (`lagrange_row_expansion`,
+  `lagrange_identity_prefix`), unconditional `n`-dimensional Cauchy–Schwarz
+  (`real_cauchy_schwarz_prefix`), exact variance identity
+  (`real_variance_identity`), unconditional Second-Moment / Mean-Square
+  inequality (`real_second_moment_identity`, `real_second_moment_inequality`:
+  `(sum_{k<n} a_k)^2 <= n * sum_{k<n} a_k^2`), and concrete Markov/Chebyshev
+  tail bound (`real_markov_tail_bound`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in

@@ -45,6 +45,7 @@
     {"path": "mathematics/topology/sphere3_atlas.omg", "check_at_root": true},
     {"path": "mathematics/topology/simplicial_homology.omg", "check_at_root": true},
     {"path": "mathematics/topology/concrete_pi1_sphere3.omg", "check_at_root": true},
+    {"path": "mathematics/topology/concrete_van_kampen.omg", "check_at_root": true},
     {"path": "riemann/statements.omg", "check_at_root": true},
     {"path": "riemann/heights.omg", "check_at_root": true},
     {"path": "riemann/twisted_lattice.omg", "check_at_root": true},
@@ -70,6 +71,7 @@
     {"path": "riemann/character_conductor.omg", "check_at_root": true},
     {"path": "riemann/criterion_budgets_and_heights.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_euler.omg", "check_at_root": true},
+    {"path": "riemann/concrete_second_moment.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -1067,6 +1069,34 @@
       "source": "mathematics/topology/concrete_pi1_sphere3.omg",
       "old": "    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(\n        s3_north_contraction(point, bound, |real|::one()),\n        |sphere3_geometry|::south_pole()\n    )",
       "new": "    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(\n        s3_north_contraction(point, bound, |real|::one()),\n        |sphere3_geometry|::north_pole()\n    )",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_second_moment_lagrange_missing_ih",
+      "source": "riemann/concrete_second_moment.omg",
+      "old": "        lagrange_identity_prefix(first, second, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_second_moment_markov_missing_defect_bound",
+      "source": "riemann/concrete_second_moment.omg",
+      "old": "    requires |real|::Le(markov_defect_sum(values, indicator, threshold, count), |real|::zero())",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_van_kampen_segment_missing_dot_nonneg",
+      "source": "mathematics/topology/concrete_van_kampen.omg",
+      "old": "    requires |real|::Nonneg(floor_m), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(v_vec)), |real|::Nonneg(|gram_schmidt|::vec3_dot(u_vec, v_vec)), |real|::Nonneg(param_t), |real|::Le(param_t, |real|::one())",
+      "new": "    requires |real|::Nonneg(floor_m), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(u_vec)), |real|::Le(floor_m, |gram_schmidt|::vec3_norm_sq(v_vec)), |real|::Nonneg(param_t), |real|::Le(param_t, |real|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_van_kampen_word_missing_south_trivial",
+      "source": "mathematics/topology/concrete_van_kampen.omg",
+      "old": "    terminates by word\n    requires |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::NorthChart), |sphere3_geometry|::quat_one()), |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::SouthChart), |sphere3_geometry|::quat_one())",
+      "new": "    terminates by word\n    requires |proof|::Identity::<|sphere3_geometry|::Quat>(invoke eval_piece(ChartPiece::NorthChart), |sphere3_geometry|::quat_one())",
       "expect": "cannot prove"
     }
   ]
