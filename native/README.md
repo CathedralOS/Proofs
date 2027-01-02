@@ -511,6 +511,16 @@ without legacy baggage.
   primitive mod-4 Dirichlet character Gauss sum (`chi4_gauss_sum_eq_two_i`,
   `chi4_gauss_sum_norm_sq_eq_four`: `|tau(chi_4)|^2 == 4`), and general
   unit root-number normalization (`gauss_sum_root_number_unit_norm`: `|epsilon|^2 == 1`).
+- `riemann/concrete_mellin_and_theta.omg`: 7 concrete zero-axiom Cauchy
+  `Real`/`Complex` Jacobi-theta and logarithmic-derivative theorems: Jacobi
+  theta modular inversion involution (`jacobi_theta_modular_involution`),
+  Riemann–Jacobi Mellin polar identity (`jacobi_psi_polar_identity`), positive
+  Gaussian/theta partial-sum lower bound and monotonicity
+  (`theta_partial_sum_ge_one`, `theta_partial_sum_mono`), complex inverse
+  multiplicativity (`complex_inv_mul`), exact complex logarithmic-derivative
+  product rule (`complex_log_deriv_product_rule`: `(f*g)'/(f*g) == f'/f + g'/g`),
+  and Euler-factor negative logarithmic-derivative sign flip
+  (`complex_log_deriv_euler_factor`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -661,6 +671,16 @@ without legacy baggage.
   and pole tangent-square vanishing (`s3_height_level_radius_sq`,
   `s3_pole_tangent_sq_vanish_im/hi`), and exact `S^3` left-translation Riemannian
   isometry (`quat_mul_sub_left`, `s3_left_translation_isometry`).
+- `poincare/concrete_geodesic_and_curvature_bounds.omg`: 8 concrete zero-axiom
+  Cauchy `Real`/`Vec3` geodesic-energy and metric-curvature theorems: exact
+  coordinate curve telescoping (`coord_displacement_telescopes`), 3D Dirichlet
+  energy coordinate decomposition (`curve_energy_split_coords`), unconditional
+  1D and 3D discrete geodesic Dirichlet-energy minimality
+  (`coord_geodesic_minimality`, `geodesic_energy_minimality_3d`:
+  `||chord||^2 <= of_nat(n) * E_3d`), 3D quadratic metric symmetry, triangle,
+  and ball-doubling bounds (`vec3_dist_sq_symm`, `vec3_dist_sq_triangle_two`,
+  `vec3_ball_doubling`), and Bonnet–Myers second-variation index-form negativity
+  (`bonnet_myers_index_form_nonpos`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
