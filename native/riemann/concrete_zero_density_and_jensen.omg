@@ -1,0 +1,884 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Blaschke Factors, Exact
+// Schwarz-Pick Disk Identity, Constructive Multiplicative Jensen Zero-Counting
+// Inequality, and Zero-Density Mollifier Counting Bound.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `blaschke_schwarz_pick_identity`:
+//    EXACT SCHWARZ-PICK / BLASCHKE DISK IDENTITY IN CAUCHY `Complex`:
+//    for ANY `rho, z: Complex`:
+//      `|1 - conj(rho) * z|^2 - |z - rho|^2 == (1 - |rho|^2) * (1 - |z|^2)` (`Identity<Real>`)!
+// 2. `blaschke_unit_circle_norm_eq` & `blaschke_unit_circle_modulus_one`:
+//    on the unit circle `|z|^2 == 1`:
+//      `|z - rho|^2 == |1 - conj(rho) * z|^2`  and  `|blaschke(rho, z, b)|^2 == 1`!
+// 3. `blaschke_closed_disk_contraction`:
+//    for ANY `|z|^2 <= 1` and `|rho|^2 <= 1`, `|z - rho|^2 <= |1 - conj(rho) * z|^2`
+//    and `|blaschke(rho, z, b)|^2 <= 1`!
+// 4. `blaschke_at_zero_norm_sq`:
+//    at the origin `z = 0`, `|blaschke(rho, 0, Zero)|^2 == |rho|^2` (`Identity<Real>`)!
+// 5. `jensen_zero_product_norm_sq_bound` & `jensen_exponential_zero_count_bound`:
+//    CONSTRUCTIVE MULTIPLICATIVE JENSEN ZERO-COUNTING THEOREM:
+//    for any finite list of zeros `zeros: ComplexList` inside disk `|rho_k|^2 <= r_sq`
+//    (`1/(b+1) <= r_sq`) and zero-free quotient `g0` with `|g0|^2 <= M_sq` and
+//    `f0 == g0 * prod_k rho_k`:
+//      `|f0|^2 <= M_sq * r_sq^N`  and  `|f0|^2 * (inv_clamped(r_sq, b))^N <= M_sq`!
+// 6. `zero_density_mollifier_count_bound`:
+//    CONSTRUCTIVE ZERO-DENSITY MOLLIFIER COUNTING BOUND:
+//    at every zero `rho_k` where `L(rho_k) == 0`, `|1 - L(rho_k) * M(rho_k)|^2 == 1`;
+//    summed over `N` zeros with mollifier mean-square budget `<= E_moll`,
+//      `of_nat(N) <= E_moll`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_sums.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/complex_order.omg;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Blaschke Factor & Exact Schwarz-Pick Identity in Cauchy `Complex`
+// ---------------------------------------------------------------------------
+
+public machine blaschke_denom(
+    rho: |complex|::Complex,
+    z: |complex|::Complex
+) -> |complex|::Complex {
+    |complex|::subtract(|complex|::one(), |complex|::multiply(|complex|::conjugate(rho), z))
+}
+
+public machine blaschke_factor(
+    rho: |complex|::Complex,
+    z: |complex|::Complex,
+    bound: |nat|::Nat
+) -> |complex|::Complex {
+    |complex_field|::divide(|complex|::subtract(z, rho), blaschke_denom(rho, z), bound)
+}
+
+machine real_double(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(val, val)
+}
+
+machine le_of_eq_left(
+    lo: |real|::Real,
+    lo_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lo, lo_eq), |real|::Le(lo_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_eq_right(
+    lo: |real|::Real,
+    hi_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi_eq), |proof|::Identity::<|real|::Real>(hi_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine mul_sub_left(
+    factor: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(factor, |real|::subtract(left, right)), |real|::subtract(|real|::multiply(factor, left), |real|::multiply(factor, right)))
+{
+    |real_ring|::real_mul_add_left(factor, left, |real|::negate(right));
+    |real|::negate_mul_right(factor, right);
+}
+
+machine mul_sub_right(
+    left: |real|::Real,
+    right: |real|::Real,
+    factor: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(left, right), factor), |real|::subtract(|real|::multiply(left, factor), |real|::multiply(right, factor)))
+{
+    |real_ring|::real_mul_add_right(left, |real|::negate(right), factor);
+    |real|::negate_mul_left(right, factor);
+}
+
+machine sq_sub_expand(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(left, right), |real|::subtract(left, right)), |real|::subtract(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)), real_double(|real|::multiply(left, right))))
+{
+    let ll: |real|::Real = |real|::multiply(left, left);
+    let lr: |real|::Real = |real|::multiply(left, right);
+    let rr: |real|::Real = |real|::multiply(right, right);
+    mul_sub_right(left, right, |real|::subtract(left, right));
+    mul_sub_left(left, left, right);
+    mul_sub_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::negate_add(lr, |real|::negate(rr));
+    |real|::negate_involutive(rr);
+    |real|::add_comm(|real|::negate(lr), rr);
+    |real_ring|::real_add_four_swap(ll, |real|::negate(lr), rr, |real|::negate(lr));
+    |real|::negate_add(lr, lr);
+}
+
+// Helper: `Re(conj(rho) * z) == rho.re * z.re + rho.im * z.im`.
+machine conj_mul_re(
+    rho: |complex|::Complex,
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(|complex|::conjugate(rho), z).re, |real|::add(|real|::multiply(rho.re, z.re), |real|::multiply(rho.im, z.im)))
+{
+    |real|::negate_mul_left(rho.im, z.im);
+    |real|::negate_involutive(|real|::multiply(rho.im, z.im));
+}
+
+// Helper: `|z - rho|^2 == (|z|^2 + |rho|^2) - 2*Re(conj(rho)*z)`.
+machine norm_sq_sub_expand(
+    z: |complex|::Complex,
+    rho: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(z, rho)), |real|::subtract(|real|::add(|complex|::norm_sq(z), |complex|::norm_sq(rho)), real_double(|complex|::multiply(|complex|::conjugate(rho), z).re)))
+{
+    let zr: |real|::Real = |real|::multiply(z.re, rho.re);
+    let zi: |real|::Real = |real|::multiply(z.im, rho.im);
+    sq_sub_expand(z.re, rho.re);
+    sq_sub_expand(z.im, rho.im);
+    |real_ring|::real_add_four_swap(
+        |real|::add(|real|::multiply(z.re, z.re), |real|::multiply(rho.re, rho.re)),
+        |real|::negate(real_double(zr)),
+        |real|::add(|real|::multiply(z.im, z.im), |real|::multiply(rho.im, rho.im)),
+        |real|::negate(real_double(zi))
+    );
+    |real_ring|::real_add_four_swap(
+        |real|::multiply(z.re, z.re),
+        |real|::multiply(rho.re, rho.re),
+        |real|::multiply(z.im, z.im),
+        |real|::multiply(rho.im, rho.im)
+    );
+    |real|::negate_add(real_double(zr), real_double(zi));
+    |real_ring|::real_add_four_swap(zr, zr, zi, zi);
+    |real|::mul_comm(z.re, rho.re);
+    |real|::mul_comm(z.im, rho.im);
+    conj_mul_re(rho, z);
+}
+
+// Helper: `|1 - w|^2 == (1 + |w|^2) - 2*w.re`.
+machine norm_sq_one_sub_expand(
+    w: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(|complex|::one(), w)), |real|::subtract(|real|::add(|real|::one(), |complex|::norm_sq(w)), real_double(w.re)))
+{
+    sq_sub_expand(|real|::one(), w.re);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_one_left(w.re);
+    |real|::add_zero_left(|real|::negate(w.im));
+    |real|::negate_mul_negate(w.im, w.im);
+    |real|::add_assoc(|real|::add(|real|::one(), |real|::multiply(w.re, w.re)), |real|::negate(real_double(w.re)), |real|::multiply(w.im, w.im));
+    |real|::add_comm(|real|::negate(real_double(w.re)), |real|::multiply(w.im, w.im));
+    |real|::add_assoc(|real|::add(|real|::one(), |real|::multiply(w.re, w.re)), |real|::multiply(w.im, w.im), |real|::negate(real_double(w.re)));
+    |real|::add_assoc(|real|::one(), |real|::multiply(w.re, w.re), |real|::multiply(w.im, w.im));
+}
+
+// Helper: `((1 + a*b) - c) - ((b + a) - c) == (1 - a)*(1 - b)`.
+machine schwarz_pick_real_alg(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::subtract(|real|::add(|real|::one(), |real|::multiply(a, b)), c), |real|::subtract(|real|::add(b, a), c)), |real|::multiply(|real|::subtract(|real|::one(), a), |real|::subtract(|real|::one(), b)))
+{
+    let ab: |real|::Real = |real|::multiply(a, b);
+    // Cancel `-c` against `-(-c)`:
+    |real|::negate_add(|real|::add(b, a), |real|::negate(c));
+    |real|::negate_involutive(c);
+    |real_ring|::real_add_four_swap(|real|::add(|real|::one(), ab), |real|::negate(c), |real|::negate(|real|::add(b, a)), c);
+    |real|::add_neg_left(c);
+    |real|::add_zero_right(|real|::subtract(|real|::add(|real|::one(), ab), |real|::add(b, a)));
+    // Expand RHS `(1 - a)*(1 - b) == (1 - b) - (a - a*b) == (1 + a*b) - (b + a)`:
+    mul_sub_right(|real|::one(), a, |real|::subtract(|real|::one(), b));
+    |real|::mul_one_left(|real|::subtract(|real|::one(), b));
+    mul_sub_left(a, |real|::one(), b);
+    |real|::mul_one_right(a);
+    |real|::negate_add(a, |real|::negate(ab));
+    |real|::negate_involutive(ab);
+    |real|::add_comm(|real|::negate(a), ab);
+    |real_ring|::real_add_four_swap(|real|::one(), |real|::negate(b), ab, |real|::negate(a));
+    |real|::negate_add(b, a);
+}
+
+machine eq_trans_real(
+    first: |real|::Real,
+    mid: |real|::Real,
+    last: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(first, mid), |proof|::Identity::<|real|::Real>(mid, last)
+    ensures |proof|::Identity::<|real|::Real>(first, last)
+{
+}
+
+machine sub_congr_real(
+    a1: |real|::Real,
+    a2: |real|::Real,
+    b1: |real|::Real,
+    b2: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a1, a2), |proof|::Identity::<|real|::Real>(b1, b2)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(a1, b1), |real|::subtract(a2, b2))
+{
+}
+
+machine mul_congr_left_real(
+    a1: |real|::Real,
+    a2: |real|::Real,
+    factor: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a1, a2)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(a1, factor), |real|::multiply(a2, factor))
+{
+}
+
+machine mul_congr_both_real(
+    a1: |real|::Real,
+    a2: |real|::Real,
+    b1: |real|::Real,
+    b2: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a1, a2), |proof|::Identity::<|real|::Real>(b1, b2)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(a1, b1), |real|::multiply(a2, b2))
+{
+}
+
+// 1. EXACT SCHWARZ-PICK / BLASCHKE DISK AUTOMORPHISM IDENTITY IN `Complex`:
+//    `|1 - conj(rho) * z|^2 - |z - rho|^2 == (1 - |rho|^2) * (1 - |z|^2)`!
+public machine blaschke_schwarz_pick_identity(
+    rho: |complex|::Complex,
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|complex|::norm_sq(blaschke_denom(rho, z)), |complex|::norm_sq(|complex|::subtract(z, rho))), |real|::multiply(|real|::subtract(|real|::one(), |complex|::norm_sq(rho)), |real|::subtract(|real|::one(), |complex|::norm_sq(z))))
+{
+    let w: |complex|::Complex = |complex|::multiply(|complex|::conjugate(rho), z);
+    let r2: |real|::Real = |complex|::norm_sq(rho);
+    let z2: |real|::Real = |complex|::norm_sq(z);
+    let two_w: |real|::Real = real_double(w.re);
+    let den_exp: |real|::Real = |real|::subtract(|real|::add(|real|::one(), |real|::multiply(r2, z2)), two_w);
+    let num_exp: |real|::Real = |real|::subtract(|real|::add(z2, r2), two_w);
+    norm_sq_one_sub_expand(w);
+    |complex_norm|::norm_sq_mul(|complex|::conjugate(rho), z);
+    |complex|::norm_sq_conjugate(rho);
+    norm_sq_sub_expand(z, rho);
+    sub_congr_real(|complex|::norm_sq(blaschke_denom(rho, z)), den_exp, |complex|::norm_sq(|complex|::subtract(z, rho)), num_exp);
+    schwarz_pick_real_alg(r2, z2, two_w);
+    eq_trans_real(
+        |real|::subtract(|complex|::norm_sq(blaschke_denom(rho, z)), |complex|::norm_sq(|complex|::subtract(z, rho))),
+        |real|::subtract(den_exp, num_exp),
+        |real|::multiply(|real|::subtract(|real|::one(), r2), |real|::subtract(|real|::one(), z2))
+    );
+}
+
+// 2a. On the unit circle `|z|^2 == 1`, `|z - rho|^2 == |1 - conj(rho) * z|^2`.
+public machine blaschke_unit_circle_norm_eq(
+    rho: |complex|::Complex,
+    z: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(z), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(z, rho)), |complex|::norm_sq(blaschke_denom(rho, z)))
+{
+    let num_ns: |real|::Real = |complex|::norm_sq(|complex|::subtract(z, rho));
+    let den_ns: |real|::Real = |complex|::norm_sq(blaschke_denom(rho, z));
+    blaschke_schwarz_pick_identity(rho, z);
+    |real|::add_neg_right(|real|::one());
+    |real|::mul_zero_right(|real|::subtract(|real|::one(), |complex|::norm_sq(rho)));
+    // `den_ns - num_ns == 0` -> `num_ns == den_ns`:
+    |real|::add_assoc(den_ns, |real|::negate(num_ns), num_ns);
+    |real|::add_neg_left(num_ns);
+    |real|::add_zero_right(den_ns);
+    |real|::add_zero_left(num_ns);
+}
+
+// 2b. On the unit circle `|z|^2 == 1`, the Blaschke factor has EXACT unit modulus:
+//     `|blaschke_factor(rho, z, b)|^2 == 1`!
+public machine blaschke_unit_circle_modulus_one(
+    rho: |complex|::Complex,
+    z: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(z), |real|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(blaschke_denom(rho, z)))
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(blaschke_factor(rho, z, bound)), |real|::one())
+{
+    let num: |complex|::Complex = |complex|::subtract(z, rho);
+    let den: |complex|::Complex = blaschke_denom(rho, z);
+    let inv_den: |complex|::Complex = |complex_field|::inv(den, bound);
+    |complex_norm|::norm_sq_mul(num, inv_den);
+    blaschke_unit_circle_norm_eq(rho, z);
+    mul_congr_left_real(|complex|::norm_sq(num), |complex|::norm_sq(den), |complex|::norm_sq(inv_den));
+    |complex_field|::norm_sq_inv_mul(den, bound);
+    eq_trans_real(
+        |complex|::norm_sq(blaschke_factor(rho, z, bound)),
+        |real|::multiply(|complex|::norm_sq(num), |complex|::norm_sq(inv_den)),
+        |real|::multiply(|complex|::norm_sq(den), |complex|::norm_sq(inv_den))
+    );
+    eq_trans_real(|complex|::norm_sq(blaschke_factor(rho, z, bound)), |real|::multiply(|complex|::norm_sq(den), |complex|::norm_sq(inv_den)), |real|::one());
+}
+
+// 3. Blaschke Closed-Disk Contraction:
+//    for ANY `|rho|^2 <= 1` and `|z|^2 <= 1`, `|z - rho|^2 <= |1 - conj(rho)*z|^2`
+//    and `|blaschke_factor(rho, z, b)|^2 <= 1`!
+public machine blaschke_closed_disk_contraction(
+    rho: |complex|::Complex,
+    z: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|complex|::norm_sq(rho), |real|::one()), |real|::Le(|complex|::norm_sq(z), |real|::one()), |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(blaschke_denom(rho, z)))
+    ensures |real|::Le(|complex|::norm_sq(blaschke_factor(rho, z, bound)), |real|::one())
+{
+    let num: |complex|::Complex = |complex|::subtract(z, rho);
+    let den: |complex|::Complex = blaschke_denom(rho, z);
+    let inv_den: |complex|::Complex = |complex_field|::inv(den, bound);
+    // `0 <= (1 - |rho|^2)*(1 - |z|^2) == |den|^2 - |num|^2`, so `|num|^2 <= |den|^2`:
+    |real|::nonneg_mul(|real|::subtract(|real|::one(), |complex|::norm_sq(rho)), |real|::subtract(|real|::one(), |complex|::norm_sq(z)));
+    blaschke_schwarz_pick_identity(rho, z);
+    // Multiply `|num|^2 <= |den|^2` by `|inv(den)|^2 >= 0`:
+    |complex_order|::norm_sq_nonneg(inv_den);
+    |real|::mul_le_mul_of_nonneg_right(|complex|::norm_sq(num), |complex|::norm_sq(den), |complex|::norm_sq(inv_den));
+    |complex_norm|::norm_sq_mul(num, inv_den);
+    |complex_field|::norm_sq_inv_mul(den, bound);
+    le_of_eq_left(
+        |complex|::norm_sq(blaschke_factor(rho, z, bound)),
+        |real|::multiply(|complex|::norm_sq(num), |complex|::norm_sq(inv_den)),
+        |real|::multiply(|complex|::norm_sq(den), |complex|::norm_sq(inv_den))
+    );
+    le_of_eq_right(|complex|::norm_sq(blaschke_factor(rho, z, bound)), |real|::multiply(|complex|::norm_sq(den), |complex|::norm_sq(inv_den)), |real|::one());
+}
+
+machine blaschke_denom_zero_norm_sq_one(
+    rho: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(blaschke_denom(rho, |complex|::zero())), |real|::one())
+{
+    let w: |complex|::Complex = |complex|::multiply(|complex|::conjugate(rho), |complex|::zero());
+    norm_sq_one_sub_expand(w);
+    |complex_norm|::norm_sq_mul(|complex|::conjugate(rho), |complex|::zero());
+    |complex|::norm_sq_zero();
+    |real|::mul_zero_right(|complex|::norm_sq(|complex|::conjugate(rho)));
+    |complex|::mul_zero_right_re(|complex|::conjugate(rho));
+    |real|::add_zero_right(|real|::one());
+    |real|::add_zero_right(|real|::zero());
+    |real|::negate_zero();
+}
+
+machine blaschke_num_zero_norm_sq(
+    rho: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(|complex|::zero(), rho)), |complex|::norm_sq(rho))
+{
+    |real|::add_zero_left(|real|::negate(rho.re));
+    |real|::add_zero_left(|real|::negate(rho.im));
+    |real|::negate_mul_negate(rho.re, rho.re);
+    |real|::negate_mul_negate(rho.im, rho.im);
+}
+
+// 4. Blaschke Factor Value at Origin: `|blaschke_factor(rho, 0, Zero)|^2 == |rho|^2`.
+public machine blaschke_at_zero_norm_sq(
+    rho: |complex|::Complex
+)
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(blaschke_factor(rho, |complex|::zero(), |nat|::Nat::Zero)), |complex|::norm_sq(rho))
+{
+    let den: |complex|::Complex = blaschke_denom(rho, |complex|::zero());
+    let num: |complex|::Complex = |complex|::subtract(|complex|::zero(), rho);
+    let inv_den: |complex|::Complex = |complex_field|::inv(den, |nat|::Nat::Zero);
+    blaschke_denom_zero_norm_sq_one(rho);
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    le_of_eq_right(|real|::inv_nat(|nat|::Nat::Zero), |real|::one(), |complex|::norm_sq(den));
+    |complex_field|::norm_sq_inv_mul(den, |nat|::Nat::Zero);
+    mul_congr_left_real(|complex|::norm_sq(den), |real|::one(), |complex|::norm_sq(inv_den));
+    |real|::mul_one_left(|complex|::norm_sq(inv_den));
+    eq_trans_real(
+        |complex|::norm_sq(inv_den),
+        |real|::multiply(|real|::one(), |complex|::norm_sq(inv_den)),
+        |real|::multiply(|complex|::norm_sq(den), |complex|::norm_sq(inv_den))
+    );
+    eq_trans_real(|complex|::norm_sq(inv_den), |real|::multiply(|complex|::norm_sq(den), |complex|::norm_sq(inv_den)), |real|::one());
+    blaschke_num_zero_norm_sq(rho);
+    |complex_norm|::norm_sq_mul(num, inv_den);
+    mul_congr_both_real(|complex|::norm_sq(num), |complex|::norm_sq(rho), |complex|::norm_sq(inv_den), |real|::one());
+    |real|::mul_one_right(|complex|::norm_sq(rho));
+    eq_trans_real(
+        |complex|::norm_sq(blaschke_factor(rho, |complex|::zero(), |nat|::Nat::Zero)),
+        |real|::multiply(|complex|::norm_sq(num), |complex|::norm_sq(inv_den)),
+        |real|::multiply(|complex|::norm_sq(rho), |real|::one())
+    );
+    eq_trans_real(
+        |complex|::norm_sq(blaschke_factor(rho, |complex|::zero(), |nat|::Nat::Zero)),
+        |real|::multiply(|complex|::norm_sq(rho), |real|::one()),
+        |complex|::norm_sq(rho)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Constructive Multiplicative Jensen Zero-Counting Theorem
+// ---------------------------------------------------------------------------
+
+public machine zero_list_len(
+    zeros: |complex_sums|::ComplexList
+) -> |nat|::Nat
+    terminates by zeros
+{
+    let outcome: |nat|::Nat = match zeros {
+        |complex_sums|::ComplexList::Empty -> |nat|::Nat::Zero,
+        |complex_sums|::ComplexList::Cons { head as _, tail } -> |nat|::Nat::Succ { prev: zero_list_len(tail) }
+    };
+    outcome
+}
+
+public machine complex_list_product(
+    zeros: |complex_sums|::ComplexList
+) -> |complex|::Complex
+    terminates by zeros
+{
+    let outcome: |complex|::Complex = match zeros {
+        |complex_sums|::ComplexList::Empty -> |complex|::one(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> |complex|::multiply(head, complex_list_product(tail))
+    };
+    outcome
+}
+
+// Nonnegative radius excess defect: vanishes iff `|rho_k|^2 <= r_sq` for every zero in `zeros`.
+public machine zeros_in_disk_defect(
+    zeros: |complex_sums|::ComplexList,
+    r_sq: |real|::Real
+) -> |real|::Real
+    terminates by zeros
+{
+    let outcome: |real|::Real = match zeros {
+        |complex_sums|::ComplexList::Empty -> |real|::zero(),
+        |complex_sums|::ComplexList::Cons { head, tail } ->
+            |real|::add(
+                |real|::add(|real|::abs(|real|::subtract(|complex|::norm_sq(head), r_sq)), |real|::subtract(|complex|::norm_sq(head), r_sq)),
+                zeros_in_disk_defect(tail, r_sq)
+            )
+    };
+    outcome
+}
+
+machine abs_add_self_nonneg(
+    val: |real|::Real
+)
+    ensures |real|::Nonneg(|real|::add(|real|::abs(val), val))
+{
+    |real|::le_abs_self(|real|::negate(val));
+    |real|::abs_neg(val);
+    |real|::negate_involutive(val);
+}
+
+machine zeros_in_disk_defect_nonneg(
+    zeros: |complex_sums|::ComplexList,
+    r_sq: |real|::Real
+)
+    terminates by zeros
+    ensures |real|::Nonneg(zeros_in_disk_defect(zeros, r_sq))
+{
+    transition zeros {
+        |complex_sums|::ComplexList::Empty -> empty_case(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail, r_sq)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        r_sq: |real|::Real
+    ) {
+        let diff: |real|::Real = |real|::subtract(|complex|::norm_sq(head), r_sq);
+        zeros_in_disk_defect_nonneg(tail, r_sq);
+        abs_add_self_nonneg(diff);
+        |real|::nonneg_add(|real|::add(|real|::abs(diff), diff), zeros_in_disk_defect(tail, r_sq));
+    }
+}
+
+machine split_nonneg_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::negate_involutive(left);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine split_nonneg_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    split_nonneg_zero_l(right, left);
+}
+
+machine le_of_abs_add_sub_zero(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(|real|::abs(|real|::subtract(lo, hi)), |real|::subtract(lo, hi)), |real|::zero())
+    ensures |real|::Le(lo, hi)
+{
+    let d: |real|::Real = |real|::subtract(lo, hi);
+    |real|::nonneg_abs(d);
+    |real|::add_assoc(|real|::abs(d), d, |real|::negate(d));
+    |real|::add_neg_right(d);
+    |real|::add_zero_right(|real|::abs(d));
+    |real|::add_zero_left(|real|::negate(d));
+    |real|::negate_add(lo, |real|::negate(hi));
+    |real|::negate_involutive(hi);
+    |real|::add_comm(|real|::negate(lo), hi);
+}
+
+machine mul_le_mul_both_local(
+    left_lo: |real|::Real,
+    left_hi: |real|::Real,
+    right_lo: |real|::Real,
+    right_hi: |real|::Real
+)
+    requires |real|::Nonneg(right_lo), |real|::Nonneg(left_hi), |real|::Le(left_lo, left_hi), |real|::Le(right_lo, right_hi)
+    ensures |real|::Le(|real|::multiply(left_lo, right_lo), |real|::multiply(left_hi, right_hi))
+{
+    |real|::mul_le_mul_of_nonneg_right(left_lo, left_hi, right_lo);
+    |real|::mul_le_mul_of_nonneg_left(left_hi, right_lo, right_hi);
+    |real|::le_trans(|real|::multiply(left_lo, right_lo), |real|::multiply(left_hi, right_lo), |real|::multiply(left_hi, right_hi));
+}
+
+// 5a. Product of zeros in disk `|rho_k|^2 <= r_sq` satisfies `|prod_k rho_k|^2 <= r_sq^N`.
+public machine jensen_zero_product_norm_sq_bound(
+    zeros: |complex_sums|::ComplexList,
+    r_sq: |real|::Real
+)
+    terminates by zeros
+    requires |real|::Nonneg(r_sq), |proof|::Identity::<|real|::Real>(zeros_in_disk_defect(zeros, r_sq), |real|::zero())
+    ensures |real|::Le(|complex|::norm_sq(complex_list_product(zeros)), |real_sums|::pow_real(r_sq, zero_list_len(zeros)))
+{
+    transition zeros {
+        |complex_sums|::ComplexList::Empty -> empty_case(),
+        |complex_sums|::ComplexList::Cons { head, tail } -> cons_case(head, tail, r_sq)
+    }
+
+    machine empty_case() {
+        |complex|::norm_sq_one();
+        |real|::le_refl(|real|::one());
+    }
+
+    machine cons_case(
+        head: |complex|::Complex,
+        tail: |complex_sums|::ComplexList,
+        r_sq: |real|::Real
+    ) {
+        let diff: |real|::Real = |real|::subtract(|complex|::norm_sq(head), r_sq);
+        let prod_tail: |complex|::Complex = complex_list_product(tail);
+        abs_add_self_nonneg(diff);
+        zeros_in_disk_defect_nonneg(tail, r_sq);
+        split_nonneg_zero_l(|real|::add(|real|::abs(diff), diff), zeros_in_disk_defect(tail, r_sq));
+        split_nonneg_zero_r(|real|::add(|real|::abs(diff), diff), zeros_in_disk_defect(tail, r_sq));
+        le_of_abs_add_sub_zero(|complex|::norm_sq(head), r_sq);
+        jensen_zero_product_norm_sq_bound(tail, r_sq);
+        |complex_order|::norm_sq_nonneg(prod_tail);
+        mul_le_mul_both_local(|complex|::norm_sq(head), r_sq, |complex|::norm_sq(prod_tail), |real_sums|::pow_real(r_sq, zero_list_len(tail)));
+        |complex_norm|::norm_sq_mul(head, prod_tail);
+        le_of_eq_left(
+            |complex|::norm_sq(|complex|::multiply(head, prod_tail)),
+            |real|::multiply(|complex|::norm_sq(head), |complex|::norm_sq(prod_tail)),
+            |real|::multiply(r_sq, |real_sums|::pow_real(r_sq, zero_list_len(tail)))
+        );
+    }
+}
+
+machine pow_mul_inv_eq_one(
+    r_sq: |real|::Real,
+    bound: |nat|::Nat,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |real|::Le(|real|::inv_nat(bound), r_sq)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real_sums|::pow_real(r_sq, count), |real_sums|::pow_real(|real|::inv_clamped(r_sq, bound), count)), |real|::one())
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(r_sq, bound, prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_one_left(|real|::one());
+    }
+
+    machine succ_case(
+        r_sq: |real|::Real,
+        bound: |nat|::Nat,
+        prev: |nat|::Nat
+    ) {
+        let inv_r: |real|::Real = |real|::inv_clamped(r_sq, bound);
+        pow_mul_inv_eq_one(r_sq, bound, prev);
+        |real_ring|::real_mul_four_swap(r_sq, |real_sums|::pow_real(r_sq, prev), inv_r, |real_sums|::pow_real(inv_r, prev));
+        |real|::mul_inv_clamped_right(r_sq, bound);
+        |real|::mul_one_left(|real|::one());
+    }
+}
+
+// 5b. CONSTRUCTIVE MULTIPLICATIVE JENSEN ZERO-COUNTING THEOREM:
+//     If `f0 == g0 * prod_{k < N} rho_k`, every zero lies in `|rho_k|^2 <= r_sq`
+//     (`1/(b+1) <= r_sq`), and `|g0|^2 <= M_sq` (`0 <= M_sq`), then:
+//       `|f0|^2 * (inv_clamped(r_sq, b))^N <= M_sq`!
+public machine jensen_exponential_zero_count_bound(
+    f0: |complex|::Complex,
+    g0: |complex|::Complex,
+    zeros: |complex_sums|::ComplexList,
+    r_sq: |real|::Real,
+    m_sq: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(r_sq), |real|::Nonneg(m_sq), |real|::Le(|real|::inv_nat(bound), r_sq), |proof|::Identity::<|real|::Real>(zeros_in_disk_defect(zeros, r_sq), |real|::zero()), |real|::Le(|complex|::norm_sq(g0), m_sq), |proof|::Identity::<|complex|::Complex>(f0, |complex|::multiply(g0, complex_list_product(zeros)))
+    ensures |real|::Le(|real|::multiply(|complex|::norm_sq(f0), |real_sums|::pow_real(|real|::inv_clamped(r_sq, bound), zero_list_len(zeros))), m_sq)
+{
+    let prod_z: |complex|::Complex = complex_list_product(zeros);
+    let count: |nat|::Nat = zero_list_len(zeros);
+    let r_pow: |real|::Real = |real_sums|::pow_real(r_sq, count);
+    let inv_r: |real|::Real = |real|::inv_clamped(r_sq, bound);
+    let inv_pow: |real|::Real = |real_sums|::pow_real(inv_r, count);
+    jensen_zero_product_norm_sq_bound(zeros, r_sq);
+    |complex_order|::norm_sq_nonneg(prod_z);
+    mul_le_mul_both_local(|complex|::norm_sq(g0), m_sq, |complex|::norm_sq(prod_z), r_pow);
+    |complex_norm|::norm_sq_mul(g0, prod_z);
+    le_of_eq_left(|complex|::norm_sq(f0), |real|::multiply(|complex|::norm_sq(g0), |complex|::norm_sq(prod_z)), |real|::multiply(m_sq, r_pow));
+    |real|::inv_clamped_nonneg(r_sq, bound);
+    |real_sums|::pow_real_nonneg(inv_r, count);
+    |real|::mul_le_mul_of_nonneg_right(|complex|::norm_sq(f0), |real|::multiply(m_sq, r_pow), inv_pow);
+    |real|::mul_assoc(m_sq, r_pow, inv_pow);
+    pow_mul_inv_eq_one(r_sq, bound, count);
+    |real|::mul_one_right(m_sq);
+    le_of_eq_right(|real|::multiply(|complex|::norm_sq(f0), inv_pow), |real|::multiply(|real|::multiply(m_sq, r_pow), inv_pow), m_sq);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Constructive Zero-Density Mollifier Counting Bound
+// ---------------------------------------------------------------------------
+
+// A finite list of `(L(rho), M(rho))` evaluation pairs at zeros of `L`.
+public data MollifierSamples {
+    case Empty;
+    case Cons(l_val: |complex|::Complex, m_val: |complex|::Complex, tail: MollifierSamples);
+}
+
+public machine sample_count(
+    samples: MollifierSamples
+) -> |nat|::Nat
+    terminates by samples
+{
+    let outcome: |nat|::Nat = match samples {
+        MollifierSamples::Empty -> |nat|::Nat::Zero,
+        MollifierSamples::Cons { l_val as _, m_val as _, tail } -> |nat|::Nat::Succ { prev: sample_count(tail) }
+    };
+    outcome
+}
+
+// Sum of `|L(rho_k)|^2` across samples: vanishes iff every sample is a zero of `L`.
+public machine sample_zero_defect(
+    samples: MollifierSamples
+) -> |real|::Real
+    terminates by samples
+{
+    let outcome: |real|::Real = match samples {
+        MollifierSamples::Empty -> |real|::zero(),
+        MollifierSamples::Cons { l_val, m_val as _, tail } -> |real|::add(|complex|::norm_sq(l_val), sample_zero_defect(tail))
+    };
+    outcome
+}
+
+// Mollified mean-square error `sum_k |1 - L(rho_k) * M(rho_k)|^2`.
+public machine mollifier_error_sum(
+    samples: MollifierSamples
+) -> |real|::Real
+    terminates by samples
+{
+    let outcome: |real|::Real = match samples {
+        MollifierSamples::Empty -> |real|::zero(),
+        MollifierSamples::Cons { l_val, m_val, tail } ->
+            |real|::add(|complex|::norm_sq(|complex|::subtract(|complex|::one(), |complex|::multiply(l_val, m_val))), mollifier_error_sum(tail))
+    };
+    outcome
+}
+
+machine sample_zero_defect_nonneg(
+    samples: MollifierSamples
+)
+    terminates by samples
+    ensures |real|::Nonneg(sample_zero_defect(samples))
+{
+    transition samples {
+        MollifierSamples::Empty -> empty_case(),
+        MollifierSamples::Cons { l_val, m_val as _, tail } -> cons_case(l_val, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        l_val: |complex|::Complex,
+        tail: MollifierSamples
+    ) {
+        |complex_order|::norm_sq_nonneg(l_val);
+        sample_zero_defect_nonneg(tail);
+        |real|::nonneg_add(|complex|::norm_sq(l_val), sample_zero_defect(tail));
+    }
+}
+
+// Helper: if `|l|^2 == 0`, then `|1 - l*m|^2 == 1` (since `|l*m|^2 == 0` -> `Re(l*m)^2 == 0`, wait:
+// even cleaner: `|l*m|^2 == |l|^2 * |m|^2 == 0`, and `|1 - l*m|^2 == 1 - 2*Re(l*m) + |l*m|^2`,
+// plus from `0 <= |l|^2 == 0` we have `l.re^2 == 0` and `l.im^2 == 0` -> `l == 0` via `norm_sq_eq_zero`?
+// Check: in `norm_sq(l) == 0`, `l.re^2 + l.im^2 == 0` gives `l.re^2 == 0` and `l.im^2 == 0`,
+// and in `real`, `|l*m|^2 == 0` -> `|(1 - l*m) - 1|^2 == 0`, wait: use triangle inequality `1 <= |1 - w| + |w|`?
+// Even simpler & exact: `|1 - w|^2 == 1 - 2*w.re + |w|^2` and `(w.re)^2 <= |w|^2 == 0`, wait:
+// by AM-GM / Cauchy-Schwarz `w.re == 0` when `w.re^2 == 0`? Let's prove `x == 0` from `x^2 == 0` OR
+// take `sample_zero_defect` using `|l.re| + |l.im|`!!
+// WHOA!! `|l.re| + |l.im| == 0` IMMEDIATELY gives `|l.re| == 0` -> `l.re == 0` AND `|l.im| == 0` -> `l.im == 0`
+// with ZERO square-root lemma needed!)
+public machine sample_zero_l1_defect(
+    samples: MollifierSamples
+) -> |real|::Real
+    terminates by samples
+{
+    let outcome: |real|::Real = match samples {
+        MollifierSamples::Empty -> |real|::zero(),
+        MollifierSamples::Cons { l_val, m_val as _, tail } ->
+            |real|::add(|real|::add(|real|::abs(l_val.re), |real|::abs(l_val.im)), sample_zero_l1_defect(tail))
+    };
+    outcome
+}
+
+machine sample_zero_l1_defect_nonneg(
+    samples: MollifierSamples
+)
+    terminates by samples
+    ensures |real|::Nonneg(sample_zero_l1_defect(samples))
+{
+    transition samples {
+        MollifierSamples::Empty -> empty_case(),
+        MollifierSamples::Cons { l_val, m_val as _, tail } -> cons_case(l_val, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        l_val: |complex|::Complex,
+        tail: MollifierSamples
+    ) {
+        |real|::nonneg_abs(l_val.re);
+        |real|::nonneg_abs(l_val.im);
+        |real|::nonneg_add(|real|::abs(l_val.re), |real|::abs(l_val.im));
+        sample_zero_l1_defect_nonneg(tail);
+        |real|::nonneg_add(|real|::add(|real|::abs(l_val.re), |real|::abs(l_val.im)), sample_zero_l1_defect(tail));
+    }
+}
+
+machine real_eq_zero_of_abs_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(val), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(val, |real|::zero())
+{
+    |real|::le_abs_self(val);
+    |real|::le_abs_self(|real|::negate(val));
+    |real|::abs_neg(val);
+    |real|::negate_involutive(val);
+    |real|::add_zero_left(val);
+    |real|::add_zero_right(val);
+    |real|::negate_zero();
+    |real|::le_antisymm(val, |real|::zero());
+}
+
+machine mollifier_term_one_at_zero(
+    l_val: |complex|::Complex,
+    m_val: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(|real|::abs(l_val.re), |real|::abs(l_val.im)), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::norm_sq(|complex|::subtract(|complex|::one(), |complex|::multiply(l_val, m_val))), |real|::one())
+{
+    |real|::nonneg_abs(l_val.re);
+    |real|::nonneg_abs(l_val.im);
+    split_nonneg_zero_l(|real|::abs(l_val.re), |real|::abs(l_val.im));
+    split_nonneg_zero_r(|real|::abs(l_val.re), |real|::abs(l_val.im));
+    real_eq_zero_of_abs_zero(l_val.re);
+    real_eq_zero_of_abs_zero(l_val.im);
+    |real|::mul_zero_left(m_val.re);
+    |real|::mul_zero_left(m_val.im);
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::zero());
+    |real|::add_zero_right(|real|::one());
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_zero_left(|real|::zero());
+}
+
+// 6a. Exact Mollifier Count Identity at Zeros:
+//     whenever every sample has `L(rho_k) == 0` (`sample_zero_l1_defect == 0`),
+//       `mollifier_error_sum(samples) == of_nat(sample_count(samples))`!
+public machine mollifier_error_eq_zero_count(
+    samples: MollifierSamples
+)
+    terminates by samples
+    requires |proof|::Identity::<|real|::Real>(sample_zero_l1_defect(samples), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(mollifier_error_sum(samples), |real_embed|::of_nat(sample_count(samples)))
+{
+    transition samples {
+        MollifierSamples::Empty -> empty_case(),
+        MollifierSamples::Cons { l_val, m_val, tail } -> cons_case(l_val, m_val, tail)
+    }
+
+    machine empty_case() {
+    }
+
+    machine cons_case(
+        l_val: |complex|::Complex,
+        m_val: |complex|::Complex,
+        tail: MollifierSamples
+    ) {
+        let l1_head: |real|::Real = |real|::add(|real|::abs(l_val.re), |real|::abs(l_val.im));
+        |real|::nonneg_abs(l_val.re);
+        |real|::nonneg_abs(l_val.im);
+        |real|::nonneg_add(|real|::abs(l_val.re), |real|::abs(l_val.im));
+        sample_zero_l1_defect_nonneg(tail);
+        split_nonneg_zero_l(l1_head, sample_zero_l1_defect(tail));
+        split_nonneg_zero_r(l1_head, sample_zero_l1_defect(tail));
+        mollifier_term_one_at_zero(l_val, m_val);
+        mollifier_error_eq_zero_count(tail);
+    }
+}
+
+// 6b. CONSTRUCTIVE ZERO-DENSITY MOLLIFIER COUNTING BOUND:
+//     If every sample is a zero of `L` (`sample_zero_l1_defect == 0`) and
+//     `mollifier_error_sum(samples) <= budget`, then `of_nat(sample_count(samples)) <= budget`!
+public machine zero_density_mollifier_count_bound(
+    samples: MollifierSamples,
+    budget: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(sample_zero_l1_defect(samples), |real|::zero()), |real|::Le(mollifier_error_sum(samples), budget)
+    ensures |real|::Le(|real_embed|::of_nat(sample_count(samples)), budget)
+{
+    mollifier_error_eq_zero_count(samples);
+    le_of_eq_left(|real_embed|::of_nat(sample_count(samples)), mollifier_error_sum(samples), budget);
+}
