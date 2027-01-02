@@ -80,6 +80,7 @@
     {"path": "riemann/concrete_gauss_sums_and_characters.omg", "check_at_root": true},
     {"path": "riemann/concrete_mellin_and_theta.omg", "check_at_root": true},
     {"path": "riemann/concrete_hecke_and_selmer.omg", "check_at_root": true},
+    {"path": "riemann/concrete_dirichlet_series_and_euler_bridge.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -110,6 +111,7 @@
     {"path": "poincare/concrete_diffeo_and_morse_surgery.omg", "check_at_root": true},
     {"path": "poincare/concrete_geodesic_and_curvature_bounds.omg", "check_at_root": true},
     {"path": "poincare/concrete_so3_and_frame_bundles.omg", "check_at_root": true},
+    {"path": "poincare/concrete_heat_and_maximum_principle.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1337,6 +1339,34 @@
       "source": "poincare/concrete_so3_and_frame_bundles.omg",
       "old": "    re_cross_conj_eq(q.lo, q.hi, u);\n",
       "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_dirichlet_euler_bridge_missing_denom_floor",
+      "source": "riemann/concrete_dirichlet_series_and_euler_bridge.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(|complex|::subtract(|complex|::one(), ratio))), |proof|::Identity::<|complex|::Complex>(inv_factor, |complex_field|::inv(|complex|::subtract(|complex|::one(), ratio), bound))\n    ensures |proof|::Identity::<|complex|::Complex>(\n        |complex|::subtract(inv_factor, |complex_dirichlet|::complex_geom_sum(ratio, count)),",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(inv_factor, |complex_field|::inv(|complex|::subtract(|complex|::one(), ratio), bound))\n    ensures |proof|::Identity::<|complex|::Complex>(\n        |complex|::subtract(inv_factor, |complex_dirichlet|::complex_geom_sum(ratio, count)),",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_dirichlet_euler_bridge_quarter_pow_missing_ih",
+      "source": "riemann/concrete_dirichlet_series_and_euler_bridge.omg",
+      "old": "        quarter_pow_eq_half_pow_sq(prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_heat_ricci_pde_missing_dt_nonneg",
+      "source": "poincare/concrete_heat_and_maximum_principle.omg",
+      "old": "    requires |real|::Nonneg(dt), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_r, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |real|::zero()), |real|::Le(|real|::add(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |real|::multiply(dt, |real|::add(discrete_laplacian(weights, nbr_r, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3))))), r_next)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_r, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |real|::zero()), |real|::Le(|real|::add(|concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), |real|::multiply(dt, |real|::add(discrete_laplacian(weights, nbr_r, |concrete_ricci_ode|::scalar_curv(eig1, eig2, eig3), degree), |concrete_ricci_ode|::real_double(|concrete_ricci_ode|::ricci_norm_sq(eig1, eig2, eig3))))), r_next)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_heat_cfl_missing_weight_le_one",
+      "source": "poincare/concrete_heat_and_maximum_principle.omg",
+      "old": "    requires |real|::Le(floor_val, center_val), |real|::Le(weight_sum(weights, degree), |real|::one()), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_vals, floor_val, degree), |real|::zero())",
+      "new": "    requires |real|::Le(floor_val, center_val), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_vals, floor_val, degree), |real|::zero())",
       "expect": "cannot prove"
     }
   ]
