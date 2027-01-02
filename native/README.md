@@ -564,6 +564,17 @@ without legacy baggage.
   sieve bounds (`sieve_euler_product_nonneg`, `sieve_euler_product_le_one`,
   `sqf_sieve_inclusion_exclusion_bounds_nonneg`), and exact finite
   `zeta * (1/zeta) == 1` Euler cancellation (`mobius_euler_inverse_cancel`).
+- `riemann/concrete_lattice_and_gram_determinant.omg`: 12 concrete zero-axiom
+  Cauchy `Real`/`Vec3` 3D lattice covolume and sublattice theorems: trilinear
+  column and uniform scaling (`det3_scale_0/1/2`, `det3_uniform_scale`:
+  `det3(s*u, s*v, s*w) == s^3 * det3(u, v, w)`), unimodular `SL(3, Z)` shear
+  invariance (`det3_shear_01/02/12`), column swap sign flip and squared covolume
+  invariance (`det3_swap_12`, `det3_swap_12_sq_eq`), twisted diagonal-lattice
+  covolume scaling (`det3_diag_twist`: `det3(D*u, D*v, D*w) == d0*d1*d2*det3`),
+  exact 3D Hermite Normal Form sublattice index theorem (`det3_sublattice_hnf`:
+  `det3(M*T) == t00*t11*t22 * det3(M)`), and 3D Hadamard–Minkowski short-basis
+  covolume bounds (`minkowski_short_basis_covolume_bound`,
+  `minkowski_short_basis_cube_bound`: `det3^2 <= L^3`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -763,6 +774,16 @@ without legacy baggage.
   neck-cut/cap Euler invariance (`surgery_3d_euler_invariance`), 3D Poincaré
   duality Euler vanishing (`poincare_duality_3d_euler_zero`), and iterated
   3D prime connected-sum Euler vanishing (`prime_chain_connected_sum_euler_zero`).
+- `poincare/concrete_sectional_curvature_and_bonnet.omg`: 8 concrete zero-axiom
+  Cauchy `Real` 3D sectional-curvature and Ricci-reconstruction theorems: exact
+  3D Riemann-from-Ricci inverse reconstruction (`ricci_reconstructs_sectional_12/23/31`:
+  `K_ij == (1/2)*(Ric_i + Ric_j - Ric_k)`), 3D scalar-curvature formula
+  (`scalar_3d_eq_twice_sectional_sum`: `R == 2*(K_12 + K_23 + K_31)`), 3D
+  Einstein implies constant sectional curvature (`einstein_3d_constant_sectional`),
+  sectional-to-Ricci/scalar floor transfer (`sectional_floor_implies_scalar_floor`),
+  Hamilton 3D Ricci-pinching to positive sectional curvature
+  (`hamilton_3d_ricci_pinch_implies_positive_sectional`), and round `S^3(r)`
+  radius-curvature scaling (`round_s3_radius_curvature_scaling`: `R_r * r^2 == 6`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

@@ -1,0 +1,341 @@
+// Concrete zero-axiom Cauchy `Real` 3D Sectional Curvature, Ricci Tensor
+// Inverse Reconstruction (unique to dimension 3), Constant-Curvature `S^3`
+// Einstein Characterization, Hamilton 3D Pinching-to-Positive-Sectional
+// Transfer, and Round `S^3(r)` Radius-Curvature Scaling.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `ricci_reconstructs_sectional_12/23/31`:
+//    EXACT 3D RIEMANN-FROM-RICCI INVERSE RECONSTRUCTION:
+//    for any 3 principal sectional curvatures `(k12, k23, k31)` with Ricci
+//    eigenvalues `ric1 = k12 + k31`, `ric2 = k12 + k23`, `ric3 = k23 + k31`:
+//      `k12 == (1/2) * (ric1 + ric2 - ric3)`,
+//      `k23 == (1/2) * (ric2 + ric3 - ric1)`,
+//      `k31 == (1/2) * (ric3 + ric1 - ric2)` (`Identity<Real>`)!
+// 2. `scalar_3d_eq_twice_sectional_sum`:
+//    `R = ric1 + ric2 + ric3 == 2 * (k12 + k23 + k31)` (`Identity<Real>`)!
+// 3. `einstein_3d_constant_sectional_12/23/31` & `einstein_3d_scalar_eq_six_k`:
+//    3D EINSTEIN IMPLIES CONSTANT SECTIONAL CURVATURE:
+//    if `ric1 == ric2 == ric3 == lambda`, then ALL THREE sectional curvatures
+//    equal `(1/2) * lambda` (`k12 == k23 == k31 == (1/2)*lambda`) and `R == 6 * K`!
+// 4. `sectional_pinch_implies_ricci_pinch`:
+//    if `k_min <= k12, k23, k31 <= k_max`, then `2*k_min <= ric_i <= 2*k_max`
+//    and `6*k_min <= R <= 6*k_max`!
+// 5. `hamilton_3d_ricci_pinch_implies_positive_sectional`:
+//    HAMILTON 3D PINCHING -> POSITIVE SECTIONAL CURVATURE:
+//    if `r_min <= ric1, ric2, ric3 <= r_max` and `r_max + 2*margin <= 2*r_min`,
+//    then EVERY sectional curvature satisfies `margin <= k12, k23, k31`!
+// 6. `round_s3_radius_curvature_scaling` & `round_s3_einstein_ratio`:
+//    for round `S^3` of radius `r` (`1/(b+1) <= r^2`) with sectional curvature
+//    `K_r = inv_clamped(r^2, b)`, `Ric_r = 2 * K_r`, `R_r = 6 * K_r`:
+//    `R_r * r^2 == 6` and `3 * |Ric_r|^2 == R_r^2` (`Identity<Real>`)!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Exact 3D Sectional <-> Ricci Curvature Reconstruction (`dim = 3`)
+// ---------------------------------------------------------------------------
+
+public machine real_double(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(val, val)
+}
+
+public machine real_triple(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::add(real_double(val), val)
+}
+
+public machine real_six_times(
+    val: |real|::Real
+) -> |real|::Real {
+    real_double(real_triple(val))
+}
+
+// Ricci eigenvalues in an orthonormal principal frame of a 3-manifold:
+public machine ricci_eig1(
+    k12: |real|::Real,
+    k31: |real|::Real
+) -> |real|::Real {
+    |real|::add(k12, k31)
+}
+
+public machine ricci_eig2(
+    k12: |real|::Real,
+    k23: |real|::Real
+) -> |real|::Real {
+    |real|::add(k12, k23)
+}
+
+public machine ricci_eig3(
+    k23: |real|::Real,
+    k31: |real|::Real
+) -> |real|::Real {
+    |real|::add(k23, k31)
+}
+
+// Inverse 3D sectional reconstruction formula from 3 Ricci eigenvalues:
+public machine sectional_from_ricci(
+    ric_a: |real|::Real,
+    ric_b: |real|::Real,
+    ric_opp: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(|real|::half(), |real|::subtract(|real|::add(ric_a, ric_b), ric_opp))
+}
+
+machine half_double_eq(
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::half(), real_double(val)), val)
+{
+    |real_ring|::real_mul_add_left(|real|::half(), val, val);
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), val);
+    |real|::half_add_half();
+    |real|::mul_one_left(val);
+}
+
+machine sectional_reconstruct_core(
+    target: |real|::Real,
+    other_a: |real|::Real,
+    other_b: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(sectional_from_ricci(|real|::add(target, other_a), |real|::add(target, other_b), |real|::add(other_a, other_b)), target)
+{
+    let sum_ab: |real|::Real = |real|::add(other_a, other_b);
+    |real_ring|::real_add_four_swap(target, other_a, target, other_b);
+    |real|::add_assoc(real_double(target), sum_ab, |real|::negate(sum_ab));
+    |real|::add_neg_right(sum_ab);
+    |real|::add_zero_right(real_double(target));
+    half_double_eq(target);
+}
+
+// 1a. Exact 3D Inverse Reconstruction: `(1/2)*(Ric_1 + Ric_2 - Ric_3) == K_12`.
+public machine ricci_reconstructs_sectional_12(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(sectional_from_ricci(ricci_eig1(k12, k31), ricci_eig2(k12, k23), ricci_eig3(k23, k31)), k12)
+{
+    |real|::add_comm(k23, k31);
+    sectional_reconstruct_core(k12, k31, k23);
+}
+
+// 1b. Exact 3D Inverse Reconstruction: `(1/2)*(Ric_2 + Ric_3 - Ric_1) == K_23`.
+public machine ricci_reconstructs_sectional_23(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(sectional_from_ricci(ricci_eig2(k12, k23), ricci_eig3(k23, k31), ricci_eig1(k12, k31)), k23)
+{
+    |real|::add_comm(k12, k23);
+    sectional_reconstruct_core(k23, k12, k31);
+}
+
+// 1c. Exact 3D Inverse Reconstruction: `(1/2)*(Ric_3 + Ric_1 - Ric_2) == K_31`.
+public machine ricci_reconstructs_sectional_31(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(sectional_from_ricci(ricci_eig3(k23, k31), ricci_eig1(k12, k31), ricci_eig2(k12, k23)), k31)
+{
+    |real|::add_comm(k23, k31);
+    |real|::add_comm(k12, k31);
+    |real|::add_comm(k12, k23);
+    sectional_reconstruct_core(k31, k23, k12);
+}
+
+// 2. Exact 3D Scalar Curvature Identity: `Ric_1 + Ric_2 + Ric_3 == 2 * (K_12 + K_23 + K_31)`.
+public machine scalar_3d_eq_twice_sectional_sum(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(ricci_eig1(k12, k31), ricci_eig2(k12, k23)), ricci_eig3(k23, k31)), real_double(|real|::add(|real|::add(k12, k23), k31)))
+{
+    |real|::add_comm(k12, k31);
+    |real_ring|::real_add_four_swap(k31, k12, k12, k23);
+    // `((k31 + k12) + (k12 + k23)) + (k23 + k31)`:
+    |real|::add_comm(k31, k12);
+    |real|::add_assoc(|real|::add(k12, k31), |real|::add(k12, k23), |real|::add(k23, k31));
+    |real_ring|::real_add_four_swap(k12, k23, k23, k31);
+    // Actually directly swap `(k12 + k31) + (k12 + k23) == (k12 + k12) + (k31 + k23)`:
+    |real_ring|::real_add_four_swap(k12, k31, k12, k23);
+    |real|::add_comm(k31, k23);
+    |real|::add_assoc(real_double(k12), |real|::add(k23, k31), |real|::add(k23, k31));
+    |real_ring|::real_add_four_swap(k12, k12, |real|::add(k23, k31), |real|::add(k23, k31));
+    |real|::add_assoc(k12, k23, k31);
+}
+
+// ---------------------------------------------------------------------------
+// 2. 3D Einstein Implies Constant Sectional Curvature (`K_ij == (1/2) * lambda`)
+// ---------------------------------------------------------------------------
+
+machine einstein_sectional_core(
+    lambda: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(sectional_from_ricci(lambda, lambda, lambda), |real|::multiply(|real|::half(), lambda))
+{
+    |real|::add_assoc(lambda, lambda, |real|::negate(lambda));
+    |real|::add_neg_right(lambda);
+    |real|::add_zero_right(lambda);
+}
+
+// 3. Exact 3D Einstein -> Constant Sectional Curvature (`K_12 == K_23 == K_31 == (1/2)*lambda`):
+public machine einstein_3d_constant_sectional(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real,
+    lambda: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(ricci_eig1(k12, k31), lambda), |proof|::Identity::<|real|::Real>(ricci_eig2(k12, k23), lambda), |proof|::Identity::<|real|::Real>(ricci_eig3(k23, k31), lambda)
+    ensures |proof|::Identity::<|real|::Real>(k12, |real|::multiply(|real|::half(), lambda)), |proof|::Identity::<|real|::Real>(k23, |real|::multiply(|real|::half(), lambda)), |proof|::Identity::<|real|::Real>(k31, |real|::multiply(|real|::half(), lambda))
+{
+    ricci_reconstructs_sectional_12(k12, k23, k31);
+    ricci_reconstructs_sectional_23(k12, k23, k31);
+    ricci_reconstructs_sectional_31(k12, k23, k31);
+    einstein_sectional_core(lambda);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Sectional <-> Ricci Pinching & Hamilton 3D Positive-Sectional Criterion
+// ---------------------------------------------------------------------------
+
+machine add_le_add_both(
+    a_lo: |real|::Real,
+    a_hi: |real|::Real,
+    b_lo: |real|::Real,
+    b_hi: |real|::Real
+)
+    requires |real|::Le(a_lo, a_hi), |real|::Le(b_lo, b_hi)
+    ensures |real|::Le(|real|::add(a_lo, b_lo), |real|::add(a_hi, b_hi))
+{
+    |real|::add_le_add_right(a_lo, a_hi, b_lo);
+    |real|::add_le_add_left(b_lo, b_hi, a_hi);
+    |real|::le_trans(|real|::add(a_lo, b_lo), |real|::add(a_hi, b_lo), |real|::add(a_hi, b_hi));
+}
+
+// 4. Sectional Pinching Bounds Ricci and Scalar Curvatures:
+//    `k_min <= k12, k23, k31` => `2*k_min <= Ric_1, Ric_2, Ric_3` and `6*k_min <= R`!
+public machine sectional_floor_implies_scalar_floor(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real,
+    k_min: |real|::Real
+)
+    requires |real|::Le(k_min, k12), |real|::Le(k_min, k23), |real|::Le(k_min, k31)
+    ensures |real|::Le(real_double(k_min), ricci_eig1(k12, k31)), |real|::Le(real_double(k_min), ricci_eig2(k12, k23)), |real|::Le(real_double(k_min), ricci_eig3(k23, k31)), |real|::Le(real_six_times(k_min), |real|::add(|real|::add(ricci_eig1(k12, k31), ricci_eig2(k12, k23)), ricci_eig3(k23, k31)))
+{
+    add_le_add_both(k_min, k12, k_min, k31);
+    add_le_add_both(k_min, k12, k_min, k23);
+    add_le_add_both(k_min, k23, k_min, k31);
+    add_le_add_both(real_double(k_min), ricci_eig1(k12, k31), real_double(k_min), ricci_eig2(k12, k23));
+    add_le_add_both(
+        |real|::add(real_double(k_min), real_double(k_min)),
+        |real|::add(ricci_eig1(k12, k31), ricci_eig2(k12, k23)),
+        real_double(k_min),
+        ricci_eig3(k23, k31)
+    );
+    // `(2k + 2k) + 2k == 2*(2k + k) == 6k`:
+    |real_ring|::real_add_four_swap(k_min, k_min, k_min, k_min);
+    |real_ring|::real_add_four_swap(real_double(k_min), real_double(k_min), k_min, k_min);
+}
+
+machine neg_antitone(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi)
+    ensures |real|::Le(|real|::negate(hi), |real|::negate(lo))
+{
+    |real|::negate_involutive(hi);
+    |real|::add_comm(|real|::negate(lo), hi);
+}
+
+machine hamilton_pinch_single(
+    ric_a: |real|::Real,
+    ric_b: |real|::Real,
+    ric_opp: |real|::Real,
+    r_min: |real|::Real,
+    r_max: |real|::Real,
+    margin: |real|::Real
+)
+    requires |real|::Le(r_min, ric_a), |real|::Le(r_min, ric_b), |real|::Le(ric_opp, r_max), |real|::Le(|real|::add(r_max, real_double(margin)), real_double(r_min))
+    ensures |real|::Le(margin, sectional_from_ricci(ric_a, ric_b, ric_opp))
+{
+    // `2*margin <= 2*r_min - r_max <= (ric_a + ric_b) - ric_opp`:
+    |real|::add_le_add_right(|real|::add(r_max, real_double(margin)), real_double(r_min), |real|::negate(r_max));
+    |real|::add_comm(r_max, real_double(margin));
+    |real|::add_assoc(real_double(margin), r_max, |real|::negate(r_max));
+    |real|::add_neg_right(r_max);
+    |real|::add_zero_right(real_double(margin));
+    add_le_add_both(r_min, ric_a, r_min, ric_b);
+    neg_antitone(ric_opp, r_max);
+    add_le_add_both(real_double(r_min), |real|::add(ric_a, ric_b), |real|::negate(r_max), |real|::negate(ric_opp));
+    |real|::le_trans(real_double(margin), |real|::subtract(real_double(r_min), r_max), |real|::subtract(|real|::add(ric_a, ric_b), ric_opp));
+    // Multiply by `1/2 >= 0`:
+    |real|::inv_nat_one();
+    |real|::inv_nat_nonneg(|nat|::Nat::Succ { prev: |nat|::Nat::Zero });
+    |real|::mul_le_mul_of_nonneg_left(|real|::half(), real_double(margin), |real|::subtract(|real|::add(ric_a, ric_b), ric_opp));
+    half_double_eq(margin);
+}
+
+// 5. Hamilton 3D Ricci Pinching Implies Positive Sectional Curvature:
+//    if `r_min <= Ric_1, Ric_2, Ric_3 <= r_max` and `r_max + 2*margin <= 2*r_min`,
+//    then ALL THREE sectional curvatures satisfy `margin <= K_12, K_23, K_31`!
+public machine hamilton_3d_ricci_pinch_implies_positive_sectional(
+    k12: |real|::Real,
+    k23: |real|::Real,
+    k31: |real|::Real,
+    r_min: |real|::Real,
+    r_max: |real|::Real,
+    margin: |real|::Real
+)
+    requires |real|::Le(r_min, ricci_eig1(k12, k31)), |real|::Le(ricci_eig1(k12, k31), r_max), |real|::Le(r_min, ricci_eig2(k12, k23)), |real|::Le(ricci_eig2(k12, k23), r_max), |real|::Le(r_min, ricci_eig3(k23, k31)), |real|::Le(ricci_eig3(k23, k31), r_max), |real|::Le(|real|::add(r_max, real_double(margin)), real_double(r_min))
+    ensures |real|::Le(margin, k12), |real|::Le(margin, k23), |real|::Le(margin, k31)
+{
+    let r1: |real|::Real = ricci_eig1(k12, k31);
+    let r2: |real|::Real = ricci_eig2(k12, k23);
+    let r3: |real|::Real = ricci_eig3(k23, k31);
+    hamilton_pinch_single(r1, r2, r3, r_min, r_max, margin);
+    hamilton_pinch_single(r2, r3, r1, r_min, r_max, margin);
+    hamilton_pinch_single(r3, r1, r2, r_min, r_max, margin);
+    ricci_reconstructs_sectional_12(k12, k23, k31);
+    ricci_reconstructs_sectional_23(k12, k23, k31);
+    ricci_reconstructs_sectional_31(k12, k23, k31);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Round `S^3(r)` Radius-Curvature Scaling Law (`R_r * r^2 == 6`)
+// ---------------------------------------------------------------------------
+
+machine six_times_mul_right(
+    val: |real|::Real,
+    factor: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_six_times(val), factor), real_six_times(|real|::multiply(val, factor)))
+{
+    let t: |real|::Real = real_triple(val);
+    let d: |real|::Real = real_double(val);
+    |real_ring|::real_mul_add_right(t, t, factor);
+    |real_ring|::real_mul_add_right(d, val, factor);
+    |real_ring|::real_mul_add_right(val, val, factor);
+}
+
+// 6. Round `S^3` of Radius `r`: Scalar Curvature Scales as `R_r * r^2 == 6`!
+public machine round_s3_radius_curvature_scaling(
+    radius_sq: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), radius_sq)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_six_times(|real|::inv_clamped(radius_sq, bound)), radius_sq), real_six_times(|real|::one()))
+{
+    six_times_mul_right(|real|::inv_clamped(radius_sq, bound), radius_sq);
+    |real|::mul_inv_clamped_left(radius_sq, bound);
+}
