@@ -575,6 +575,16 @@ without legacy baggage.
   `det3(M*T) == t00*t11*t22 * det3(M)`), and 3D Hadamard–Minkowski short-basis
   covolume bounds (`minkowski_short_basis_covolume_bound`,
   `minkowski_short_basis_cube_bound`: `det3^2 <= L^3`).
+- `riemann/concrete_chebyshev_and_explicit_formula.omg`: 7 concrete zero-axiom
+  Cauchy `Real` Chebyshev prime-counting and explicit-formula theorems: exact
+  real Abel partial summation (`abel_partial_sum_real`), Chebyshev prime-power
+  decomposition and comparison (`chebyshev_psi_split_eq`, `partial_sum_nonneg`,
+  `chebyshev_psi_ge_theta`: `theta(x) <= psi(x)`), Chebyshev two-sided sandwich
+  (`chebyshev_two_sided_sandwich`: `(1/2)*main <= psi <= (3/2)*main`), dyadic
+  Bertrand lower bound (`chebyshev_bertrand_dyadic_lower_bound`:
+  `margin * x <= psi(2x) - psi(x)`), and explicit-formula dominant-zero
+  oscillation lower bound (`explicit_formula_oscillation_lower_bound`:
+  `(1/2) * |main_osc| <= |discrepancy|`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -784,6 +794,18 @@ without legacy baggage.
   Hamilton 3D Ricci-pinching to positive sectional curvature
   (`hamilton_3d_ricci_pinch_implies_positive_sectional`), and round `S^3(r)`
   radius-curvature scaling (`round_s3_radius_curvature_scaling`: `R_r * r^2 == 6`).
+- `poincare/concrete_perelman_no_local_collapsing.omg`: 8 concrete zero-axiom
+  Cauchy `Real` Perelman non-collapsing and Bishop–Gromov 3D volume theorems:
+  parabolic scale invariance of `R * r^2` and `Vol / r^3`
+  (`parabolic_rescale_curv_radius_invariant`,
+  `parabolic_rescale_volume_ratio_invariant`), scale invariance of 3D
+  `kappa`-non-collapsing (`kappa_noncollapsing_scale_invariant`), thin-collapse
+  refutation (`kappa_noncollapsing_prevents_collapse`), Bishop–Gromov 3D volume
+  ratio transitivity and exact `2^3 = 8` doubling bound
+  (`bishop_gromov_3d_ratio_trans`, `bishop_gromov_3d_doubling_eight`),
+  Perelman `W`-entropy integrand scale invariance
+  (`perelman_w_entropy_scale_invariance`), and canonical neighborhood extinction
+  diameter shrinkage (`canonical_neighborhood_diameter_shrinks`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

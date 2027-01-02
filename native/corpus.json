@@ -84,6 +84,7 @@
     {"path": "riemann/concrete_zero_free_region_and_mertens.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_convolution_and_mobius.omg", "check_at_root": true},
     {"path": "riemann/concrete_lattice_and_gram_determinant.omg", "check_at_root": true},
+    {"path": "riemann/concrete_chebyshev_and_explicit_formula.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -118,6 +119,7 @@
     {"path": "poincare/concrete_ricci_pde_to_extinction.omg", "check_at_root": true},
     {"path": "poincare/concrete_mayer_vietoris_and_obstruction.omg", "check_at_root": true},
     {"path": "poincare/concrete_sectional_curvature_and_bonnet.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_no_local_collapsing.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1457,6 +1459,34 @@
       "source": "poincare/concrete_sectional_curvature_and_bonnet.omg",
       "old": "    requires |real|::Le(r_min, ricci_eig1(k12, k31)), |real|::Le(ricci_eig1(k12, k31), r_max), |real|::Le(r_min, ricci_eig2(k12, k23)), |real|::Le(ricci_eig2(k12, k23), r_max), |real|::Le(r_min, ricci_eig3(k23, k31)), |real|::Le(ricci_eig3(k23, k31), r_max), |real|::Le(|real|::add(r_max, real_double(margin)), real_double(r_min))",
       "new": "    requires |real|::Le(r_min, ricci_eig1(k12, k31)), |real|::Le(ricci_eig1(k12, k31), r_max), |real|::Le(r_min, ricci_eig2(k12, k23)), |real|::Le(ricci_eig2(k12, k23), r_max), |real|::Le(r_min, ricci_eig3(k23, k31)), |real|::Le(ricci_eig3(k23, k31), r_max)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_chebyshev_abel_missing_ih",
+      "source": "riemann/concrete_chebyshev_and_explicit_formula.omg",
+      "old": "        abel_partial_sum_real(coeff, weight, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_chebyshev_oscillation_missing_tail_bound",
+      "source": "riemann/concrete_chebyshev_and_explicit_formula.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(discrepancy, |real|::add(main_osc, tail_err)), |real|::Le(|real|::abs(tail_err), |real|::multiply(|real|::half(), |real|::abs(main_osc)))",
+      "new": "    requires |proof|::Identity::<|real|::Real>(discrepancy, |real|::add(main_osc, tail_err))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_kappa_scale_missing_nonneg_s",
+      "source": "poincare/concrete_perelman_no_local_collapsing.omg",
+      "old": "    requires |real|::Nonneg(scale), |real|::Le(|real|::multiply(kappa, real_cube(radius)), vol)",
+      "new": "    requires |real|::Le(|real|::multiply(kappa, real_cube(radius)), vol)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_perelman_doubling_missing_r_floor",
+      "source": "poincare/concrete_perelman_no_local_collapsing.omg",
+      "old": "    requires |real|::Le(|real|::inv_nat(bound), real_cube(radius)), |real|::Le(|real|::multiply(vol_2r, real_cube(radius)), |real|::multiply(vol_r, real_cube(|real|::add(radius, radius))))",
+      "new": "    requires |real|::Le(|real|::multiply(vol_2r, real_cube(radius)), |real|::multiply(vol_r, real_cube(|real|::add(radius, radius))))",
       "expect": "cannot prove"
     }
   ]

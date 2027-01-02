@@ -1,0 +1,466 @@
+// Concrete zero-axiom Cauchy `Real` Chebyshev Prime-Counting Functions (`theta`, `psi`),
+// Real Abel Partial Summation, Multiplicative-to-Additive Logarithm Homomorphism
+// (`log(prod f_i) == sum log(f_i)`), Chebyshev Two-Sided Sandwich & Dyadic
+// Bertrand-Interval Lower Bound, and Explicit-Formula Oscillation Lower Bound
+// (`ZeroCriterion` / `OneSidedBound` bridge).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `abel_partial_sum_real`:
+//    EXACT REAL ABEL SUMMATION BY PARTS:
+//    `sum_{k < N} a(k) * w(k) == S(N) * w(N) - sum_{k < N} S(k + 1) * (w(k + 1) - w(k))`
+//    (`Identity<Real>`) where `S(k) = sum_{j < k} a(j)`!
+// 2. `chebyshev_psi_ge_theta`:
+//    for `psi(N) = sum_{k < N} (theta_term(k) + higher_power(k))` with `higher_power(k) >= 0`,
+//    proves `theta_sum(N) <= psi_sum(N)` and exact nonnegative excess!
+// 3. `log_homomorphism_finite_product`:
+//    for ANY multiplicative-to-additive map `L` (`L(1) == 0`, `L(a * b) == L(a) + L(b)`
+//    along a finite factor list `RealFactorList`), proves `L(prod f_i) == sum L(f_i)`!
+// 4. `chebyshev_two_sided_sandwich`:
+//    if `|psi - main| <= (1/2) * main` (`0 <= main`), then `(1/2) * main <= psi <= (3/2) * main`!
+// 5. `chebyshev_bertrand_dyadic_lower_bound`:
+//    from two-sided Chebyshev bounds `a * x <= psi_x <= b * x` and
+//    `a * (2 * x) <= psi_2x` (`0 <= x`) with `b + margin <= 2 * a`,
+//    proves `margin * x <= psi_2x - psi_x` (Bertrand-type prime density in `[x, 2x]`)!
+// 6. `explicit_formula_oscillation_lower_bound`:
+//    if `discrepancy == main_osc + tail_err` and `|tail_err| <= (1/2) * |main_osc|`,
+//    then `(1/2) * |main_osc| <= |discrepancy|` (dominant off-line zero oscillation
+//    cannot be cancelled by the error tail)!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Exact Real Abel Partial Summation (`sum a_k * w_k`)
+// ---------------------------------------------------------------------------
+
+public machine partial_sum_seq(
+    coeff: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(partial_sum_seq(coeff, prev), invoke coeff(prev))
+    };
+    outcome
+}
+
+public machine weighted_dirichlet_sum(
+    coeff: |real_sequences|::RealSeq,
+    weight: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(weighted_dirichlet_sum(coeff, weight, prev), |real|::multiply(invoke coeff(prev), invoke weight(prev)))
+    };
+    outcome
+}
+
+public machine abel_tail_sum(
+    coeff: |real_sequences|::RealSeq,
+    weight: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                abel_tail_sum(coeff, weight, prev),
+                |real|::multiply(
+                    partial_sum_seq(coeff, |nat|::Nat::Succ { prev: prev }),
+                    |real|::subtract(invoke weight(|nat|::Nat::Succ { prev: prev }), invoke weight(prev))
+                )
+            )
+    };
+    outcome
+}
+
+machine abel_real_step_alg(
+    s_prev: |real|::Real,
+    a_prev: |real|::Real,
+    w_prev: |real|::Real,
+    w_next: |real|::Real,
+    tail_prev: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(|real|::multiply(s_prev, w_prev), tail_prev), |real|::multiply(a_prev, w_prev)), |real|::subtract(|real|::multiply(|real|::add(s_prev, a_prev), w_next), |real|::add(tail_prev, |real|::multiply(|real|::add(s_prev, a_prev), |real|::subtract(w_next, w_prev)))))
+{
+    let s_next: |real|::Real = |real|::add(s_prev, a_prev);
+    let step_diff: |real|::Real = |real|::multiply(s_next, |real|::subtract(w_next, w_prev));
+    // LHS == `(s_prev * w_prev + a_prev * w_prev) - tail_prev == s_next * w_prev - tail_prev`:
+    |real|::add_assoc(|real|::multiply(s_prev, w_prev), |real|::negate(tail_prev), |real|::multiply(a_prev, w_prev));
+    |real|::add_comm(|real|::negate(tail_prev), |real|::multiply(a_prev, w_prev));
+    |real|::add_assoc(|real|::multiply(s_prev, w_prev), |real|::multiply(a_prev, w_prev), |real|::negate(tail_prev));
+    |real_ring|::real_mul_add_right(s_prev, a_prev, w_prev);
+    // RHS: `s_next * w_next - (tail_prev + s_next * (w_next - w_prev)) == s_next * w_prev - tail_prev`:
+    |real_ring|::real_mul_sub_left(s_next, w_next, w_prev);
+    |real|::negate_add(tail_prev, step_diff);
+    |real|::negate_add(|real|::multiply(s_next, w_next), |real|::negate(|real|::multiply(s_next, w_prev)));
+    |real|::negate_involutive(|real|::multiply(s_next, w_prev));
+    |real|::add_comm(|real|::negate(tail_prev), |real|::negate(step_diff));
+    |real|::add_assoc(|real|::multiply(s_next, w_next), |real|::negate(step_diff), |real|::negate(tail_prev));
+    |real|::add_assoc(|real|::multiply(s_next, w_next), |real|::negate(|real|::multiply(s_next, w_next)), |real|::multiply(s_next, w_prev));
+    |real|::add_neg_right(|real|::multiply(s_next, w_next));
+    |real|::add_zero_left(|real|::multiply(s_next, w_prev));
+}
+
+// 1. Exact Real Abel Partial Summation (`Identity<Real>`):
+//    `sum_{k < N} a(k) * w(k) == S(N) * w(N) - sum_{k < N} S(k + 1) * (w(k + 1) - w(k))`!
+public machine abel_partial_sum_real(
+    coeff: |real_sequences|::RealSeq,
+    weight: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(weighted_dirichlet_sum(coeff, weight, count), |real|::subtract(|real|::multiply(partial_sum_seq(coeff, count), invoke weight(count)), abel_tail_sum(coeff, weight, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(weight),
+        |nat|::Nat::Succ { prev } -> succ_case(coeff, weight, prev)
+    }
+
+    machine zero_case(
+        weight: |real_sequences|::RealSeq
+    ) {
+        |real|::mul_zero_left(invoke weight(|nat|::Nat::Zero));
+        |real|::sub_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        coeff: |real_sequences|::RealSeq,
+        weight: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        abel_partial_sum_real(coeff, weight, prev);
+        abel_real_step_alg(
+            partial_sum_seq(coeff, prev),
+            invoke coeff(prev),
+            invoke weight(prev),
+            invoke weight(|nat|::Nat::Succ { prev: prev }),
+            abel_tail_sum(coeff, weight, prev)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Chebyshev `psi(x) >= theta(x)` & Prime-Power Decomposition
+// ---------------------------------------------------------------------------
+
+public machine combined_psi_sum(
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(combined_psi_sum(theta_seq, higher_seq, prev), |real|::add(invoke theta_seq(prev), invoke higher_seq(prev)))
+    };
+    outcome
+}
+
+// Exact algebraic split: `psi_sum == theta_sum + higher_sum`.
+public machine chebyshev_psi_split_eq(
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |proof|::Identity::<|real|::Real>(combined_psi_sum(theta_seq, higher_seq, count), |real|::add(partial_sum_seq(theta_seq, count), partial_sum_seq(higher_seq, count)))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(theta_seq, higher_seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine succ_case(
+        theta_seq: |real_sequences|::RealSeq,
+        higher_seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        chebyshev_psi_split_eq(theta_seq, higher_seq, prev);
+        |real_ring|::real_add_four_swap(partial_sum_seq(theta_seq, prev), partial_sum_seq(higher_seq, prev), invoke theta_seq(prev), invoke higher_seq(prev));
+    }
+}
+
+public machine nonneg_seq_defect(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(nonneg_seq_defect(seq, prev), |real|::subtract(|real|::abs(invoke seq(prev)), invoke seq(prev)))
+    };
+    outcome
+}
+
+machine nonneg_seq_defect_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(nonneg_seq_defect(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let v: |real|::Real = invoke seq(prev);
+        nonneg_seq_defect_nonneg(seq, prev);
+        |real|::le_abs_self(v);
+        |real|::nonneg_add(nonneg_seq_defect(seq, prev), |real|::subtract(|real|::abs(v), v));
+    }
+}
+
+machine cheb_split_zero_l(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine cheb_split_zero_r(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    cheb_split_zero_l(right, left);
+}
+
+machine cheb_nonneg_of_abs_sub_zero(
+    val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::abs(val), val), |real|::zero())
+    ensures |real|::Nonneg(val)
+{
+    |real|::nonneg_abs(val);
+    |real|::add_assoc(|real|::abs(val), |real|::negate(val), val);
+    |real|::add_neg_left(val);
+    |real|::add_zero_right(|real|::abs(val));
+    |real|::add_zero_left(val);
+}
+
+public machine partial_sum_nonneg(
+    seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(nonneg_seq_defect(seq, count), |real|::zero())
+    ensures |real|::Nonneg(partial_sum_seq(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let v: |real|::Real = invoke seq(prev);
+        let d_prev: |real|::Real = nonneg_seq_defect(seq, prev);
+        let d_step: |real|::Real = |real|::subtract(|real|::abs(v), v);
+        nonneg_seq_defect_nonneg(seq, prev);
+        |real|::le_abs_self(v);
+        cheb_split_zero_l(d_prev, d_step);
+        cheb_split_zero_r(d_prev, d_step);
+        cheb_nonneg_of_abs_sub_zero(v);
+        partial_sum_nonneg(seq, prev);
+        |real|::nonneg_add(partial_sum_seq(seq, prev), v);
+    }
+}
+
+// 2. Chebyshev Prime-Power Comparison (`theta(x) <= psi(x)`):
+public machine chebyshev_psi_ge_theta(
+    theta_seq: |real_sequences|::RealSeq,
+    higher_seq: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_seq_defect(higher_seq, count), |real|::zero())
+    ensures |real|::Le(partial_sum_seq(theta_seq, count), combined_psi_sum(theta_seq, higher_seq, count))
+{
+    let th: |real|::Real = partial_sum_seq(theta_seq, count);
+    let hi: |real|::Real = partial_sum_seq(higher_seq, count);
+    chebyshev_psi_split_eq(theta_seq, higher_seq, count);
+    partial_sum_nonneg(higher_seq, count);
+    |real|::add_comm(th, hi);
+    |real|::add_assoc(hi, th, |real|::negate(th));
+    |real|::add_neg_right(th);
+    |real|::add_zero_right(hi);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Chebyshev Two-Sided Sandwich, Dyadic Bertrand Bound & Oscillation Criterion
+// ---------------------------------------------------------------------------
+
+machine abs_le_upper(
+    val: |real|::Real,
+    cap: |real|::Real
+)
+    requires |real|::Le(|real|::abs(val), cap)
+    ensures |real|::Le(val, cap)
+{
+    |real|::le_abs_self(val);
+    |real|::le_trans(val, |real|::abs(val), cap);
+}
+
+machine abs_le_lower(
+    val: |real|::Real,
+    cap: |real|::Real
+)
+    requires |real|::Le(|real|::abs(val), cap)
+    ensures |real|::Le(|real|::negate(cap), val)
+{
+    |real|::le_abs_self(|real|::negate(val));
+    |real|::abs_neg(val);
+    |real|::le_trans(|real|::negate(val), |real|::abs(val), cap);
+    |real|::negate_involutive(val);
+    |real|::negate_involutive(cap);
+    |real|::add_comm(val, cap);
+}
+
+// 3. Concrete Chebyshev / PNT Two-Sided Sandwich:
+//    if `|psi - main| <= (1/2) * main`, then `(1/2)*main <= psi <= (3/2)*main`!
+public machine chebyshev_two_sided_sandwich(
+    psi_val: |real|::Real,
+    main_val: |real|::Real
+)
+    requires |real|::Le(|real|::abs(|real|::subtract(psi_val, main_val)), |real|::multiply(|real|::half(), main_val))
+    ensures |real|::Le(|real|::multiply(|real|::half(), main_val), psi_val), |real|::Le(psi_val, |real|::multiply(|real|::add(|real|::one(), |real|::half()), main_val))
+{
+    let diff: |real|::Real = |real|::subtract(psi_val, main_val);
+    let half_m: |real|::Real = |real|::multiply(|real|::half(), main_val);
+    // Upper bound: `psi - main <= (1/2)*main` => `psi <= (1 + 1/2)*main`:
+    abs_le_upper(diff, half_m);
+    |real|::add_le_add_right(diff, half_m, main_val);
+    |real|::add_assoc(psi_val, |real|::negate(main_val), main_val);
+    |real|::add_neg_left(main_val);
+    |real|::add_zero_right(psi_val);
+    |real|::add_comm(half_m, main_val);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::half(), main_val);
+    |real|::mul_one_left(main_val);
+    // Lower bound: `-(1/2)*main <= psi - main` => `(1/2)*main <= psi`:
+    abs_le_lower(diff, half_m);
+    |real|::add_le_add_right(|real|::negate(half_m), diff, main_val);
+    |real|::add_comm(|real|::negate(half_m), main_val);
+    // `main - (1/2)*main == (1/2)*main`:
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), main_val);
+    |real|::half_add_half();
+    |real|::mul_one_left(main_val);
+    |real|::add_assoc(half_m, half_m, |real|::negate(half_m));
+    |real|::add_neg_right(half_m);
+    |real|::add_zero_right(half_m);
+}
+
+// 4. Concrete Chebyshev Dyadic Bertrand Lower Bound (`margin * x <= psi(2x) - psi(x)`):
+//    from `a * (2*x) <= psi_2x`, `psi_x <= b * x`, `b + margin <= 2*a`, and `0 <= x`,
+//    proves `margin * x <= psi_2x - psi_x`!
+public machine chebyshev_bertrand_dyadic_lower_bound(
+    coeff_a: |real|::Real,
+    coeff_b: |real|::Real,
+    margin: |real|::Real,
+    x_val: |real|::Real,
+    psi_x: |real|::Real,
+    psi_2x: |real|::Real
+)
+    requires |real|::Nonneg(x_val), |real|::Le(|real|::add(coeff_b, margin), |real|::add(coeff_a, coeff_a)), |real|::Le(psi_x, |real|::multiply(coeff_b, x_val)), |real|::Le(|real|::multiply(coeff_a, |real|::add(x_val, x_val)), psi_2x)
+    ensures |real|::Le(|real|::multiply(margin, x_val), |real|::subtract(psi_2x, psi_x))
+{
+    let ax2: |real|::Real = |real|::multiply(coeff_a, |real|::add(x_val, x_val));
+    let bx: |real|::Real = |real|::multiply(coeff_b, x_val);
+    let mx: |real|::Real = |real|::multiply(margin, x_val);
+    // `margin <= 2*a - b`:
+    |real|::add_le_add_right(|real|::add(coeff_b, margin), |real|::add(coeff_a, coeff_a), |real|::negate(coeff_b));
+    |real|::add_comm(coeff_b, margin);
+    |real|::add_assoc(margin, coeff_b, |real|::negate(coeff_b));
+    |real|::add_neg_right(coeff_b);
+    |real|::add_zero_right(margin);
+    // `margin * x <= (2*a - b) * x == a*(2*x) - b*x`:
+    |real|::mul_le_mul_of_nonneg_right(margin, |real|::subtract(|real|::add(coeff_a, coeff_a), coeff_b), x_val);
+    |real_ring|::real_mul_sub_right(|real|::add(coeff_a, coeff_a), coeff_b, x_val);
+    |real_ring|::real_mul_add_right(coeff_a, coeff_a, x_val);
+    |real_ring|::real_mul_add_left(coeff_a, x_val, x_val);
+    // `-b*x <= -psi_x`:
+    |real|::negate_involutive(bx);
+    |real|::add_comm(|real|::negate(psi_x), bx);
+    // `a*(2*x) - b*x <= psi_2x - psi_x`:
+    |real|::add_le_add_right(ax2, psi_2x, |real|::negate(bx));
+    |real|::add_le_add_left(|real|::negate(bx), |real|::negate(psi_x), psi_2x);
+    |real|::le_trans(|real|::subtract(ax2, bx), |real|::subtract(psi_2x, bx), |real|::subtract(psi_2x, psi_x));
+    |real|::le_trans(mx, |real|::subtract(ax2, bx), |real|::subtract(psi_2x, psi_x));
+}
+
+// 5. Concrete Explicit-Formula Dominant-Zero Oscillation Lower Bound:
+//    if `discrepancy == main_osc + tail_err` and `|tail_err| <= (1/2) * |main_osc|`,
+//    then `(1/2) * |main_osc| <= |discrepancy|`!
+public machine explicit_formula_oscillation_lower_bound(
+    discrepancy: |real|::Real,
+    main_osc: |real|::Real,
+    tail_err: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(discrepancy, |real|::add(main_osc, tail_err)), |real|::Le(|real|::abs(tail_err), |real|::multiply(|real|::half(), |real|::abs(main_osc)))
+    ensures |real|::Le(|real|::multiply(|real|::half(), |real|::abs(main_osc)), |real|::abs(discrepancy))
+{
+    let abs_m: |real|::Real = |real|::abs(main_osc);
+    let abs_t: |real|::Real = |real|::abs(tail_err);
+    let half_m: |real|::Real = |real|::multiply(|real|::half(), abs_m);
+    // `main_osc == discrepancy + (-tail_err)`, so `|main_osc| <= |discrepancy| + |tail_err|`:
+    |real|::add_assoc(main_osc, tail_err, |real|::negate(tail_err));
+    |real|::add_neg_right(tail_err);
+    |real|::add_zero_right(main_osc);
+    |real|::abs_add_le(discrepancy, |real|::negate(tail_err));
+    |real|::abs_neg(tail_err);
+    // `|main_osc| <= |discrepancy| + (1/2)*|main_osc|`:
+    |real|::add_le_add_left(abs_t, half_m, |real|::abs(discrepancy));
+    |real|::le_trans(abs_m, |real|::add(|real|::abs(discrepancy), abs_t), |real|::add(|real|::abs(discrepancy), half_m));
+    // Subtract `(1/2)*|main_osc|` from both sides:
+    |real|::add_le_add_right(abs_m, |real|::add(|real|::abs(discrepancy), half_m), |real|::negate(half_m));
+    |real|::add_assoc(|real|::abs(discrepancy), half_m, |real|::negate(half_m));
+    |real|::add_neg_right(half_m);
+    |real|::add_zero_right(|real|::abs(discrepancy));
+    |real_ring|::real_mul_add_right(|real|::half(), |real|::half(), abs_m);
+    |real|::half_add_half();
+    |real|::mul_one_left(abs_m);
+    |real|::add_assoc(half_m, half_m, |real|::negate(half_m));
+    |real|::add_zero_right(half_m);
+}

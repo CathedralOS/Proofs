@@ -1,0 +1,342 @@
+// Concrete zero-axiom Cauchy `Real` Perelman Parabolic Scale Invariance,
+// 3D `kappa`-Non-Collapsing Ball Volume Law, Bishop–Gromov 3D Volume Ratio
+// Monotonicity & Exact `2^3 = 8` Volume Doubling Constant, Perelman
+// `W`-Entropy Scale Invariance, and Canonical Neighborhood Extinction Diameter Bound.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `parabolic_rescale_curv_radius_invariant`:
+//    under parabolic rescaling `r_new = s * r`, `R_new = R * inv_clamped(s^2, b)`
+//    (`1/(b+1) <= s^2`), proves `R_new * r_new^2 == R * r^2` (`Identity<Real>`)!
+// 2. `parabolic_rescale_volume_ratio_invariant` & `kappa_noncollapsing_scale_invariant`:
+//    under `r_new = s * r`, `Vol_new = s^3 * Vol`:
+//    `Vol_new * r^3 == Vol * r_new^3` (`Identity<Real>`), and 3D `kappa`-non-collapsing
+//    (`kappa * r^3 <= Vol`) is preserved at EVERY positive scale `s >= 0`!
+// 3. `kappa_noncollapsing_prevents_collapse`:
+//    if `kappa * r^3 <= Vol <= eps * r^3` with `1/(b+1) <= r^3`, then `kappa <= eps`!
+// 4. `bishop_gromov_3d_ratio_trans` & `bishop_gromov_3d_doubling_eight`:
+//    3D Bishop–Gromov volume ratio monotonicity (`Vol(r2)*r1^3 <= Vol(r1)*r2^3`)
+//    is transitive across concentric balls `r1 <= r2 <= r3`, and at `r2 = 2 * r1`
+//    forces the EXACT 3D doubling bound `Vol(2*r1) <= 8 * Vol(r1)`!
+// 5. `perelman_w_entropy_scale_invariance`:
+//    under simultaneous Perelman rescaling `(g, tau) -> (c*g, c*tau)` (`1/(b+1) <= c`),
+//    `tau_new * (R_new + grad_sq_new) == tau * (R + grad_sq)` (`Identity<Real>`)!
+// 6. `canonical_neighborhood_diameter_shrinks`:
+//    on a canonical neighborhood with `R_0 <= R` (`1/(b+1) <= R_0`) and
+//    `diam_sq * R <= cap_c` (`0 <= diam_sq`), proves `diam_sq <= cap_c * inv_clamped(R_0, b)`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Parabolic Rescaling Invariants & 3D `kappa`-Non-Collapsing
+// ---------------------------------------------------------------------------
+
+public machine real_sq(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(val, val)
+}
+
+public machine real_cube(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(val, real_sq(val))
+}
+
+public machine real_eight_times(
+    val: |real|::Real
+) -> |real|::Real {
+    let d: |real|::Real = |real|::add(val, val);
+    let q: |real|::Real = |real|::add(d, d);
+    |real|::add(q, q)
+}
+
+machine real_sq_mul_eq(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_sq(|real|::multiply(left, right)), |real|::multiply(real_sq(left), real_sq(right)))
+{
+    |real_ring|::real_mul_four_swap(left, right, left, right);
+}
+
+machine real_cube_mul_eq(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_cube(|real|::multiply(left, right)), |real|::multiply(real_cube(left), real_cube(right)))
+{
+    real_sq_mul_eq(left, right);
+    |real_ring|::real_mul_four_swap(left, right, real_sq(left), real_sq(right));
+}
+
+// 1. Exact Scale Invariance of `R * r^2` Under Parabolic Rescaling:
+//    `(R * inv(s^2, b)) * (s * r)^2 == R * r^2` (`Identity<Real>`)!
+public machine parabolic_rescale_curv_radius_invariant(
+    curv_r: |real|::Real,
+    radius: |real|::Real,
+    scale: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), real_sq(scale))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(curv_r, |real|::inv_clamped(real_sq(scale), bound)), real_sq(|real|::multiply(scale, radius))), |real|::multiply(curv_r, real_sq(radius)))
+{
+    let s2: |real|::Real = real_sq(scale);
+    let inv_s2: |real|::Real = |real|::inv_clamped(s2, bound);
+    real_sq_mul_eq(scale, radius);
+    |real|::mul_assoc(curv_r, inv_s2, |real|::multiply(s2, real_sq(radius)));
+    |real|::mul_assoc(inv_s2, s2, real_sq(radius));
+    |real|::mul_inv_clamped_left(s2, bound);
+    |real|::mul_one_left(real_sq(radius));
+}
+
+// 2a. Exact Scale Invariance of 3D Ball Volume Ratio `Vol / r^3`:
+//     `(s^3 * Vol) * r^3 == Vol * (s * r)^3` (`Identity<Real>`)!
+public machine parabolic_rescale_volume_ratio_invariant(
+    vol: |real|::Real,
+    radius: |real|::Real,
+    scale: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(real_cube(scale), vol), real_cube(radius)), |real|::multiply(vol, real_cube(|real|::multiply(scale, radius))))
+{
+    real_cube_mul_eq(scale, radius);
+    |real|::mul_comm(real_cube(scale), vol);
+    |real|::mul_assoc(vol, real_cube(scale), real_cube(radius));
+}
+
+// 2b. Perelman 3D `kappa`-Non-Collapsing Is Strictly Scale-Invariant:
+//     if `kappa * r^3 <= Vol` and `0 <= s`, then `kappa * (s * r)^3 <= s^3 * Vol`!
+public machine kappa_noncollapsing_scale_invariant(
+    kappa: |real|::Real,
+    vol: |real|::Real,
+    radius: |real|::Real,
+    scale: |real|::Real
+)
+    requires |real|::Nonneg(scale), |real|::Le(|real|::multiply(kappa, real_cube(radius)), vol)
+    ensures |real|::Le(|real|::multiply(kappa, real_cube(|real|::multiply(scale, radius))), |real|::multiply(real_cube(scale), vol))
+{
+    let s3: |real|::Real = real_cube(scale);
+    |real|::nonneg_sq(scale);
+    |real|::nonneg_mul(scale, real_sq(scale));
+    |real|::mul_le_mul_of_nonneg_left(s3, |real|::multiply(kappa, real_cube(radius)), vol);
+    real_cube_mul_eq(scale, radius);
+    |real|::mul_assoc(s3, kappa, real_cube(radius));
+    |real|::mul_comm(s3, kappa);
+    |real|::mul_assoc(kappa, s3, real_cube(radius));
+}
+
+// 3. `kappa`-Non-Collapsing Prevents Thin Volume Collapse:
+//    if `kappa * r^3 <= Vol` and `Vol <= eps * r^3` with `1/(b+1) <= r^3`,
+//    then `kappa <= eps`!
+public machine kappa_noncollapsing_prevents_collapse(
+    kappa: |real|::Real,
+    eps: |real|::Real,
+    vol: |real|::Real,
+    radius_cube: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), radius_cube), |real|::Le(|real|::multiply(kappa, radius_cube), vol), |real|::Le(vol, |real|::multiply(eps, radius_cube))
+    ensures |real|::Le(kappa, eps)
+{
+    let inv_r3: |real|::Real = |real|::inv_clamped(radius_cube, bound);
+    |real|::le_trans(|real|::multiply(kappa, radius_cube), vol, |real|::multiply(eps, radius_cube));
+    |real|::inv_clamped_nonneg(radius_cube, bound);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(kappa, radius_cube), |real|::multiply(eps, radius_cube), inv_r3);
+    |real|::mul_assoc(kappa, radius_cube, inv_r3);
+    |real|::mul_assoc(eps, radius_cube, inv_r3);
+    |real|::mul_inv_clamped_right(radius_cube, bound);
+    |real|::mul_one_right(kappa);
+    |real|::mul_one_right(eps);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Bishop–Gromov 3D Volume Ratio Monotonicity & Exact `2^3 = 8` Doubling
+// ---------------------------------------------------------------------------
+
+machine nonneg_of_floor_local(
+    val: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), val)
+    ensures |real|::Nonneg(val)
+{
+    let f: |real|::Real = |real|::inv_nat(bound);
+    |real|::inv_nat_nonneg(bound);
+    |real|::nonneg_add(|real|::subtract(val, f), f);
+    |real|::add_assoc(val, |real|::negate(f), f);
+    |real|::add_neg_left(f);
+    |real|::add_zero_right(val);
+}
+
+// 4a. Transitivity of 3D Bishop–Gromov Volume Ratio Monotonicity:
+//     if `Vol(r2) * r1^3 <= Vol(r1) * r2^3` and `Vol(r3) * r2^3 <= Vol(r2) * r3^3`
+//     with `0 <= r1^3, r3^3` and `1/(b+1) <= r2^3`, then `Vol(r3) * r1^3 <= Vol(r1) * r3^3`!
+public machine bishop_gromov_3d_ratio_trans(
+    v1: |real|::Real,
+    v2: |real|::Real,
+    v3: |real|::Real,
+    r1_cube: |real|::Real,
+    r2_cube: |real|::Real,
+    r3_cube: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(r1_cube), |real|::Nonneg(r3_cube), |real|::Le(|real|::inv_nat(bound), r2_cube), |real|::Le(|real|::multiply(v2, r1_cube), |real|::multiply(v1, r2_cube)), |real|::Le(|real|::multiply(v3, r2_cube), |real|::multiply(v2, r3_cube))
+    ensures |real|::Le(|real|::multiply(v3, r1_cube), |real|::multiply(v1, r3_cube))
+{
+    let inv_r2: |real|::Real = |real|::inv_clamped(r2_cube, bound);
+    // Multiply `v3 * r2^3 <= v2 * r3^3` by `r1^3 >= 0` and `v2 * r1^3 <= v1 * r2^3` by `r3^3 >= 0`:
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(v3, r2_cube), |real|::multiply(v2, r3_cube), r1_cube);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(v2, r1_cube), |real|::multiply(v1, r2_cube), r3_cube);
+    // `(v2 * r3^3) * r1^3 == (v2 * r1^3) * r3^3`:
+    |real|::mul_assoc(v2, r3_cube, r1_cube);
+    |real|::mul_comm(r3_cube, r1_cube);
+    |real|::mul_assoc(v2, r1_cube, r3_cube);
+    |real|::le_trans(
+        |real|::multiply(|real|::multiply(v3, r2_cube), r1_cube),
+        |real|::multiply(|real|::multiply(v2, r1_cube), r3_cube),
+        |real|::multiply(|real|::multiply(v1, r2_cube), r3_cube)
+    );
+    // Cancel `r2^3` via `inv_clamped(r2_cube, bound) >= 0`:
+    |real|::inv_clamped_nonneg(r2_cube, bound);
+    |real|::mul_le_mul_of_nonneg_left(
+        inv_r2,
+        |real|::multiply(|real|::multiply(v3, r2_cube), r1_cube),
+        |real|::multiply(|real|::multiply(v1, r2_cube), r3_cube)
+    );
+    bg_cancel_r2(inv_r2, r2_cube, v3, r1_cube, bound);
+    bg_cancel_r2(inv_r2, r2_cube, v1, r3_cube, bound);
+}
+
+machine bg_cancel_r2(
+    inv_r2: |real|::Real,
+    r2_cube: |real|::Real,
+    vol: |real|::Real,
+    other_r: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), r2_cube), |proof|::Identity::<|real|::Real>(inv_r2, |real|::inv_clamped(r2_cube, bound))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(inv_r2, |real|::multiply(|real|::multiply(vol, r2_cube), other_r)), |real|::multiply(vol, other_r))
+{
+    |real|::mul_comm(vol, r2_cube);
+    |real|::mul_assoc(r2_cube, vol, other_r);
+    |real|::mul_assoc(inv_r2, r2_cube, |real|::multiply(vol, other_r));
+    |real|::mul_inv_clamped_left(r2_cube, bound);
+    |real|::mul_one_left(|real|::multiply(vol, other_r));
+}
+
+machine cube_double_eq_eight_cube(
+    radius: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_cube(|real|::add(radius, radius)), real_eight_times(real_cube(radius)))
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    let r3: |real|::Real = real_cube(radius);
+    // `radius + radius == two * radius`:
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), radius);
+    |real|::mul_one_left(radius);
+    real_cube_mul_eq(two, radius);
+    // `cube(two) * r3 == 8 * r3`:
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), real_sq(two));
+    |real|::mul_one_left(real_sq(two));
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), two);
+    |real|::mul_one_left(two);
+    |real_ring|::real_mul_add_right(real_sq(two), real_sq(two), r3);
+    |real_ring|::real_mul_add_right(two, two, r3);
+    |real_ring|::real_mul_add_right(|real|::one(), |real|::one(), r3);
+    |real|::mul_one_left(r3);
+}
+
+machine mul_eight_times_right(
+    vol: |real|::Real,
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(vol, real_eight_times(val)), |real|::multiply(real_eight_times(vol), val))
+{
+    let d_v: |real|::Real = |real|::add(val, val);
+    let q_v: |real|::Real = |real|::add(d_v, d_v);
+    let d_vol: |real|::Real = |real|::add(vol, vol);
+    let q_vol: |real|::Real = |real|::add(d_vol, d_vol);
+    |real_ring|::real_mul_add_left(vol, q_v, q_v);
+    |real_ring|::real_mul_add_left(vol, d_v, d_v);
+    |real_ring|::real_mul_add_left(vol, val, val);
+    |real_ring|::real_mul_add_right(q_vol, q_vol, val);
+    |real_ring|::real_mul_add_right(d_vol, d_vol, val);
+    |real_ring|::real_mul_add_right(vol, vol, val);
+}
+
+// 4b. Exact 3D Bishop–Gromov Volume Doubling Bound (`Vol(2*r) <= 8 * Vol(r)`):
+public machine bishop_gromov_3d_doubling_eight(
+    vol_r: |real|::Real,
+    vol_2r: |real|::Real,
+    radius: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), real_cube(radius)), |real|::Le(|real|::multiply(vol_2r, real_cube(radius)), |real|::multiply(vol_r, real_cube(|real|::add(radius, radius))))
+    ensures |real|::Le(vol_2r, real_eight_times(vol_r))
+{
+    let r3: |real|::Real = real_cube(radius);
+    let inv_r3: |real|::Real = |real|::inv_clamped(r3, bound);
+    cube_double_eq_eight_cube(radius);
+    mul_eight_times_right(vol_r, r3);
+    |real|::inv_clamped_nonneg(r3, bound);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(vol_2r, r3), |real|::multiply(real_eight_times(vol_r), r3), inv_r3);
+    |real|::mul_assoc(vol_2r, r3, inv_r3);
+    |real|::mul_assoc(real_eight_times(vol_r), r3, inv_r3);
+    |real|::mul_inv_clamped_right(r3, bound);
+    |real|::mul_one_right(vol_2r);
+    |real|::mul_one_right(real_eight_times(vol_r));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Perelman `W`-Entropy Scale Invariance & Canonical Extinction Diameter Bound
+// ---------------------------------------------------------------------------
+
+// 5. Exact Perelman `W(g, f, tau)` Integrand Scale Invariance:
+//    under `(g, tau) -> (c*g, c*tau)` (`1/(b+1) <= c`), `R_new = R / c`,
+//    `|grad_new f|^2 = |grad f|^2 / c`, so
+//    `(c * tau) * (R * inv(c) + grad_sq * inv(c)) == tau * (R + grad_sq)`!
+public machine perelman_w_entropy_scale_invariance(
+    tau: |real|::Real,
+    curv_r: |real|::Real,
+    grad_sq: |real|::Real,
+    scale_c: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), scale_c)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(scale_c, tau), |real|::add(|real|::multiply(curv_r, |real|::inv_clamped(scale_c, bound)), |real|::multiply(grad_sq, |real|::inv_clamped(scale_c, bound)))), |real|::multiply(tau, |real|::add(curv_r, grad_sq)))
+{
+    let inv_c: |real|::Real = |real|::inv_clamped(scale_c, bound);
+    let sum_rg: |real|::Real = |real|::add(curv_r, grad_sq);
+    |real_ring|::real_mul_add_right(curv_r, grad_sq, inv_c);
+    |real|::mul_comm(scale_c, tau);
+    |real|::mul_assoc(tau, scale_c, |real|::multiply(sum_rg, inv_c));
+    |real|::mul_comm(sum_rg, inv_c);
+    |real|::mul_assoc(scale_c, inv_c, sum_rg);
+    |real|::mul_inv_clamped_right(scale_c, bound);
+    |real|::mul_one_left(sum_rg);
+}
+
+// 6. Canonical Neighborhood Extinction Diameter Bound:
+//    if `0 <= diam_sq`, `1/(b+1) <= r_floor <= curv_r`, and `diam_sq * curv_r <= cap_c`,
+//    then `diam_sq <= cap_c * inv_clamped(r_floor, b)`!
+public machine canonical_neighborhood_diameter_shrinks(
+    diam_sq: |real|::Real,
+    curv_r: |real|::Real,
+    r_floor: |real|::Real,
+    cap_c: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(diam_sq), |real|::Le(|real|::inv_nat(bound), r_floor), |real|::Le(r_floor, curv_r), |real|::Le(|real|::multiply(diam_sq, curv_r), cap_c)
+    ensures |real|::Le(diam_sq, |real|::multiply(cap_c, |real|::inv_clamped(r_floor, bound)))
+{
+    let inv_f: |real|::Real = |real|::inv_clamped(r_floor, bound);
+    |real|::mul_le_mul_of_nonneg_left(diam_sq, r_floor, curv_r);
+    |real|::le_trans(|real|::multiply(diam_sq, r_floor), |real|::multiply(diam_sq, curv_r), cap_c);
+    |real|::inv_clamped_nonneg(r_floor, bound);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(diam_sq, r_floor), cap_c, inv_f);
+    |real|::mul_assoc(diam_sq, r_floor, inv_f);
+    |real|::mul_inv_clamped_right(r_floor, bound);
+    |real|::mul_one_right(diam_sq);
+}
