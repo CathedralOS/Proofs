@@ -85,6 +85,7 @@
     {"path": "riemann/concrete_dirichlet_convolution_and_mobius.omg", "check_at_root": true},
     {"path": "riemann/concrete_lattice_and_gram_determinant.omg", "check_at_root": true},
     {"path": "riemann/concrete_chebyshev_and_explicit_formula.omg", "check_at_root": true},
+    {"path": "riemann/concrete_phragmen_lindeloef_and_convexity.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -120,6 +121,7 @@
     {"path": "poincare/concrete_mayer_vietoris_and_obstruction.omg", "check_at_root": true},
     {"path": "poincare/concrete_sectional_curvature_and_bonnet.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_no_local_collapsing.omg", "check_at_root": true},
+    {"path": "poincare/concrete_hamilton_maximum_principle_tensors.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1487,6 +1489,34 @@
       "source": "poincare/concrete_perelman_no_local_collapsing.omg",
       "old": "    requires |real|::Le(|real|::inv_nat(bound), real_cube(radius)), |real|::Le(|real|::multiply(vol_2r, real_cube(radius)), |real|::multiply(vol_r, real_cube(|real|::add(radius, radius))))",
       "new": "    requires |real|::Le(|real|::multiply(vol_2r, real_cube(radius)), |real|::multiply(vol_r, real_cube(|real|::add(radius, radius))))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_phragmen_dyadic_chain_missing_ih",
+      "source": "riemann/concrete_phragmen_lindeloef_and_convexity.omg",
+      "old": "        hadamard_dyadic_chain_induction(m0, slice, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_phragmen_strip_max_missing_m1_cap",
+      "source": "riemann/concrete_phragmen_lindeloef_and_convexity.omg",
+      "old": "|real|::Le(m0, cap), |real|::Le(m1, cap),",
+      "new": "|real|::Le(m0, cap),",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hamilton_ricci_cone_missing_m1_add_m2",
+      "source": "poincare/concrete_hamilton_maximum_principle_tensors.omg",
+      "old": "    requires |real|::Le(m1, m2), |real|::Le(m2, m3), |real|::Nonneg(|real|::add(m1, m2))\n    ensures |real|::Nonneg(|real|::add(ham_dot1(m1, m2, m3), ham_dot2(m1, m2, m3)))",
+      "new": "    requires |real|::Le(m1, m2), |real|::Le(m2, m3)\n    ensures |real|::Nonneg(|real|::add(ham_dot1(m1, m2, m3), ham_dot2(m1, m2, m3)))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_hamilton_pinching_missing_m1_le_m2",
+      "source": "poincare/concrete_hamilton_maximum_principle_tensors.omg",
+      "old": "    requires |real|::Le(m1, m2), |real|::Le(m2, m3), |real|::Nonneg(|real|::add(m1, m2))\n    ensures |real|::Le(",
+      "new": "    requires |real|::Le(m2, m3), |real|::Nonneg(|real|::add(m1, m2))\n    ensures |real|::Le(",
       "expect": "cannot prove"
     }
   ]
