@@ -93,6 +93,7 @@
     {"path": "riemann/concrete_dedekind_zeta_factorization.omg", "check_at_root": true},
     {"path": "riemann/concrete_selberg_orthogonality_and_mertens.omg", "check_at_root": true},
     {"path": "riemann/concrete_xi_functional_equation_and_symmetry.omg", "check_at_root": true},
+    {"path": "riemann/concrete_explicit_formula_and_von_mangoldt.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -136,6 +137,7 @@
     {"path": "poincare/concrete_spherical_space_forms_and_quaternions.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg", "check_at_root": true},
     {"path": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg", "check_at_root": true},
+    {"path": "poincare/concrete_van_kampen_and_fundamental_group.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1726,6 +1728,34 @@
       "name": "concrete_harnack_kappa_ratio_missing_ih",
       "source": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg",
       "old": "        perelman_kappa_solution_curvature_ratio_chain(r_seq, ratio, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_explicit_formula_rh_zero_sum_missing_ih",
+      "source": "riemann/concrete_explicit_formula_and_von_mangoldt.omg",
+      "old": "        explicit_formula_rh_zero_sum_bound(term_seq, inv_rho_seq, sqrt_x, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_explicit_formula_off_line_missing_nonneg",
+      "source": "riemann/concrete_explicit_formula_and_von_mangoldt.omg",
+      "old": "    requires |real|::Nonneg(sqrt_x), |real|::Le(|real|::inv_nat(b_eps), eps), |proof|::Identity::<|real|::Real>(x_rho, |real|::multiply(sqrt_x, x_delta)), |real|::Le(|real|::multiply(c1, |real|::inv_clamped(eps, b_eps)), x_delta)",
+      "new": "    requires |real|::Le(|real|::inv_nat(b_eps), eps), |proof|::Identity::<|real|::Real>(x_rho, |real|::multiply(sqrt_x, x_delta)), |real|::Le(|real|::multiply(c1, |real|::inv_clamped(eps, b_eps)), x_delta)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_van_kampen_gluing_missing_ih",
+      "source": "poincare/concrete_van_kampen_and_fundamental_group.omg",
+      "old": "        collapse_right_after_left_zero_nontrivial(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_van_kampen_connected_sum_missing_zero_req",
+      "source": "poincare/concrete_van_kampen_and_fundamental_group.omg",
+      "old": "    requires |proof|::Identity::<|nat|::Nat>(nontrivial_letter_count(word_concat(summand_left_loop, summand_right_loop)), |nat|::Nat::Zero)\n",
       "new": "",
       "expect": "cannot prove"
     }
