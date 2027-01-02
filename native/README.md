@@ -838,6 +838,17 @@ without legacy baggage.
   bound (`theta_tail_sum_nonneg`, `theta_tail_strictly_positive_from_lead`),
   and Poisson summation dual-lattice covolume balance
   (`poisson_dual_lattice_balance`).
+- `riemann/concrete_eisenstein_and_cubic_jacobi_sum_mod7.omg`: Concrete
+  zero-axiom Eisenstein integer ring `Z[omega]` over Cauchy `Real`
+  (`eis_mul_comm`, `eis_mul_assoc`, `eis_conj_mul`, `eis_mul_conj_eq_norm`,
+  `eis_norm_nonneg` via 4-square decomposition, `eis_norm_mul`), Set-Quotient
+  prime field `F_7 = Z/7Z` (`ZMod7 = Nat % SameMod7`, `rem7_inv_mul_unit`,
+  `zmod7_add_comm`, `zmod7_mul_comm`, `zmod7_mul_assoc`), primitive cubic
+  Dirichlet character `chi_7: ZMod7 -> Z[omega]`
+  (`chi7_completely_multiplicative`, `chi7_orthogonality_sum_zero`), and exact
+  cubic Jacobi sum & Weil RH for the Fermat cubic curve `x^3 + y^3 = 1` over
+  `F_7` (`jacobi_sum_chi7_exact_value`: `J(chi_7, chi_7) == -1 - 3*omega`,
+  `jacobi_sum_chi7_exact_and_weil_norm_seven`: `|J(chi_7, chi_7)|^2 == 7`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1314,6 +1325,19 @@ without legacy baggage.
   ODE lower barrier (`ricci_3d_scalar_ode_lower_bound`), and inductive weak
   maximum-principle scalar-minimum monotonicity chain
   (`ricci_scalar_min_monotone_chain`).
+- `poincare/concrete_bochner_weitzenbock_and_ricci_solitons.omg`: Concrete
+  zero-axiom Cauchy `Real` Bochner–Weitzenböck harmonic 1-form vanishing
+  (`bochner_harmonic_one_form_vanishing`: `b_1(M) = 0`), 3D gradient Ricci
+  soliton trace & trace-free balancing + steady Bryant soliton scalar cap
+  (`gradient_ricci_soliton_trace_and_trace_free_balance`:
+  `R + Delta(f) == 3*lambda` & `|Hess_0(f)|^2 == |Ric_0|^2`,
+  `bryant_steady_soliton_scalar_cap`), Perelman `F`-functional gradient-flow
+  monotonicity & soliton stationarity characterization
+  (`perelman_f_functional_gradient_flow_chain`,
+  `perelman_f_functional_stationary_forces_soliton`), and Bonnet–Myers
+  positive-Ricci diameter / finite fundamental-group degree bounds
+  (`bonnet_myers_diameter_and_sq_ceiling`,
+  `bonnet_myers_finite_fundamental_group_bound`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

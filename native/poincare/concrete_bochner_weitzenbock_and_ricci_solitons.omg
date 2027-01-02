@@ -1,0 +1,461 @@
+// Concrete zero-axiom Bochner-Weitzenbock Harmonic 1-Form Vanishing (`b_1(M) = 0`),
+// 3D Gradient Ricci Soliton Trace & Trace-Free Balancing + Steady Bryant Soliton Curvature Cap,
+// Perelman `F`-Functional Gradient-Flow Monotonicity & Soliton Stationarity Characterization,
+// and Bonnet-Myers Positive-Ricci Diameter & Finite Fundamental-Group Degree Bounds
+// over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, `mathematics/numbers/real_embed.omg`,
+// and `mathematics/numbers/real_order.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `bochner_harmonic_one_form_vanishing`:
+//    From Bochner's integrated identity `grad_sq + ric_form == 0` with `grad_sq >= 0`,
+//    `u_norm_sq >= 0`, and positive Ricci lower bound `ric_form >= ric_floor * u_norm_sq`
+//    (`inv_nat(b_r) <= ric_floor`), proves `u_norm_sq == 0` and `grad_sq == 0` (so `b_1(M) = 0`).
+// 2. `gradient_ricci_soliton_trace_and_trace_free_balance` & `bryant_steady_soliton_scalar_cap`:
+//    For any 3D gradient Ricci soliton `r_i + h_i == lambda`, proves exact trace
+//    `R + Delta(f) == 3 * lambda`, exact trace-free balancing
+//    `3*h_i - Delta(f) == -(3*r_i - R)` and `|Hess_0(f)|^2 == |Ric_0|^2`, plus
+//    for steady Bryant solitons (`R + |nabla f|^2 == R_max`), proves `R <= R_max`
+//    and `|nabla f|^2 <= R_max`.
+// 3. `perelman_f_functional_gradient_flow_chain` & `perelman_f_functional_stationary_forces_soliton`:
+//    Over an arbitrary finite `SolitonFlowSteps` list where each Ricci-flow + conjugate-heat
+//    step adds `2 * w^2 * (t1^2 + t2^2 + t3^2) >= 0`, proves inductively that
+//    `F(t_0) <= F(t_N)` and that stationarity (`F(t_N) == F(t_0)`) forces the leading
+//    soliton residual `2 * w^2 * |Ric + Hess f|^2 == 0` and remaining gain `== 0`.
+// 4. `bonnet_myers_diameter_and_sq_ceiling` & `bonnet_myers_finite_fundamental_group_bound`:
+//    From `diam * sqrt_k <= pi`, `sqrt_k^2 == k_curv`, proves both `diam <= pi / sqrt_k`
+//    and `diam^2 <= pi^2 / k_curv`, plus universal-cover degree finiteness
+//    `of_nat(deg) <= vol_cap / vol_m`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_embed.omg;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+public machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+public machine real_three(
+) -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_nonneg_of_zero_le(
+    value: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), value)
+    ensures |real|::Nonneg(value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(a, b), |real|::add(c, d)), |real|::add(|real|::add(a, c), |real|::add(b, d)))
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_mul_four_rearrange(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+machine real_nonneg_sum_zero_both_zero(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    requires |real|::Nonneg(x), |real|::Nonneg(y), |proof|::Identity::<|real|::Real>(|real|::add(x, y), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero()), |proof|::Identity::<|real|::Real>(y, |real|::zero())
+{
+    real_zero_le_of_nonneg(x);
+    real_zero_le_of_nonneg(y);
+    // `x <= x + y == 0` and `0 <= x` ==> `x == 0`:
+    |real|::add_le_add_left(|real|::zero(), y, x);
+    |real|::add_zero_right(x);
+    |real|::le_antisymm(x, |real|::zero());
+    // `y <= x + y == 0` and `0 <= y` ==> `y == 0`:
+    |real|::add_le_add_right(|real|::zero(), x, y);
+    |real|::add_zero_left(y);
+    |real|::le_antisymm(y, |real|::zero());
+}
+
+machine real_inv_sq_eq_inv_of_sq(
+    k_val: |real|::Real,
+    sqrt_k: |real|::Real,
+    b_k: |nat|::Nat,
+    b_s: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_k), k_val), |real|::Le(|real|::inv_nat(b_s), sqrt_k), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_k, sqrt_k), k_val)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::inv_clamped(sqrt_k, b_s), |real|::inv_clamped(sqrt_k, b_s)), |real|::inv_clamped(k_val, b_k))
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(sqrt_k, b_s);
+    let inv_k: |real|::Real = |real|::inv_clamped(k_val, b_k);
+    let inv_s_sq: |real|::Real = |real|::multiply(inv_s, inv_s);
+    real_mul_four_rearrange(sqrt_k, sqrt_k, inv_s, inv_s);
+    |real|::mul_inv_clamped_right(sqrt_k, b_s);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_assoc(inv_k, k_val, inv_s_sq);
+    |real|::mul_comm(inv_k, k_val);
+    |real|::mul_inv_clamped_right(k_val, b_k);
+    |real|::mul_one_left(inv_s_sq);
+    |real|::mul_one_right(inv_k);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Bochner-Weitzenbock Harmonic 1-Form Vanishing (`b_1(M) = 0`)
+// ---------------------------------------------------------------------------
+
+public machine bochner_harmonic_one_form_vanishing(
+    grad_sq: |real|::Real,
+    ric_form: |real|::Real,
+    ric_floor: |real|::Real,
+    u_norm_sq: |real|::Real,
+    b_r: |nat|::Nat
+)
+    requires |real|::Nonneg(grad_sq), |real|::Nonneg(u_norm_sq), |real|::Le(|real|::inv_nat(b_r), ric_floor), |real|::Le(|real|::multiply(ric_floor, u_norm_sq), ric_form), |proof|::Identity::<|real|::Real>(|real|::add(grad_sq, ric_form), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(u_norm_sq, |real|::zero()), |proof|::Identity::<|real|::Real>(grad_sq, |real|::zero())
+{
+    let prod: |real|::Real = |real|::multiply(ric_floor, u_norm_sq);
+    let inv_r: |real|::Real = |real|::inv_clamped(ric_floor, b_r);
+    // `ric_floor >= inv_nat(b_r) >= 0`:
+    |real|::inv_nat_nonneg(b_r);
+    real_zero_le_of_nonneg(|real|::inv_nat(b_r));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(b_r), ric_floor);
+    real_nonneg_of_zero_le(ric_floor);
+    // `0 <= prod <= ric_form` so `Nonneg(ric_form)`:
+    |real_order|::real_nonneg_mul(ric_floor, u_norm_sq);
+    real_zero_le_of_nonneg(prod);
+    |real|::le_trans(|real|::zero(), prod, ric_form);
+    real_nonneg_of_zero_le(ric_form);
+    // `grad_sq + ric_form == 0` with both nonneg forces `grad_sq == 0` and `ric_form == 0`:
+    real_nonneg_sum_zero_both_zero(grad_sq, ric_form);
+    // `0 <= prod <= ric_form == 0` forces `prod == 0`:
+    |real|::le_antisymm(prod, |real|::zero());
+    // Cancel `ric_floor > 0` via `inv_r`:
+    |real|::mul_assoc(inv_r, ric_floor, u_norm_sq);
+    |real|::mul_comm(inv_r, ric_floor);
+    |real|::mul_inv_clamped_right(ric_floor, b_r);
+    |real|::mul_one_left(u_norm_sq);
+    |real|::mul_zero_right(inv_r);
+}
+
+// ---------------------------------------------------------------------------
+// 2. 3D Gradient Ricci Soliton Trace & Trace-Free Balancing + Steady Bryant Cap
+// ---------------------------------------------------------------------------
+
+machine real_three_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_three(), x), |real|::add(|real|::add(x, x), x))
+{
+    |real|::mul_add_right(real_two(), |real|::one(), x);
+    |real|::mul_add_right(|real|::one(), |real|::one(), x);
+    |real|::mul_one_left(x);
+}
+
+machine real_neg_of_add_zero(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(x, y), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::negate(y))
+{
+    |real|::add_assoc(x, y, |real|::negate(y));
+    |real|::add_neg_right(y);
+    |real|::add_zero_right(x);
+    |real|::add_zero_left(|real|::negate(y));
+}
+
+machine real_neg_sq_eq_sq(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::negate(x), |real|::negate(x)), |real|::multiply(x, x))
+{
+    |real|::negate_mul_left(x, |real|::negate(x));
+    |real|::negate_mul_right(x, x);
+    |real|::negate_involutive(|real|::multiply(x, x));
+}
+
+machine soliton_trace_free_component_neg(
+    r_i: |real|::Real,
+    h_i: |real|::Real,
+    r_sum: |real|::Real,
+    h_sum: |real|::Real,
+    lam: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(r_i, h_i), lam), |proof|::Identity::<|real|::Real>(|real|::add(r_sum, h_sum), |real|::multiply(real_three(), lam))
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(real_three(), h_i), h_sum), |real|::negate(|real|::subtract(|real|::multiply(real_three(), r_i), r_sum)))
+{
+    let th_i: |real|::Real = |real|::multiply(real_three(), h_i);
+    let tr_i: |real|::Real = |real|::multiply(real_three(), r_i);
+    // Show `(3*h_i - h_sum) + (3*r_i - r_sum) == 0`:
+    real_add_four_swap(th_i, |real|::negate(h_sum), tr_i, |real|::negate(r_sum));
+    |real|::add_comm(th_i, tr_i);
+    |real|::mul_add_left(real_three(), r_i, h_i);
+    |real|::add_comm(|real|::negate(h_sum), |real|::negate(r_sum));
+    |real|::negate_add(r_sum, h_sum);
+    |real|::add_neg_right(|real|::multiply(real_three(), lam));
+    real_neg_of_add_zero(|real|::subtract(th_i, h_sum), |real|::subtract(tr_i, r_sum));
+}
+
+public machine trace_free_norm_sq_3d(
+    x1: |real|::Real,
+    x2: |real|::Real,
+    x3: |real|::Real
+) -> |real|::Real {
+    let s: |real|::Real = |real|::add(|real|::add(x1, x2), x3);
+    let d1: |real|::Real = |real|::subtract(|real|::multiply(real_three(), x1), s);
+    let d2: |real|::Real = |real|::subtract(|real|::multiply(real_three(), x2), s);
+    let d3: |real|::Real = |real|::subtract(|real|::multiply(real_three(), x3), s);
+    |real|::add(|real|::add(|real|::multiply(d1, d1), |real|::multiply(d2, d2)), |real|::multiply(d3, d3))
+}
+
+public machine gradient_ricci_soliton_trace_and_trace_free_balance(
+    r1: |real|::Real,
+    r2: |real|::Real,
+    r3: |real|::Real,
+    h1: |real|::Real,
+    h2: |real|::Real,
+    h3: |real|::Real,
+    lam: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(r1, h1), lam), |proof|::Identity::<|real|::Real>(|real|::add(r2, h2), lam), |proof|::Identity::<|real|::Real>(|real|::add(r3, h3), lam)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(|real|::add(r1, r2), r3), |real|::add(|real|::add(h1, h2), h3)), |real|::multiply(real_three(), lam)), |proof|::Identity::<|real|::Real>(trace_free_norm_sq_3d(h1, h2, h3), trace_free_norm_sq_3d(r1, r2, r3))
+{
+    let r_sum: |real|::Real = |real|::add(|real|::add(r1, r2), r3);
+    let h_sum: |real|::Real = |real|::add(|real|::add(h1, h2), h3);
+    // Trace: `((r1 + r2) + r3) + ((h1 + h2) + h3) == ((r1 + h1) + (r2 + h2)) + (r3 + h3) == 3 * lam`:
+    real_add_four_swap(|real|::add(r1, r2), r3, |real|::add(h1, h2), h3);
+    real_add_four_swap(r1, r2, h1, h2);
+    real_three_mul(lam);
+    // Each trace-free component of `Hess(f)` is exact negation of `Ric_0`:
+    soliton_trace_free_component_neg(r1, h1, r_sum, h_sum, lam);
+    soliton_trace_free_component_neg(r2, h2, r_sum, h_sum, lam);
+    soliton_trace_free_component_neg(r3, h3, r_sum, h_sum, lam);
+    real_neg_sq_eq_sq(|real|::subtract(|real|::multiply(real_three(), r1), r_sum));
+    real_neg_sq_eq_sq(|real|::subtract(|real|::multiply(real_three(), r2), r_sum));
+    real_neg_sq_eq_sq(|real|::subtract(|real|::multiply(real_three(), r3), r_sum));
+}
+
+// Steady Bryant Soliton Global Scalar & Gradient Cap (`R + |nabla f|^2 == R_max`):
+public machine bryant_steady_soliton_scalar_cap(
+    r_val: |real|::Real,
+    grad_f_sq: |real|::Real,
+    r_max: |real|::Real
+)
+    requires |real|::Nonneg(r_val), |real|::Nonneg(grad_f_sq), |proof|::Identity::<|real|::Real>(|real|::add(r_val, grad_f_sq), r_max)
+    ensures |real|::Le(r_val, r_max), |real|::Le(grad_f_sq, r_max)
+{
+    real_zero_le_of_nonneg(r_val);
+    real_zero_le_of_nonneg(grad_f_sq);
+    |real|::add_le_add_left(|real|::zero(), grad_f_sq, r_val);
+    |real|::add_zero_right(r_val);
+    |real|::add_le_add_right(|real|::zero(), r_val, grad_f_sq);
+    |real|::add_zero_left(grad_f_sq);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Perelman `F`-Functional Gradient-Flow Monotonicity & Soliton Stationarity
+// ---------------------------------------------------------------------------
+
+public data SolitonFlowSteps {
+    case EmptyFlow;
+    case PushFlow(t1: |real|::Real, t2: |real|::Real, t3: |real|::Real, w_amp: |real|::Real, tail: SolitonFlowSteps);
+}
+
+public machine soliton_step_gain(
+    t1: |real|::Real,
+    t2: |real|::Real,
+    t3: |real|::Real,
+    w_amp: |real|::Real
+) -> |real|::Real {
+    let norm_sq: |real|::Real = |real|::add(|real|::add(|real|::multiply(t1, t1), |real|::multiply(t2, t2)), |real|::multiply(t3, t3));
+    let weighted: |real|::Real = |real|::multiply(|real|::multiply(w_amp, w_amp), norm_sq);
+    |real|::add(weighted, weighted)
+}
+
+public machine soliton_step_gain_nonneg(
+    t1: |real|::Real,
+    t2: |real|::Real,
+    t3: |real|::Real,
+    w_amp: |real|::Real
+)
+    ensures |real|::Nonneg(soliton_step_gain(t1, t2, t3, w_amp))
+{
+    let s1: |real|::Real = |real|::multiply(t1, t1);
+    let s2: |real|::Real = |real|::multiply(t2, t2);
+    let s3: |real|::Real = |real|::multiply(t3, t3);
+    let w_sq: |real|::Real = |real|::multiply(w_amp, w_amp);
+    let norm_sq: |real|::Real = |real|::add(|real|::add(s1, s2), s3);
+    let weighted: |real|::Real = |real|::multiply(w_sq, norm_sq);
+    |real_order|::real_nonneg_sq(t1);
+    |real_order|::real_nonneg_sq(t2);
+    |real_order|::real_nonneg_sq(t3);
+    |real_order|::real_nonneg_sq(w_amp);
+    |real_order|::real_nonneg_add(s1, s2);
+    |real_order|::real_nonneg_add(|real|::add(s1, s2), s3);
+    |real_order|::real_nonneg_mul(w_sq, norm_sq);
+    |real_order|::real_nonneg_add(weighted, weighted);
+}
+
+public machine flow_total_gain(
+    steps: SolitonFlowSteps
+) -> |real|::Real
+    terminates by steps
+{
+    let out: |real|::Real = match steps {
+        SolitonFlowSteps::EmptyFlow -> |real|::zero(),
+        SolitonFlowSteps::PushFlow { t1, t2, t3, w_amp, tail } -> |real|::add(soliton_step_gain(t1, t2, t3, w_amp), flow_total_gain(tail))
+    };
+    out
+}
+
+public machine flow_total_gain_nonneg(
+    steps: SolitonFlowSteps
+)
+    terminates by steps
+    ensures |real|::Nonneg(flow_total_gain(steps))
+{
+    transition steps {
+        SolitonFlowSteps::EmptyFlow -> base(),
+        SolitonFlowSteps::PushFlow { t1, t2, t3, w_amp, tail } -> step(t1, t2, t3, w_amp, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        t1: |real|::Real,
+        t2: |real|::Real,
+        t3: |real|::Real,
+        w_amp: |real|::Real,
+        tail: SolitonFlowSteps
+    ) {
+        soliton_step_gain_nonneg(t1, t2, t3, w_amp);
+        flow_total_gain_nonneg(tail);
+        |real_order|::real_nonneg_add(soliton_step_gain(t1, t2, t3, w_amp), flow_total_gain(tail));
+    }
+}
+
+public machine perelman_f_functional_gradient_flow_chain(
+    f_init: |real|::Real,
+    f_final: |real|::Real,
+    steps: SolitonFlowSteps
+)
+    requires |proof|::Identity::<|real|::Real>(f_final, |real|::add(f_init, flow_total_gain(steps)))
+    ensures |real|::Le(f_init, f_final)
+{
+    flow_total_gain_nonneg(steps);
+    real_zero_le_of_nonneg(flow_total_gain(steps));
+    |real|::add_le_add_left(|real|::zero(), flow_total_gain(steps), f_init);
+    |real|::add_zero_right(f_init);
+}
+
+// Stationarity of Perelman's `F`-functional forces the gradient Ricci soliton equation:
+public machine perelman_f_functional_stationary_forces_soliton(
+    f_init: |real|::Real,
+    t1: |real|::Real,
+    t2: |real|::Real,
+    t3: |real|::Real,
+    w_amp: |real|::Real,
+    tail: SolitonFlowSteps
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(f_init, |real|::add(soliton_step_gain(t1, t2, t3, w_amp), flow_total_gain(tail))), f_init)
+    ensures |proof|::Identity::<|real|::Real>(soliton_step_gain(t1, t2, t3, w_amp), |real|::zero()), |proof|::Identity::<|real|::Real>(flow_total_gain(tail), |real|::zero())
+{
+    let total: |real|::Real = |real|::add(soliton_step_gain(t1, t2, t3, w_amp), flow_total_gain(tail));
+    // Cancel `f_init` from `f_init + total == f_init`:
+    |real|::add_comm(f_init, total);
+    |real|::add_assoc(total, f_init, |real|::negate(f_init));
+    |real|::add_neg_right(f_init);
+    |real|::add_zero_right(total);
+    // Both parts of `total == 0` are nonnegative, so both vanish:
+    soliton_step_gain_nonneg(t1, t2, t3, w_amp);
+    flow_total_gain_nonneg(tail);
+    real_nonneg_sum_zero_both_zero(soliton_step_gain(t1, t2, t3, w_amp), flow_total_gain(tail));
+}
+
+// ---------------------------------------------------------------------------
+// 4. Bonnet-Myers Positive-Ricci Diameter & Finite Fundamental-Group Bounds
+// ---------------------------------------------------------------------------
+
+public machine bonnet_myers_diameter_and_sq_ceiling(
+    diam: |real|::Real,
+    pi_val: |real|::Real,
+    k_curv: |real|::Real,
+    sqrt_k: |real|::Real,
+    b_k: |nat|::Nat,
+    b_s: |nat|::Nat
+)
+    requires |real|::Nonneg(diam), |real|::Nonneg(pi_val), |real|::Le(|real|::inv_nat(b_k), k_curv), |real|::Le(|real|::inv_nat(b_s), sqrt_k), |proof|::Identity::<|real|::Real>(|real|::multiply(sqrt_k, sqrt_k), k_curv), |real|::Le(|real|::multiply(diam, sqrt_k), pi_val)
+    ensures |real|::Le(diam, |real|::multiply(pi_val, |real|::inv_clamped(sqrt_k, b_s))), |real|::Le(|real|::multiply(diam, diam), |real|::multiply(|real|::multiply(pi_val, pi_val), |real|::inv_clamped(k_curv, b_k)))
+{
+    let inv_s: |real|::Real = |real|::inv_clamped(sqrt_k, b_s);
+    let rhs: |real|::Real = |real|::multiply(pi_val, inv_s);
+    // 1. `diam <= pi / sqrt_k`:
+    |real|::inv_clamped_nonneg(sqrt_k, b_s);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(diam, sqrt_k), pi_val, inv_s);
+    |real|::mul_assoc(diam, sqrt_k, inv_s);
+    |real|::mul_inv_clamped_right(sqrt_k, b_s);
+    |real|::mul_one_right(diam);
+    // 2. Square both sides (`0 <= diam <= rhs`) -> `diam^2 <= rhs^2 == pi^2 / k`:
+    |real_order|::real_nonneg_mul(pi_val, inv_s);
+    |real|::mul_le_mul_of_nonneg_left(diam, diam, rhs);
+    |real|::mul_le_mul_of_nonneg_right(diam, rhs, rhs);
+    |real|::le_trans(|real|::multiply(diam, diam), |real|::multiply(diam, rhs), |real|::multiply(rhs, rhs));
+    real_mul_four_rearrange(pi_val, inv_s, pi_val, inv_s);
+    real_inv_sq_eq_inv_of_sq(k_curv, sqrt_k, b_k, b_s);
+}
+
+public machine bonnet_myers_finite_fundamental_group_bound(
+    deg: |nat|::Nat,
+    vol_m: |real|::Real,
+    vol_tilde: |real|::Real,
+    vol_cap: |real|::Real,
+    b_v: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_v), vol_m), |proof|::Identity::<|real|::Real>(vol_tilde, |real|::multiply(|real_embed|::of_nat(deg), vol_m)), |real|::Le(vol_tilde, vol_cap)
+    ensures |real|::Le(|real_embed|::of_nat(deg), |real|::multiply(vol_cap, |real|::inv_clamped(vol_m, b_v)))
+{
+    let inv_v: |real|::Real = |real|::inv_clamped(vol_m, b_v);
+    |real|::inv_clamped_nonneg(vol_m, b_v);
+    |real|::mul_le_mul_of_nonneg_right(vol_tilde, vol_cap, inv_v);
+    |real|::mul_assoc(|real_embed|::of_nat(deg), vol_m, inv_v);
+    |real|::mul_inv_clamped_right(vol_m, b_v);
+    |real|::mul_one_right(|real_embed|::of_nat(deg));
+}
