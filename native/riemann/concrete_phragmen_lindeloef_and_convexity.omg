@@ -1,0 +1,607 @@
+// Concrete zero-axiom Cauchy `Real` Hadamard Three-Lines & Phragmén-Lindelöf
+// Strip Convexity: arbitrary dyadic-rational three-lines bisection induction,
+// quarter/three-quarter line exponents, dyadic chain induction over `Nat`,
+// convexity-envelope product closure, strip boundary maximum principle, and
+// analytic-number-theory `L`-function critical-strip convexity bounds.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `pow_real_mul` & `pow_real_sq_eq`:
+//    `(a * b)^n == a^n * b^n` and `(a * a)^n == a^(n + n)` (`Identity<Real>`).
+// 2. `hadamard_three_lines_bisect_step`:
+//    GENERAL DYADIC HADAMARD THREE-LINES BISECTION STEP:
+//    if `M_a^N <= M_0^(N - p) * M_1^p`, `M_b^N <= M_0^(N - q) * M_1^q`, and
+//    the midpoint satisfies `M_mid^2 <= M_a * M_b`, then
+//      `M_mid^(2*N) <= M_0^((N - p) + (N - q)) * M_1^(p + q)`!
+// 3. `hadamard_three_lines_quarter` & `hadamard_three_lines_three_quarters`:
+//    exact quarter-line (`sigma = 1/4`) and three-quarter-line (`sigma = 3/4`)
+//    bounds `M(1/4)^4 <= M(0)^3 * M(1)` and `M(3/4)^4 <= M(0) * M(1)^3`!
+// 4. `hadamard_dyadic_chain_induction`:
+//    for ANY dyadic slice sequence `slice(k)` (`sigma = 1 / 2^k`) satisfying
+//    `slice(k+1)^2 <= m0 * slice(k)`, proves by induction on `k: Nat` that
+//      `slice(k)^(2^k) <= m0^(2^k - 1) * slice(0)`!
+// 5. `convexity_envelope_product_midpoint`:
+//    if `f` and `g` each satisfy Three-Lines midpoint convexity, then `f * g`
+//    also satisfies Three-Lines midpoint convexity:
+//      `(f_mid * g_mid)^2 <= (f_a * g_a) * (f_b * g_b)`!
+// 6. `l_function_critical_line_convexity_bound` & `l_function_three_quarter_convexity_bound`:
+//    concrete Dirichlet `L`-function critical-strip convexity bounds from
+//    `|L(1 + it)| <= C_1` and functional-equation `|L(it)| <= Q_t * C_1`:
+//      `|L(1/2 + it)|^2 <= Q_t * C_1^2`  and  `|L(3/4 + it)|^4 <= Q_t * C_1^4`!
+// 7. `phragmen_lindeloef_strip_maximum`:
+//    concrete strip boundary maximum principle: if `0 <= m0, m1 <= cap`,
+//    `0 <= m_mid`, `m_mid^2 <= m0 * m1`, and `1/(b+1) <= cap + m_mid`, then
+//    `m_mid <= cap`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/real_exponential_bounds.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/analysis/real_sums.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Real Power Multiplicativity & Squaring Laws
+// ---------------------------------------------------------------------------
+
+machine le_of_eq_left(
+    lo: |real|::Real,
+    lo_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(lo, lo_eq), |real|::Le(lo_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine le_of_eq_right(
+    lo: |real|::Real,
+    hi_eq: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Le(lo, hi_eq), |proof|::Identity::<|real|::Real>(hi_eq, hi)
+    ensures |real|::Le(lo, hi)
+{
+}
+
+machine nonneg_of_le_local(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |real|::Nonneg(lo), |real|::Le(lo, hi)
+    ensures |real|::Nonneg(hi)
+{
+    |real|::nonneg_add(lo, |real|::subtract(hi, lo));
+    |real|::add_comm(lo, |real|::subtract(hi, lo));
+    |real|::add_assoc(hi, |real|::negate(lo), lo);
+    |real|::add_neg_left(lo);
+    |real|::add_zero_right(hi);
+}
+
+machine mul_le_mul_both(
+    left_lo: |real|::Real,
+    left_hi: |real|::Real,
+    right_lo: |real|::Real,
+    right_hi: |real|::Real
+)
+    requires |real|::Nonneg(left_lo), |real|::Nonneg(right_lo), |real|::Le(left_lo, left_hi), |real|::Le(right_lo, right_hi)
+    ensures |real|::Le(|real|::multiply(left_lo, right_lo), |real|::multiply(left_hi, right_hi))
+{
+    nonneg_of_le_local(left_lo, left_hi);
+    |real|::mul_le_mul_of_nonneg_right(left_lo, left_hi, right_lo);
+    |real|::mul_le_mul_of_nonneg_left(left_hi, right_lo, right_hi);
+    |real|::le_trans(|real|::multiply(left_lo, right_lo), |real|::multiply(left_hi, right_lo), |real|::multiply(left_hi, right_hi));
+}
+
+// 1a. Real power distributes over products: `(a * b)^n == a^n * b^n`.
+public machine pow_real_mul(
+    left: |real|::Real,
+    right: |real|::Real,
+    exponent: |nat|::Nat
+)
+    terminates by exponent
+    ensures |proof|::Identity::<|real|::Real>(|real_sums|::pow_real(|real|::multiply(left, right), exponent), |real|::multiply(|real_sums|::pow_real(left, exponent), |real_sums|::pow_real(right, exponent)))
+{
+    transition exponent {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(left, right, prev)
+    }
+
+    machine zero_case() {
+        |real|::mul_one_left(|real|::one());
+    }
+
+    machine succ_case(
+        left: |real|::Real,
+        right: |real|::Real,
+        prev: |nat|::Nat
+    ) {
+        pow_real_mul(left, right, prev);
+        |real_ring|::real_mul_four_swap(left, right, |real_sums|::pow_real(left, prev), |real_sums|::pow_real(right, prev));
+    }
+}
+
+// 1b. Squaring a power: `(a * a)^n == a^(n + n)`.
+public machine pow_real_sq_eq(
+    base: |real|::Real,
+    exponent: |nat|::Nat
+)
+    ensures |proof|::Identity::<|real|::Real>(|real_sums|::pow_real(|real|::multiply(base, base), exponent), |real_sums|::pow_real(base, |nat|::add(exponent, exponent)))
+{
+    pow_real_mul(base, base, exponent);
+    |real_sums|::pow_real_add(base, exponent, exponent);
+}
+
+// ---------------------------------------------------------------------------
+// 2. General Dyadic Hadamard Three-Lines Bisection Theorem
+// ---------------------------------------------------------------------------
+
+// 2. GENERAL DYADIC HADAMARD THREE-LINES BISECTION STEP:
+//    Given boundary envelopes `m0, m1 >= 0`, slice values `m_a, m_b, m_mid >= 0`
+//    with rational convexity bounds at denominator `denom`:
+//      `m_a^denom <= m0^comp_p * m1^p`  and  `m_b^denom <= m0^comp_q * m1^q`,
+//    and midpoint log-convexity `m_mid^2 <= m_a * m_b`,
+//    proves the bisected dyadic bound at denominator `2 * denom`:
+//      `m_mid^(denom + denom) <= m0^(comp_p + comp_q) * m1^(p + q)`!
+public machine hadamard_three_lines_bisect_step(
+    m0: |real|::Real,
+    m1: |real|::Real,
+    m_a: |real|::Real,
+    m_b: |real|::Real,
+    m_mid: |real|::Real,
+    denom: |nat|::Nat,
+    comp_p: |nat|::Nat,
+    p: |nat|::Nat,
+    comp_q: |nat|::Nat,
+    q: |nat|::Nat
+)
+    requires |real|::Nonneg(m0), |real|::Nonneg(m1), |real|::Nonneg(m_a), |real|::Nonneg(m_b), |real|::Le(|real|::multiply(m_mid, m_mid), |real|::multiply(m_a, m_b)), |real|::Le(|real_sums|::pow_real(m_a, denom), |real|::multiply(|real_sums|::pow_real(m0, comp_p), |real_sums|::pow_real(m1, p))), |real|::Le(|real_sums|::pow_real(m_b, denom), |real|::multiply(|real_sums|::pow_real(m0, comp_q), |real_sums|::pow_real(m1, q)))
+    ensures |real|::Le(|real_sums|::pow_real(m_mid, |nat|::add(denom, denom)), |real|::multiply(|real_sums|::pow_real(m0, |nat|::add(comp_p, comp_q)), |real_sums|::pow_real(m1, |nat|::add(p, q))))
+{
+    let sq_mid: |real|::Real = |real|::multiply(m_mid, m_mid);
+    let prod_ab: |real|::Real = |real|::multiply(m_a, m_b);
+    let pow_a: |real|::Real = |real_sums|::pow_real(m_a, denom);
+    let pow_b: |real|::Real = |real_sums|::pow_real(m_b, denom);
+    let rhs_a: |real|::Real = |real|::multiply(|real_sums|::pow_real(m0, comp_p), |real_sums|::pow_real(m1, p));
+    let rhs_b: |real|::Real = |real|::multiply(|real_sums|::pow_real(m0, comp_q), |real_sums|::pow_real(m1, q));
+    |real|::nonneg_sq(m_mid);
+    |real_exponential_bounds|::pow_real_mono(sq_mid, prod_ab, denom);
+    pow_real_sq_eq(m_mid, denom);
+    pow_real_mul(m_a, m_b, denom);
+    le_of_eq_left(|real_sums|::pow_real(m_mid, |nat|::add(denom, denom)), |real_sums|::pow_real(sq_mid, denom), |real_sums|::pow_real(prod_ab, denom));
+    le_of_eq_right(|real_sums|::pow_real(m_mid, |nat|::add(denom, denom)), |real_sums|::pow_real(prod_ab, denom), |real|::multiply(pow_a, pow_b));
+    |real_sums|::pow_real_nonneg(m_a, denom);
+    |real_sums|::pow_real_nonneg(m_b, denom);
+    mul_le_mul_both(pow_a, rhs_a, pow_b, rhs_b);
+    |real|::le_trans(|real_sums|::pow_real(m_mid, |nat|::add(denom, denom)), |real|::multiply(pow_a, pow_b), |real|::multiply(rhs_a, rhs_b));
+    |real_ring|::real_mul_four_swap(
+        |real_sums|::pow_real(m0, comp_p),
+        |real_sums|::pow_real(m1, p),
+        |real_sums|::pow_real(m0, comp_q),
+        |real_sums|::pow_real(m1, q)
+    );
+    |real_sums|::pow_real_add(m0, comp_p, comp_q);
+    |real_sums|::pow_real_add(m1, p, q);
+    le_of_eq_right(
+        |real_sums|::pow_real(m_mid, |nat|::add(denom, denom)),
+        |real|::multiply(rhs_a, rhs_b),
+        |real|::multiply(|real_sums|::pow_real(m0, |nat|::add(comp_p, comp_q)), |real_sums|::pow_real(m1, |nat|::add(p, q)))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Quarter-Line (`1/4`), Three-Quarter-Line (`3/4`), & Dyadic Chain Induction
+// ---------------------------------------------------------------------------
+
+public machine real_sq(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(val, val)
+}
+
+public machine real_cube(
+    val: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(val, real_sq(val))
+}
+
+public machine real_fourth(
+    val: |real|::Real
+) -> |real|::Real {
+    real_sq(real_sq(val))
+}
+
+// 3a. Hadamard Three-Lines Quarter-Line Bound (`sigma = 1/4`):
+//     `M(1/2)^2 <= M(0) * M(1)` and `M(1/4)^2 <= M(0) * M(1/2)`
+//     imply `M(1/4)^4 <= M(0)^3 * M(1)`!
+public machine hadamard_three_lines_quarter(
+    m0: |real|::Real,
+    m_quarter: |real|::Real,
+    m_half: |real|::Real,
+    m1: |real|::Real
+)
+    requires |real|::Nonneg(m0), |real|::Nonneg(m_half), |real|::Le(real_sq(m_half), |real|::multiply(m0, m1)), |real|::Le(real_sq(m_quarter), |real|::multiply(m0, m_half))
+    ensures |real|::Le(real_fourth(m_quarter), |real|::multiply(real_cube(m0), m1))
+{
+    let q_sq: |real|::Real = real_sq(m_quarter);
+    let rhs_q: |real|::Real = |real|::multiply(m0, m_half);
+    |real|::nonneg_sq(m_quarter);
+    mul_le_mul_both(q_sq, rhs_q, q_sq, rhs_q);
+    |real_ring|::real_mul_four_swap(m0, m_half, m0, m_half);
+    le_of_eq_right(real_fourth(m_quarter), |real|::multiply(rhs_q, rhs_q), |real|::multiply(real_sq(m0), real_sq(m_half)));
+    |real|::nonneg_sq(m0);
+    |real|::mul_le_mul_of_nonneg_left(real_sq(m0), real_sq(m_half), |real|::multiply(m0, m1));
+    |real|::le_trans(real_fourth(m_quarter), |real|::multiply(real_sq(m0), real_sq(m_half)), |real|::multiply(real_sq(m0), |real|::multiply(m0, m1)));
+    |real|::mul_assoc(real_sq(m0), m0, m1);
+    |real|::mul_comm(real_sq(m0), m0);
+    le_of_eq_right(real_fourth(m_quarter), |real|::multiply(real_sq(m0), |real|::multiply(m0, m1)), |real|::multiply(real_cube(m0), m1));
+}
+
+// 3b. Hadamard Three-Lines Three-Quarter-Line Bound (`sigma = 3/4`):
+//     `M(1/2)^2 <= M(0) * M(1)` and `M(3/4)^2 <= M(1/2) * M(1)`
+//     imply `M(3/4)^4 <= M(0) * M(1)^3`!
+public machine hadamard_three_lines_three_quarters(
+    m0: |real|::Real,
+    m_half: |real|::Real,
+    m_three_quarters: |real|::Real,
+    m1: |real|::Real
+)
+    requires |real|::Nonneg(m1), |real|::Nonneg(m_half), |real|::Le(real_sq(m_half), |real|::multiply(m0, m1)), |real|::Le(real_sq(m_three_quarters), |real|::multiply(m_half, m1))
+    ensures |real|::Le(real_fourth(m_three_quarters), |real|::multiply(m0, real_cube(m1)))
+{
+    let tq_sq: |real|::Real = real_sq(m_three_quarters);
+    let rhs_tq: |real|::Real = |real|::multiply(m_half, m1);
+    |real|::nonneg_sq(m_three_quarters);
+    mul_le_mul_both(tq_sq, rhs_tq, tq_sq, rhs_tq);
+    |real_ring|::real_mul_four_swap(m_half, m1, m_half, m1);
+    le_of_eq_right(real_fourth(m_three_quarters), |real|::multiply(rhs_tq, rhs_tq), |real|::multiply(real_sq(m_half), real_sq(m1)));
+    |real|::nonneg_sq(m1);
+    |real|::mul_le_mul_of_nonneg_right(real_sq(m_half), |real|::multiply(m0, m1), real_sq(m1));
+    |real|::le_trans(real_fourth(m_three_quarters), |real|::multiply(real_sq(m_half), real_sq(m1)), |real|::multiply(|real|::multiply(m0, m1), real_sq(m1)));
+    |real|::mul_assoc(m0, m1, real_sq(m1));
+    le_of_eq_right(real_fourth(m_three_quarters), |real|::multiply(|real|::multiply(m0, m1), real_sq(m1)), |real|::multiply(m0, real_cube(m1)));
+}
+
+// Dyadic power `2^k` and `2^k - 1` on `Nat`.
+public machine pow2_nat(
+    depth: |nat|::Nat
+) -> |nat|::Nat
+    terminates by depth
+{
+    let outcome: |nat|::Nat = match depth {
+        |nat|::Nat::Zero -> |nat|::Nat::Succ { prev: |nat|::Nat::Zero },
+        |nat|::Nat::Succ { prev } -> |nat|::add(pow2_nat(prev), pow2_nat(prev))
+    };
+    outcome
+}
+
+public machine pow2_pred_nat(
+    depth: |nat|::Nat
+) -> |nat|::Nat
+    terminates by depth
+{
+    let outcome: |nat|::Nat = match depth {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> |nat|::add(pow2_nat(prev), pow2_pred_nat(prev))
+    };
+    outcome
+}
+
+// Nonnegative defect sum for the dyadic three-lines midpoint condition
+// `slice(k+1)^2 <= m0 * slice(k)` over `0 <= k < depth`:
+// Each term `|d| + d` is always `>= 0` and vanishes iff `d <= 0`.
+public machine dyadic_chain_defect(
+    m0: |real|::Real,
+    slice: |real_sequences|::RealSeq,
+    depth: |nat|::Nat
+) -> |real|::Real
+    terminates by depth
+{
+    let outcome: |real|::Real = match depth {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(
+                dyadic_chain_defect(m0, slice, prev),
+                |real|::add(
+                    |real|::abs(|real|::subtract(real_sq(invoke slice(|nat|::Nat::Succ { prev: prev })), |real|::multiply(m0, invoke slice(prev)))),
+                    |real|::subtract(real_sq(invoke slice(|nat|::Nat::Succ { prev: prev })), |real|::multiply(m0, invoke slice(prev)))
+                )
+            )
+    };
+    outcome
+}
+
+machine abs_add_self_nonneg(
+    val: |real|::Real
+)
+    ensures |real|::Nonneg(|real|::add(|real|::abs(val), val))
+{
+    |real|::le_abs_self(|real|::negate(val));
+    |real|::abs_neg(val);
+    |real|::negate_involutive(val);
+}
+
+machine dyadic_chain_defect_nonneg(
+    m0: |real|::Real,
+    slice: |real_sequences|::RealSeq,
+    depth: |nat|::Nat
+)
+    terminates by depth
+    ensures |real|::Nonneg(dyadic_chain_defect(m0, slice, depth))
+{
+    transition depth {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(m0, slice, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        m0: |real|::Real,
+        slice: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let diff: |real|::Real = |real|::subtract(real_sq(invoke slice(|nat|::Nat::Succ { prev: prev })), |real|::multiply(m0, invoke slice(prev)));
+        dyadic_chain_defect_nonneg(m0, slice, prev);
+        abs_add_self_nonneg(diff);
+        |real|::nonneg_add(dyadic_chain_defect(m0, slice, prev), |real|::add(|real|::abs(diff), diff));
+    }
+}
+
+machine sum_nonneg_zero_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::negate_involutive(left);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+machine sum_nonneg_zero_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    sum_nonneg_zero_left(right, left);
+}
+
+machine le_of_abs_add_sub_zero(
+    lo: |real|::Real,
+    hi: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(|real|::abs(|real|::subtract(lo, hi)), |real|::subtract(lo, hi)), |real|::zero())
+    ensures |real|::Le(lo, hi)
+{
+    let d: |real|::Real = |real|::subtract(lo, hi);
+    |real|::nonneg_abs(d);
+    // `|d| + d == 0` -> `|d| == -d == hi - lo`, hence `0 <= hi - lo`:
+    |real|::add_assoc(|real|::abs(d), d, |real|::negate(d));
+    |real|::add_neg_right(d);
+    |real|::add_zero_right(|real|::abs(d));
+    |real|::add_zero_left(|real|::negate(d));
+    |real|::negate_add(lo, |real|::negate(hi));
+    |real|::negate_involutive(hi);
+    |real|::add_comm(|real|::negate(lo), hi);
+}
+
+// 3c. Arbitrary-Depth Dyadic Three-Lines Induction (`sigma = 1 / 2^k`):
+//     Given a dyadic slice sequence `slice(k)` (`slice(0) = M(1)`,
+//     `slice(k+1) = M(1 / 2^(k+1))`) with `dyadic_chain_defect(m0, slice, depth) == 0`
+//     (i.e. `slice(k+1)^2 <= m0 * slice(k)` for every `k < depth`), proves for EVERY `depth: Nat`:
+//       `slice(depth)^(2^depth) <= m0^(2^depth - 1) * slice(0)`!
+public machine hadamard_dyadic_chain_induction(
+    m0: |real|::Real,
+    slice: |real_sequences|::RealSeq,
+    depth: |nat|::Nat
+)
+    terminates by depth
+    requires |real|::Nonneg(m0), |proof|::Identity::<|real|::Real>(dyadic_chain_defect(m0, slice, depth), |real|::zero())
+    ensures |real|::Le(|real_sums|::pow_real(invoke slice(depth), pow2_nat(depth)), |real|::multiply(|real_sums|::pow_real(m0, pow2_pred_nat(depth)), invoke slice(|nat|::Nat::Zero)))
+{
+    transition depth {
+        |nat|::Nat::Zero -> zero_case(m0, slice),
+        |nat|::Nat::Succ { prev } -> succ_case(m0, slice, prev)
+    }
+
+    machine zero_case(
+        m0: |real|::Real,
+        slice: |real_sequences|::RealSeq
+    ) {
+        let s0: |real|::Real = invoke slice(|nat|::Nat::Zero);
+        |real|::mul_one_right(s0);
+        |real|::mul_one_left(s0);
+        |real|::le_refl(s0);
+    }
+
+    machine succ_case(
+        m0: |real|::Real,
+        slice: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        let cur: |real|::Real = invoke slice(prev);
+        let nxt: |real|::Real = invoke slice(|nat|::Nat::Succ { prev: prev });
+        let s0: |real|::Real = invoke slice(|nat|::Nat::Zero);
+        let p2: |nat|::Nat = pow2_nat(prev);
+        let p2_pred: |nat|::Nat = pow2_pred_nat(prev);
+        let diff: |real|::Real = |real|::subtract(real_sq(nxt), |real|::multiply(m0, cur));
+        dyadic_chain_defect_nonneg(m0, slice, prev);
+        abs_add_self_nonneg(diff);
+        sum_nonneg_zero_left(dyadic_chain_defect(m0, slice, prev), |real|::add(|real|::abs(diff), diff));
+        sum_nonneg_zero_right(dyadic_chain_defect(m0, slice, prev), |real|::add(|real|::abs(diff), diff));
+        le_of_abs_add_sub_zero(real_sq(nxt), |real|::multiply(m0, cur));
+        hadamard_dyadic_chain_induction(m0, slice, prev);
+        |real|::nonneg_sq(nxt);
+        |real_exponential_bounds|::pow_real_mono(real_sq(nxt), |real|::multiply(m0, cur), p2);
+        pow_real_sq_eq(nxt, p2);
+        pow_real_mul(m0, cur, p2);
+        le_of_eq_left(
+            |real_sums|::pow_real(nxt, |nat|::add(p2, p2)),
+            |real_sums|::pow_real(real_sq(nxt), p2),
+            |real_sums|::pow_real(|real|::multiply(m0, cur), p2)
+        );
+        le_of_eq_right(
+            |real_sums|::pow_real(nxt, |nat|::add(p2, p2)),
+            |real_sums|::pow_real(|real|::multiply(m0, cur), p2),
+            |real|::multiply(|real_sums|::pow_real(m0, p2), |real_sums|::pow_real(cur, p2))
+        );
+        |real_sums|::pow_real_nonneg(m0, p2);
+        |real|::mul_le_mul_of_nonneg_left(
+            |real_sums|::pow_real(m0, p2),
+            |real_sums|::pow_real(cur, p2),
+            |real|::multiply(|real_sums|::pow_real(m0, p2_pred), s0)
+        );
+        |real|::le_trans(
+            |real_sums|::pow_real(nxt, |nat|::add(p2, p2)),
+            |real|::multiply(|real_sums|::pow_real(m0, p2), |real_sums|::pow_real(cur, p2)),
+            |real|::multiply(|real_sums|::pow_real(m0, p2), |real|::multiply(|real_sums|::pow_real(m0, p2_pred), s0))
+        );
+        |real|::mul_assoc(|real_sums|::pow_real(m0, p2), |real_sums|::pow_real(m0, p2_pred), s0);
+        |real_sums|::pow_real_add(m0, p2, p2_pred);
+        le_of_eq_right(
+            |real_sums|::pow_real(nxt, |nat|::add(p2, p2)),
+            |real|::multiply(|real_sums|::pow_real(m0, p2), |real|::multiply(|real_sums|::pow_real(m0, p2_pred), s0)),
+            |real|::multiply(|real_sums|::pow_real(m0, |nat|::add(p2, p2_pred)), s0)
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Product Closure, `L`-Function Convexity Bounds, & Strip Maximum Principle
+// ---------------------------------------------------------------------------
+
+// 4. Product of two log-convex envelopes preserves Three-Lines midpoint convexity.
+public machine convexity_envelope_product_midpoint(
+    f_a: |real|::Real,
+    f_mid: |real|::Real,
+    f_b: |real|::Real,
+    g_a: |real|::Real,
+    g_mid: |real|::Real,
+    g_b: |real|::Real
+)
+    requires |real|::Le(real_sq(f_mid), |real|::multiply(f_a, f_b)), |real|::Le(real_sq(g_mid), |real|::multiply(g_a, g_b))
+    ensures |real|::Le(real_sq(|real|::multiply(f_mid, g_mid)), |real|::multiply(|real|::multiply(f_a, g_a), |real|::multiply(f_b, g_b)))
+{
+    |real|::nonneg_sq(f_mid);
+    |real|::nonneg_sq(g_mid);
+    mul_le_mul_both(real_sq(f_mid), |real|::multiply(f_a, f_b), real_sq(g_mid), |real|::multiply(g_a, g_b));
+    |real_ring|::real_mul_four_swap(f_mid, g_mid, f_mid, g_mid);
+    |real_ring|::real_mul_four_swap(f_a, f_b, g_a, g_b);
+    le_of_eq_left(
+        real_sq(|real|::multiply(f_mid, g_mid)),
+        |real|::multiply(real_sq(f_mid), real_sq(g_mid)),
+        |real|::multiply(|real|::multiply(f_a, f_b), |real|::multiply(g_a, g_b))
+    );
+    le_of_eq_right(
+        real_sq(|real|::multiply(f_mid, g_mid)),
+        |real|::multiply(|real|::multiply(f_a, f_b), |real|::multiply(g_a, g_b)),
+        |real|::multiply(|real|::multiply(f_a, g_a), |real|::multiply(f_b, g_b))
+    );
+}
+
+// 5a. Analytic Number Theory Critical-Line Convexity Bound (`sigma = 1/2`):
+//     Given `|L(1 + it)| <= c1` (`m1 <= c1`), functional-equation bound
+//     `|L(it)| <= cond_sqrt * c1` (`m0 <= cond_sqrt * c1`, where `cond_sqrt = (q*(|t|+2))^(1/2)`),
+//     and Three-Lines midpoint `|L(1/2 + it)|^2 <= m0 * m1`,
+//     proves the exact convexity bound `|L(1/2 + it)|^2 <= cond_sqrt * c1^2`!
+public machine l_function_critical_line_convexity_bound(
+    m0: |real|::Real,
+    m_half: |real|::Real,
+    m1: |real|::Real,
+    cond_sqrt: |real|::Real,
+    c1: |real|::Real
+)
+    requires |real|::Nonneg(m0), |real|::Nonneg(m1), |real|::Le(m1, c1), |real|::Le(m0, |real|::multiply(cond_sqrt, c1)), |real|::Le(real_sq(m_half), |real|::multiply(m0, m1))
+    ensures |real|::Le(real_sq(m_half), |real|::multiply(cond_sqrt, real_sq(c1)))
+{
+    mul_le_mul_both(m0, |real|::multiply(cond_sqrt, c1), m1, c1);
+    |real|::le_trans(real_sq(m_half), |real|::multiply(m0, m1), |real|::multiply(|real|::multiply(cond_sqrt, c1), c1));
+    |real|::mul_assoc(cond_sqrt, c1, c1);
+    le_of_eq_right(real_sq(m_half), |real|::multiply(|real|::multiply(cond_sqrt, c1), c1), |real|::multiply(cond_sqrt, real_sq(c1)));
+}
+
+// 5b. Critical-Strip Three-Quarter-Line Convexity Bound (`sigma = 3/4`):
+//     From the same boundary bounds plus `m_tq^2 <= m_half * m1`, proves
+//     `m_tq^4 <= cond_sqrt * c1^4` (`(q*(|t|+2))^(1/8) * c1` exponent)!
+public machine l_function_three_quarter_convexity_bound(
+    m0: |real|::Real,
+    m_half: |real|::Real,
+    m_tq: |real|::Real,
+    m1: |real|::Real,
+    cond_sqrt: |real|::Real,
+    c1: |real|::Real
+)
+    requires |real|::Nonneg(m0), |real|::Nonneg(m_half), |real|::Nonneg(m1), |real|::Le(m1, c1), |real|::Le(m0, |real|::multiply(cond_sqrt, c1)), |real|::Le(real_sq(m_half), |real|::multiply(m0, m1)), |real|::Le(real_sq(m_tq), |real|::multiply(m_half, m1))
+    ensures |real|::Le(real_fourth(m_tq), |real|::multiply(cond_sqrt, real_fourth(c1)))
+{
+    hadamard_three_lines_three_quarters(m0, m_half, m_tq, m1);
+    nonneg_of_le_local(m1, c1);
+    mul_le_mul_both(m1, c1, m1, c1);
+    |real|::nonneg_sq(m1);
+    mul_le_mul_both(m1, c1, real_sq(m1), real_sq(c1));
+    |real|::nonneg_mul(m1, real_sq(m1));
+    mul_le_mul_both(m0, |real|::multiply(cond_sqrt, c1), real_cube(m1), real_cube(c1));
+    |real|::le_trans(real_fourth(m_tq), |real|::multiply(m0, real_cube(m1)), |real|::multiply(|real|::multiply(cond_sqrt, c1), real_cube(c1)));
+    |real|::mul_assoc(cond_sqrt, c1, real_cube(c1));
+    |real|::mul_assoc(c1, c1, real_sq(c1));
+    le_of_eq_right(real_fourth(m_tq), |real|::multiply(|real|::multiply(cond_sqrt, c1), real_cube(c1)), |real|::multiply(cond_sqrt, real_fourth(c1)));
+}
+
+machine diff_sq_factor(
+    cap: |real|::Real,
+    val: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(real_sq(cap), real_sq(val)), |real|::multiply(|real|::subtract(cap, val), |real|::add(cap, val)))
+{
+    let neg_v: |real|::Real = |real|::negate(val);
+    let cc: |real|::Real = |real|::multiply(cap, cap);
+    let cv: |real|::Real = |real|::multiply(cap, val);
+    let vv: |real|::Real = |real|::multiply(val, val);
+    |real_ring|::real_mul_add_right(cap, neg_v, |real|::add(cap, val));
+    |real_ring|::real_mul_add_left(cap, cap, val);
+    |real_ring|::real_mul_add_left(neg_v, cap, val);
+    |real|::negate_mul_left(val, cap);
+    |real|::mul_comm(val, cap);
+    |real|::negate_mul_left(val, val);
+    |real|::add_assoc(cc, cv, |real|::add(|real|::negate(cv), |real|::negate(vv)));
+    |real|::add_assoc(cv, |real|::negate(cv), |real|::negate(vv));
+    |real|::add_neg_right(cv);
+    |real|::add_zero_left(|real|::negate(vv));
+}
+
+// 6. Concrete Phragmén-Lindelöf Strip Maximum Principle:
+//    if `0 <= m0 <= cap`, `0 <= m1 <= cap`, `0 <= m_mid`, `m_mid^2 <= m0 * m1`,
+//    and `1/(b+1) <= cap + m_mid`, then `m_mid <= cap`!
+public machine phragmen_lindeloef_strip_maximum(
+    m0: |real|::Real,
+    m_mid: |real|::Real,
+    m1: |real|::Real,
+    cap: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Nonneg(m0), |real|::Nonneg(m1), |real|::Le(m0, cap), |real|::Le(m1, cap), |real|::Le(real_sq(m_mid), |real|::multiply(m0, m1)), |real|::Le(|real|::inv_nat(bound), |real|::add(cap, m_mid))
+    ensures |real|::Le(m_mid, cap)
+{
+    let sum_cm: |real|::Real = |real|::add(cap, m_mid);
+    let inv_sum: |real|::Real = |real|::inv_clamped(sum_cm, bound);
+    mul_le_mul_both(m0, cap, m1, cap);
+    |real|::le_trans(real_sq(m_mid), |real|::multiply(m0, m1), real_sq(cap));
+    diff_sq_factor(cap, m_mid);
+    |real|::inv_clamped_nonneg(sum_cm, bound);
+    |real|::nonneg_mul(|real|::subtract(real_sq(cap), real_sq(m_mid)), inv_sum);
+    |real|::mul_assoc(|real|::subtract(cap, m_mid), sum_cm, inv_sum);
+    |real|::mul_inv_clamped_right(sum_cm, bound);
+    |real|::mul_one_right(|real|::subtract(cap, m_mid));
+}
