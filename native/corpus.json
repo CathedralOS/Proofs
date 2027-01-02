@@ -81,6 +81,7 @@
     {"path": "riemann/concrete_mellin_and_theta.omg", "check_at_root": true},
     {"path": "riemann/concrete_hecke_and_selmer.omg", "check_at_root": true},
     {"path": "riemann/concrete_dirichlet_series_and_euler_bridge.omg", "check_at_root": true},
+    {"path": "riemann/concrete_zero_free_region_and_mertens.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -112,6 +113,7 @@
     {"path": "poincare/concrete_geodesic_and_curvature_bounds.omg", "check_at_root": true},
     {"path": "poincare/concrete_so3_and_frame_bundles.omg", "check_at_root": true},
     {"path": "poincare/concrete_heat_and_maximum_principle.omg", "check_at_root": true},
+    {"path": "poincare/concrete_ricci_pde_to_extinction.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1367,6 +1369,34 @@
       "source": "poincare/concrete_heat_and_maximum_principle.omg",
       "old": "    requires |real|::Le(floor_val, center_val), |real|::Le(weight_sum(weights, degree), |real|::one()), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_vals, floor_val, degree), |real|::zero())",
       "new": "    requires |real|::Le(floor_val, center_val), |proof|::Identity::<|real|::Real>(min_nbr_defect(weights, nbr_vals, floor_val, degree), |real|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zero_free_mertens_unit_missing_norm",
+      "source": "riemann/concrete_zero_free_region_and_mertens.omg",
+      "old": "public machine mertens_unit_term_nonneg(\n    unit_z: |complex|::Complex\n)\n    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(unit_z), |real|::one())",
+      "new": "public machine mertens_unit_term_nonneg(\n    unit_z: |complex|::Complex\n)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_zero_free_vallee_poussin_missing_nonneg_a",
+      "source": "riemann/concrete_zero_free_region_and_mertens.omg",
+      "old": "    requires |real|::Nonneg(log_bound), |proof|::Identity::<|real|::Real>(|real|::multiply(real_double(log_bound), sigma_gap), |real|::one()), |real|::Le(real_quad(sigma_gap), |real|::multiply(|real|::add(real_three(), |real|::multiply(log_bound, sigma_gap)), |real|::add(sigma_gap, beta_gap)))\n    ensures |real|::Le(\n        |real|::one(),",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|real|::multiply(real_double(log_bound), sigma_gap), |real|::one()), |real|::Le(real_quad(sigma_gap), |real|::multiply(|real|::add(real_three(), |real|::multiply(log_bound, sigma_gap)), |real|::add(sigma_gap, beta_gap)))\n    ensures |real|::Le(\n        |real|::one(),",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_ricci_pde_extinction_missing_defect_bound",
+      "source": "poincare/concrete_ricci_pde_to_extinction.omg",
+      "old": "    requires |real|::Le(trace_pde_defect(init_r, bound, trace), |real|::zero())",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_ricci_pde_volume_decay_missing_ih",
+      "source": "poincare/concrete_ricci_pde_to_extinction.omg",
+      "old": "        ricci_volume_geometric_decay(vol_seq, factor, prev);\n",
+      "new": "",
       "expect": "cannot prove"
     }
   ]

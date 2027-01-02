@@ -540,6 +540,19 @@ without legacy baggage.
   `|inv(1 - r, 3) - sum_{k < N} r^k|^2 <= (1/(N+1))^2 * 4`), and exact
   two-prime truncated Euler-product remainder decomposition
   (`dirichlet_two_prime_truncation_eq`).
+- `riemann/concrete_zero_free_region_and_mertens.omg`: 6 concrete zero-axiom
+  Cauchy `Real`/`Complex` Hadamard–de la Vallée Poussin zero-free region and
+  Mertens 3-4-1 theorems: unit-circle 3-4-1 nonnegativity
+  (`mertens_unit_term_nonneg`), finite-sum Mertens prime-power 3-4-1 inequality
+  (`mertens_finite_sum_341_nonneg`:
+  `0 <= 3*sum(w) + 4*sum(w*Re(z)) + sum(w*Re(z^2))`), exact Hadamard–de la
+  Vallée Poussin pole-vs-zero algebraic contradiction
+  (`hadamard_no_zero_on_re_eq_one_bound`,
+  `hadamard_no_zero_on_re_eq_one_lower_delta`:
+  `inv_clamped(C_1^3 * C_2^4 * C_3, b) <= sigma - 1`), and quantitative
+  de la Vallée Poussin zero-free region width
+  (`vallee_poussin_zero_free_product_bound`, `vallee_poussin_zero_free_width`:
+  `1 / (14 * A) <= 1 - beta`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -718,6 +731,17 @@ without legacy baggage.
   heat-equation global floor preservation (`heat_step_excess_identity`,
   `heat_cfl_step_preserves_floor`), and Strong Discrete Maximum Principle
   (`discrete_harmonic_strong_max_step`).
+- `poincare/concrete_ricci_pde_to_extinction.omg`: 7 concrete zero-axiom Cauchy
+  `Real` end-to-end 3D parabolic Ricci-flow PDE-to-extinction and volume-decay
+  theorems: exact rational inverse (`three_halves_mul_two_thirds_eq_one`),
+  backward-Euler and explicit-Euler 3D Ricci-flow PDE reciprocal step drops
+  (`ricci_pde_backward_step_drop`, `ricci_pde_explicit_step_drop`),
+  variable-step PDE trace telescoping and exact Hamilton–Perelman finite-time
+  extinction horizon (`trace_pde_defect_telescopes`,
+  `ricci_pde_trace_extinction_horizon`: `T <= (3/2) * inv_clamped(R_init, b)`),
+  post-surgery extinction horizon (`ricci_pde_post_surgery_extinction`), and 3D
+  Ricci-flow volume contraction and `n`-step geometric decay
+  (`ricci_volume_contraction_step`, `ricci_volume_geometric_decay`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
