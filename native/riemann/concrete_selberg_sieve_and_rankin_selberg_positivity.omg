@@ -1,0 +1,758 @@
+// Concrete zero-axiom Selberg Sieve Upper-Bound Quadratic-Form Optimization
+// (`1 / S(z) <= Q(y)` for arbitrary finite sieve dimension `N`),
+// Exact 2-Level Selberg Sieve Optimality Identity,
+// Rankin-Selberg `L(s, pi x bar(pi))` Coefficient Positivity & Nonvanishing Barrier on `Re(s) = 1`,
+// and Explicit Zero-Free Region Constant Transfer (`beta <= 1 - 1 / (c * log_max)`)
+// over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `selberg_sieve_two_level_exact_optimality`:
+//    For any positive diagonal weights `d1, d2 > 0` (`inv_nat(b_sum) <= d1 + d2`) and
+//    arbitrary `y1, y2` with `y1 + y2 == 1`, proves the exact polynomial optimality identity
+//      `(d1 + d2) * (d1*y1^2 + d2*y2^2) == d1*d2*(y1 + y2)^2 + (d1*y1 - d2*y2)^2`
+//    and deduces Selberg's optimal lower bound
+//      `d1 * d2 * inv_clamped(d1 + d2, b_sum) <= d1*y1^2 + d2*y2^2`.
+// 2. `selberg_sieve_n_dim_optimal_lower_bound`:
+//    Over an arbitrary finite `SelbergWeightList` of `(a_k, b_k)` (`a_k = y_k / sqrt(g_k)`,
+//    `b_k = sqrt(g_k)`), proves inductively via exact Lagrange cross-defect
+//      `quad_form(xs) * sieve_denom(xs) == linear_sum(xs)^2 + lagrange_defect(xs)`
+//    with `Nonneg(lagrange_defect(xs))`, and deduces for normalized sieve weights
+//    (`linear_sum(xs) == 1`, `inv_nat(b_s) <= sieve_denom(xs)`) the exact N-dimensional
+//    Selberg sieve lower bound `inv_clamped(sieve_denom(xs), b_s) <= quad_form(xs)` (`1 / S(z) <= Q(y)`).
+// 3. `rankin_selberg_dirichlet_partial_sum_nonneg` & `rankin_selberg_nonvanishing_barrier`:
+//    Proves that finite Rankin-Selberg partial sums `sum w_k^2 * (re_k^2 + im_k^2)` are
+//    unconditionally nonnegative, and proves the Shahidi/Rankin-Selberg `3-4-2` nonvanishing
+//    barrier: `1 <= z0^3 * z1^4 * z2^2` with `z0 <= c0/eps`, `z1 <= c1*eps`, `z2 <= c2`
+//    forces `1 <= (c0^3 * c1^4 * c2^2) * eps`.
+// 4. `explicit_zero_free_region_constant_transfer`:
+//    From `inv_clamped(c_zv * log_qt, b_qt) <= 1 - beta` and `log_qt <= log_max`,
+//    proves `beta <= 1 - inv_clamped(c_zv * log_max, b_max)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_nonneg_of_zero_le(
+    value: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), value)
+    ensures |real|::Nonneg(value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(a, b), |real|::add(c, d)), |real|::add(|real|::add(a, c), |real|::add(b, d)))
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_mul_four_rearrange(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+machine real_sq_add_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(x, y), |real|::add(x, y)), |real|::add(|real|::add(|real|::multiply(x, x), |real|::multiply(y, y)), |real|::add(|real|::multiply(x, y), |real|::multiply(x, y))))
+{
+    |real|::mul_add_right(x, y, |real|::add(x, y));
+    |real|::mul_add_left(x, x, y);
+    |real|::mul_add_left(y, x, y);
+    |real|::mul_comm(y, x);
+    |real|::add_comm(|real|::multiply(x, y), |real|::multiply(y, y));
+    real_add_four_swap(|real|::multiply(x, x), |real|::multiply(x, y), |real|::multiply(y, y), |real|::multiply(x, y));
+}
+
+machine real_sq_sub_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(x, y), |real|::subtract(x, y)), |real|::subtract(|real|::add(|real|::multiply(x, x), |real|::multiply(y, y)), |real|::add(|real|::multiply(x, y), |real|::multiply(x, y))))
+{
+    let ny: |real|::Real = |real|::negate(y);
+    real_sq_add_expand(x, ny);
+    |real|::negate_mul_left(y, ny);
+    |real|::negate_mul_right(y, y);
+    |real|::negate_involutive(|real|::multiply(y, y));
+    |real|::negate_mul_right(x, y);
+    |real|::negate_add(|real|::multiply(x, y), |real|::multiply(x, y));
+}
+
+machine real_mul_nonneg_le_mul_nonneg(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(c), |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::multiply(a, c), |real|::multiply(b, d))
+{
+    real_zero_le_of_nonneg(a);
+    |real|::le_trans(|real|::zero(), a, b);
+    real_nonneg_of_zero_le(b);
+    |real|::mul_le_mul_of_nonneg_right(a, b, c);
+    |real|::mul_le_mul_of_nonneg_left(b, c, d);
+    |real|::le_trans(|real|::multiply(a, c), |real|::multiply(b, c), |real|::multiply(b, d));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Exact 2-Level Selberg Sieve Optimality Identity & Bound
+// ---------------------------------------------------------------------------
+
+// `(d1 + d2) * (d1*y1^2 + d2*y2^2) == d1*d2*(y1 + y2)^2 + (d1*y1 - d2*y2)^2`:
+public machine selberg_two_level_identity(
+    d1: |real|::Real,
+    d2: |real|::Real,
+    y1: |real|::Real,
+    y2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(d1, d2), |real|::add(|real|::multiply(d1, |real|::multiply(y1, y1)), |real|::multiply(d2, |real|::multiply(y2, y2)))), |real|::add(|real|::multiply(|real|::multiply(d1, d2), |real|::multiply(|real|::add(y1, y2), |real|::add(y1, y2))), |real|::multiply(|real|::subtract(|real|::multiply(d1, y1), |real|::multiply(d2, y2)), |real|::subtract(|real|::multiply(d1, y1), |real|::multiply(d2, y2)))))
+{
+    let d1d2: |real|::Real = |real|::multiply(d1, d2);
+    let y1sq: |real|::Real = |real|::multiply(y1, y1);
+    let y2sq: |real|::Real = |real|::multiply(y2, y2);
+    let d1y1: |real|::Real = |real|::multiply(d1, y1);
+    let d2y2: |real|::Real = |real|::multiply(d2, y2);
+    let p1: |real|::Real = |real|::multiply(d1y1, d1y1);
+    let p2: |real|::Real = |real|::multiply(d2y2, d2y2);
+    let q1: |real|::Real = |real|::multiply(d1d2, y1sq);
+    let q2: |real|::Real = |real|::multiply(d1d2, y2sq);
+    let cross: |real|::Real = |real|::multiply(d1y1, d2y2);
+    let two_cross: |real|::Real = |real|::add(cross, cross);
+    // Expand LHS:
+    |real|::mul_add_right(d1, d2, |real|::add(|real|::multiply(d1, y1sq), |real|::multiply(d2, y2sq)));
+    |real|::mul_add_left(d1, |real|::multiply(d1, y1sq), |real|::multiply(d2, y2sq));
+    |real|::mul_add_left(d2, |real|::multiply(d1, y1sq), |real|::multiply(d2, y2sq));
+    real_mul_four_rearrange(d1, y1, d1, y1);
+    |real|::mul_assoc(d1, d1, y1sq);
+    real_mul_four_rearrange(d2, y2, d2, y2);
+    |real|::mul_assoc(d2, d2, y2sq);
+    |real|::mul_assoc(d1, d2, y2sq);
+    |real|::mul_assoc(d2, d1, y1sq);
+    |real|::mul_comm(d2, d1);
+    // Rearrange LHS `(p1 + q2) + (q1 + p2)` -> `(q1 + q2) + (p1 + p2)`:
+    |real|::add_comm(q1, p2);
+    real_add_four_swap(p1, q2, p2, q1);
+    |real|::add_comm(q2, q1);
+    |real|::add_comm(|real|::add(p1, p2), |real|::add(q1, q2));
+    // Expand RHS:
+    real_sq_add_expand(y1, y2);
+    |real|::mul_add_left(d1d2, |real|::add(y1sq, y2sq), |real|::add(|real|::multiply(y1, y2), |real|::multiply(y1, y2)));
+    |real|::mul_add_left(d1d2, y1sq, y2sq);
+    |real|::mul_add_left(d1d2, |real|::multiply(y1, y2), |real|::multiply(y1, y2));
+    real_mul_four_rearrange(d1, y1, d2, y2);
+    real_sq_sub_expand(d1y1, d2y2);
+    // Cancel `two_cross` and `-two_cross` in `((q1 + q2) + two_cross) + ((p1 + p2) + -two_cross)`:
+    real_add_four_swap(|real|::add(q1, q2), two_cross, |real|::add(p1, p2), |real|::negate(two_cross));
+    |real|::add_neg_right(two_cross);
+    |real|::add_zero_right(|real|::add(|real|::add(q1, q2), |real|::add(p1, p2)));
+}
+
+public machine selberg_sieve_two_level_exact_optimality(
+    d1: |real|::Real,
+    d2: |real|::Real,
+    y1: |real|::Real,
+    y2: |real|::Real,
+    b_sum: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_sum), |real|::add(d1, d2)), |proof|::Identity::<|real|::Real>(|real|::add(y1, y2), |real|::one())
+    ensures |real|::Le(|real|::multiply(|real|::multiply(d1, d2), |real|::inv_clamped(|real|::add(d1, d2), b_sum)), |real|::add(|real|::multiply(d1, |real|::multiply(y1, y1)), |real|::multiply(d2, |real|::multiply(y2, y2))))
+{
+    let s: |real|::Real = |real|::add(d1, d2);
+    let inv_s: |real|::Real = |real|::inv_clamped(s, b_sum);
+    let q_val: |real|::Real = |real|::add(|real|::multiply(d1, |real|::multiply(y1, y1)), |real|::multiply(d2, |real|::multiply(y2, y2)));
+    let gap: |real|::Real = |real|::subtract(|real|::multiply(d1, y1), |real|::multiply(d2, y2));
+    let gap_sq: |real|::Real = |real|::multiply(gap, gap);
+    selberg_two_level_identity(d1, d2, y1, y2);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_one_right(|real|::multiply(d1, d2));
+    |real_order|::real_nonneg_sq(gap);
+    real_zero_le_of_nonneg(gap_sq);
+    |real|::add_le_add_left(|real|::zero(), gap_sq, |real|::multiply(d1, d2));
+    |real|::add_zero_right(|real|::multiply(d1, d2));
+    // Multiply `d1 * d2 <= s * q_val` by `inv_s >= 0`:
+    |real|::inv_clamped_nonneg(s, b_sum);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(d1, d2), |real|::multiply(s, q_val), inv_s);
+    |real|::mul_comm(s, q_val);
+    |real|::mul_assoc(q_val, s, inv_s);
+    |real|::mul_inv_clamped_right(s, b_sum);
+    |real|::mul_one_right(q_val);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Arbitrary N-Dimensional Selberg Sieve Optimal Lower Bound (`1 / S(z) <= Q(y)`)
+// ---------------------------------------------------------------------------
+
+public data SelbergWeightList {
+    case EmptySieve;
+    case ConsSieve(a: |real|::Real, b: |real|::Real, tail: SelbergWeightList);
+}
+
+public machine selberg_quad_form(
+    xs: SelbergWeightList
+) -> |real|::Real
+    terminates by xs
+{
+    let out: |real|::Real = match xs {
+        SelbergWeightList::EmptySieve -> |real|::zero(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> |real|::add(|real|::multiply(a, a), selberg_quad_form(tail))
+    };
+    out
+}
+
+public machine selberg_sieve_denom(
+    xs: SelbergWeightList
+) -> |real|::Real
+    terminates by xs
+{
+    let out: |real|::Real = match xs {
+        SelbergWeightList::EmptySieve -> |real|::zero(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> |real|::add(|real|::multiply(b, b), selberg_sieve_denom(tail))
+    };
+    out
+}
+
+public machine selberg_linear_sum(
+    xs: SelbergWeightList
+) -> |real|::Real
+    terminates by xs
+{
+    let out: |real|::Real = match xs {
+        SelbergWeightList::EmptySieve -> |real|::zero(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> |real|::add(|real|::multiply(a, b), selberg_linear_sum(tail))
+    };
+    out
+}
+
+public machine selberg_cross_row(
+    head_a: |real|::Real,
+    head_b: |real|::Real,
+    xs: SelbergWeightList
+) -> |real|::Real
+    terminates by xs
+{
+    let out: |real|::Real = match xs {
+        SelbergWeightList::EmptySieve -> |real|::zero(),
+        SelbergWeightList::ConsSieve { a, b, tail } ->
+            |real|::add(
+                |real|::multiply(
+                    |real|::subtract(|real|::multiply(head_a, b), |real|::multiply(head_b, a)),
+                    |real|::subtract(|real|::multiply(head_a, b), |real|::multiply(head_b, a))
+                ),
+                selberg_cross_row(head_a, head_b, tail)
+            )
+    };
+    out
+}
+
+public machine selberg_lagrange_defect(
+    xs: SelbergWeightList
+) -> |real|::Real
+    terminates by xs
+{
+    let out: |real|::Real = match xs {
+        SelbergWeightList::EmptySieve -> |real|::zero(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> |real|::add(selberg_cross_row(a, b, tail), selberg_lagrange_defect(tail))
+    };
+    out
+}
+
+machine selberg_cross_row_nonneg(
+    head_a: |real|::Real,
+    head_b: |real|::Real,
+    xs: SelbergWeightList
+)
+    terminates by xs
+    ensures |real|::Nonneg(selberg_cross_row(head_a, head_b, xs))
+{
+    transition xs {
+        SelbergWeightList::EmptySieve -> base(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> step(head_a, head_b, a, b, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        head_a: |real|::Real,
+        head_b: |real|::Real,
+        ak: |real|::Real,
+        bk: |real|::Real,
+        tail: SelbergWeightList
+    ) {
+        let diff: |real|::Real = |real|::subtract(|real|::multiply(head_a, bk), |real|::multiply(head_b, ak));
+        |real_order|::real_nonneg_sq(diff);
+        selberg_cross_row_nonneg(head_a, head_b, tail);
+        |real_order|::real_nonneg_add(|real|::multiply(diff, diff), selberg_cross_row(head_a, head_b, tail));
+    }
+}
+
+public machine selberg_lagrange_defect_nonneg(
+    xs: SelbergWeightList
+)
+    terminates by xs
+    ensures |real|::Nonneg(selberg_lagrange_defect(xs))
+{
+    transition xs {
+        SelbergWeightList::EmptySieve -> base(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> step(a, b, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        a: |real|::Real,
+        b: |real|::Real,
+        tail: SelbergWeightList
+    ) {
+        selberg_cross_row_nonneg(a, b, tail);
+        selberg_lagrange_defect_nonneg(tail);
+        |real_order|::real_nonneg_add(selberg_cross_row(a, b, tail), selberg_lagrange_defect(tail));
+    }
+}
+
+machine selberg_cross_row_identity(
+    head_a: |real|::Real,
+    head_b: |real|::Real,
+    xs: SelbergWeightList
+)
+    terminates by xs
+    ensures |proof|::Identity::<|real|::Real>(selberg_cross_row(head_a, head_b, xs), |real|::subtract(|real|::add(|real|::multiply(|real|::multiply(head_a, head_a), selberg_sieve_denom(xs)), |real|::multiply(|real|::multiply(head_b, head_b), selberg_quad_form(xs))), |real|::add(|real|::multiply(|real|::multiply(head_a, head_b), selberg_linear_sum(xs)), |real|::multiply(|real|::multiply(head_a, head_b), selberg_linear_sum(xs)))))
+{
+    transition xs {
+        SelbergWeightList::EmptySieve -> base(head_a, head_b),
+        SelbergWeightList::ConsSieve { a, b, tail } -> step(head_a, head_b, a, b, tail)
+    }
+
+    machine base(
+        head_a: |real|::Real,
+        head_b: |real|::Real
+    ) {
+        |real|::mul_zero_right(|real|::multiply(head_a, head_a));
+        |real|::mul_zero_right(|real|::multiply(head_b, head_b));
+        |real|::mul_zero_right(|real|::multiply(head_a, head_b));
+        |real|::add_zero_right(|real|::zero());
+        |real|::negate_zero();
+    }
+
+    machine step(
+        head_a: |real|::Real,
+        head_b: |real|::Real,
+        ak: |real|::Real,
+        bk: |real|::Real,
+        tail: SelbergWeightList
+    ) {
+        let aa: |real|::Real = |real|::multiply(head_a, head_a);
+        let bb: |real|::Real = |real|::multiply(head_b, head_b);
+        let ab: |real|::Real = |real|::multiply(head_a, head_b);
+        let akak: |real|::Real = |real|::multiply(ak, ak);
+        let bkbk: |real|::Real = |real|::multiply(bk, bk);
+        let akbk: |real|::Real = |real|::multiply(ak, bk);
+        let q_t: |real|::Real = selberg_quad_form(tail);
+        let s_t: |real|::Real = selberg_sieve_denom(tail);
+        let l_t: |real|::Real = selberg_linear_sum(tail);
+        let p_head: |real|::Real = |real|::add(|real|::multiply(aa, bkbk), |real|::multiply(bb, akak));
+        let p_tail: |real|::Real = |real|::add(|real|::multiply(aa, s_t), |real|::multiply(bb, q_t));
+        let c_head: |real|::Real = |real|::add(|real|::multiply(ab, akbk), |real|::multiply(ab, akbk));
+        let c_tail: |real|::Real = |real|::add(|real|::multiply(ab, l_t), |real|::multiply(ab, l_t));
+        selberg_cross_row_identity(head_a, head_b, tail);
+        real_sq_sub_expand(|real|::multiply(head_a, bk), |real|::multiply(head_b, ak));
+        real_mul_four_rearrange(head_a, bk, head_a, bk);
+        real_mul_four_rearrange(head_b, ak, head_b, ak);
+        real_mul_four_rearrange(head_a, bk, head_b, ak);
+        |real|::mul_comm(bk, ak);
+        // Combine `(p_head - c_head) + (p_tail - c_tail) == (p_head + p_tail) - (c_head + c_tail)`:
+        real_add_four_swap(p_head, |real|::negate(c_head), p_tail, |real|::negate(c_tail));
+        |real|::negate_add(c_head, c_tail);
+        // Distribute `aa`, `bb`, `ab`:
+        real_add_four_swap(|real|::multiply(aa, bkbk), |real|::multiply(bb, akak), |real|::multiply(aa, s_t), |real|::multiply(bb, q_t));
+        |real|::mul_add_left(aa, bkbk, s_t);
+        |real|::mul_add_left(bb, akak, q_t);
+        real_add_four_swap(|real|::multiply(ab, akbk), |real|::multiply(ab, akbk), |real|::multiply(ab, l_t), |real|::multiply(ab, l_t));
+        |real|::mul_add_left(ab, akbk, l_t);
+    }
+}
+
+public machine selberg_lagrange_identity(
+    xs: SelbergWeightList
+)
+    terminates by xs
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(selberg_quad_form(xs), selberg_sieve_denom(xs)), |real|::add(|real|::multiply(selberg_linear_sum(xs), selberg_linear_sum(xs)), selberg_lagrange_defect(xs)))
+{
+    transition xs {
+        SelbergWeightList::EmptySieve -> base(),
+        SelbergWeightList::ConsSieve { a, b, tail } -> step(a, b, tail)
+    }
+
+    machine base() {
+        |real|::mul_zero_left(|real|::zero());
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine step(
+        a: |real|::Real,
+        b: |real|::Real,
+        tail: SelbergWeightList
+    ) {
+        let aa: |real|::Real = |real|::multiply(a, a);
+        let bb: |real|::Real = |real|::multiply(b, b);
+        let ab: |real|::Real = |real|::multiply(a, b);
+        let q_t: |real|::Real = selberg_quad_form(tail);
+        let s_t: |real|::Real = selberg_sieve_denom(tail);
+        let l_t: |real|::Real = selberg_linear_sum(tail);
+        let d_t: |real|::Real = selberg_lagrange_defect(tail);
+        let ab_sq: |real|::Real = |real|::multiply(ab, ab);
+        let cross_pos: |real|::Real = |real|::add(|real|::multiply(aa, s_t), |real|::multiply(bb, q_t));
+        let two_abl: |real|::Real = |real|::add(|real|::multiply(ab, l_t), |real|::multiply(ab, l_t));
+        selberg_lagrange_identity(tail);
+        selberg_cross_row_identity(a, b, tail);
+        // LHS `(aa + q_t) * (bb + s_t) == (ab_sq + l_t^2) + (cross_pos + d_t)`:
+        |real|::mul_add_right(aa, q_t, |real|::add(bb, s_t));
+        |real|::mul_add_left(aa, bb, s_t);
+        |real|::mul_add_left(q_t, bb, s_t);
+        |real|::mul_comm(q_t, bb);
+        real_mul_four_rearrange(a, a, b, b);
+        real_add_four_swap(ab_sq, |real|::multiply(aa, s_t), |real|::multiply(bb, q_t), |real|::add(|real|::multiply(l_t, l_t), d_t));
+        |real|::add_comm(|real|::multiply(aa, s_t), |real|::add(|real|::multiply(l_t, l_t), d_t));
+        |real|::add_comm(ab_sq, |real|::multiply(bb, q_t));
+        real_add_four_swap(|real|::multiply(bb, q_t), ab_sq, |real|::add(|real|::multiply(l_t, l_t), d_t), |real|::multiply(aa, s_t));
+        // Simpler canonical target: `(ab_sq + l_t^2) + (cross_pos + d_t)`:
+        // RHS: `((ab_sq + l_t^2) + two_abl) + ((cross_pos - two_abl) + d_t)`:
+        real_sq_add_expand(ab, l_t);
+        |real|::add_assoc(cross_pos, |real|::negate(two_abl), d_t);
+        |real|::add_comm(|real|::negate(two_abl), d_t);
+        |real|::add_assoc(cross_pos, d_t, |real|::negate(two_abl));
+        real_add_four_swap(|real|::add(ab_sq, |real|::multiply(l_t, l_t)), two_abl, |real|::add(cross_pos, d_t), |real|::negate(two_abl));
+        |real|::add_neg_right(two_abl);
+        |real|::add_zero_right(|real|::add(|real|::add(ab_sq, |real|::multiply(l_t, l_t)), |real|::add(cross_pos, d_t)));
+        // Match LHS `(ab_sq + aa*s_t) + (bb*q_t + (l_t^2 + d_t))` with `(ab_sq + l_t^2) + (cross_pos + d_t)`:
+        |real|::add_comm(|real|::multiply(bb, q_t), |real|::add(|real|::multiply(l_t, l_t), d_t));
+        |real|::add_assoc(|real|::multiply(l_t, l_t), d_t, |real|::multiply(bb, q_t));
+        |real|::add_comm(d_t, |real|::multiply(bb, q_t));
+        real_add_four_swap(ab_sq, |real|::multiply(aa, s_t), |real|::multiply(l_t, l_t), |real|::add(|real|::multiply(bb, q_t), d_t));
+        |real|::add_assoc(|real|::multiply(aa, s_t), |real|::multiply(bb, q_t), d_t);
+    }
+}
+
+public machine selberg_sieve_n_dim_optimal_lower_bound(
+    xs: SelbergWeightList,
+    b_s: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(selberg_linear_sum(xs), |real|::one()), |real|::Le(|real|::inv_nat(b_s), selberg_sieve_denom(xs))
+    ensures |real|::Le(|real|::inv_clamped(selberg_sieve_denom(xs), b_s), selberg_quad_form(xs))
+{
+    let q_val: |real|::Real = selberg_quad_form(xs);
+    let s_val: |real|::Real = selberg_sieve_denom(xs);
+    let d_val: |real|::Real = selberg_lagrange_defect(xs);
+    let inv_s: |real|::Real = |real|::inv_clamped(s_val, b_s);
+    selberg_lagrange_identity(xs);
+    selberg_lagrange_defect_nonneg(xs);
+    |real|::mul_one_left(|real|::one());
+    real_zero_le_of_nonneg(d_val);
+    |real|::add_le_add_left(|real|::zero(), d_val, |real|::one());
+    |real|::add_zero_right(|real|::one());
+    // `1 <= q_val * s_val` ==> `inv_s <= q_val`:
+    |real|::inv_clamped_nonneg(s_val, b_s);
+    |real|::mul_le_mul_of_nonneg_right(|real|::one(), |real|::multiply(q_val, s_val), inv_s);
+    |real|::mul_one_left(inv_s);
+    |real|::mul_assoc(q_val, s_val, inv_s);
+    |real|::mul_inv_clamped_right(s_val, b_s);
+    |real|::mul_one_right(q_val);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Rankin-Selberg `L(s, pi x bar(pi))` Coefficient Positivity & Nonvanishing Barrier
+// ---------------------------------------------------------------------------
+
+public data RankinSelbergList {
+    case EmptyRS;
+    case ConsRS(re_coeff: |real|::Real, im_coeff: |real|::Real, weight_root: |real|::Real, tail: RankinSelbergList);
+}
+
+public machine rankin_selberg_partial_sum(
+    terms: RankinSelbergList
+) -> |real|::Real
+    terminates by terms
+{
+    let out: |real|::Real = match terms {
+        RankinSelbergList::EmptyRS -> |real|::zero(),
+        RankinSelbergList::ConsRS { re_coeff, im_coeff, weight_root, tail } ->
+            |real|::add(
+                |real|::multiply(
+                    |real|::multiply(weight_root, weight_root),
+                    |real|::add(|real|::multiply(re_coeff, re_coeff), |real|::multiply(im_coeff, im_coeff))
+                ),
+                rankin_selberg_partial_sum(tail)
+            )
+    };
+    out
+}
+
+public machine rankin_selberg_dirichlet_partial_sum_nonneg(
+    terms: RankinSelbergList
+)
+    terminates by terms
+    ensures |real|::Nonneg(rankin_selberg_partial_sum(terms))
+{
+    transition terms {
+        RankinSelbergList::EmptyRS -> base(),
+        RankinSelbergList::ConsRS { re_coeff, im_coeff, weight_root, tail } -> step(re_coeff, im_coeff, weight_root, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        re_coeff: |real|::Real,
+        im_coeff: |real|::Real,
+        weight_root: |real|::Real,
+        tail: RankinSelbergList
+    ) {
+        let re_sq: |real|::Real = |real|::multiply(re_coeff, re_coeff);
+        let im_sq: |real|::Real = |real|::multiply(im_coeff, im_coeff);
+        let w_sq: |real|::Real = |real|::multiply(weight_root, weight_root);
+        let norm_sq: |real|::Real = |real|::add(re_sq, im_sq);
+        |real_order|::real_nonneg_sq(re_coeff);
+        |real_order|::real_nonneg_sq(im_coeff);
+        |real_order|::real_nonneg_sq(weight_root);
+        |real_order|::real_nonneg_add(re_sq, im_sq);
+        |real_order|::real_nonneg_mul(w_sq, norm_sq);
+        rankin_selberg_dirichlet_partial_sum_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(w_sq, norm_sq), rankin_selberg_partial_sum(tail));
+    }
+}
+
+public machine real_sq(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(x, x)
+}
+
+public machine real_cube(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(real_sq(x), x)
+}
+
+public machine real_fourth(
+    x: |real|::Real
+) -> |real|::Real {
+    real_sq(real_sq(x))
+}
+
+machine real_cube_mul(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_cube(|real|::multiply(x, y)), |real|::multiply(real_cube(x), real_cube(y)))
+{
+    real_mul_four_rearrange(x, y, x, y);
+    real_mul_four_rearrange(real_sq(x), real_sq(y), x, y);
+}
+
+machine real_fourth_mul(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_fourth(|real|::multiply(x, y)), |real|::multiply(real_fourth(x), real_fourth(y)))
+{
+    real_mul_four_rearrange(x, y, x, y);
+    real_mul_four_rearrange(real_sq(x), real_sq(y), real_sq(x), real_sq(y));
+}
+
+machine real_inv_cube_mul_fourth(
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_eps), eps)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_cube(|real|::inv_clamped(eps, b_eps)), real_fourth(eps)), eps)
+{
+    let inv_e: |real|::Real = |real|::inv_clamped(eps, b_eps);
+    real_mul_four_rearrange(real_sq(inv_e), inv_e, real_sq(eps), real_sq(eps));
+    real_mul_four_rearrange(inv_e, inv_e, eps, eps);
+    |real|::mul_comm(inv_e, eps);
+    |real|::mul_inv_clamped_right(eps, b_eps);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_assoc(inv_e, eps, eps);
+    |real|::mul_one_left(eps);
+}
+
+machine real_sq_le(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    requires |real|::Nonneg(x), |real|::Le(x, y)
+    ensures |real|::Le(real_sq(x), real_sq(y))
+{
+    real_mul_nonneg_le_mul_nonneg(x, y, x, y);
+}
+
+machine real_cube_le(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    requires |real|::Nonneg(x), |real|::Le(x, y)
+    ensures |real|::Le(real_cube(x), real_cube(y))
+{
+    real_sq_le(x, y);
+    |real_order|::real_nonneg_sq(x);
+    real_mul_nonneg_le_mul_nonneg(real_sq(x), real_sq(y), x, y);
+}
+
+machine real_fourth_le(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    requires |real|::Nonneg(x), |real|::Le(x, y)
+    ensures |real|::Le(real_fourth(x), real_fourth(y))
+{
+    real_sq_le(x, y);
+    |real_order|::real_nonneg_sq(x);
+    real_sq_le(real_sq(x), real_sq(y));
+}
+
+machine real_rs_rhs_simplify(
+    c0: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_eps), eps)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(real_cube(|real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), real_fourth(|real|::multiply(c1, eps))), real_sq(c2)), |real|::multiply(|real|::multiply(|real|::multiply(real_cube(c0), real_fourth(c1)), real_sq(c2)), eps))
+{
+    let inv_e: |real|::Real = |real|::inv_clamped(eps, b_eps);
+    real_cube_mul(c0, inv_e);
+    real_fourth_mul(c1, eps);
+    real_mul_four_rearrange(real_cube(c0), real_cube(inv_e), real_fourth(c1), real_fourth(eps));
+    real_inv_cube_mul_fourth(eps, b_eps);
+    |real|::mul_assoc(|real|::multiply(real_cube(c0), real_fourth(c1)), eps, real_sq(c2));
+    |real|::mul_comm(eps, real_sq(c2));
+    |real|::mul_assoc(|real|::multiply(real_cube(c0), real_fourth(c1)), real_sq(c2), eps);
+}
+
+// Shahidi / Rankin-Selberg `3-4-2` nonvanishing barrier on `Re(s) = 1`:
+public machine rankin_selberg_nonvanishing_barrier(
+    z0: |real|::Real,
+    z1: |real|::Real,
+    z2: |real|::Real,
+    c0: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Nonneg(z0), |real|::Nonneg(z1), |real|::Nonneg(z2), |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(z0, |real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), |real|::Le(z1, |real|::multiply(c1, eps)), |real|::Le(z2, c2), |real|::Le(|real|::one(), |real|::multiply(|real|::multiply(real_cube(z0), real_fourth(z1)), real_sq(z2)))
+    ensures |real|::Le(|real|::one(), |real|::multiply(|real|::multiply(|real|::multiply(real_cube(c0), real_fourth(c1)), real_sq(c2)), eps))
+{
+    let b0: |real|::Real = |real|::multiply(c0, |real|::inv_clamped(eps, b_eps));
+    let b1: |real|::Real = |real|::multiply(c1, eps);
+    real_cube_le(z0, b0);
+    real_fourth_le(z1, b1);
+    real_sq_le(z2, c2);
+    |real_order|::real_nonneg_sq(z0);
+    |real_order|::real_nonneg_mul(real_sq(z0), z0);
+    |real_order|::real_nonneg_sq(real_sq(z1));
+    real_mul_nonneg_le_mul_nonneg(real_cube(z0), real_cube(b0), real_fourth(z1), real_fourth(b1));
+    |real_order|::real_nonneg_mul(real_cube(z0), real_fourth(z1));
+    |real_order|::real_nonneg_sq(z2);
+    real_mul_nonneg_le_mul_nonneg(|real|::multiply(real_cube(z0), real_fourth(z1)), |real|::multiply(real_cube(b0), real_fourth(b1)), real_sq(z2), real_sq(c2));
+    real_rs_rhs_simplify(c0, c1, c2, eps, b_eps);
+    |real|::le_trans(
+        |real|::one(),
+        |real|::multiply(|real|::multiply(real_cube(z0), real_fourth(z1)), real_sq(z2)),
+        |real|::multiply(|real|::multiply(real_cube(b0), real_fourth(b1)), real_sq(c2))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Explicit Zero-Free Region Constant Transfer (`beta <= 1 - 1 / (c * log_max)`)
+// ---------------------------------------------------------------------------
+
+public machine explicit_zero_free_region_constant_transfer(
+    beta: |real|::Real,
+    c_zv: |real|::Real,
+    log_qt: |real|::Real,
+    log_max: |real|::Real,
+    b_qt: |nat|::Nat,
+    b_max: |nat|::Nat
+)
+    requires |real|::Nonneg(c_zv), |real|::Le(|real|::inv_nat(b_qt), |real|::multiply(c_zv, log_qt)), |real|::Le(|real|::inv_nat(b_max), |real|::multiply(c_zv, log_max)), |real|::Le(log_qt, log_max), |real|::Le(|real|::inv_clamped(|real|::multiply(c_zv, log_qt), b_qt), |real|::subtract(|real|::one(), beta))
+    ensures |real|::Le(beta, |real|::subtract(|real|::one(), |real|::inv_clamped(|real|::multiply(c_zv, log_max), b_max)))
+{
+    let d_qt: |real|::Real = |real|::multiply(c_zv, log_qt);
+    let d_max: |real|::Real = |real|::multiply(c_zv, log_max);
+    let inv_qt: |real|::Real = |real|::inv_clamped(d_qt, b_qt);
+    let inv_max: |real|::Real = |real|::inv_clamped(d_max, b_max);
+    // `d_qt <= d_max` ==> `inv_max <= inv_qt`:
+    |real|::mul_le_mul_of_nonneg_left(c_zv, log_qt, log_max);
+    |real|::inv_clamped_nonneg(d_qt, b_qt);
+    |real|::inv_clamped_nonneg(d_max, b_max);
+    |real|::mul_le_mul_of_nonneg_right(d_qt, d_max, inv_qt);
+    |real|::mul_inv_clamped_right(d_qt, b_qt);
+    |real|::mul_le_mul_of_nonneg_left(inv_max, |real|::one(), |real|::multiply(d_max, inv_qt));
+    |real|::mul_one_right(inv_max);
+    |real|::mul_assoc(inv_max, d_max, inv_qt);
+    |real|::mul_comm(inv_max, d_max);
+    |real|::mul_inv_clamped_right(d_max, b_max);
+    |real|::mul_one_left(inv_qt);
+    // `inv_max <= inv_qt <= 1 - beta` ==> `beta <= 1 - inv_max`:
+    |real|::le_trans(inv_max, inv_qt, |real|::subtract(|real|::one(), beta));
+    |real|::add_le_add_right(inv_max, |real|::subtract(|real|::one(), beta), |real|::subtract(beta, inv_max));
+    // Simplify LHS `inv_max + (beta - inv_max) == beta`:
+    |real|::add_comm(inv_max, |real|::subtract(beta, inv_max));
+    |real|::add_assoc(beta, |real|::negate(inv_max), inv_max);
+    |real|::add_comm(|real|::negate(inv_max), inv_max);
+    |real|::add_neg_right(inv_max);
+    |real|::add_zero_right(beta);
+    // Simplify RHS `(1 - beta) + (beta - inv_max) == 1 - inv_max`:
+    real_add_four_swap(|real|::one(), |real|::negate(beta), beta, |real|::negate(inv_max));
+    |real|::add_comm(|real|::one(), beta);
+    |real|::add_comm(|real|::negate(beta), |real|::negate(inv_max));
+    |real|::add_assoc(|real|::one(), |real|::negate(beta), |real|::subtract(beta, inv_max));
+    |real|::add_assoc(|real|::negate(beta), beta, |real|::negate(inv_max));
+    |real|::add_comm(|real|::negate(beta), beta);
+    |real|::add_neg_right(beta);
+    |real|::add_zero_left(|real|::negate(inv_max));
+}

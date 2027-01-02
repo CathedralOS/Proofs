@@ -1,0 +1,401 @@
+// Concrete zero-axiom Perelman `L`-Length & Parabolic Scale Invariance of Reduced Length
+// `l(q, tau) = L(q, tau) / (2 * sqrt(tau))`, Reduced-Length `l_min(tau) <= 3/2` Barrier,
+// Colding-Minicozzi Quadratic Area-Width Extinction Horizon, and 3D Bishop-Gromov
+// Relative Volume Comparison Monotonicity Chain over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `perelman_l_length_ge_kinetic_energy` & `perelman_reduced_length_scaling_invariant`:
+//    Over an arbitrary finite `LGeodesicSegmentList` of segments `(ds_root, r_root, speed)`
+//    (representing `ds_k = ds_root^2 >= 0` and scalar curvature `R_k = r_root^2 >= 0`),
+//    proves `0 <= kinetic_energy(seg) <= L(seg)`. Also proves exact parabolic scale
+//    invariance of Perelman's reduced length under `L -> sqrt_lam * L`,
+//    `two_sqrt_tau -> sqrt_lam * two_sqrt_tau`:
+//      `(sqrt_lam * L) * inv_clamped(sqrt_lam * two_sqrt_tau, b_scaled) == L * inv_clamped(two_sqrt_tau, b_tau)`.
+// 2. `perelman_reduced_length_three_halves_barrier`:
+//    From Perelman's monotonicity `tau_1 * (l_1 - 3/2) <= tau_0 * (l_0 - 3/2)` with
+//    `l_0 <= 3/2`, `inv_nat(b_0) <= tau_0`, `inv_nat(b_1) <= tau_1`, proves `l_1 <= 3/2`!
+// 3. `colding_minicozzi_quadratic_extinction_horizon`:
+//    From `W(t)^2 + c_area * t <= W(0)^2` with `inv_nat(b_a) <= c_area`, proves the
+//    exact quadratic finite-time extinction horizon `t <= W(0)^2 * inv_clamped(c_area, b_a)`.
+// 4. `bishop_gromov_relative_volume_monotone_chain`:
+//    Over an arbitrary finite `RadiusShellList` of concentric shells where the relative
+//    volume ratio drops by `|drop_k| >= 0` per shell, proves inductively
+//      `ratio_outer <= ratio_inner <= 1`
+//    and deduces the exact 3D Euclidean-model volume upper bound `vol_ball <= vol_model`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Helpers
+// ---------------------------------------------------------------------------
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_nonneg_of_zero_le(
+    value: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), value)
+    ensures |real|::Nonneg(value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_mul_four_rearrange(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Perelman `L`-Length Positivity & Parabolic Scale Invariance of `l(q, tau)`
+// ---------------------------------------------------------------------------
+
+public data LGeodesicSegmentList {
+    case EmptyL;
+    case ConsL(ds_root: |real|::Real, r_root: |real|::Real, speed: |real|::Real, tail: LGeodesicSegmentList);
+}
+
+public machine perelman_l_length(
+    segs: LGeodesicSegmentList
+) -> |real|::Real
+    terminates by segs
+{
+    let out: |real|::Real = match segs {
+        LGeodesicSegmentList::EmptyL -> |real|::zero(),
+        LGeodesicSegmentList::ConsL { ds_root, r_root, speed, tail } ->
+            |real|::add(
+                |real|::multiply(|real|::multiply(ds_root, ds_root), |real|::add(|real|::multiply(r_root, r_root), |real|::multiply(speed, speed))),
+                perelman_l_length(tail)
+            )
+    };
+    out
+}
+
+public machine perelman_kinetic_energy(
+    segs: LGeodesicSegmentList
+) -> |real|::Real
+    terminates by segs
+{
+    let out: |real|::Real = match segs {
+        LGeodesicSegmentList::EmptyL -> |real|::zero(),
+        LGeodesicSegmentList::ConsL { ds_root, r_root, speed, tail } ->
+            |real|::add(|real|::multiply(|real|::multiply(ds_root, ds_root), |real|::multiply(speed, speed)), perelman_kinetic_energy(tail))
+    };
+    out
+}
+
+public machine perelman_scalar_contribution(
+    segs: LGeodesicSegmentList
+) -> |real|::Real
+    terminates by segs
+{
+    let out: |real|::Real = match segs {
+        LGeodesicSegmentList::EmptyL -> |real|::zero(),
+        LGeodesicSegmentList::ConsL { ds_root, r_root, speed, tail } ->
+            |real|::add(|real|::multiply(|real|::multiply(ds_root, ds_root), |real|::multiply(r_root, r_root)), perelman_scalar_contribution(tail))
+    };
+    out
+}
+
+machine perelman_l_length_split(
+    segs: LGeodesicSegmentList
+)
+    terminates by segs
+    ensures |proof|::Identity::<|real|::Real>(perelman_l_length(segs), |real|::add(perelman_scalar_contribution(segs), perelman_kinetic_energy(segs)))
+{
+    transition segs {
+        LGeodesicSegmentList::EmptyL -> base(),
+        LGeodesicSegmentList::ConsL { ds_root, r_root, speed, tail } -> step(ds_root, r_root, speed, tail)
+    }
+
+    machine base() {
+        |real|::add_zero_right(|real|::zero());
+    }
+
+    machine step(
+        ds_root: |real|::Real,
+        r_root: |real|::Real,
+        speed: |real|::Real,
+        tail: LGeodesicSegmentList
+    ) {
+        let ds: |real|::Real = |real|::multiply(ds_root, ds_root);
+        let r_sq: |real|::Real = |real|::multiply(r_root, r_root);
+        let v_sq: |real|::Real = |real|::multiply(speed, speed);
+        let sc_t: |real|::Real = perelman_scalar_contribution(tail);
+        let ke_t: |real|::Real = perelman_kinetic_energy(tail);
+        perelman_l_length_split(tail);
+        |real|::mul_add_left(ds, r_sq, v_sq);
+        |real|::add_assoc(|real|::multiply(ds, r_sq), |real|::multiply(ds, v_sq), |real|::add(sc_t, ke_t));
+        |real|::add_assoc(|real|::multiply(ds, v_sq), sc_t, ke_t);
+        |real|::add_comm(|real|::multiply(ds, v_sq), sc_t);
+        |real|::add_assoc(sc_t, |real|::multiply(ds, v_sq), ke_t);
+        |real|::add_assoc(|real|::multiply(ds, r_sq), sc_t, |real|::add(|real|::multiply(ds, v_sq), ke_t));
+    }
+}
+
+machine perelman_scalar_contribution_nonneg(
+    segs: LGeodesicSegmentList
+)
+    terminates by segs
+    ensures |real|::Nonneg(perelman_scalar_contribution(segs))
+{
+    transition segs {
+        LGeodesicSegmentList::EmptyL -> base(),
+        LGeodesicSegmentList::ConsL { ds_root, r_root, speed, tail } -> step(ds_root, r_root, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        ds_root: |real|::Real,
+        r_root: |real|::Real,
+        tail: LGeodesicSegmentList
+    ) {
+        |real_order|::real_nonneg_sq(ds_root);
+        |real_order|::real_nonneg_sq(r_root);
+        |real_order|::real_nonneg_mul(|real|::multiply(ds_root, ds_root), |real|::multiply(r_root, r_root));
+        perelman_scalar_contribution_nonneg(tail);
+        |real_order|::real_nonneg_add(
+            |real|::multiply(|real|::multiply(ds_root, ds_root), |real|::multiply(r_root, r_root)),
+            perelman_scalar_contribution(tail)
+        );
+    }
+}
+
+machine perelman_kinetic_energy_nonneg(
+    segs: LGeodesicSegmentList
+)
+    terminates by segs
+    ensures |real|::Nonneg(perelman_kinetic_energy(segs))
+{
+    transition segs {
+        LGeodesicSegmentList::EmptyL -> base(),
+        LGeodesicSegmentList::ConsL { ds_root, r_root, speed, tail } -> step(ds_root, speed, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        ds_root: |real|::Real,
+        speed: |real|::Real,
+        tail: LGeodesicSegmentList
+    ) {
+        |real_order|::real_nonneg_sq(ds_root);
+        |real_order|::real_nonneg_sq(speed);
+        |real_order|::real_nonneg_mul(|real|::multiply(ds_root, ds_root), |real|::multiply(speed, speed));
+        perelman_kinetic_energy_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(|real|::multiply(ds_root, ds_root), |real|::multiply(speed, speed)), perelman_kinetic_energy(tail));
+    }
+}
+
+public machine perelman_l_length_ge_kinetic_energy(
+    segs: LGeodesicSegmentList
+)
+    ensures |real|::Le(|real|::zero(), perelman_kinetic_energy(segs)), |real|::Le(perelman_kinetic_energy(segs), perelman_l_length(segs))
+{
+    perelman_l_length_split(segs);
+    perelman_scalar_contribution_nonneg(segs);
+    perelman_kinetic_energy_nonneg(segs);
+    real_zero_le_of_nonneg(perelman_kinetic_energy(segs));
+    real_zero_le_of_nonneg(perelman_scalar_contribution(segs));
+    |real|::add_le_add_right(|real|::zero(), perelman_scalar_contribution(segs), perelman_kinetic_energy(segs));
+    |real|::add_zero_left(perelman_kinetic_energy(segs));
+}
+
+// Exact parabolic scale invariance of Perelman's reduced length `l(q, tau) = L / (2*sqrt(tau))`:
+public machine perelman_reduced_length_scaling_invariant(
+    l_len: |real|::Real,
+    two_sqrt_tau: |real|::Real,
+    sqrt_lam: |real|::Real,
+    b_tau: |nat|::Nat,
+    b_lam: |nat|::Nat,
+    b_scaled: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_tau), two_sqrt_tau), |real|::Le(|real|::inv_nat(b_lam), sqrt_lam), |real|::Le(|real|::inv_nat(b_scaled), |real|::multiply(sqrt_lam, two_sqrt_tau))
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(sqrt_lam, l_len), |real|::inv_clamped(|real|::multiply(sqrt_lam, two_sqrt_tau), b_scaled)), |real|::multiply(l_len, |real|::inv_clamped(two_sqrt_tau, b_tau)))
+{
+    let inv_tau: |real|::Real = |real|::inv_clamped(two_sqrt_tau, b_tau);
+    let inv_lam: |real|::Real = |real|::inv_clamped(sqrt_lam, b_lam);
+    let scaled_den: |real|::Real = |real|::multiply(sqrt_lam, two_sqrt_tau);
+    let inv_scaled: |real|::Real = |real|::inv_clamped(scaled_den, b_scaled);
+    // First prove `inv_scaled == inv_lam * inv_tau`:
+    real_mul_four_rearrange(sqrt_lam, two_sqrt_tau, inv_lam, inv_tau);
+    |real|::mul_inv_clamped_right(sqrt_lam, b_lam);
+    |real|::mul_inv_clamped_right(two_sqrt_tau, b_tau);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_assoc(inv_scaled, scaled_den, |real|::multiply(inv_lam, inv_tau));
+    |real|::mul_comm(inv_scaled, scaled_den);
+    |real|::mul_inv_clamped_right(scaled_den, b_scaled);
+    |real|::mul_one_left(|real|::multiply(inv_lam, inv_tau));
+    |real|::mul_one_right(inv_scaled);
+    // Now `(sqrt_lam * l_len) * (inv_lam * inv_tau) == (sqrt_lam * inv_lam) * (l_len * inv_tau) == l_len * inv_tau`:
+    real_mul_four_rearrange(sqrt_lam, l_len, inv_lam, inv_tau);
+    |real|::mul_one_left(|real|::multiply(l_len, inv_tau));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Perelman Reduced-Length Minimum Barrier `l_min(tau) <= 3/2`
+// ---------------------------------------------------------------------------
+
+public machine perelman_reduced_length_three_halves_barrier(
+    l_0: |real|::Real,
+    l_1: |real|::Real,
+    tau_0: |real|::Real,
+    tau_1: |real|::Real,
+    three_halves: |real|::Real,
+    b_0: |nat|::Nat,
+    b_1: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_0), tau_0), |real|::Le(|real|::inv_nat(b_1), tau_1), |real|::Le(l_0, three_halves), |real|::Le(|real|::multiply(tau_1, |real|::subtract(l_1, three_halves)), |real|::multiply(tau_0, |real|::subtract(l_0, three_halves)))
+    ensures |real|::Le(l_1, three_halves)
+{
+    let inv_t1: |real|::Real = |real|::inv_clamped(tau_1, b_1);
+    let d0: |real|::Real = |real|::subtract(l_0, three_halves);
+    let d1: |real|::Real = |real|::subtract(l_1, three_halves);
+    // `l_0 <= three_halves` ==> `d0 <= 0`:
+    |real|::add_le_add_right(l_0, three_halves, |real|::negate(three_halves));
+    |real|::add_neg_right(three_halves);
+    // `tau_0 >= 0` ==> `tau_0 * d0 <= 0`:
+    |real|::inv_nat_nonneg(b_0);
+    real_zero_le_of_nonneg(|real|::inv_nat(b_0));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(b_0), tau_0);
+    real_nonneg_of_zero_le(tau_0);
+    |real|::mul_le_mul_of_nonneg_left(tau_0, d0, |real|::zero());
+    |real|::mul_zero_right(tau_0);
+    // Therefore `tau_1 * d1 <= 0`:
+    |real|::le_trans(|real|::multiply(tau_1, d1), |real|::multiply(tau_0, d0), |real|::zero());
+    // Multiply by `inv_t1 >= 0` ==> `d1 <= 0`:
+    |real|::inv_clamped_nonneg(tau_1, b_1);
+    |real|::mul_le_mul_of_nonneg_left(inv_t1, |real|::multiply(tau_1, d1), |real|::zero());
+    |real|::mul_assoc(inv_t1, tau_1, d1);
+    |real|::mul_comm(inv_t1, tau_1);
+    |real|::mul_inv_clamped_right(tau_1, b_1);
+    |real|::mul_one_left(d1);
+    |real|::mul_zero_right(inv_t1);
+    // Add `three_halves` ==> `l_1 <= three_halves`:
+    |real|::add_le_add_right(d1, |real|::zero(), three_halves);
+    |real|::add_assoc(l_1, |real|::negate(three_halves), three_halves);
+    |real|::add_comm(|real|::negate(three_halves), three_halves);
+    |real|::add_zero_right(l_1);
+    |real|::add_zero_left(three_halves);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Colding-Minicozzi Quadratic Area-Width Extinction Horizon
+// ---------------------------------------------------------------------------
+
+public machine colding_minicozzi_quadratic_extinction_horizon(
+    w_t: |real|::Real,
+    w_0: |real|::Real,
+    c_area: |real|::Real,
+    time_t: |real|::Real,
+    b_a: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_a), c_area), |real|::Le(|real|::add(|real|::multiply(w_t, w_t), |real|::multiply(c_area, time_t)), |real|::multiply(w_0, w_0))
+    ensures |real|::Le(time_t, |real|::multiply(|real|::multiply(w_0, w_0), |real|::inv_clamped(c_area, b_a)))
+{
+    let inv_a: |real|::Real = |real|::inv_clamped(c_area, b_a);
+    let wt_sq: |real|::Real = |real|::multiply(w_t, w_t);
+    let w0_sq: |real|::Real = |real|::multiply(w_0, w_0);
+    |real_order|::real_nonneg_sq(w_t);
+    real_zero_le_of_nonneg(wt_sq);
+    |real|::add_le_add_right(|real|::zero(), wt_sq, |real|::multiply(c_area, time_t));
+    |real|::add_zero_left(|real|::multiply(c_area, time_t));
+    |real|::le_trans(|real|::multiply(c_area, time_t), |real|::add(wt_sq, |real|::multiply(c_area, time_t)), w0_sq);
+    |real|::inv_clamped_nonneg(c_area, b_a);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(c_area, time_t), w0_sq, inv_a);
+    |real|::mul_comm(c_area, time_t);
+    |real|::mul_assoc(time_t, c_area, inv_a);
+    |real|::mul_inv_clamped_right(c_area, b_a);
+    |real|::mul_one_right(time_t);
+}
+
+// ---------------------------------------------------------------------------
+// 4. 3D Bishop-Gromov Relative Volume Comparison Ratio Monotonicity Chain
+// ---------------------------------------------------------------------------
+
+public data RadiusShellList {
+    case EmptyShells;
+    case ConsShell(drop_val: |real|::Real, tail: RadiusShellList);
+}
+
+public machine shell_total_ratio_drop(
+    shells: RadiusShellList
+) -> |real|::Real
+    terminates by shells
+{
+    let out: |real|::Real = match shells {
+        RadiusShellList::EmptyShells -> |real|::zero(),
+        RadiusShellList::ConsShell { drop_val, tail } -> |real|::add(|real|::abs(drop_val), shell_total_ratio_drop(tail))
+    };
+    out
+}
+
+public machine shell_total_ratio_drop_nonneg(
+    shells: RadiusShellList
+)
+    terminates by shells
+    ensures |real|::Nonneg(shell_total_ratio_drop(shells))
+{
+    transition shells {
+        RadiusShellList::EmptyShells -> base(),
+        RadiusShellList::ConsShell { drop_val, tail } -> step(drop_val, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        drop_val: |real|::Real,
+        tail: RadiusShellList
+    ) {
+        |real_order|::real_nonneg_abs(drop_val);
+        shell_total_ratio_drop_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::abs(drop_val), shell_total_ratio_drop(tail));
+    }
+}
+
+public machine bishop_gromov_relative_volume_monotone_chain(
+    ratio_inner: |real|::Real,
+    ratio_outer: |real|::Real,
+    vol_ball: |real|::Real,
+    vol_model: |real|::Real,
+    shells: RadiusShellList
+)
+    requires |real|::Nonneg(vol_model), |real|::Le(ratio_inner, |real|::one()), |proof|::Identity::<|real|::Real>(ratio_inner, |real|::add(ratio_outer, shell_total_ratio_drop(shells))), |proof|::Identity::<|real|::Real>(vol_ball, |real|::multiply(ratio_outer, vol_model))
+    ensures |real|::Le(ratio_outer, ratio_inner), |real|::Le(ratio_outer, |real|::one()), |real|::Le(vol_ball, vol_model)
+{
+    let drop: |real|::Real = shell_total_ratio_drop(shells);
+    shell_total_ratio_drop_nonneg(shells);
+    real_zero_le_of_nonneg(drop);
+    |real|::add_le_add_left(|real|::zero(), drop, ratio_outer);
+    |real|::add_zero_right(ratio_outer);
+    |real|::le_trans(ratio_outer, ratio_inner, |real|::one());
+    |real|::mul_le_mul_of_nonneg_right(ratio_outer, |real|::one(), vol_model);
+    |real|::mul_one_left(vol_model);
+}

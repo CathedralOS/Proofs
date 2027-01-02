@@ -849,6 +849,16 @@ without legacy baggage.
   cubic Jacobi sum & Weil RH for the Fermat cubic curve `x^3 + y^3 = 1` over
   `F_7` (`jacobi_sum_chi7_exact_value`: `J(chi_7, chi_7) == -1 - 3*omega`,
   `jacobi_sum_chi7_exact_and_weil_norm_seven`: `|J(chi_7, chi_7)|^2 == 7`).
+- `riemann/concrete_selberg_sieve_and_rankin_selberg_positivity.omg`: Concrete
+  zero-axiom Cauchy `Real` Selberg sieve 2-level exact optimality
+  (`selberg_two_level_identity`, `selberg_sieve_two_level_exact_optimality`),
+  arbitrary `N`-dimensional Selberg sieve optimal quadratic-form lower bound
+  via inductive Lagrange cross-defect (`selberg_lagrange_identity`,
+  `selberg_sieve_n_dim_optimal_lower_bound`: `1 / S(z) <= Q(y)`), Rankin–Selberg
+  `L(s, pi x bar(pi))` partial-sum positivity & Shahidi `3-4-2` nonvanishing
+  barrier (`rankin_selberg_dirichlet_partial_sum_nonneg`,
+  `rankin_selberg_nonvanishing_barrier`), and explicit zero-free region
+  constant transfer (`explicit_zero_free_region_constant_transfer`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1338,6 +1348,16 @@ without legacy baggage.
   positive-Ricci diameter / finite fundamental-group degree bounds
   (`bonnet_myers_diameter_and_sq_ceiling`,
   `bonnet_myers_finite_fundamental_group_bound`).
+- `poincare/concrete_perelman_reduced_length_and_colding_minicozzi.omg`:
+  Concrete zero-axiom Cauchy `Real` Perelman `L`-length kinetic-energy lower
+  bound (`perelman_l_length_ge_kinetic_energy`) and exact parabolic scale
+  invariance of reduced length (`perelman_reduced_length_scaling_invariant`:
+  `(sqrt_lam * L) / (sqrt_lam * 2*sqrt_tau) == L / (2*sqrt_tau)`), Perelman's
+  `l_min(tau) <= 3/2` barrier (`perelman_reduced_length_three_halves_barrier`),
+  Colding–Minicozzi quadratic area-width extinction horizon
+  (`colding_minicozzi_quadratic_extinction_horizon`), and 3D Bishop–Gromov
+  relative volume comparison monotonicity chain
+  (`bishop_gromov_relative_volume_monotone_chain`: `vol_ball <= vol_model`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
