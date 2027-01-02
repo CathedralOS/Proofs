@@ -1,0 +1,541 @@
+// Concrete zero-axiom Cauchy `Real` / `Vec3` / `Quat` path homotopy and
+// explicit basepoint-preserving `S^3`-valued chart contractions for `pi_1(S^3) = 1`.
+//
+// Proves directly in Omega's mathematical proof kernel over `sphere3_geometry.omg`
+// and `sphere3_atlas.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `linear_homotopy_at_zero`, `linear_homotopy_at_one`, `linear_homotopy_const`:
+//    straight-line homotopy `(1 - t) * p + t * q` in `R^3` (`Identity<Vec3>`)
+// 2. `stereo_north_inv_zero_eq_south_pole`, `stereo_south_inv_zero_eq_north_pole`:
+//    stereographic origins land on the antipodal poles (`Identity<Quat>`)
+// 3. `stereo_north_fwd_south_pole`, `stereo_south_fwd_north_pole`:
+//    forward stereographic charts map the antipodal poles to `0 in R^3` (`Identity<Vec3>`)
+// 4. `s3_north_contraction_on_s3`:
+//    for every `q` and every `t: Real`, `s3_north_contraction(q, bound, t)` lies on `S^3`
+// 5. `s3_north_contraction_at_zero`:
+//    at `t = 0`, `s3_north_contraction(q, bound, 0) == q` (`Identity<Quat>`)
+// 6. `s3_north_contraction_at_one`:
+//    at `t = 1`, `s3_north_contraction(q, bound, 1) == south_pole()` (`Identity<Quat>`)
+// 7. `s3_north_contraction_fixes_south_pole`:
+//    for every `t: Real`, `s3_north_contraction(south_pole(), bound, t) == south_pole()`
+//    (exact basepoint preservation for every loop based at `south_pole()`)
+// 8. `s3_south_contraction_on_s3`, `s3_south_contraction_at_one`,
+//    `s3_south_contraction_fixes_north_pole`: symmetric contraction on `S^3 \ {S}`
+// 9. `s3_north_path_on_s3`, `s3_north_path_at_zero`, `s3_north_path_at_one`:
+//    explicit `S^3`-valued path connecting any two points in `S^3 \ {N}` (`Identity<Quat>`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/linear_algebra/gram_schmidt.omg;
+use mathematics/numbers/real_ring.omg;
+use mathematics/topology/sphere3_atlas.omg;
+use mathematics/topology/sphere3_geometry.omg;
+
+// ---------------------------------------------------------------------------
+// 1. Concrete Straight-Line Homotopy and Contraction in `R^3`
+// ---------------------------------------------------------------------------
+
+// Straight-line path/homotopy `(1 - t) * p + t * q` in `R^3`.
+public machine linear_homotopy(
+    start: |gram_schmidt|::Vec3,
+    target: |gram_schmidt|::Vec3,
+    param_t: |real|::Real
+) -> |gram_schmidt|::Vec3 {
+    |gram_schmidt|::vec3_add(
+        |gram_schmidt|::vec3_scale(|real|::subtract(|real|::one(), param_t), start),
+        |gram_schmidt|::vec3_scale(param_t, target)
+    )
+}
+
+// Helper: `1 * v == v` (`Identity<Vec3>`).
+machine vec3_scale_one(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_scale(|real|::one(), vec), vec)
+{
+    |real|::mul_one_left(vec.x);
+    |real|::mul_one_left(vec.y);
+    |real|::mul_one_left(vec.z);
+}
+
+// Helper: `0 * v == 0` (`Identity<Vec3>`).
+machine vec3_scale_zero(
+    vec: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_scale(|real|::zero(), vec), |gram_schmidt|::vec3_zero())
+{
+    |real|::mul_zero_left(vec.x);
+    |real|::mul_zero_left(vec.y);
+    |real|::mul_zero_left(vec.z);
+}
+
+// Helper: `k * 0 == 0` (`Identity<Vec3>`).
+machine vec3_scale_zero_vec(
+    factor: |real|::Real
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_scale(factor, |gram_schmidt|::vec3_zero()), |gram_schmidt|::vec3_zero())
+{
+    |real|::mul_zero_right(factor);
+}
+
+// Helper: `(1 - 0) * a + 0 * b == a` in `Real`.
+machine real_linear_at_zero(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::multiply(|real|::subtract(|real|::one(), |real|::zero()), left), |real|::multiply(|real|::zero(), right)),
+        left
+    )
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::one());
+    |real|::mul_one_left(left);
+    |real|::mul_zero_left(right);
+    |real|::add_zero_right(left);
+}
+
+// Helper: `(1 - 1) * a + 1 * b == b` in `Real`.
+machine real_linear_at_one(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::multiply(|real|::subtract(|real|::one(), |real|::one()), left), |real|::multiply(|real|::one(), right)),
+        right
+    )
+{
+    |real|::add_neg_right(|real|::one());
+    |real|::mul_zero_left(left);
+    |real|::mul_one_left(right);
+    |real|::add_zero_left(right);
+}
+
+// Helper: `(1 - t) * a + t * a == a` in `Real`.
+machine real_convex_const(
+    val: |real|::Real,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |real|::add(|real|::multiply(|real|::subtract(|real|::one(), param_t), val), |real|::multiply(param_t, val)),
+        val
+    )
+{
+    |real_ring|::real_mul_add_right(|real|::subtract(|real|::one(), param_t), param_t, val);
+    |real|::add_assoc(|real|::one(), |real|::negate(param_t), param_t);
+    |real|::add_neg_left(param_t);
+    |real|::add_zero_right(|real|::one());
+    |real|::mul_one_left(val);
+}
+
+// 1. Straight-line homotopy endpoint at `t = 0`: `H(p, q, 0) == p`.
+public machine linear_homotopy_at_zero(
+    start: |gram_schmidt|::Vec3,
+    target: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(linear_homotopy(start, target, |real|::zero()), start)
+{
+    real_linear_at_zero(start.x, target.x);
+    real_linear_at_zero(start.y, target.y);
+    real_linear_at_zero(start.z, target.z);
+}
+
+// 2. Straight-line homotopy endpoint at `t = 1`: `H(p, q, 1) == q`.
+public machine linear_homotopy_at_one(
+    start: |gram_schmidt|::Vec3,
+    target: |gram_schmidt|::Vec3
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(linear_homotopy(start, target, |real|::one()), target)
+{
+    real_linear_at_one(start.x, target.x);
+    real_linear_at_one(start.y, target.y);
+    real_linear_at_one(start.z, target.z);
+}
+
+// 3. Straight-line homotopy fixes constant points: `H(p, p, t) == p`.
+public machine linear_homotopy_const(
+    point: |gram_schmidt|::Vec3,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(linear_homotopy(point, point, param_t), point)
+{
+    real_convex_const(point.x, param_t);
+    real_convex_const(point.y, param_t);
+    real_convex_const(point.z, param_t);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Stereographic Pole-Origin Correspondences on `S^3`
+// ---------------------------------------------------------------------------
+
+// Helper: `vec3_norm_sq(vec3_zero()) == 0`.
+machine vec3_zero_norm_sq()
+    ensures |proof|::Identity::<|real|::Real>(|gram_schmidt|::vec3_norm_sq(|gram_schmidt|::vec3_zero()), |real|::zero())
+{
+    |real|::mul_zero_left(|real|::zero());
+    |real|::add_zero_left(|real|::zero());
+}
+
+// Helper: `inv_clamped(1 + 0, 0) == 1`.
+machine inv_clamped_one_plus_zero()
+    ensures |proof|::Identity::<|real|::Real>(|real|::inv_clamped(|real|::add(|real|::one(), |real|::zero()), |nat|::Nat::Zero), |real|::one())
+{
+    |real|::add_zero_right(|real|::one());
+    |real|::inv_nat_zero();
+    |real|::le_refl(|real|::one());
+    |real|::mul_inv_clamped_right(|real|::one(), |nat|::Nat::Zero);
+    |real|::mul_one_left(|real|::inv_clamped(|real|::one(), |nat|::Nat::Zero));
+}
+
+// 4. `sigma_N^{-1}(0) == south_pole() = (-1, 0, 0, 0)`.
+public machine stereo_north_inv_zero_eq_south_pole()
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::stereo_north_inv(|gram_schmidt|::vec3_zero()),
+        |sphere3_geometry|::south_pole()
+    )
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    vec3_zero_norm_sq();
+    inv_clamped_one_plus_zero();
+    |real|::add_zero_left(|real|::negate(|real|::one()));
+    |real|::mul_one_right(|real|::negate(|real|::one()));
+    |real|::mul_zero_right(two);
+    |real|::mul_zero_left(|real|::one());
+}
+
+// 5. `sigma_S^{-1}(0) == north_pole() = (1, 0, 0, 0)`.
+public machine stereo_south_inv_zero_eq_north_pole()
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_atlas|::stereo_south_inv(|gram_schmidt|::vec3_zero()),
+        |sphere3_geometry|::north_pole()
+    )
+{
+    let two: |real|::Real = |real|::add(|real|::one(), |real|::one());
+    vec3_zero_norm_sq();
+    inv_clamped_one_plus_zero();
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::one());
+    |real|::mul_one_right(|real|::one());
+    |real|::mul_zero_right(two);
+    |real|::mul_zero_left(|real|::one());
+}
+
+// 6. `sigma_N(south_pole()) == 0 in R^3` (for every lower-bound witness `bound`).
+public machine stereo_north_fwd_south_pole(
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        |sphere3_geometry|::stereo_north_fwd(|sphere3_geometry|::south_pole(), bound),
+        |gram_schmidt|::vec3_zero()
+    )
+{
+    let inv_gap: |real|::Real = |real|::inv_clamped(|real|::subtract(|real|::one(), |real|::negate(|real|::one())), bound);
+    |real|::mul_zero_left(inv_gap);
+}
+
+// 7. `sigma_S(north_pole()) == 0 in R^3` (for every lower-bound witness `bound`).
+public machine stereo_south_fwd_north_pole(
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(
+        |sphere3_atlas|::stereo_south_fwd(|sphere3_geometry|::north_pole(), bound),
+        |gram_schmidt|::vec3_zero()
+    )
+{
+    let inv_gap: |real|::Real = |real|::inv_clamped(|real|::add(|real|::one(), |real|::one()), bound);
+    |real|::mul_zero_left(inv_gap);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Explicit Basepoint-Preserving `S^3`-Valued Chart Contractions (`pi_1(S^3) = 1`)
+// ---------------------------------------------------------------------------
+
+// Explicit radial null-homotopy on `S^3 \ {N}` contracting every point to `south_pole()`:
+//   H_N(q, t) = sigma_N^{-1}((1 - t) * sigma_N(q)).
+public machine s3_north_contraction(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat,
+    param_t: |real|::Real
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::stereo_north_inv(
+        |gram_schmidt|::vec3_scale(
+            |real|::subtract(|real|::one(), param_t),
+            |sphere3_geometry|::stereo_north_fwd(point, bound)
+        )
+    )
+}
+
+// 8. `s3_north_contraction(q, bound, t)` stays strictly on `S^3` for every `q, t`.
+public machine s3_north_contraction_on_s3(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(s3_north_contraction(point, bound, param_t)),
+        |real|::one()
+    )
+{
+    |sphere3_geometry|::stereo_north_inv_on_s3(
+        |gram_schmidt|::vec3_scale(
+            |real|::subtract(|real|::one(), param_t),
+            |sphere3_geometry|::stereo_north_fwd(point, bound)
+        )
+    );
+}
+
+// 9. At `t = 0`, `s3_north_contraction(q, bound, 0) == q` for every `q in S^3 \ {N}`.
+public machine s3_north_contraction_at_zero(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(point), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), point.lo.re))
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_north_contraction(point, bound, |real|::zero()),
+        point
+    )
+{
+    |real|::negate_zero();
+    |real|::add_zero_right(|real|::one());
+    vec3_scale_one(|sphere3_geometry|::stereo_north_fwd(point, bound));
+    |sphere3_atlas|::stereo_north_right_inv(point, bound);
+}
+
+// 10. At `t = 1`, `s3_north_contraction(q, bound, 1) == south_pole()` for every `q`.
+public machine s3_north_contraction_at_one(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_north_contraction(point, bound, |real|::one()),
+        |sphere3_geometry|::south_pole()
+    )
+{
+    |real|::add_neg_right(|real|::one());
+    vec3_scale_zero(|sphere3_geometry|::stereo_north_fwd(point, bound));
+    stereo_north_inv_zero_eq_south_pole();
+}
+
+// Helper: congruence for `stereo_north_inv` on `Identity<Vec3>` (avoids unfolding `stereo_north_inv`).
+machine stereo_north_inv_of_zero_vec(
+    vec: |gram_schmidt|::Vec3
+)
+    requires |proof|::Identity::<|gram_schmidt|::Vec3>(vec, |gram_schmidt|::vec3_zero())
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::stereo_north_inv(vec),
+        |sphere3_geometry|::south_pole()
+    )
+{
+    stereo_north_inv_zero_eq_south_pole();
+}
+
+// Helper: `u == 0` => `k * u == 0` (`Identity<Vec3>`).
+machine vec3_scale_of_zero_vec(
+    factor: |real|::Real,
+    vec: |gram_schmidt|::Vec3
+)
+    requires |proof|::Identity::<|gram_schmidt|::Vec3>(vec, |gram_schmidt|::vec3_zero())
+    ensures |proof|::Identity::<|gram_schmidt|::Vec3>(|gram_schmidt|::vec3_scale(factor, vec), |gram_schmidt|::vec3_zero())
+{
+    vec3_scale_zero_vec(factor);
+}
+
+// 11. Basepoint preservation: `s3_north_contraction(south_pole(), bound, t) == south_pole()`
+//     for EVERY `t: Real` (every loop based at `south_pole()` avoiding `N` is null-homotopic rel basepoint!).
+public machine s3_north_contraction_fixes_south_pole(
+    bound: |nat|::Nat,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_north_contraction(|sphere3_geometry|::south_pole(), bound, param_t),
+        |sphere3_geometry|::south_pole()
+    )
+{
+    let scaled: |gram_schmidt|::Vec3 = |gram_schmidt|::vec3_scale(
+        |real|::subtract(|real|::one(), param_t),
+        |sphere3_geometry|::stereo_north_fwd(|sphere3_geometry|::south_pole(), bound)
+    );
+    stereo_north_fwd_south_pole(bound);
+    vec3_scale_of_zero_vec(
+        |real|::subtract(|real|::one(), param_t),
+        |sphere3_geometry|::stereo_north_fwd(|sphere3_geometry|::south_pole(), bound)
+    );
+    stereo_north_inv_of_zero_vec(scaled);
+}
+
+// Symmetric contraction on the South chart `S^3 \ {S}` contracting to `north_pole()`:
+//   H_S(q, t) = sigma_S^{-1}((1 - t) * sigma_S(q)).
+public machine s3_south_contraction(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat,
+    param_t: |real|::Real
+) -> |sphere3_geometry|::Quat {
+    |sphere3_atlas|::stereo_south_inv(
+        |gram_schmidt|::vec3_scale(
+            |real|::subtract(|real|::one(), param_t),
+            |sphere3_atlas|::stereo_south_fwd(point, bound)
+        )
+    )
+}
+
+// 12. `s3_south_contraction(q, bound, t)` stays strictly on `S^3` for every `q, t`.
+public machine s3_south_contraction_on_s3(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(s3_south_contraction(point, bound, param_t)),
+        |real|::one()
+    )
+{
+    |sphere3_atlas|::stereo_south_inv_on_s3(
+        |gram_schmidt|::vec3_scale(
+            |real|::subtract(|real|::one(), param_t),
+            |sphere3_atlas|::stereo_south_fwd(point, bound)
+        )
+    );
+}
+
+// 13. At `t = 1`, `s3_south_contraction(q, bound, 1) == north_pole()`.
+public machine s3_south_contraction_at_one(
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_south_contraction(point, bound, |real|::one()),
+        |sphere3_geometry|::north_pole()
+    )
+{
+    |real|::add_neg_right(|real|::one());
+    vec3_scale_zero(|sphere3_atlas|::stereo_south_fwd(point, bound));
+    stereo_south_inv_zero_eq_north_pole();
+}
+
+// 14. Basepoint preservation on the South chart:
+//     `s3_south_contraction(north_pole(), bound, t) == north_pole()` for every `t: Real`.
+public machine s3_south_contraction_fixes_north_pole(
+    bound: |nat|::Nat,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_south_contraction(|sphere3_geometry|::north_pole(), bound, param_t),
+        |sphere3_geometry|::north_pole()
+    )
+{
+    stereo_south_fwd_north_pole(bound);
+    vec3_scale_zero_vec(|real|::subtract(|real|::one(), param_t));
+    stereo_south_inv_zero_eq_north_pole();
+}
+
+// ---------------------------------------------------------------------------
+// 4. Concrete Path-Connectedness of `S^3 \ {N}` inside `S^3`
+// ---------------------------------------------------------------------------
+
+public machine s3_north_path(
+    start: |sphere3_geometry|::Quat,
+    target: |sphere3_geometry|::Quat,
+    bound_start: |nat|::Nat,
+    bound_target: |nat|::Nat,
+    param_t: |real|::Real
+) -> |sphere3_geometry|::Quat {
+    |sphere3_geometry|::stereo_north_inv(
+        linear_homotopy(
+            |sphere3_geometry|::stereo_north_fwd(start, bound_start),
+            |sphere3_geometry|::stereo_north_fwd(target, bound_target),
+            param_t
+        )
+    )
+}
+
+// 15. `s3_north_path` stays on `S^3` for every `t: Real`.
+public machine s3_north_path_on_s3(
+    start: |sphere3_geometry|::Quat,
+    target: |sphere3_geometry|::Quat,
+    bound_start: |nat|::Nat,
+    bound_target: |nat|::Nat,
+    param_t: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(
+        |sphere3_geometry|::quat_norm_sq(s3_north_path(start, target, bound_start, bound_target, param_t)),
+        |real|::one()
+    )
+{
+    |sphere3_geometry|::stereo_north_inv_on_s3(
+        linear_homotopy(
+            |sphere3_geometry|::stereo_north_fwd(start, bound_start),
+            |sphere3_geometry|::stereo_north_fwd(target, bound_target),
+            param_t
+        )
+    );
+}
+
+// Helper: if `vec == sigma_N(point)` on `S^3 \ {N}`, then `sigma_N^{-1}(vec) == point`.
+machine stereo_north_inv_of_fwd_eq(
+    vec: |gram_schmidt|::Vec3,
+    point: |sphere3_geometry|::Quat,
+    bound: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(point), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), point.lo.re)), |proof|::Identity::<|gram_schmidt|::Vec3>(vec, |sphere3_geometry|::stereo_north_fwd(point, bound))
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        |sphere3_geometry|::stereo_north_inv(vec),
+        point
+    )
+{
+    |sphere3_atlas|::stereo_north_right_inv(point, bound);
+}
+
+// 16. `s3_north_path(u, v, b_u, b_v, 0) == u` for every `u in S^3 \ {N}`.
+public machine s3_north_path_at_zero(
+    start: |sphere3_geometry|::Quat,
+    target: |sphere3_geometry|::Quat,
+    bound_start: |nat|::Nat,
+    bound_target: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(start), |real|::one()), |real|::Le(|real|::inv_nat(bound_start), |real|::subtract(|real|::one(), start.lo.re))
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_north_path(start, target, bound_start, bound_target, |real|::zero()),
+        start
+    )
+{
+    linear_homotopy_at_zero(
+        |sphere3_geometry|::stereo_north_fwd(start, bound_start),
+        |sphere3_geometry|::stereo_north_fwd(target, bound_target)
+    );
+    stereo_north_inv_of_fwd_eq(
+        linear_homotopy(
+            |sphere3_geometry|::stereo_north_fwd(start, bound_start),
+            |sphere3_geometry|::stereo_north_fwd(target, bound_target),
+            |real|::zero()
+        ),
+        start,
+        bound_start
+    );
+}
+
+// 17. `s3_north_path(u, v, b_u, b_v, 1) == v` for every `v in S^3 \ {N}`.
+public machine s3_north_path_at_one(
+    start: |sphere3_geometry|::Quat,
+    target: |sphere3_geometry|::Quat,
+    bound_start: |nat|::Nat,
+    bound_target: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(target), |real|::one()), |real|::Le(|real|::inv_nat(bound_target), |real|::subtract(|real|::one(), target.lo.re))
+    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(
+        s3_north_path(start, target, bound_start, bound_target, |real|::one()),
+        target
+    )
+{
+    linear_homotopy_at_one(
+        |sphere3_geometry|::stereo_north_fwd(start, bound_start),
+        |sphere3_geometry|::stereo_north_fwd(target, bound_target)
+    );
+    stereo_north_inv_of_fwd_eq(
+        linear_homotopy(
+            |sphere3_geometry|::stereo_north_fwd(start, bound_start),
+            |sphere3_geometry|::stereo_north_fwd(target, bound_target),
+            |real|::one()
+        ),
+        target,
+        bound_target
+    );
+}

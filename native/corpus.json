@@ -44,6 +44,7 @@
     {"path": "mathematics/topology/sphere3_geometry.omg", "check_at_root": true},
     {"path": "mathematics/topology/sphere3_atlas.omg", "check_at_root": true},
     {"path": "mathematics/topology/simplicial_homology.omg", "check_at_root": true},
+    {"path": "mathematics/topology/concrete_pi1_sphere3.omg", "check_at_root": true},
     {"path": "riemann/statements.omg", "check_at_root": true},
     {"path": "riemann/heights.omg", "check_at_root": true},
     {"path": "riemann/twisted_lattice.omg", "check_at_root": true},
@@ -68,6 +69,7 @@
     {"path": "riemann/criterion_orders_and_twists.omg", "check_at_root": true},
     {"path": "riemann/character_conductor.omg", "check_at_root": true},
     {"path": "riemann/criterion_budgets_and_heights.omg", "check_at_root": true},
+    {"path": "riemann/concrete_dirichlet_euler.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -1037,6 +1039,34 @@
       "source": "poincare/concrete_ricci_ode.omg",
       "old": "    requires |real|::Nonneg(weight), |real|::Le(weight, |real|::one()), |real|::Le(lower_bound, r_thick), |real|::Le(lower_bound, r_cap)",
       "new": "    requires |real|::Nonneg(weight), |real|::Le(lower_bound, r_thick), |real|::Le(lower_bound, r_cap)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_dirichlet_euler_lower_bound_missing_ih",
+      "source": "riemann/concrete_dirichlet_euler.omg",
+      "old": "        prime_euler_product_norm_sq_lower_bound(chi, tail, exp_pred);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_dirichlet_euler_zero_cancel_missing_excess_premise",
+      "source": "riemann/concrete_dirichlet_euler.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(char_re_excess(chi, primes), |real|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(prime_euler_product(chi, primes, exp_pred), rest), |complex|::zero())",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(|complex|::multiply(prime_euler_product(chi, primes, exp_pred), rest), |complex|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pi1_sphere3_contraction_zero_missing_north_gap",
+      "source": "mathematics/topology/concrete_pi1_sphere3.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(point), |real|::one()), |real|::Le(|real|::inv_nat(bound), |real|::subtract(|real|::one(), point.lo.re))\n    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(\n        s3_north_contraction(point, bound, |real|::zero()),",
+      "new": "    requires |proof|::Identity::<|real|::Real>(|sphere3_geometry|::quat_norm_sq(point), |real|::one())\n    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(\n        s3_north_contraction(point, bound, |real|::zero()),",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_pi1_sphere3_wrong_pole_at_one",
+      "source": "mathematics/topology/concrete_pi1_sphere3.omg",
+      "old": "    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(\n        s3_north_contraction(point, bound, |real|::one()),\n        |sphere3_geometry|::south_pole()\n    )",
+      "new": "    ensures |proof|::Identity::<|sphere3_geometry|::Quat>(\n        s3_north_contraction(point, bound, |real|::one()),\n        |sphere3_geometry|::north_pole()\n    )",
       "expect": "cannot prove"
     }
   ]
