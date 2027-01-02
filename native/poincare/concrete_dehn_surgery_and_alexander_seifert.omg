@@ -1,0 +1,403 @@
+// Concrete zero-axiom 3-Manifold Dehn-Surgery Slope Intersection Algebra,
+// `SL(2, Z)` Dehn-Twist Invariance, Genus-1 Seifert Matrix & Exact Alexander
+// Polynomial Palindromic Symmetry (`\Delta_K(t) == t^2 * \Delta_K(t^{-1})`),
+// Trefoil Knot Alexander Polynomial (`\Delta_{3_1}(t) == t^2 - t + 1`), and
+// Lickorish-Wallace Framed-Link Component/Genus Additivity over Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `dehn_slope_det_antisymm` & `dehn_slope_twist_invariant`:
+//    Boundary-torus slope intersection determinant `Delta((p1, q1), (p2, q2)) = p1*q2 - q1*p2`
+//    is exact antisymmetric (`Delta(s2, s1) == -Delta(s1, s2)`) and invariant under
+//    arbitrary `SL(2, Z)` Dehn twists `(p2, q2) |-> (p2 + k*p1, q2 + k*q1)`.
+// 2. `dehn_surgery_one_over_n_homology_sphere`:
+//    `1/n`-Dehn surgery on any knot in `S^3` satisfies `Delta((1, n), (0, 1)) == 1`,
+//    matching trivial `|H_1| = 1` (integral homology 3-sphere).
+// 3. `seifert_symmetrized_bilinear_symmetry`:
+//    For any 2x2 Seifert matrix `V = [[v11, v12], [v21, v22]]`, the symmetrized
+//    Seifert linking form `M = V + V^T` satisfies exact off-diagonal symmetry
+//    `M_{12} == M_{21}`.
+// 4. `alexander_poly_palindromic_symmetry`:
+//    For ANY genus-1 knot Seifert matrix `V` and ANY `t` with inverse `t_inv`
+//    (`t * t_inv == 1`), proves exact palindromic symmetry of the Alexander polynomial
+//    `\Delta_K(t) = det(t*V - V^T)`:
+//      `t^2 * det(t_inv * V - V^T) == det(t * V - V^T)`!
+// 5. `trefoil_alexander_polynomial_exact`:
+//    For the trefoil knot `3_1` Seifert matrix `V = [[-1, 1], [0, -1]]`, proves
+//      `\Delta_{3_1}(t) == t^2 - t + 1` AND `\Delta_{3_1}(1) == 1`!
+// 6. `framed_link_concat_genus_and_count_additive`:
+//    Over an arbitrary inductive `FramedLinkList`, proves exact additivity of total
+//    Seifert genus and component count across disjoint link union `link_concat`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 0. Core Algebraic Helpers over Cauchy `Real`
+// ---------------------------------------------------------------------------
+
+machine real_neg_sub(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::negate(|real|::subtract(left, right)), |real|::subtract(right, left))
+{
+    |real|::negate_add(left, |real|::negate(right));
+    |real|::negate_involutive(right);
+    |real|::add_comm(|real|::negate(left), right);
+}
+
+machine real_add_four_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), |real|::add(third, fourth)), |real|::add(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    |real|::add_assoc(first, second, |real|::add(third, fourth));
+    |real|::add_assoc(second, third, fourth);
+    |real|::add_comm(second, third);
+    |real|::add_assoc(third, second, fourth);
+    |real|::add_assoc(first, third, |real|::add(second, fourth));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Dehn-Surgery Boundary-Torus Slope Intersection & `SL(2, Z)` Invariance
+// ---------------------------------------------------------------------------
+
+public machine dehn_slope_det(
+    p1: |real|::Real,
+    q1: |real|::Real,
+    p2: |real|::Real,
+    q2: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::multiply(p1, q2), |real|::multiply(q1, p2))
+}
+
+public machine dehn_slope_det_antisymm(
+    p1: |real|::Real,
+    q1: |real|::Real,
+    p2: |real|::Real,
+    q2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dehn_slope_det(p2, q2, p1, q1), |real|::negate(dehn_slope_det(p1, q1, p2, q2)))
+{
+    real_neg_sub(|real|::multiply(p1, q2), |real|::multiply(q1, p2));
+    |real|::mul_comm(p2, q1);
+    |real|::mul_comm(q2, p1);
+}
+
+// Exact `SL(2, Z)` Dehn-twist invariance:
+//   `Delta((p1, q1), (p2 + k*p1, q2 + k*q1)) == Delta((p1, q1), (p2, q2))`:
+public machine dehn_slope_twist_invariant(
+    p1: |real|::Real,
+    q1: |real|::Real,
+    p2: |real|::Real,
+    q2: |real|::Real,
+    k_twist: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dehn_slope_det(p1, q1, |real|::add(p2, |real|::multiply(k_twist, p1)), |real|::add(q2, |real|::multiply(k_twist, q1))), dehn_slope_det(p1, q1, p2, q2))
+{
+    let p1q2: |real|::Real = |real|::multiply(p1, q2);
+    let q1p2: |real|::Real = |real|::multiply(q1, p2);
+    let cross: |real|::Real = |real|::multiply(k_twist, |real|::multiply(p1, q1));
+    |real|::mul_add_left(p1, q2, |real|::multiply(k_twist, q1));
+    |real|::mul_add_left(q1, p2, |real|::multiply(k_twist, p1));
+    // Show `p1 * (k * q1) == k * (p1 * q1)` and `q1 * (k * p1) == k * (p1 * q1)`:
+    |real|::mul_assoc(p1, k_twist, q1);
+    |real|::mul_comm(p1, k_twist);
+    |real|::mul_assoc(k_twist, p1, q1);
+    |real|::mul_assoc(q1, k_twist, p1);
+    |real|::mul_comm(q1, k_twist);
+    |real|::mul_assoc(k_twist, q1, p1);
+    |real|::mul_comm(q1, p1);
+    // Cancel `(p1q2 + cross) - (q1p2 + cross) == p1q2 - q1p2`:
+    |real|::negate_add(q1p2, cross);
+    real_add_four_swap(p1q2, cross, |real|::negate(q1p2), |real|::negate(cross));
+    |real|::add_neg_right(cross);
+    |real|::add_zero_right(|real|::subtract(p1q2, q1p2));
+}
+
+// `1/n`-Dehn surgery has intersection number 1 with the longitude `(0, 1)`:
+public machine dehn_surgery_one_over_n_homology_sphere(
+    n_slope: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(dehn_slope_det(|real|::one(), n_slope, |real|::zero(), |real|::one()), |real|::one())
+{
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_zero_right(n_slope);
+    |real|::sub_zero_right(|real|::one());
+}
+
+// ---------------------------------------------------------------------------
+// 2. Genus-1 Seifert Matrix & Exact Alexander Polynomial Palindromic Symmetry
+// ---------------------------------------------------------------------------
+
+public data Seifert2 [copy] {
+    v11: |real|::Real;
+    v12: |real|::Real;
+    v21: |real|::Real;
+    v22: |real|::Real;
+}
+
+public machine seifert_symmetrized_12(
+    mat: Seifert2
+) -> |real|::Real {
+    |real|::add(mat.v12, mat.v21)
+}
+
+public machine seifert_symmetrized_21(
+    mat: Seifert2
+) -> |real|::Real {
+    |real|::add(mat.v21, mat.v12)
+}
+
+public machine seifert_symmetrized_bilinear_symmetry(
+    mat: Seifert2
+)
+    ensures |proof|::Identity::<|real|::Real>(seifert_symmetrized_12(mat), seifert_symmetrized_21(mat))
+{
+    |real|::add_comm(mat.v12, mat.v21);
+}
+
+// Alexander polynomial `\Delta_K(t) = det(t * V - V^T)` for a 2x2 Seifert matrix:
+public machine alexander_poly2(
+    mat: Seifert2,
+    t_var: |real|::Real
+) -> |real|::Real {
+    let a11: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v11), mat.v11);
+    let a12: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v12), mat.v21);
+    let a21: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v21), mat.v12);
+    let a22: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v22), mat.v22);
+    |real|::subtract(|real|::multiply(a11, a22), |real|::multiply(a12, a21))
+}
+
+machine scale_sub_inv_entry(
+    t_var: |real|::Real,
+    t_inv: |real|::Real,
+    first: |real|::Real,
+    second: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(t_var, t_inv), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(t_var, |real|::subtract(|real|::multiply(t_inv, first), second)), |real|::negate(|real|::subtract(|real|::multiply(t_var, second), first)))
+{
+    |real|::mul_add_left(t_var, |real|::multiply(t_inv, first), |real|::negate(second));
+    |real|::mul_assoc(t_var, t_inv, first);
+    |real|::mul_one_left(first);
+    |real|::negate_mul_right(t_var, second);
+    real_neg_sub(|real|::multiply(t_var, second), first);
+}
+
+machine scale_prod_by_t_sq(
+    t_var: |real|::Real,
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(t_var, t_var), |real|::multiply(left, right)), |real|::multiply(|real|::multiply(t_var, left), |real|::multiply(t_var, right)))
+{
+    |real|::mul_assoc(|real|::multiply(t_var, t_var), left, right);
+    |real|::mul_assoc(t_var, t_var, left);
+    |real|::mul_comm(t_var, left);
+    |real|::mul_assoc(t_var, left, t_var);
+    |real|::mul_assoc(|real|::multiply(t_var, left), t_var, right);
+}
+
+machine neg_mul_neg_eq(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::negate(left), |real|::negate(right)), |real|::multiply(left, right))
+{
+    |real|::negate_mul_left(left, |real|::negate(right));
+    |real|::negate_mul_right(left, right);
+    |real|::negate_involutive(|real|::multiply(left, right));
+}
+
+// 2a. EXACT PALINDROMIC SYMMETRY OF THE ALEXANDER POLYNOMIAL FOR EVERY GENUS-1 KNOT:
+//     `t^2 * \Delta_K(t^{-1}) == \Delta_K(t)`!
+public machine alexander_poly_palindromic_symmetry(
+    mat: Seifert2,
+    t_var: |real|::Real,
+    t_inv: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::multiply(t_var, t_inv), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(t_var, t_var), alexander_poly2(mat, t_inv)), alexander_poly2(mat, t_var))
+{
+    let t2: |real|::Real = |real|::multiply(t_var, t_var);
+    let b11: |real|::Real = |real|::subtract(|real|::multiply(t_inv, mat.v11), mat.v11);
+    let b12: |real|::Real = |real|::subtract(|real|::multiply(t_inv, mat.v12), mat.v21);
+    let b21: |real|::Real = |real|::subtract(|real|::multiply(t_inv, mat.v21), mat.v12);
+    let b22: |real|::Real = |real|::subtract(|real|::multiply(t_inv, mat.v22), mat.v22);
+    let a11: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v11), mat.v11);
+    let a12: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v12), mat.v21);
+    let a21: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v21), mat.v12);
+    let a22: |real|::Real = |real|::subtract(|real|::multiply(t_var, mat.v22), mat.v22);
+    |real|::mul_add_left(t2, |real|::multiply(b11, b22), |real|::negate(|real|::multiply(b12, b21)));
+    |real|::negate_mul_right(t2, |real|::multiply(b12, b21));
+    scale_prod_by_t_sq(t_var, b11, b22);
+    scale_prod_by_t_sq(t_var, b12, b21);
+    scale_sub_inv_entry(t_var, t_inv, mat.v11, mat.v11);
+    scale_sub_inv_entry(t_var, t_inv, mat.v22, mat.v22);
+    scale_sub_inv_entry(t_var, t_inv, mat.v12, mat.v21);
+    scale_sub_inv_entry(t_var, t_inv, mat.v21, mat.v12);
+    neg_mul_neg_eq(a11, a22);
+    neg_mul_neg_eq(a21, a12);
+    |real|::mul_comm(a21, a12);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Exact Trefoil Knot (`3_1`) Alexander Polynomial `\Delta_{3_1}(t) == t^2 - t + 1`
+// ---------------------------------------------------------------------------
+
+public machine trefoil_seifert_matrix(
+) -> Seifert2 {
+    Seifert2 {
+        v11: |real|::negate(|real|::one()),
+        v12: |real|::one(),
+        v21: |real|::zero(),
+        v22: |real|::negate(|real|::one())
+    }
+}
+
+machine trefoil_diag_entry(
+    t_var: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(t_var, |real|::negate(|real|::one())), |real|::negate(|real|::one())), |real|::subtract(|real|::one(), t_var))
+{
+    |real|::negate_mul_right(t_var, |real|::one());
+    |real|::mul_one_right(t_var);
+    |real|::negate_involutive(|real|::one());
+    |real|::add_comm(|real|::negate(t_var), |real|::one());
+}
+
+machine trefoil_sq_one_sub(
+    t_var: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::one(), t_var), |real|::subtract(|real|::one(), t_var)), |real|::add(|real|::subtract(|real|::multiply(t_var, t_var), |real|::add(t_var, t_var)), |real|::one()))
+{
+    let nt: |real|::Real = |real|::negate(t_var);
+    let tt: |real|::Real = |real|::multiply(t_var, t_var);
+    |real|::mul_add_right(|real|::one(), nt, |real|::add(|real|::one(), nt));
+    |real|::mul_one_left(|real|::add(|real|::one(), nt));
+    |real|::mul_add_left(nt, |real|::one(), nt);
+    |real|::mul_one_right(nt);
+    neg_mul_neg_eq(t_var, t_var);
+    // `(1 + -t) + (-t + t^2) == (t^2 + (-t + -t)) + 1`:
+    |real|::add_comm(|real|::one(), nt);
+    |real|::add_comm(nt, tt);
+    real_add_four_swap(nt, |real|::one(), tt, nt);
+    |real|::add_comm(nt, tt);
+    |real|::add_comm(|real|::one(), nt);
+    |real|::add_assoc(tt, nt, |real|::add(nt, |real|::one()));
+    |real|::add_assoc(nt, nt, |real|::one());
+    |real|::add_assoc(tt, |real|::add(nt, nt), |real|::one());
+    |real|::negate_add(t_var, t_var);
+}
+
+public machine trefoil_alexander_polynomial_exact(
+    t_var: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(alexander_poly2(trefoil_seifert_matrix(), t_var), |real|::add(|real|::subtract(|real|::multiply(t_var, t_var), t_var), |real|::one()))
+{
+    let tt: |real|::Real = |real|::multiply(t_var, t_var);
+    trefoil_diag_entry(t_var);
+    trefoil_sq_one_sub(t_var);
+    // Off-diagonal entries: `a12 = t*1 - 0 == t`, `a21 = t*0 - 1 == -1`, so `-(a12 * a21) == t`:
+    |real|::mul_one_right(t_var);
+    |real|::sub_zero_right(t_var);
+    |real|::mul_zero_right(t_var);
+    |real|::add_zero_left(|real|::negate(|real|::one()));
+    |real|::negate_mul_right(t_var, |real|::one());
+    |real|::negate_involutive(t_var);
+    // `((t^2 - (t + t)) + 1) + t == (t^2 - t) + 1`:
+    |real|::negate_add(t_var, t_var);
+    |real|::add_assoc(|real|::subtract(tt, |real|::add(t_var, t_var)), |real|::one(), t_var);
+    |real|::add_comm(|real|::one(), t_var);
+    |real|::add_assoc(|real|::subtract(tt, |real|::add(t_var, t_var)), t_var, |real|::one());
+    |real|::add_assoc(tt, |real|::add(|real|::negate(t_var), |real|::negate(t_var)), t_var);
+    |real|::add_assoc(|real|::negate(t_var), |real|::negate(t_var), t_var);
+    |real|::add_neg_left(t_var);
+    |real|::add_zero_right(|real|::negate(t_var));
+}
+
+public machine trefoil_alexander_at_one()
+    ensures |proof|::Identity::<|real|::Real>(alexander_poly2(trefoil_seifert_matrix(), |real|::one()), |real|::one())
+{
+    trefoil_alexander_polynomial_exact(|real|::one());
+    |real|::mul_one_left(|real|::one());
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_left(|real|::one());
+}
+
+// ---------------------------------------------------------------------------
+// 4. Lickorish-Wallace Framed-Link Component & Genus Additivity
+// ---------------------------------------------------------------------------
+
+public data FramedLinkList {
+    case EmptyLink;
+    case AddComponent(genus: |nat|::Nat, tail: FramedLinkList);
+}
+
+public machine link_component_count(
+    link: FramedLinkList
+) -> |nat|::Nat
+    terminates by link
+{
+    let out: |nat|::Nat = match link {
+        FramedLinkList::EmptyLink -> |nat|::Nat::Zero,
+        FramedLinkList::AddComponent { genus, tail } -> |nat|::Nat::Succ { prev: link_component_count(tail) }
+    };
+    out
+}
+
+public machine link_total_genus(
+    link: FramedLinkList
+) -> |nat|::Nat
+    terminates by link
+{
+    let out: |nat|::Nat = match link {
+        FramedLinkList::EmptyLink -> |nat|::Nat::Zero,
+        FramedLinkList::AddComponent { genus, tail } -> |nat|::add(genus, link_total_genus(tail))
+    };
+    out
+}
+
+public machine link_concat(
+    left: FramedLinkList,
+    right: FramedLinkList
+) -> FramedLinkList
+    terminates by left
+{
+    let out: FramedLinkList = match left {
+        FramedLinkList::EmptyLink -> right,
+        FramedLinkList::AddComponent { genus, tail } -> FramedLinkList::AddComponent { genus: genus, tail: link_concat(tail, right) }
+    };
+    out
+}
+
+public machine framed_link_concat_genus_and_count_additive(
+    left: FramedLinkList,
+    right: FramedLinkList
+)
+    terminates by left
+    ensures |proof|::Identity::<|nat|::Nat>(link_component_count(link_concat(left, right)), |nat|::add(link_component_count(left), link_component_count(right))), |proof|::Identity::<|nat|::Nat>(link_total_genus(link_concat(left, right)), |nat|::add(link_total_genus(left), link_total_genus(right)))
+{
+    transition left {
+        FramedLinkList::EmptyLink -> base(),
+        FramedLinkList::AddComponent { genus, tail } -> step(genus, tail, right)
+    }
+
+    machine base() {
+    }
+
+    machine step(
+        genus: |nat|::Nat,
+        tail: FramedLinkList,
+        right: FramedLinkList
+    ) {
+        framed_link_concat_genus_and_count_additive(tail, right);
+        |nat|::add_assoc(genus, link_total_genus(tail), link_total_genus(right));
+    }
+}

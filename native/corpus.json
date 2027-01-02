@@ -105,6 +105,7 @@
     {"path": "riemann/concrete_quotient_zmod5_quartic_character.omg", "check_at_root": true},
     {"path": "riemann/concrete_gauss_sums_mod5_quadratic_and_quartic.omg", "check_at_root": true},
     {"path": "riemann/concrete_gl2_seesaw_and_second_moment_spanning.omg", "check_at_root": true},
+    {"path": "riemann/concrete_galois_selmer_congruence_and_l_values.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -159,6 +160,7 @@
     {"path": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_surgery_collar_and_connected_sum.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_reduced_volume_and_diffeo_stability.omg", "check_at_root": true},
+    {"path": "poincare/concrete_dehn_surgery_and_alexander_seifert.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2071,6 +2073,34 @@
       "name": "concrete_connected_sum_euler_missing_ih",
       "source": "poincare/concrete_perelman_reduced_volume_and_diffeo_stability.omg",
       "old": "        connected_sum_euler_zero_chain(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_frobenius_congruence_missing_ih",
+      "source": "riemann/concrete_galois_selmer_congruence_and_l_values.omg",
+      "old": "        frobenius_trace_weighted_congruence_chain(modulus, tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_euler_system_divisibility_missing_nonneg",
+      "source": "riemann/concrete_galois_selmer_congruence_and_l_values.omg",
+      "old": "|real|::Nonneg(order_final), ",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_alexander_palindromic_missing_inv_req",
+      "source": "poincare/concrete_dehn_surgery_and_alexander_seifert.omg",
+      "old": "    scale_sub_inv_entry(t_var, t_inv, mat.v12, mat.v21);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_framed_link_concat_missing_ih",
+      "source": "poincare/concrete_dehn_surgery_and_alexander_seifert.omg",
+      "old": "        framed_link_concat_genus_and_count_additive(tail, right);\n",
       "new": "",
       "expect": "cannot prove"
     }
