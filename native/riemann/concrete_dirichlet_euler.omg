@@ -1,0 +1,494 @@
+// Concrete zero-axiom Cauchy `Complex` finite prime-list Euler products over `NatList`
+// (enabled by `CathedralOS/Omega#31220`), concrete conjugate symmetry, exponential lower
+// bounds, exact `Identity<Complex>` invertibility, and concrete conductor-descent zero
+// cancellation `E_L * R == 0 -> R == 0`.
+//
+// Every theorem below is proved directly in Omega's mathematical proof kernel over
+// `{omega}/language/core/math/real.omg` and `mathematics/numbers/complex.omg` with
+// ZERO axioms and ZERO `sorry`:
+// 1. `prime_euler_product_append`:
+//    `E(chi, L1 ++ L2, m) == E(chi, L1, m) * E(chi, L2, m)` (`Identity<Complex>`)
+// 2. `prime_euler_product_norm_sq`:
+//    `|E(chi, L, m)|^2 == prod_{p in L} |1 - chi(p) p^{-(m+1)}|^2`
+// 3. `prime_euler_product_conj`:
+//    `conj(E(chi, L, m)) == prod_{p in L} conj(1 - chi(p) p^{-(m+1)})` (`Identity<Complex>`)
+// 4. `char_excess_nonneg`: nonnegativity of the character real-part excess sum over `NatList`
+// 5. `prime_euler_product_norm_sq_lower_bound`:
+//    whenever `char_re_excess(chi, L) == 0` (i.e. `Re(chi(p)) <= 1` for every `p` in `L`),
+//    `inv_nat(euler_prod_bound(L)) <= |E(chi, L, m)|^2`
+// 6. `prime_euler_product_invertible`:
+//    exact `Identity<Complex>` right-inverse `E(chi, L, m) * inv(E(chi, L, m), bound(L)) == 1`
+// 7. `prime_euler_product_zero_cancel`:
+//    concrete conductor-descent zero cancellation:
+//    if `char_re_excess(chi, L) == 0` and `E(chi, L, m) * rest == 0`, then `rest == 0`
+//    (`Identity<Complex>`).
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/euler_products.omg;
+use mathematics/number_theory/concrete_primes.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_field.omg;
+use mathematics/numbers/complex_norm.omg;
+
+// Callable Dirichlet character evaluated at prime `p = pred2 + 2`.
+public data CharEval = machine(pred2: |nat|::Nat) -> |complex|::Complex reaches none;
+
+// Finite Euler product `prod_{p in primes} (1 - chi(p) * p^{-(exp_pred + 1)})`.
+public machine prime_euler_product(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+) -> |complex|::Complex
+    terminates by primes
+{
+    let outcome: |complex|::Complex = match primes {
+        |concrete_primes|::NatList::Empty -> |complex|::one(),
+        |concrete_primes|::NatList::Cons { head, tail } -> |complex|::multiply(
+            |concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred),
+            prime_euler_product(chi, tail, exp_pred)
+        )
+    };
+    outcome
+}
+
+// Product of squared norms `prod_{p in primes} |1 - chi(p) * p^{-(exp_pred + 1)}|^2`.
+public machine prime_euler_product_norm_sq_val(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+) -> |real|::Real
+    terminates by primes
+{
+    let outcome: |real|::Real = match primes {
+        |concrete_primes|::NatList::Empty -> |real|::one(),
+        |concrete_primes|::NatList::Cons { head, tail } -> |real|::multiply(
+            |complex|::norm_sq(|concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred)),
+            prime_euler_product_norm_sq_val(chi, tail, exp_pred)
+        )
+    };
+    outcome
+}
+
+// Conjugated finite Euler product `prod_{p in primes} conj(1 - chi(p) * p^{-(exp_pred + 1)})`.
+public machine prime_euler_product_conj_val(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+) -> |complex|::Complex
+    terminates by primes
+{
+    let outcome: |complex|::Complex = match primes {
+        |concrete_primes|::NatList::Empty -> |complex|::one(),
+        |concrete_primes|::NatList::Cons { head, tail } -> |complex|::multiply(
+            |complex|::conjugate(|concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred)),
+            prime_euler_product_conj_val(chi, tail, exp_pred)
+        )
+    };
+    outcome
+}
+
+// Concrete reciprocal lower-bound index `bound(L)` such that
+// `inv_nat(bound(L)) == (1 / 4)^len(L)`.
+public machine euler_prod_bound(
+    primes: |concrete_primes|::NatList
+) -> |nat|::Nat
+    terminates by primes
+{
+    let outcome: |nat|::Nat = match primes {
+        |concrete_primes|::NatList::Empty -> |nat|::Nat::Zero,
+        |concrete_primes|::NatList::Cons { head, tail } -> |real|::prod_bound(
+            |real|::sq_bound(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }),
+            euler_prod_bound(tail)
+        )
+    };
+    outcome
+}
+
+// Nonnegative excess detector `pos_part(x) = |x| + x`:
+// always `>= 0`, and equals `0` iff `x <= 0`.
+public machine pos_part(
+    value: |real|::Real
+) -> |real|::Real {
+    |real|::add(|real|::abs(value), value)
+}
+
+// Accumulated real-part excess `sum_{p in primes} pos_part(Re(chi(p)) - 1)`.
+// Vanishes iff `Re(chi(p)) <= 1` for every prime `p` in `primes`.
+public machine char_re_excess(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList
+) -> |real|::Real
+    terminates by primes
+{
+    let outcome: |real|::Real = match primes {
+        |concrete_primes|::NatList::Empty -> |real|::zero(),
+        |concrete_primes|::NatList::Cons { head, tail } -> |real|::add(
+            pos_part(|real|::subtract((invoke chi(head)).re, |real|::one())),
+            char_re_excess(chi, tail)
+        )
+    };
+    outcome
+}
+
+// Helper: `1 * z == z` (`Identity<Complex>`).
+machine complex_mul_one_left_eq(
+    value: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), value), value)
+{
+    |complex|::mul_one_left_re(value);
+    |complex|::mul_one_left_im(value);
+}
+
+// Helper: `(a * b) * c == a * (b * c)` (`Identity<Complex>`).
+machine complex_mul_assoc_eq(
+    first: |complex|::Complex,
+    second: |complex|::Complex,
+    third: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(|complex|::multiply(first, second), third),
+        |complex|::multiply(first, |complex|::multiply(second, third))
+    )
+{
+    |complex_norm|::mul_assoc_re(first, second, third);
+    |complex_norm|::mul_assoc_im(first, second, third);
+}
+
+// Helper: `conj(a * b) == conj(a) * conj(b)` (`Identity<Complex>`).
+machine complex_conj_mul_eq(
+    first: |complex|::Complex,
+    second: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::conjugate(|complex|::multiply(first, second)),
+        |complex|::multiply(|complex|::conjugate(first), |complex|::conjugate(second))
+    )
+{
+    |complex_norm|::conjugate_mul_re(first, second);
+    |complex_norm|::conjugate_mul_im(first, second);
+}
+
+// 1. Concrete Finite Euler Product Multiplicativity over Prime List Append:
+//    `E(chi, L1 ++ L2, m) == E(chi, L1, m) * E(chi, L2, m)`.
+public machine prime_euler_product_append(
+    chi: CharEval,
+    left: |concrete_primes|::NatList,
+    right: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+)
+    terminates by left
+    ensures |proof|::Identity::<|complex|::Complex>(
+        prime_euler_product(chi, |concrete_primes|::nat_list_append(left, right), exp_pred),
+        |complex|::multiply(prime_euler_product(chi, left, exp_pred), prime_euler_product(chi, right, exp_pred))
+    )
+{
+    transition left {
+        |concrete_primes|::NatList::Empty -> empty_case(chi, right, exp_pred),
+        |concrete_primes|::NatList::Cons { head, tail } -> cons_case(chi, head, tail, right, exp_pred)
+    }
+
+    machine empty_case(
+        chi: CharEval,
+        right: |concrete_primes|::NatList,
+        exp_pred: |nat|::Nat
+    ) {
+        complex_mul_one_left_eq(prime_euler_product(chi, right, exp_pred));
+    }
+
+    machine cons_case(
+        chi: CharEval,
+        head: |nat|::Nat,
+        tail: |concrete_primes|::NatList,
+        right: |concrete_primes|::NatList,
+        exp_pred: |nat|::Nat
+    ) {
+        prime_euler_product_append(chi, tail, right, exp_pred);
+        complex_mul_assoc_eq(
+            |concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred),
+            prime_euler_product(chi, tail, exp_pred),
+            prime_euler_product(chi, right, exp_pred)
+        );
+    }
+}
+
+// 2. Concrete Finite Euler Product Norm-Squared Multiplicativity:
+//    `|E(chi, L, m)|^2 == prod_{p in L} |1 - chi(p) p^{-(m+1)}|^2`.
+public machine prime_euler_product_norm_sq(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+)
+    terminates by primes
+    ensures |proof|::Identity::<|real|::Real>(
+        |complex|::norm_sq(prime_euler_product(chi, primes, exp_pred)),
+        prime_euler_product_norm_sq_val(chi, primes, exp_pred)
+    )
+{
+    transition primes {
+        |concrete_primes|::NatList::Empty -> empty_case(),
+        |concrete_primes|::NatList::Cons { head, tail } -> cons_case(chi, head, tail, exp_pred)
+    }
+
+    machine empty_case() {
+        |complex|::norm_sq_one();
+    }
+
+    machine cons_case(
+        chi: CharEval,
+        head: |nat|::Nat,
+        tail: |concrete_primes|::NatList,
+        exp_pred: |nat|::Nat
+    ) {
+        prime_euler_product_norm_sq(chi, tail, exp_pred);
+        |complex_norm|::norm_sq_mul(
+            |concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred),
+            prime_euler_product(chi, tail, exp_pred)
+        );
+    }
+}
+
+// 3. Concrete Finite Euler Product Conjugate Symmetry:
+//    `conj(E(chi, L, m)) == prod_{p in L} conj(1 - chi(p) p^{-(m+1)})`.
+public machine prime_euler_product_conj(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+)
+    terminates by primes
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::conjugate(prime_euler_product(chi, primes, exp_pred)),
+        prime_euler_product_conj_val(chi, primes, exp_pred)
+    )
+{
+    transition primes {
+        |concrete_primes|::NatList::Empty -> empty_case(),
+        |concrete_primes|::NatList::Cons { head, tail } -> cons_case(chi, head, tail, exp_pred)
+    }
+
+    machine empty_case() {
+        |real|::negate_zero();
+    }
+
+    machine cons_case(
+        chi: CharEval,
+        head: |nat|::Nat,
+        tail: |concrete_primes|::NatList,
+        exp_pred: |nat|::Nat
+    ) {
+        prime_euler_product_conj(chi, tail, exp_pred);
+        complex_conj_mul_eq(
+            |concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred),
+            prime_euler_product(chi, tail, exp_pred)
+        );
+    }
+}
+
+// Helper: `0 <= pos_part(x)` for every `x: Real`.
+machine pos_part_nonneg(
+    value: |real|::Real
+)
+    ensures |real|::Nonneg(pos_part(value))
+{
+    |real|::neg_le_abs_self(value);
+    |real|::negate_involutive(value);
+}
+
+// 4. Nonnegativity of `char_re_excess(chi, primes)`.
+public machine char_re_excess_nonneg(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList
+)
+    terminates by primes
+    ensures |real|::Nonneg(char_re_excess(chi, primes))
+{
+    transition primes {
+        |concrete_primes|::NatList::Empty -> empty_case(),
+        |concrete_primes|::NatList::Cons { head, tail } -> cons_case(chi, head, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        chi: CharEval,
+        head: |nat|::Nat,
+        tail: |concrete_primes|::NatList
+    ) {
+        pos_part_nonneg(|real|::subtract((invoke chi(head)).re, |real|::one()));
+        char_re_excess_nonneg(chi, tail);
+        |real|::nonneg_add(
+            pos_part(|real|::subtract((invoke chi(head)).re, |real|::one())),
+            char_re_excess(chi, tail)
+        );
+    }
+}
+
+// Helper: if `0 <= a`, `0 <= b`, and `a + b == 0`, then `a == 0`.
+machine nonneg_add_zero_left(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(left, |real|::zero())
+{
+    // `0 <= left` => `Le(0, left)`.
+    |real|::negate_zero();
+    |real|::add_zero_right(left);
+    // `0 - left == right >= 0` => `Le(left, 0)`:
+    |real|::add_comm(left, right);
+    |real|::add_assoc(right, left, |real|::negate(left));
+    |real|::add_neg_right(left);
+    |real|::add_zero_right(right);
+    |real|::le_antisymm(left, |real|::zero());
+}
+
+// Helper: if `0 <= a`, `0 <= b`, and `a + b == 0`, then `b == 0`.
+machine nonneg_add_zero_right(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    requires |real|::Nonneg(left), |real|::Nonneg(right), |proof|::Identity::<|real|::Real>(|real|::add(left, right), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(right, |real|::zero())
+{
+    |real|::add_comm(left, right);
+    nonneg_add_zero_left(right, left);
+}
+
+// Helper: if `pos_part(re - 1) == 0`, then `re <= 1`.
+machine le_one_of_pos_part_sub_one_zero(
+    re_val: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(pos_part(|real|::subtract(re_val, |real|::one())), |real|::zero())
+    ensures |real|::Le(re_val, |real|::one())
+{
+    let diff: |real|::Real = |real|::subtract(re_val, |real|::one());
+    // `abs(diff) + diff == 0` => `abs(diff) == -diff == 1 - re_val`, and `0 <= abs(diff)`!
+    |real|::nonneg_abs(diff);
+    |real|::add_assoc(|real|::abs(diff), diff, |real|::negate(diff));
+    |real|::add_neg_right(diff);
+    |real|::add_zero_right(|real|::abs(diff));
+    |real|::add_zero_left(|real|::negate(diff));
+    |real|::negate_add(re_val, |real|::negate(|real|::one()));
+    |real|::negate_involutive(|real|::one());
+    |real|::add_comm(|real|::negate(re_val), |real|::one());
+}
+
+// 5. Concrete Exponential Lower Bound on Finite Prime Euler Products:
+//    whenever `char_re_excess(chi, L) == 0` (`Re(chi(p)) <= 1` for every `p` in `L`),
+//    `inv_nat(euler_prod_bound(L)) <= |E(chi, L, m)|^2` (i.e., `(1/4)^len(L) <= |E|^2`).
+public machine prime_euler_product_norm_sq_lower_bound(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+)
+    terminates by primes
+    requires |proof|::Identity::<|real|::Real>(char_re_excess(chi, primes), |real|::zero())
+    ensures |real|::Le(
+        |real|::inv_nat(euler_prod_bound(primes)),
+        |complex|::norm_sq(prime_euler_product(chi, primes, exp_pred))
+    )
+{
+    transition primes {
+        |concrete_primes|::NatList::Empty -> empty_case(),
+        |concrete_primes|::NatList::Cons { head, tail } -> cons_case(chi, head, tail, exp_pred)
+    }
+
+    machine empty_case() {
+        |real|::inv_nat_zero();
+        |complex|::norm_sq_one();
+        |real|::le_refl(|real|::one());
+    }
+
+    machine cons_case(
+        chi: CharEval,
+        head: |nat|::Nat,
+        tail: |concrete_primes|::NatList,
+        exp_pred: |nat|::Nat
+    ) {
+        let head_exc: |real|::Real = pos_part(|real|::subtract((invoke chi(head)).re, |real|::one()));
+        let tail_exc: |real|::Real = char_re_excess(chi, tail);
+        pos_part_nonneg(|real|::subtract((invoke chi(head)).re, |real|::one()));
+        char_re_excess_nonneg(chi, tail);
+        nonneg_add_zero_left(head_exc, tail_exc);
+        nonneg_add_zero_right(head_exc, tail_exc);
+        le_one_of_pos_part_sub_one_zero((invoke chi(head)).re);
+        |concrete_primes|::prime_euler_factor_norm_sq_ge_quarter(invoke chi(head), head, exp_pred);
+        prime_euler_product_norm_sq_lower_bound(chi, tail, exp_pred);
+        |euler_products|::complex_product_bound_step(
+            |concrete_primes|::prime_euler_factor(invoke chi(head), head, exp_pred),
+            prime_euler_product(chi, tail, exp_pred),
+            |real|::sq_bound(|nat|::Nat::Succ { prev: |nat|::Nat::Zero }),
+            euler_prod_bound(tail)
+        );
+    }
+}
+
+// Helper: concrete complex right-inverse (`Identity<Complex>`) from a norm-squared floor.
+machine complex_mul_inv_right_eq(
+    value: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(value, |complex_field|::inv(value, bound)),
+        |complex|::one()
+    )
+{
+    |complex_field|::mul_inv_right_re(value, bound);
+    |complex_field|::mul_inv_right_im(value, bound);
+}
+
+// 6. Concrete Invertibility of Finite Prime Euler Products (`Identity<Complex>`):
+//    `E(chi, L, m) * inv(E(chi, L, m), euler_prod_bound(L)) == 1`.
+public machine prime_euler_product_invertible(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(char_re_excess(chi, primes), |real|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(
+        |complex|::multiply(
+            prime_euler_product(chi, primes, exp_pred),
+            |complex_field|::inv(prime_euler_product(chi, primes, exp_pred), euler_prod_bound(primes))
+        ),
+        |complex|::one()
+    )
+{
+    prime_euler_product_norm_sq_lower_bound(chi, primes, exp_pred);
+    complex_mul_inv_right_eq(prime_euler_product(chi, primes, exp_pred), euler_prod_bound(primes));
+}
+
+// Helper: concrete complex zero cancellation (`Identity<Complex>`) from a norm-squared floor.
+machine complex_zero_cancel_left_eq(
+    factor: |complex|::Complex,
+    rest: |complex|::Complex,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(factor)), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(factor, rest), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(rest, |complex|::zero())
+{
+    |complex_dirichlet|::complex_eq_re(|complex|::multiply(factor, rest), |complex|::zero());
+    |complex_dirichlet|::complex_eq_im(|complex|::multiply(factor, rest), |complex|::zero());
+    |complex_field|::eq_zero_of_mul_eq_zero_left_re(factor, rest, bound);
+    |complex_field|::eq_zero_of_mul_eq_zero_left_im(factor, rest, bound);
+}
+
+// 7. Concrete Conductor-Descent Zero Cancellation over Finite Prime Lists (`NatList`):
+//    if `char_re_excess(chi, L) == 0` and `E(chi, L, m) * rest == 0`,
+//    then `rest == 0` (exact `Identity<Complex>`).
+public machine prime_euler_product_zero_cancel(
+    chi: CharEval,
+    primes: |concrete_primes|::NatList,
+    exp_pred: |nat|::Nat,
+    rest: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(char_re_excess(chi, primes), |real|::zero()), |proof|::Identity::<|complex|::Complex>(|complex|::multiply(prime_euler_product(chi, primes, exp_pred), rest), |complex|::zero())
+    ensures |proof|::Identity::<|complex|::Complex>(rest, |complex|::zero())
+{
+    prime_euler_product_norm_sq_lower_bound(chi, primes, exp_pred);
+    complex_zero_cancel_left_eq(prime_euler_product(chi, primes, exp_pred), rest, euler_prod_bound(primes));
+}

@@ -322,6 +322,15 @@ without legacy baggage.
   `gallery_boundary_l1_nonneg`, `gallery_diff_le_boundary_l1`,
   `top_cycle_const_along_gallery`, and concrete non-compact top-cycle vanishing
   `noncompact_top_cycle_vanishes` (`H_3(M) = 0`)).
+- `mathematics/topology/concrete_pi1_sphere3.omg`: 17 concrete zero-axiom
+  Cauchy `Real`/`Vec3`/`Quat` theorems for `S^3` path homotopy and chart
+  contractibility (`linear_homotopy_at_zero/one/const`,
+  `stereo_north_inv_zero_eq_south_pole`, `stereo_south_inv_zero_eq_north_pole`,
+  `stereo_north_fwd_south_pole`, `stereo_south_fwd_north_pole`, explicit
+  basepoint-preserving `S^3`-valued chart contractions
+  `s3_north_contraction_on_s3/at_zero/at_one/fixes_south_pole`,
+  `s3_south_contraction_on_s3/at_one/fixes_north_pole`, and concrete
+  path-connectedness `s3_north_path_on_s3/at_zero/at_one`).
 - `riemann/statements.omg`: Native Omega statements of RH and GRH
   (`RiemannZetaZerosOnLine`, `DirichletLNonvanishingRightOfHalf`,
   `DirichletLZerosOnLine`, `PrimitiveDirichletLZerosOnLine`) and verified
@@ -416,6 +425,13 @@ without legacy baggage.
   `abs_two_reassoc_of_mul_abs`, `averaging_err_budget_of_log_ge_45`,
   `count_budget_le_mul_len`, `raw_index_le_target_of_items`,
   `index_le_mono_transfer`, `covolume_height_and_determinant_ratio`).
+- `riemann/concrete_dirichlet_euler.omg`: 7 concrete zero-axiom Cauchy `Complex`
+  theorems over finite prime lists (`NatList`, enabled by `Omega #31220`):
+  `prime_euler_product_append`, `prime_euler_product_norm_sq`,
+  `prime_euler_product_conj`, `char_re_excess_nonneg`, exponential lower bound
+  `prime_euler_product_norm_sq_lower_bound`, exact `Identity<Complex>`
+  invertibility `prime_euler_product_invertible`, and concrete conductor-descent
+  zero cancellation `prime_euler_product_zero_cancel`.
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
