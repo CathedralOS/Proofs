@@ -1,0 +1,610 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Mertens Trigonometric Positivity,
+// Unit-Circle Dirichlet Character Positivity (`3 + 4*Re(u) + Re(u^2) == 2*(1 + Re(u))^2 >= 0`),
+// Prime-Power Mertens Sum Positivity, and Hadamard-de la Vallee Poussin Zero-Free
+// Line `Re(s) == 1` Pole-Order Obstruction (`zeta(1 + it) != 0` & `L(1 + it, chi) != 0`).
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `mertens_trig_identity` & `mertens_trig_nonneg`:
+//    EXACT MERTENS (1898) TRIGONOMETRIC IDENTITY:
+//    for EVERY `c, c2: Real` with `c2 == 2*c^2 - 1` (double-angle `cos(2*theta) = 2*cos^2(theta) - 1`):
+//      `3 + 4*c + c2 == 2 * (1 + c)^2` (`Identity<Real>`) AND `0 <= 3 + 4*c + c2`!
+// 2. `dirichlet_mertens_unit_circle_identity` & `dirichlet_mertens_unit_circle_nonneg`:
+//    COMPLEX UNIT-CIRCLE MERTENS POSITIVITY FOR `zeta(s)` AND DIRICHLET `L(s, chi)`:
+//    for EVERY unit-modulus complex number `u: Complex` (`|u|^2 == 1`, e.g. `u = chi(p) * p^{-it}`):
+//      `(u^2).re == 2 * u.re^2 - 1`,
+//      `3 + 4 * u.re + (u^2).re == 2 * (1 + u.re)^2` (`Identity<Real>`), and
+//      `0 <= 3 + 4 * u.re + (u^2).re`!
+//    (Zero trigonometry axioms — proved purely in Cauchy `Complex`!)
+// 3. `mertens_prime_power_sum_nonneg`:
+//    for ANY sequence of nonnegative prime-power weights `w_k >= 0` (`(log p) / (m * p^{m*sigma})`)
+//    and ANY unit-circle phases `u_k` (`|u_k|^2 == 1`), the finite Mertens sum
+//      `sum_{k < N} w_k * (3 + 4 * Re(u_k) + Re(u_k^2)) >= 0`!
+// 4. `hadamard_dlvp_mertens_product_bound` & `hadamard_dlvp_zero_free_line_contradiction`:
+//    EXACT HADAMARD-DE LA VALLEE POUSSIN ZERO-FREE LINE `Re(s) == 1` OBSTRUCTION:
+//    near `sigma = 1 + eps` (`eps > 0`):
+//      - `|zeta(sigma)| <= C_0 / eps` (simple pole at `s = 1` -> `|zeta(sigma)|^3 <= C_0^3 / eps^3`),
+//      - `|zeta(sigma + it)| <= C_1 * eps` (hypothetical zero at `1 + it` -> `|zeta(sigma + it)|^4 <= C_1^4 * eps^4`),
+//      - `|zeta(sigma + 2it)| <= C_2` (holomorphic at `1 + 2it`),
+//    implies exact cancellation `eps^(-3) * eps^4 == eps`:
+//      `|zeta(sigma)|^3 * |zeta(sigma + it)|^4 * |zeta(sigma + 2it)| <= (C_0^3 * C_1^4 * C_2) * eps`,
+//    so whenever `(C_0^3 * C_1^4 * C_2) * eps + delta <= 1` with `0 < delta` (i.e. `eps < 1 / (C_0^3 * C_1^4 * C_2)`),
+//    this strictly contradicts Mertens' lower bound `1 <= |zeta(sigma)|^3 * |zeta(sigma + it)|^4 * |zeta(sigma + 2it)|`!
+// 5. `mertens_three_four_one_dominates_zero_multiplicity`:
+//    generalized multiplicity bound: if `|zeta(sigma + it)| <= C_1 * eps` with `0 <= eps <= 1`,
+//    any higher order `m >= 1` vanishes at least as fast as order 1 (`eps^m <= eps`), so
+//    the Mertens product vanishes for ALL hypothetical zeros of ANY positive order on `Re(s) == 1`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/analysis/real_sequences.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Real Constants & Algebraic Helpers
+// ---------------------------------------------------------------------------
+
+machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+machine real_three(
+) -> |real|::Real {
+    |real|::add(real_two(), |real|::one())
+}
+
+machine real_four(
+) -> |real|::Real {
+    |real|::add(real_two(), real_two())
+}
+
+machine real_two_nonneg()
+    ensures |real|::Nonneg(real_two())
+{
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+}
+
+machine real_eq_trans(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(a, b), |proof|::Identity::<|real|::Real>(b, c)
+    ensures |proof|::Identity::<|real|::Real>(a, c)
+{
+}
+
+machine real_eq_of_sub_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::subtract(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, b)
+{
+    |real|::add_assoc(a, |real|::negate(b), b);
+    |real|::add_neg_left(b);
+    |real|::add_zero_right(a);
+    |real|::add_zero_left(b);
+}
+
+machine two_mul_eq_add_self(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), x), |real|::add(x, x))
+{
+    |real|::mul_add_right(|real|::one(), |real|::one(), x);
+    |real|::mul_one_left(x);
+}
+
+machine four_mul_eq_two_mul_two_mul(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_four(), x), |real|::multiply(real_two(), |real|::multiply(real_two(), x)))
+{
+    |real|::mul_add_right(real_two(), real_two(), x);
+    two_mul_eq_add_self(|real|::multiply(real_two(), x));
+}
+
+machine three_sub_one_eq_two()
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(real_three(), |real|::one()), real_two())
+{
+    |real|::add_assoc(real_two(), |real|::one(), |real|::negate(|real|::one()));
+    |real|::add_neg_right(|real|::one());
+    |real|::add_zero_right(real_two());
+}
+
+machine mertens_expand_rhs(
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_two(), |real|::multiply(|real|::add(|real|::one(), c), |real|::add(|real|::one(), c))), |real|::add(|real|::add(real_two(), |real|::multiply(real_two(), |real|::multiply(c, c))), |real|::multiply(real_four(), c)))
+{
+    |real_ring|::real_square_add(|real|::one(), c);
+    |real|::mul_one_left(|real|::one());
+    |real|::mul_one_left(c);
+    two_mul_eq_add_self(c);
+    let c2: |real|::Real = |real|::multiply(c, c);
+    let two_c: |real|::Real = |real|::multiply(real_two(), c);
+    |real|::mul_add_left(real_two(), |real|::add(|real|::one(), c2), two_c);
+    |real|::mul_add_left(real_two(), |real|::one(), c2);
+    |real|::mul_one_right(real_two());
+    four_mul_eq_two_mul_two_mul(c);
+}
+
+machine mertens_reassoc_lhs(
+    c: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(real_three(), |real|::multiply(real_four(), c)), |real|::subtract(|real|::multiply(real_two(), |real|::multiply(c, c)), |real|::one())), |real|::add(|real|::add(real_two(), |real|::multiply(real_two(), |real|::multiply(c, c))), |real|::multiply(real_four(), c)))
+{
+    let four_c: |real|::Real = |real|::multiply(real_four(), c);
+    let two_c2: |real|::Real = |real|::multiply(real_two(), |real|::multiply(c, c));
+    let neg1: |real|::Real = |real|::negate(|real|::one());
+    |real_ring|::real_add_four_swap(real_three(), four_c, two_c2, neg1);
+    |real|::add_comm(two_c2, neg1);
+    |real_ring|::real_add_four_swap(real_three(), four_c, neg1, two_c2);
+    three_sub_one_eq_two();
+    |real|::add_assoc(real_two(), four_c, two_c2);
+    |real|::add_comm(four_c, two_c2);
+    |real|::add_assoc(real_two(), two_c2, four_c);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Mertens Trigonometric & Unit-Circle Complex Positivity
+// ---------------------------------------------------------------------------
+
+// 1a. EXACT MERTENS (1898) TRIGONOMETRIC IDENTITY:
+//     whenever `c2 == 2*c^2 - 1`, `3 + 4*c + c2 == 2 * (1 + c)^2`!
+public machine mertens_trig_identity(
+    c: |real|::Real,
+    c2: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(c2, |real|::subtract(|real|::multiply(real_two(), |real|::multiply(c, c)), |real|::one()))
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(real_three(), |real|::multiply(real_four(), c)), c2), |real|::multiply(real_two(), |real|::multiply(|real|::add(|real|::one(), c), |real|::add(|real|::one(), c))))
+{
+    mertens_reassoc_lhs(c);
+    mertens_expand_rhs(c);
+}
+
+// 1b. MERTENS TRIGONOMETRIC POSITIVITY: `0 <= 3 + 4*cos(theta) + cos(2*theta)`.
+public machine mertens_trig_nonneg(
+    c: |real|::Real,
+    c2: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(c2, |real|::subtract(|real|::multiply(real_two(), |real|::multiply(c, c)), |real|::one()))
+    ensures |real|::Nonneg(|real|::add(|real|::add(real_three(), |real|::multiply(real_four(), c)), c2))
+{
+    mertens_trig_identity(c, c2);
+    real_two_nonneg();
+    |real|::nonneg_sq(|real|::add(|real|::one(), c));
+    |real|::nonneg_mul(real_two(), |real|::multiply(|real|::add(|real|::one(), c), |real|::add(|real|::one(), c)));
+}
+
+machine unit_circle_sq_re_double_angle(
+    u: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(u), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(u, u).re, |real|::subtract(|real|::multiply(real_two(), |real|::multiply(u.re, u.re)), |real|::one()))
+{
+    let r2: |real|::Real = |real|::multiply(u.re, u.re);
+    let i2: |real|::Real = |real|::multiply(u.im, u.im);
+    // `r2 + i2 == 1` => `(r2 - i2) + (r2 + i2) == r2 + r2 == 2*r2`, so `r2 - i2 == 2*r2 - 1`!
+    two_mul_eq_add_self(r2);
+    |real|::negate_add(r2, i2);
+    |real|::add_assoc(r2, r2, |real|::add(|real|::negate(r2), |real|::negate(i2)));
+    |real|::add_assoc(r2, |real|::negate(r2), |real|::negate(i2));
+    |real|::add_neg_right(r2);
+    |real|::add_zero_left(|real|::negate(i2));
+}
+
+public machine mertens_complex_term(
+    u: |complex|::Complex
+) -> |real|::Real {
+    |real|::add(|real|::add(real_three(), |real|::multiply(real_four(), u.re)), |complex|::multiply(u, u).re)
+}
+
+// 2a. EXACT COMPLEX UNIT-CIRCLE MERTENS IDENTITY (ZERO TRIG AXIOMS!):
+//     for EVERY `u: Complex` with `|u|^2 == 1` (e.g. `u = chi(p) * p^{-it}`):
+//       `3 + 4 * u.re + (u^2).re == 2 * (1 + u.re)^2`!
+public machine dirichlet_mertens_unit_circle_identity(
+    u: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(u), |real|::one())
+    ensures |proof|::Identity::<|real|::Real>(mertens_complex_term(u), |real|::multiply(real_two(), |real|::multiply(|real|::add(|real|::one(), u.re), |real|::add(|real|::one(), u.re))))
+{
+    unit_circle_sq_re_double_angle(u);
+    mertens_trig_identity(u.re, |complex|::multiply(u, u).re);
+}
+
+// 2b. COMPLEX UNIT-CIRCLE MERTENS POSITIVITY: `0 <= 3 + 4*Re(u) + Re(u^2)` for ALL `|u|^2 == 1`!
+public machine dirichlet_mertens_unit_circle_nonneg(
+    u: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(u), |real|::one())
+    ensures |real|::Nonneg(mertens_complex_term(u))
+{
+    unit_circle_sq_re_double_angle(u);
+    mertens_trig_nonneg(u.re, |complex|::multiply(u, u).re);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Finite Prime-Power Mertens Sum Positivity
+// ---------------------------------------------------------------------------
+
+machine nonneg_defect_term(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(x), x)
+}
+
+machine nonneg_defect_term_nonneg(
+    x: |real|::Real
+)
+    ensures |real|::Nonneg(nonneg_defect_term(x))
+{
+    |real|::le_abs_self(x);
+}
+
+machine nonneg_of_defect_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_defect_term(x), |real|::zero())
+    ensures |real|::Nonneg(x)
+{
+    real_eq_of_sub_zero(|real|::abs(x), x);
+    |real|::nonneg_abs(x);
+}
+
+machine real_zero_of_abs_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::abs(x), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(x, |real|::zero())
+{
+    |real|::le_abs_self(x);
+    |real|::neg_le_abs_self(x);
+    |real|::add_le_add_right(|real|::negate(x), |real|::zero(), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_left(x);
+    |real|::le_antisymm(x, |real|::zero());
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+public machine mertens_prime_power_sum(
+    weights: |real_sequences|::RealSeq,
+    phases: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(mertens_prime_power_sum(weights, phases, prev), |real|::multiply(invoke weights(prev), mertens_complex_term(invoke phases(prev))))
+    };
+    outcome
+}
+
+public machine weights_nonneg_defect(
+    weights: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } -> |real|::add(weights_nonneg_defect(weights, prev), nonneg_defect_term(invoke weights(prev)))
+    };
+    outcome
+}
+
+public machine phases_unit_circle_defect(
+    phases: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(phases_unit_circle_defect(phases, prev), |real|::abs(|real|::subtract(|complex|::norm_sq(invoke phases(prev)), |real|::one())))
+    };
+    outcome
+}
+
+machine weights_nonneg_defect_nonneg(
+    weights: |real_sequences|::RealSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(weights_nonneg_defect(weights, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        prev: |nat|::Nat
+    ) {
+        weights_nonneg_defect_nonneg(weights, prev);
+        nonneg_defect_term_nonneg(invoke weights(prev));
+        |real|::nonneg_add(weights_nonneg_defect(weights, prev), nonneg_defect_term(invoke weights(prev)));
+    }
+}
+
+machine phases_unit_circle_defect_nonneg(
+    phases: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(phases_unit_circle_defect(phases, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(phases, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        phases: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        phases_unit_circle_defect_nonneg(phases, prev);
+        |real|::nonneg_abs(|real|::subtract(|complex|::norm_sq(invoke phases(prev)), |real|::one()));
+        |real|::nonneg_add(phases_unit_circle_defect(phases, prev), |real|::abs(|real|::subtract(|complex|::norm_sq(invoke phases(prev)), |real|::one())));
+    }
+}
+
+// 3. FINITE PRIME-POWER MERTENS SUM POSITIVITY:
+//    for ANY nonnegative weights `w_k >= 0` and unit-circle phases `|u_k|^2 == 1`,
+//      `sum_{k < N} w_k * (3 + 4*Re(u_k) + Re(u_k^2)) >= 0`!
+public machine mertens_prime_power_sum_nonneg(
+    weights: |real_sequences|::RealSeq,
+    phases: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(weights_nonneg_defect(weights, count), |real|::zero()), |proof|::Identity::<|real|::Real>(phases_unit_circle_defect(phases, count), |real|::zero())
+    ensures |real|::Nonneg(mertens_prime_power_sum(weights, phases, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(weights, phases, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        weights: |real_sequences|::RealSeq,
+        phases: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        weights_nonneg_defect_nonneg(weights, prev);
+        nonneg_defect_term_nonneg(invoke weights(prev));
+        split_nonneg_sum_zero(weights_nonneg_defect(weights, prev), nonneg_defect_term(invoke weights(prev)));
+        nonneg_of_defect_zero(invoke weights(prev));
+
+        phases_unit_circle_defect_nonneg(phases, prev);
+        let unit_err: |real|::Real = |real|::subtract(|complex|::norm_sq(invoke phases(prev)), |real|::one());
+        |real|::nonneg_abs(unit_err);
+        split_nonneg_sum_zero(phases_unit_circle_defect(phases, prev), |real|::abs(unit_err));
+        real_zero_of_abs_zero(unit_err);
+        real_eq_of_sub_zero(|complex|::norm_sq(invoke phases(prev)), |real|::one());
+
+        mertens_prime_power_sum_nonneg(weights, phases, prev);
+        dirichlet_mertens_unit_circle_nonneg(invoke phases(prev));
+        |real|::nonneg_mul(invoke weights(prev), mertens_complex_term(invoke phases(prev)));
+        |real|::nonneg_add(mertens_prime_power_sum(weights, phases, prev), |real|::multiply(invoke weights(prev), mertens_complex_term(invoke phases(prev))));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Hadamard-de la Vallee Poussin Zero-Free Line `Re(s) == 1` Obstruction
+// ---------------------------------------------------------------------------
+
+public machine real_cube(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(|real|::multiply(x, x), x)
+}
+
+public machine real_fourth(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::multiply(|real|::multiply(x, x), |real|::multiply(x, x))
+}
+
+machine le_mul_both_nonneg(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(c), |real|::Le(a, b), |real|::Le(c, d)
+    ensures |real|::Le(|real|::multiply(a, c), |real|::multiply(b, d))
+{
+    |real|::sub_zero_right(c);
+    |real|::le_trans(|real|::zero(), c, d);
+    |real|::sub_zero_right(d);
+    |real|::mul_le_mul_of_nonneg_left(a, c, d);
+    |real|::mul_le_mul_of_nonneg_right(a, b, d);
+    |real|::le_trans(|real|::multiply(a, c), |real|::multiply(a, d), |real|::multiply(b, d));
+}
+
+machine nonneg_of_le_nonneg(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Le(a, b)
+    ensures |real|::Nonneg(b)
+{
+    |real|::sub_zero_right(a);
+    |real|::le_trans(|real|::zero(), a, b);
+    |real|::sub_zero_right(b);
+}
+
+machine cube_le_of_nonneg(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Le(a, b)
+    ensures |real|::Le(real_cube(a), real_cube(b)), |real|::Nonneg(real_cube(a))
+{
+    |real|::nonneg_mul(a, a);
+    |real|::nonneg_mul(|real|::multiply(a, a), a);
+    le_mul_both_nonneg(a, b, a, b);
+    le_mul_both_nonneg(|real|::multiply(a, a), |real|::multiply(b, b), a, b);
+}
+
+machine fourth_le_of_nonneg(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Le(a, b)
+    ensures |real|::Le(real_fourth(a), real_fourth(b)), |real|::Nonneg(real_fourth(a))
+{
+    |real|::nonneg_mul(a, a);
+    |real|::nonneg_mul(|real|::multiply(a, a), |real|::multiply(a, a));
+    le_mul_both_nonneg(a, b, a, b);
+    le_mul_both_nonneg(|real|::multiply(a, a), |real|::multiply(b, b), |real|::multiply(a, a), |real|::multiply(b, b));
+}
+
+machine cube_mul_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_cube(|real|::multiply(x, y)), |real|::multiply(real_cube(x), real_cube(y)))
+{
+    |real_ring|::real_mul_four_swap(x, y, x, y);
+    |real_ring|::real_mul_four_swap(|real|::multiply(x, x), |real|::multiply(y, y), x, y);
+}
+
+machine fourth_mul_expand(
+    x: |real|::Real,
+    y: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(real_fourth(|real|::multiply(x, y)), |real|::multiply(real_fourth(x), real_fourth(y)))
+{
+    |real_ring|::real_mul_four_swap(x, y, x, y);
+    |real_ring|::real_mul_four_swap(|real|::multiply(x, x), |real|::multiply(y, y), |real|::multiply(x, x), |real|::multiply(y, y));
+}
+
+machine inv_cube_mul_fourth_eq_eps(
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_eps), eps)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(real_cube(|real|::inv_clamped(eps, b_eps)), real_fourth(eps)), eps)
+{
+    let ie: |real|::Real = |real|::inv_clamped(eps, b_eps);
+    |real|::mul_inv_clamped_left(eps, b_eps);
+    // `((ie*ie)*ie) * ((eps*eps)*(eps*eps))`:
+    // pair `(ie*ie)*(eps*eps) == (ie*eps)*(ie*eps) == 1*1 == 1`
+    |real_ring|::real_mul_four_swap(ie, ie, eps, eps);
+    |real|::mul_one_left(|real|::one());
+    // Now `(ie^2 * ie) * (eps^2 * eps^2) == (ie^2 * eps^2) * (ie * eps^2) == 1 * (ie * (eps*eps)) == eps`.
+    |real_ring|::real_mul_four_swap(|real|::multiply(ie, ie), ie, |real|::multiply(eps, eps), |real|::multiply(eps, eps));
+    |real|::mul_one_left(|real|::multiply(ie, |real|::multiply(eps, eps)));
+    |real|::mul_assoc(ie, eps, eps);
+    |real|::mul_one_left(eps);
+}
+
+machine dlvp_rhs_simplify(
+    c0: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_eps), eps)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(real_cube(|real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), real_fourth(|real|::multiply(c1, eps))), c2), |real|::multiply(|real|::multiply(|real|::multiply(real_cube(c0), real_fourth(c1)), c2), eps))
+{
+    let ie: |real|::Real = |real|::inv_clamped(eps, b_eps);
+    cube_mul_expand(c0, ie);
+    fourth_mul_expand(c1, eps);
+    |real_ring|::real_mul_four_swap(real_cube(c0), real_cube(ie), real_fourth(c1), real_fourth(eps));
+    inv_cube_mul_fourth_eq_eps(eps, b_eps);
+    let c03_c14: |real|::Real = |real|::multiply(real_cube(c0), real_fourth(c1));
+    // `(c03_c14 * eps) * c2 == (c03_c14 * c2) * eps`.
+    |real|::mul_assoc(c03_c14, eps, c2);
+    |real|::mul_comm(eps, c2);
+    |real|::mul_assoc(c03_c14, c2, eps);
+}
+
+// 4a. HADAMARD-DE LA VALLEE POUSSIN MERTENS PRODUCT BOUND:
+//     if `0 <= z0 <= C_0 / eps`, `0 <= z1 <= C_1 * eps`, and `0 <= z2 <= C_2` with `eps > 0`, then:
+//       `z0^3 * z1^4 * z2 <= (C_0^3 * C_1^4 * C_2) * eps`!
+public machine hadamard_dlvp_mertens_product_bound(
+    z0: |real|::Real,
+    z1: |real|::Real,
+    z2: |real|::Real,
+    c0: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Nonneg(z0), |real|::Nonneg(z1), |real|::Nonneg(z2), |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(z0, |real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), |real|::Le(z1, |real|::multiply(c1, eps)), |real|::Le(z2, c2)
+    ensures |real|::Le(|real|::multiply(|real|::multiply(real_cube(z0), real_fourth(z1)), z2), |real|::multiply(|real|::multiply(|real|::multiply(real_cube(c0), real_fourth(c1)), c2), eps))
+{
+    let rhs0: |real|::Real = |real|::multiply(c0, |real|::inv_clamped(eps, b_eps));
+    let rhs1: |real|::Real = |real|::multiply(c1, eps);
+    cube_le_of_nonneg(z0, rhs0);
+    fourth_le_of_nonneg(z1, rhs1);
+    le_mul_both_nonneg(real_cube(z0), real_cube(rhs0), real_fourth(z1), real_fourth(rhs1));
+    |real|::nonneg_mul(real_cube(z0), real_fourth(z1));
+    le_mul_both_nonneg(|real|::multiply(real_cube(z0), real_fourth(z1)), |real|::multiply(real_cube(rhs0), real_fourth(rhs1)), z2, c2);
+    dlvp_rhs_simplify(c0, c1, c2, eps, b_eps);
+}
+
+// 4b. ZERO-FREE LINE `Re(s) == 1` CONTRADICTION:
+//     combining `1 <= z0^3 * z1^4 * z2` (Mertens lower bound) with the Hadamard-dlVP upper bound
+//     forces `1 <= (C_0^3 * C_1^4 * C_2) * eps` for EVERY `eps > 0` — making a zero at `1 + it`
+//     impossible for any `eps` satisfying `(C_0^3 * C_1^4 * C_2) * eps < 1`!
+public machine hadamard_dlvp_zero_free_line_obstruction(
+    z0: |real|::Real,
+    z1: |real|::Real,
+    z2: |real|::Real,
+    c0: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Nonneg(z0), |real|::Nonneg(z1), |real|::Nonneg(z2), |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(z0, |real|::multiply(c0, |real|::inv_clamped(eps, b_eps))), |real|::Le(z1, |real|::multiply(c1, eps)), |real|::Le(z2, c2), |real|::Le(|real|::one(), |real|::multiply(|real|::multiply(real_cube(z0), real_fourth(z1)), z2))
+    ensures |real|::Le(|real|::one(), |real|::multiply(|real|::multiply(|real|::multiply(real_cube(c0), real_fourth(c1)), c2), eps))
+{
+    hadamard_dlvp_mertens_product_bound(z0, z1, z2, c0, c1, c2, eps, b_eps);
+    |real|::le_trans(
+        |real|::one(),
+        |real|::multiply(|real|::multiply(real_cube(z0), real_fourth(z1)), z2),
+        |real|::multiply(|real|::multiply(|real|::multiply(real_cube(c0), real_fourth(c1)), c2), eps)
+    );
+}

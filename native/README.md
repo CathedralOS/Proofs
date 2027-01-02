@@ -653,6 +653,18 @@ without legacy baggage.
   (`dedekind_zero_isolates_dirichlet_zero`), split fourth-power modulus
   (`split_local_factor_norm_sq_eq_square`), and inert real-axis positivity
   (`inert_local_factor_real_nonneg`).
+- `riemann/concrete_selberg_orthogonality_and_mertens.omg`: 7 concrete
+  zero-axiom Cauchy `Complex`/`Real` Mertens and Hadamard–de la Vallée Poussin
+  zero-free line theorems: exact Mertens (1898) trigonometric identity &
+  nonnegativity (`mertens_trig_identity`, `mertens_trig_nonneg`:
+  `3 + 4*c + (2*c^2 - 1) == 2*(1 + c)^2 >= 0`), complex unit-circle Mertens
+  positivity for `zeta` and Dirichlet `L`-functions with zero trig axioms
+  (`dirichlet_mertens_unit_circle_identity`,
+  `dirichlet_mertens_unit_circle_nonneg`: `3 + 4*Re(u) + Re(u^2) == 2*(1 + Re(u))^2 >= 0`),
+  prime-power Mertens sum positivity (`mertens_prime_power_sum_nonneg`), and
+  Hadamard–de la Vallée Poussin `Re(s) == 1` pole-order obstruction
+  (`hadamard_dlvp_mertens_product_bound`,
+  `hadamard_dlvp_zero_free_line_obstruction`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -946,6 +958,17 @@ without legacy baggage.
   volume-gap `S^3` recognition `nontrivial_spherical_quotient_volume_le_half_s3`:
   `Vol(S^3 / Gamma) <= (1/2) * Vol(S^3)` for `|Gamma| >= 2`, and Yamabe scale
   invariance `spherical_space_form_yamabe_scale_invariance`).
+- `poincare/concrete_perelman_pseudolocality_and_shi_estimates.omg`: 8 concrete
+  zero-axiom Cauchy `Real` Shi local derivative, Perelman pseudolocality,
+  Bonnet–Myers, and finite-time extinction diameter-collapse theorems
+  (`shi_first_derivative_parabolic_scaling`,
+  `shi_second_derivative_parabolic_scaling`, `shi_bernstein_gradient_bound`,
+  `perelman_pseudolocality_terminal_ceiling`,
+  `perelman_pseudolocality_scale_invariance`,
+  `bonnet_myers_3d_pinched_diameter_bound`, finite-time extinction diameter
+  collapse `perelman_extinction_diameter_collapse`:
+  `diam^2 <= (2*pi^2 / c) * (T - t)`, and
+  `hamilton_compactness_scale_normalized_bound`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and
