@@ -52,6 +52,24 @@ without legacy baggage.
   `ForAllGe`, and `atTop` filter calculus (`EventuallyAtTop`,
   `eventually_of_all`, `eventually_mono`, `eventually_combine2`,
   `eventually_combine3`).
+- `mathematics/analysis/real_sums.omg`: 17 concrete zero-axiom Cauchy `Real`
+  finite-sum, power, and inner-product theorems over recursive `RealList` and
+  `RealPairs` carriers (`sum_append`, `sum_scale`, `sum_negate`,
+  `sum_pair_add_eq`, `sum_pair_sub_eq`, `pow_real_add`, `pow_real_nonneg`,
+  `pow_real_abs`, `sum_abs_nonneg`, `sum_squares_nonneg`, finite triangle
+  inequality `abs_sum_le_sum_abs`, `norm_sq_add_expansion`, Euclidean
+  `parallelogram_law`, Lagrange sum-of-squares identity `cross_sq_identity`,
+  concrete `cauchy_schwarz`, and 2x2 Gram determinant nonnegativity
+  `gram2_det_nonneg`, unlocked by `Omega #31196`).
+- `mathematics/analysis/complex_sums.omg`: 12 concrete zero-axiom Cauchy
+  `Complex` finite-sum, power, and Hermitian inner-product theorems over
+  recursive `ComplexList` and `ComplexPairs` carriers (`complex_sum_scale_re/im`,
+  `complex_sum_conj_re/im`, `complex_pow_norm_sq_succ`,
+  `complex_pow_unit_norm_sq`, `hermitian_norm_sq_nonneg`,
+  `complex_parallelogram_law`, `complex_cross_sq_nonneg`, complex Lagrange
+  identity `complex_cross_sq_identity`, full Hermitian Cauchy-Schwarz
+  `hermitian_cauchy_schwarz`, and 2x2 Hermitian Gram determinant nonnegativity
+  `hermitian_gram2_det_nonneg`, unlocked by `Omega #31196`).
 - `mathematics/combinatorics/finite_lists.omg`: Polymorphic `Items<Element>`,
   `fold`, `map`, `append`, `finite_product`, `finite_sum`, and 5 dependent
   structural induction proofs (`fold_invariant`, `finite_product_nonzero`,

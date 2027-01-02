@@ -8,6 +8,8 @@
     {"path": "mathematics/algebra/ordered_laws.omg", "check_at_root": true},
     {"path": "mathematics/algebra/ordered_ring_laws.omg", "check_at_root": true},
     {"path": "mathematics/analysis/filters.omg", "check_at_root": false},
+    {"path": "mathematics/analysis/real_sums.omg", "check_at_root": false},
+    {"path": "mathematics/analysis/complex_sums.omg", "check_at_root": true},
     {"path": "mathematics/combinatorics/finite_lists.omg", "check_at_root": false},
     {"path": "mathematics/numbers/real_embed.omg", "check_at_root": false},
     {"path": "mathematics/numbers/quotient_reals.omg", "check_at_root": true},
@@ -804,6 +806,34 @@
       "source": "mathematics/numbers/complex_field.omg",
       "old": "    requires |real|::Le(|real|::inv_nat(bound), |complex|::norm_sq(value))\n    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, inv(value, bound)).re, |real|::one())",
       "new": "    ensures |proof|::Identity::<|real|::Real>(|complex|::multiply(value, inv(value, bound)).re, |real|::one())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_sums_triangle_missing_ih",
+      "source": "mathematics/analysis/real_sums.omg",
+      "old": "        abs_sum_le_sum_abs(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "real_sums_cauchy_schwarz_missing_ih",
+      "source": "mathematics/analysis/real_sums.omg",
+      "old": "        cauchy_schwarz(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "complex_sums_pow_unit_missing_premise",
+      "source": "mathematics/analysis/complex_sums.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(base), |real|::one())\n    terminates by exponent",
+      "new": "    terminates by exponent",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "complex_sums_hermitian_cs_missing_ih",
+      "source": "mathematics/analysis/complex_sums.omg",
+      "old": "        hermitian_cauchy_schwarz(tail);\n",
+      "new": "",
       "expect": "cannot prove"
     }
   ]
