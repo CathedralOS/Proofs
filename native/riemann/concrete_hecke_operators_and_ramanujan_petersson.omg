@@ -1,0 +1,637 @@
+// Concrete zero-axiom Cauchy `Complex`/`Real` Automorphic `GL(2)` Satake Local
+// Euler Factors, Ramanujan-Petersson Hecke Eigenvalue Bound (`|a_p|^2 <= 4`,
+// `4 - a_p^2 == 4 * Im(alpha)^2 >= 0`), Local `GL(2)` Euler Nonvanishing in
+// `Re(s) > 1`, Squarefree Ramanujan-Petersson Divisor Bound (`prod |a_p|^2 <= 4^N`),
+// and Rankin-Selberg `GL(2) x GL(2)` Local Coefficient Positivity.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/complex.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `satake_local_euler_factor_quadratic`:
+//    EXACT `GL(2)` SATAKE LOCAL EULER FACTOR IDENTITY:
+//    for EVERY `alpha, beta, x: Complex`:
+//      `(1 - alpha * x) * (1 - beta * x) == 1 - (alpha + beta) * x + (alpha * beta) * (x * x)`!
+// 2. `ramanujan_petersson_unit_satake_trace_real`:
+//    when `beta == conjugate(alpha)` and `|alpha|^2 == 1` (Ramanujan-Petersson):
+//      `alpha * beta == 1`, `(alpha + beta).im == 0`, and `(alpha + beta).re == alpha.re + alpha.re`!
+// 3. `ramanujan_petersson_hecke_eigenvalue_bound`:
+//    EXACT RAMANUJAN-PETERSSON BOUND (`a_p^2 <= 4` AND `4 - a_p^2 == 4 * alpha.im^2 >= 0`):
+//    from `|alpha|^2 == 1` and `a_p == alpha.re + alpha.re`, proves:
+//      `4 - a_p^2 == 4 * alpha.im^2`  AND  `a_p^2 <= 4`!
+// 4. `satake_euler_factor_nonvanishing_for_re_lt_one`:
+//    CONSTRUCTIVE `GL(2)` LOCAL EULER NONVANISHING:
+//    whenever `Re(alpha * x) <= 1 - eps` and `Re(beta * x) <= 1 - eps` with `0 < eps`,
+//    proves `eps^4 <= |(1 - alpha * x) * (1 - beta * x)|^2`!
+// 5. `ramanujan_petersson_squarefree_divisor_bound`:
+//    INDUCTIVE SQUAREFREE DIVISOR BOUND (`prod_{k < N} |a_k|^2 <= 4^N`):
+//    for any sequence of local Hecke eigenvalues satisfying `|a_seq(k)|^2 <= 4`
+//    for all `k < N`, proves by `Nat` induction:
+//      `prod_{k < N} |a_seq(k)|^2 <= 4^N`!
+// 6. `rankin_selberg_local_dirichlet_coeff_positivity`:
+//    EXACT RANKIN-SELBERG `GL(2) x GL(2)` LOCAL POSITIVITY IDENTITY:
+//    for EVERY `alpha, beta: Complex`:
+//      `(alpha*conj(alpha) + alpha*conj(beta)) + (beta*conj(alpha) + beta*conj(beta))
+//        == of_real(|alpha + beta|^2)`
+//    and its real part is nonnegative (`0 <= |alpha + beta|^2`)!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/analysis/complex_dirichlet.omg;
+use mathematics/numbers/complex.omg;
+use mathematics/numbers/complex_norm.omg;
+use mathematics/numbers/complex_order.omg;
+use mathematics/numbers/real_ring.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Small Opaque Real/Complex Algebraic & Induction Helpers
+// ---------------------------------------------------------------------------
+
+machine real_two(
+) -> |real|::Real {
+    |real|::add(|real|::one(), |real|::one())
+}
+
+machine real_four(
+) -> |real|::Real {
+    |real|::add(real_two(), real_two())
+}
+
+machine real_four_nonneg()
+    ensures |real|::Nonneg(real_four())
+{
+    |real|::nonneg_one();
+    |real|::nonneg_add(|real|::one(), |real|::one());
+    |real|::nonneg_add(real_two(), real_two());
+}
+
+machine real_four_mul_eq_two_sq(
+    x: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(x, x), |real|::add(x, x)), |real|::multiply(real_four(), |real|::multiply(x, x)))
+{
+    let xx: |real|::Real = |real|::multiply(x, x);
+    |real|::mul_add_right(x, x, |real|::add(x, x));
+    |real|::mul_add_left(x, x, x);
+    |real|::mul_add_right(real_two(), real_two(), xx);
+    |real|::mul_add_right(|real|::one(), |real|::one(), xx);
+    |real|::mul_one_left(xx);
+}
+
+machine nonneg_of_inv_nat_le(
+    x: |real|::Real,
+    bound: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(bound), x)
+    ensures |real|::Nonneg(x)
+{
+    |real|::inv_nat_nonneg(bound);
+    |real|::sub_zero_right(|real|::inv_nat(bound));
+    |real|::le_trans(|real|::zero(), |real|::inv_nat(bound), x);
+    |real|::sub_zero_right(x);
+}
+
+machine c_eq_of_parts(
+    left: |complex|::Complex,
+    right: |complex|::Complex
+)
+    requires |proof|::Identity::<|real|::Real>(left.re, right.re), |proof|::Identity::<|real|::Real>(left.im, right.im)
+    ensures |proof|::Identity::<|complex|::Complex>(left, right)
+{
+}
+
+machine c_mul_one_left(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::one(), a), a)
+{
+    |complex|::mul_one_left_re(a);
+    |complex|::mul_one_left_im(a);
+    c_eq_of_parts(|complex|::multiply(|complex|::one(), a), a);
+}
+
+machine c_mul_one_right(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::one()), a)
+{
+    |complex|::mul_one_right_re(a);
+    |complex|::mul_one_right_im(a);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::one()), a);
+}
+
+machine c_mul_comm(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, b), |complex|::multiply(b, a))
+{
+    |complex|::mul_comm_re(a, b);
+    |complex|::mul_comm_im(a, b);
+    c_eq_of_parts(|complex|::multiply(a, b), |complex|::multiply(b, a));
+}
+
+machine c_mul_assoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_assoc_re(a, b, c);
+    |complex_norm|::mul_assoc_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::multiply(a, b), c), |complex|::multiply(a, |complex|::multiply(b, c)));
+}
+
+machine c_mul_four_swap(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::multiply(a, b), |complex|::multiply(c, d)), |complex|::multiply(|complex|::multiply(a, c), |complex|::multiply(b, d)))
+{
+    c_mul_assoc(a, b, |complex|::multiply(c, d));
+    c_mul_assoc(b, c, d);
+    c_mul_comm(b, c);
+    c_mul_assoc(c, b, d);
+    c_mul_assoc(a, c, |complex|::multiply(b, d));
+}
+
+machine c_mul_add_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)))
+{
+    |complex_norm|::mul_add_left_re(a, b, c);
+    |complex_norm|::mul_add_left_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(a, |complex|::add(b, c)), |complex|::add(|complex|::multiply(a, b), |complex|::multiply(a, c)));
+}
+
+machine c_mul_add_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)))
+{
+    |complex_norm|::mul_add_right_re(a, b, c);
+    |complex_norm|::mul_add_right_im(a, b, c);
+    c_eq_of_parts(|complex|::multiply(|complex|::add(a, b), c), |complex|::add(|complex|::multiply(a, c), |complex|::multiply(b, c)));
+}
+
+machine c_mul_neg_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::negate(b)), |complex|::negate(|complex|::multiply(a, b)))
+{
+    |real|::negate_mul_right(a.re, b.re);
+    |real|::negate_mul_right(a.im, b.im);
+    |real|::negate_add(|real|::multiply(a.re, b.re), |real|::negate(|real|::multiply(a.im, b.im)));
+    |real|::negate_mul_right(a.re, b.im);
+    |real|::negate_mul_right(a.im, b.re);
+    |real|::negate_add(|real|::multiply(a.re, b.im), |real|::multiply(a.im, b.re));
+    c_eq_of_parts(|complex|::multiply(a, |complex|::negate(b)), |complex|::negate(|complex|::multiply(a, b)));
+}
+
+machine c_mul_neg_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::negate(a), b), |complex|::negate(|complex|::multiply(a, b)))
+{
+    c_mul_comm(|complex|::negate(a), b);
+    c_mul_neg_right(b, a);
+    c_mul_comm(b, a);
+}
+
+machine c_neg_neg(
+    a: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::negate(|complex|::negate(a)), a)
+{
+    |real|::negate_involutive(a.re);
+    |real|::negate_involutive(a.im);
+    c_eq_of_parts(|complex|::negate(|complex|::negate(a)), a);
+}
+
+machine c_sub_eq_add_neg(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(a, b), |complex|::add(a, |complex|::negate(b)))
+{
+    c_eq_of_parts(|complex|::subtract(a, b), |complex|::add(a, |complex|::negate(b)));
+}
+
+machine c_mul_sub_right(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(a, b), c), |complex|::subtract(|complex|::multiply(a, c), |complex|::multiply(b, c)))
+{
+    c_sub_eq_add_neg(a, b);
+    c_mul_add_right(a, |complex|::negate(b), c);
+    c_mul_neg_left(b, c);
+    c_sub_eq_add_neg(|complex|::multiply(a, c), |complex|::multiply(b, c));
+}
+
+machine c_mul_sub_left(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(a, |complex|::subtract(b, c)), |complex|::subtract(|complex|::multiply(a, b), |complex|::multiply(a, c)))
+{
+    c_sub_eq_add_neg(b, c);
+    c_mul_add_left(a, b, |complex|::negate(c));
+    c_mul_neg_right(a, c);
+    c_sub_eq_add_neg(|complex|::multiply(a, b), |complex|::multiply(a, c));
+}
+
+machine c_sub_sub_add_reassoc(
+    a: |complex|::Complex,
+    b: |complex|::Complex,
+    c: |complex|::Complex,
+    d: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::subtract(|complex|::subtract(a, b), |complex|::subtract(c, d)), |complex|::add(|complex|::subtract(a, |complex|::add(b, c)), d))
+{
+    |real_ring|::real_sub_sub_right(a.re, b.re, c.re);
+    |real|::negate_add(c.re, |real|::negate(d.re));
+    |real|::negate_involutive(d.re);
+    |real|::add_assoc(|real|::subtract(a.re, b.re), |real|::negate(c.re), d.re);
+    |real_ring|::real_sub_sub_right(a.im, b.im, c.im);
+    |real|::negate_add(c.im, |real|::negate(d.im));
+    |real|::negate_involutive(d.im);
+    |real|::add_assoc(|real|::subtract(a.im, b.im), |real|::negate(c.im), d.im);
+    c_eq_of_parts(|complex|::subtract(|complex|::subtract(a, b), |complex|::subtract(c, d)), |complex|::add(|complex|::subtract(a, |complex|::add(b, c)), d));
+}
+
+machine c_conj_add(
+    a: |complex|::Complex,
+    b: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::conjugate(|complex|::add(a, b)), |complex|::add(|complex|::conjugate(a), |complex|::conjugate(b)))
+{
+    |real|::negate_add(a.im, b.im);
+    c_eq_of_parts(|complex|::conjugate(|complex|::add(a, b)), |complex|::add(|complex|::conjugate(a), |complex|::conjugate(b)));
+}
+
+machine c_mul_conj_eq_of_real_norm_sq(
+    z: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(z, |complex|::conjugate(z)), |complex|::of_real(|complex|::norm_sq(z)))
+{
+    |real|::negate_mul_right(z.im, z.im);
+    |real|::negate_involutive(|real|::multiply(z.im, z.im));
+    |real|::negate_mul_right(z.re, z.im);
+    |real|::mul_comm(z.im, z.re);
+    |real|::add_neg_left(|real|::multiply(z.re, z.im));
+    c_eq_of_parts(|complex|::multiply(z, |complex|::conjugate(z)), |complex|::of_real(|complex|::norm_sq(z)));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Exact `GL(2)` Satake Local Euler Factor Identity
+// ---------------------------------------------------------------------------
+
+// 1a. EXACT `GL(2)` SATAKE LOCAL EULER FACTOR IDENTITY:
+//     `(1 - alpha * x) * (1 - beta * x) == (1 - (alpha + beta) * x) + (alpha * beta) * (x * x)`!
+public machine satake_local_euler_factor_quadratic(
+    alpha: |complex|::Complex,
+    beta: |complex|::Complex,
+    x: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(|complex|::subtract(|complex|::one(), |complex|::multiply(alpha, x)), |complex|::subtract(|complex|::one(), |complex|::multiply(beta, x))), |complex|::add(|complex|::subtract(|complex|::one(), |complex|::multiply(|complex|::add(alpha, beta), x)), |complex|::multiply(|complex|::multiply(alpha, beta), |complex|::multiply(x, x))))
+{
+    let ax: |complex|::Complex = |complex|::multiply(alpha, x);
+    let bx: |complex|::Complex = |complex|::multiply(beta, x);
+    c_mul_sub_right(|complex|::one(), ax, |complex|::subtract(|complex|::one(), bx));
+    c_mul_one_left(|complex|::subtract(|complex|::one(), bx));
+    c_mul_sub_left(ax, |complex|::one(), bx);
+    c_mul_one_right(ax);
+    c_sub_sub_add_reassoc(|complex|::one(), bx, ax, |complex|::multiply(ax, bx));
+    |complex|::add_comm_re(bx, ax);
+    |complex|::add_comm_im(bx, ax);
+    c_eq_of_parts(|complex|::add(bx, ax), |complex|::add(ax, bx));
+    c_mul_add_right(alpha, beta, x);
+    c_mul_four_swap(alpha, x, beta, x);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Ramanujan-Petersson Unit Satake Parameters & Hecke Eigenvalue Bound `|a_p|^2 <= 4`
+// ---------------------------------------------------------------------------
+
+// 2a. Unit-circle conjugate Satake parameters (`beta == conj(alpha)`, `|alpha|^2 == 1`):
+//     proves `alpha * beta == 1`, `(alpha + beta).im == 0`, and `(alpha + beta).re == alpha.re + alpha.re`!
+public machine ramanujan_petersson_unit_satake_trace_real(
+    alpha: |complex|::Complex,
+    beta: |complex|::Complex
+)
+    requires |proof|::Identity::<|complex|::Complex>(beta, |complex|::conjugate(alpha)), |proof|::Identity::<|real|::Real>(|complex|::norm_sq(alpha), |real|::one())
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::multiply(alpha, beta), |complex|::one()), |proof|::Identity::<|real|::Real>(|complex|::add(alpha, beta).im, |real|::zero()), |proof|::Identity::<|real|::Real>(|complex|::add(alpha, beta).re, |real|::add(alpha.re, alpha.re))
+{
+    c_mul_conj_eq_of_real_norm_sq(alpha);
+    c_eq_of_parts(|complex|::of_real(|real|::one()), |complex|::one());
+    |real|::add_neg_right(alpha.im);
+}
+
+// 2b. EXACT RAMANUJAN-PETERSSON BOUND (`4 - a_p^2 == 4 * alpha.im^2` AND `a_p^2 <= 4`):
+public machine ramanujan_petersson_hecke_eigenvalue_bound(
+    alpha: |complex|::Complex,
+    a_p: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(alpha), |real|::one()), |proof|::Identity::<|real|::Real>(a_p, |real|::add(alpha.re, alpha.re))
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(real_four(), |real|::multiply(a_p, a_p)), |real|::multiply(real_four(), |real|::multiply(alpha.im, alpha.im))), |real|::Le(|real|::multiply(a_p, a_p), real_four())
+{
+    let re_sq: |real|::Real = |real|::multiply(alpha.re, alpha.re);
+    let im_sq: |real|::Real = |real|::multiply(alpha.im, alpha.im);
+    real_four_mul_eq_two_sq(alpha.re);
+    |real|::mul_one_right(real_four());
+    |real|::mul_add_left(real_four(), re_sq, im_sq);
+    |real|::add_comm(|real|::multiply(real_four(), re_sq), |real|::multiply(real_four(), im_sq));
+    |real|::add_assoc(|real|::multiply(real_four(), im_sq), |real|::multiply(real_four(), re_sq), |real|::negate(|real|::multiply(real_four(), re_sq)));
+    |real|::add_neg_right(|real|::multiply(real_four(), re_sq));
+    |real|::add_zero_right(|real|::multiply(real_four(), im_sq));
+    real_four_nonneg();
+    |real|::nonneg_sq(alpha.im);
+    |real|::nonneg_mul(real_four(), im_sq);
+}
+
+// ---------------------------------------------------------------------------
+// 3. Constructive `GL(2)` Local Euler Factor Nonvanishing (`eps^4 <= |(1-a*x)(1-b*x)|^2`)
+// ---------------------------------------------------------------------------
+
+machine one_sub_complex_norm_sq_lower_bound(
+    u: |complex|::Complex,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(u.re, |real|::subtract(|real|::one(), eps))
+    ensures |real|::Le(|real|::multiply(eps, eps), |complex|::norm_sq(|complex|::subtract(|complex|::one(), u)))
+{
+    let gap: |real|::Real = |real|::subtract(|real|::one(), u.re);
+    let im_part: |real|::Real = |real|::subtract(|real|::zero(), u.im);
+    nonneg_of_inv_nat_le(eps, b_eps);
+    |real|::add_le_add_right(u.re, |real|::subtract(|real|::one(), eps), |real|::negate(u.re));
+    |real|::add_neg_right(u.re);
+    |real|::add_le_add_right(|real|::zero(), |real|::subtract(|real|::subtract(|real|::one(), eps), u.re), eps);
+    |real|::add_zero_left(eps);
+    |real|::add_assoc(|real|::one(), |real|::negate(eps), |real|::negate(u.re));
+    |real|::add_comm(|real|::negate(eps), |real|::negate(u.re));
+    |real|::add_assoc(|real|::one(), |real|::negate(u.re), |real|::negate(eps));
+    |real|::add_assoc(gap, |real|::negate(eps), eps);
+    |real|::add_neg_left(eps);
+    |real|::add_zero_right(gap);
+    |real|::sub_zero_right(eps);
+    |real|::le_trans(|real|::zero(), eps, gap);
+    |real|::sub_zero_right(gap);
+    |real|::mul_le_mul_of_nonneg_left(eps, eps, gap);
+    |real|::mul_le_mul_of_nonneg_right(eps, gap, gap);
+    |real|::le_trans(|real|::multiply(eps, eps), |real|::multiply(eps, gap), |real|::multiply(gap, gap));
+    |real|::nonneg_sq(im_part);
+    |real|::sub_zero_right(|real|::multiply(im_part, im_part));
+    |real|::add_le_add_left(|real|::zero(), |real|::multiply(im_part, im_part), |real|::multiply(gap, gap));
+    |real|::add_zero_right(|real|::multiply(gap, gap));
+    |real|::le_trans(|real|::multiply(eps, eps), |real|::multiply(gap, gap), |complex|::norm_sq(|complex|::subtract(|complex|::one(), u)));
+}
+
+// 3a. CONSTRUCTIVE `GL(2)` LOCAL EULER NONVANISHING:
+//     if `Re(alpha * x) <= 1 - eps` and `Re(beta * x) <= 1 - eps` with `0 < eps`,
+//     then `(eps * eps) * (eps * eps) <= |(1 - alpha * x) * (1 - beta * x)|^2`!
+public machine satake_euler_factor_nonvanishing_for_re_lt_one(
+    alpha: |complex|::Complex,
+    beta: |complex|::Complex,
+    x: |complex|::Complex,
+    eps: |real|::Real,
+    b_eps: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b_eps), eps), |real|::Le(|complex|::multiply(alpha, x).re, |real|::subtract(|real|::one(), eps)), |real|::Le(|complex|::multiply(beta, x).re, |real|::subtract(|real|::one(), eps))
+    ensures |real|::Le(|real|::multiply(|real|::multiply(eps, eps), |real|::multiply(eps, eps)), |complex|::norm_sq(|complex|::multiply(|complex|::subtract(|complex|::one(), |complex|::multiply(alpha, x)), |complex|::subtract(|complex|::one(), |complex|::multiply(beta, x)))))
+{
+    let f1: |complex|::Complex = |complex|::subtract(|complex|::one(), |complex|::multiply(alpha, x));
+    let f2: |complex|::Complex = |complex|::subtract(|complex|::one(), |complex|::multiply(beta, x));
+    let eps2: |real|::Real = |real|::multiply(eps, eps);
+    one_sub_complex_norm_sq_lower_bound(|complex|::multiply(alpha, x), eps, b_eps);
+    one_sub_complex_norm_sq_lower_bound(|complex|::multiply(beta, x), eps, b_eps);
+    |real|::nonneg_sq(eps);
+    |complex_order|::norm_sq_nonneg(f1);
+    |real|::mul_le_mul_of_nonneg_right(eps2, |complex|::norm_sq(f1), eps2);
+    |real|::mul_le_mul_of_nonneg_left(|complex|::norm_sq(f1), eps2, |complex|::norm_sq(f2));
+    |real|::le_trans(
+        |real|::multiply(eps2, eps2),
+        |real|::multiply(|complex|::norm_sq(f1), eps2),
+        |real|::multiply(|complex|::norm_sq(f1), |complex|::norm_sq(f2))
+    );
+    |complex_norm|::norm_sq_mul(f1, f2);
+}
+
+// ---------------------------------------------------------------------------
+// 4. Inductive Squarefree Ramanujan-Petersson Divisor Bound (`prod |a_k|^2 <= 4^N`)
+// ---------------------------------------------------------------------------
+
+machine nonneg_defect_term(
+    x: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::abs(x), x)
+}
+
+machine nonneg_defect_term_nonneg(
+    x: |real|::Real
+)
+    ensures |real|::Nonneg(nonneg_defect_term(x))
+{
+    |real|::le_abs_self(x);
+}
+
+machine nonneg_of_defect_zero(
+    x: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(nonneg_defect_term(x), |real|::zero())
+    ensures |real|::Nonneg(x)
+{
+    |real|::add_assoc(|real|::abs(x), |real|::negate(x), x);
+    |real|::add_neg_left(x);
+    |real|::add_zero_right(|real|::abs(x));
+    |real|::add_zero_left(x);
+    |real|::nonneg_abs(x);
+}
+
+machine split_nonneg_sum_zero(
+    a: |real|::Real,
+    b: |real|::Real
+)
+    requires |real|::Nonneg(a), |real|::Nonneg(b), |proof|::Identity::<|real|::Real>(|real|::add(a, b), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(a, |real|::zero()), |proof|::Identity::<|real|::Real>(b, |real|::zero())
+{
+    |real|::sub_zero_right(a);
+    |real|::sub_zero_right(b);
+    |real|::add_le_add_left(|real|::zero(), b, a);
+    |real|::add_zero_right(a);
+    |real|::le_antisymm(a, |real|::zero());
+    |real|::add_zero_left(b);
+}
+
+public machine complex_norm_sq_prod(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(complex_norm_sq_prod(seq, prev), |complex|::norm_sq(invoke seq(prev)))
+    };
+    outcome
+}
+
+machine complex_norm_sq_prod_nonneg(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(complex_norm_sq_prod(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_one();
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        complex_norm_sq_prod_nonneg(seq, prev);
+        |complex_order|::norm_sq_nonneg(invoke seq(prev));
+        |real|::nonneg_mul(complex_norm_sq_prod(seq, prev), |complex|::norm_sq(invoke seq(prev)));
+    }
+}
+
+public machine four_pow(
+    exp: |nat|::Nat
+) -> |real|::Real
+    terminates by exp
+{
+    let outcome: |real|::Real = match exp {
+        |nat|::Nat::Zero -> |real|::one(),
+        |nat|::Nat::Succ { prev } -> |real|::multiply(four_pow(prev), real_four())
+    };
+    outcome
+}
+
+public machine ramanujan_bound_defect(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+) -> |real|::Real
+    terminates by count
+{
+    let outcome: |real|::Real = match count {
+        |nat|::Nat::Zero -> |real|::zero(),
+        |nat|::Nat::Succ { prev } ->
+            |real|::add(ramanujan_bound_defect(seq, prev), nonneg_defect_term(|real|::subtract(real_four(), |complex|::norm_sq(invoke seq(prev)))))
+    };
+    outcome
+}
+
+machine ramanujan_bound_defect_nonneg(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    ensures |real|::Nonneg(ramanujan_bound_defect(seq, count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(real_four(), |complex|::norm_sq(invoke seq(prev)));
+        ramanujan_bound_defect_nonneg(seq, prev);
+        nonneg_defect_term_nonneg(gap);
+        |real|::nonneg_add(ramanujan_bound_defect(seq, prev), nonneg_defect_term(gap));
+    }
+}
+
+machine ramanujan_prod_step(
+    prev_prod: |real|::Real,
+    prev_cap: |real|::Real,
+    factor: |real|::Real
+)
+    requires |real|::Nonneg(prev_prod), |real|::Le(prev_prod, prev_cap), |real|::Le(factor, real_four())
+    ensures |real|::Le(|real|::multiply(prev_prod, factor), |real|::multiply(prev_cap, real_four()))
+{
+    real_four_nonneg();
+    |real|::mul_le_mul_of_nonneg_left(prev_prod, factor, real_four());
+    |real|::mul_le_mul_of_nonneg_right(prev_prod, prev_cap, real_four());
+    |real|::le_trans(|real|::multiply(prev_prod, factor), |real|::multiply(prev_prod, real_four()), |real|::multiply(prev_cap, real_four()));
+}
+
+// 4a. SQUAREFREE RAMANUJAN-PETERSSON DIVISOR BOUND (`prod_{k < N} |a_k|^2 <= 4^N`):
+public machine ramanujan_petersson_squarefree_divisor_bound(
+    seq: |complex_dirichlet|::ComplexSeq,
+    count: |nat|::Nat
+)
+    terminates by count
+    requires |proof|::Identity::<|real|::Real>(ramanujan_bound_defect(seq, count), |real|::zero())
+    ensures |real|::Le(complex_norm_sq_prod(seq, count), four_pow(count))
+{
+    transition count {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(seq, prev)
+    }
+
+    machine zero_case() {
+        |real|::le_refl(|real|::one());
+    }
+
+    machine succ_case(
+        seq: |complex_dirichlet|::ComplexSeq,
+        prev: |nat|::Nat
+    ) {
+        let gap: |real|::Real = |real|::subtract(real_four(), |complex|::norm_sq(invoke seq(prev)));
+        ramanujan_bound_defect_nonneg(seq, prev);
+        nonneg_defect_term_nonneg(gap);
+        split_nonneg_sum_zero(ramanujan_bound_defect(seq, prev), nonneg_defect_term(gap));
+        ramanujan_petersson_squarefree_divisor_bound(seq, prev);
+        nonneg_of_defect_zero(gap);
+        complex_norm_sq_prod_nonneg(seq, prev);
+        ramanujan_prod_step(complex_norm_sq_prod(seq, prev), four_pow(prev), |complex|::norm_sq(invoke seq(prev)));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Rankin-Selberg `GL(2) x GL(2)` Local Coefficient Positivity Identity
+// ---------------------------------------------------------------------------
+
+// 5a. EXACT RANKIN-SELBERG `GL(2) x GL(2)` LOCAL POSITIVITY:
+//     `(alpha*conj(alpha) + alpha*conj(beta)) + (beta*conj(alpha) + beta*conj(beta))
+//       == of_real(|alpha + beta|^2)` AND `0 <= |alpha + beta|^2`!
+public machine rankin_selberg_local_dirichlet_coeff_positivity(
+    alpha: |complex|::Complex,
+    beta: |complex|::Complex
+)
+    ensures |proof|::Identity::<|complex|::Complex>(|complex|::add(|complex|::add(|complex|::multiply(alpha, |complex|::conjugate(alpha)), |complex|::multiply(alpha, |complex|::conjugate(beta))), |complex|::add(|complex|::multiply(beta, |complex|::conjugate(alpha)), |complex|::multiply(beta, |complex|::conjugate(beta)))), |complex|::of_real(|complex|::norm_sq(|complex|::add(alpha, beta)))), |real|::Nonneg(|complex|::norm_sq(|complex|::add(alpha, beta)))
+{
+    let sum_ab: |complex|::Complex = |complex|::add(alpha, beta);
+    let conj_sum: |complex|::Complex = |complex|::add(|complex|::conjugate(alpha), |complex|::conjugate(beta));
+    c_conj_add(alpha, beta);
+    c_mul_add_right(alpha, beta, conj_sum);
+    c_mul_add_left(alpha, |complex|::conjugate(alpha), |complex|::conjugate(beta));
+    c_mul_add_left(beta, |complex|::conjugate(alpha), |complex|::conjugate(beta));
+    c_mul_conj_eq_of_real_norm_sq(sum_ab);
+    |complex_order|::norm_sq_nonneg(sum_ab);
+}

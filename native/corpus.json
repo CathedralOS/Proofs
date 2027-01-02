@@ -95,6 +95,7 @@
     {"path": "riemann/concrete_xi_functional_equation_and_symmetry.omg", "check_at_root": true},
     {"path": "riemann/concrete_explicit_formula_and_von_mangoldt.omg", "check_at_root": true},
     {"path": "riemann/concrete_gauss_sums_and_polya_vinogradov.omg", "check_at_root": true},
+    {"path": "riemann/concrete_hecke_operators_and_ramanujan_petersson.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -140,6 +141,7 @@
     {"path": "poincare/concrete_hamilton_harnack_and_ancient_solutions.omg", "check_at_root": true},
     {"path": "poincare/concrete_van_kampen_and_fundamental_group.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_w_entropy_and_surgery.omg", "check_at_root": true},
+    {"path": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1787,6 +1789,34 @@
       "source": "poincare/concrete_perelman_w_entropy_and_surgery.omg",
       "old": "    requires |real|::Le(|real|::inv_nat(b_delta), delta_min), |proof|::Identity::<|real|::Real>(seq_lower_floor_defect(drop_seq, delta_min, surgeries), |real|::zero()), |real|::Le(real_prefix_sum(drop_seq, surgeries), vol_zero)",
       "new": "    requires |proof|::Identity::<|real|::Real>(seq_lower_floor_defect(drop_seq, delta_min, surgeries), |real|::zero()), |real|::Le(real_prefix_sum(drop_seq, surgeries), vol_zero)",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_ramanujan_divisor_missing_ih",
+      "source": "riemann/concrete_hecke_operators_and_ramanujan_petersson.omg",
+      "old": "        ramanujan_petersson_squarefree_divisor_bound(seq, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_ramanujan_bound_missing_unit_circle",
+      "source": "riemann/concrete_hecke_operators_and_ramanujan_petersson.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(|complex|::norm_sq(alpha), |real|::one()), |proof|::Identity::<|real|::Real>(a_p, |real|::add(alpha.re, alpha.re))",
+      "new": "    requires |proof|::Identity::<|real|::Real>(a_p, |real|::add(alpha.re, alpha.re))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_canonical_lower_chain_missing_ih",
+      "source": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg",
+      "old": "        canonical_neighborhood_lower_curvature_chain(r_seq, c_step, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_surgery_cap_floor_missing_theta_le_one",
+      "source": "poincare/concrete_cheeger_gromov_and_canonical_neighborhoods.omg",
+      "old": "    requires |real|::Nonneg(theta), |real|::Le(theta, |real|::one()), |real|::Le(r_min, r_neck), |real|::Le(r_min, r_cap)",
+      "new": "    requires |real|::Nonneg(theta), |real|::Le(r_min, r_neck), |real|::Le(r_min, r_cap)",
       "expect": "cannot prove"
     }
   ]
