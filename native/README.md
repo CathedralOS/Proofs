@@ -809,6 +809,15 @@ without legacy baggage.
   (`legendre5_gauss_sum_square_five`: `tau(legendre_5, zeta)^2 == 5`) and odd
   quartic Gauss sum product (`chi5_quartic_gauss_sum_product_neg_five`:
   `tau(chi_5, zeta) * tau(bar(chi_5), zeta) == -5 == chi_5(-1) * 5`).
+- `riemann/concrete_gl2_seesaw_and_second_moment_spanning.omg`: Concrete
+  zero-axiom Cauchy `Real` formalization of `grh-lean` GL(2) seesaw bilinear
+  orthogonal splitting (`seesaw_sum_sq_expand`, `seesaw_orthogonal_pythagoras`),
+  2x2 second-moment Gram-matrix Schur-complement identity and coercivity /
+  spanning lower bound (`second_moment_gram_schur_identity`,
+  `second_moment_gram_coercivity_lower_bound`: `(det(G) / g11) * c2^2 <=
+  Q_G(c1, c2)`), Hecke-eigenvalue exchange spectral-gap transfer
+  (`hecke_exchange_eigenvalue_separation`), and inductive composite-lift
+  multiplicative height product bound (`composite_lift_height_product_bound`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1254,6 +1263,17 @@ without legacy baggage.
   `connected_sum_s3_unit_invariance`, `nonseparating_surgery_cuts_one_handle`,
   `perelman_extinction_recognizes_s3_handles_zero`,
   `perelman_extinction_s3_list_is_monoid_unit`).
+- `poincare/concrete_perelman_reduced_volume_and_diffeo_stability.omg`: Concrete
+  zero-axiom Cauchy `Real` Perelman reduced-volume monotonicity chain
+  (`perelman_reduced_volume_monotone_chain`: `\tilde{V}(\tau_final) <=
+  \tilde{V}(\tau_0) <= 1`), reduced-volume to `kappa`-noncollapsing bridge
+  (`perelman_reduced_volume_implies_kappa_noncollapsing`:
+  `(v_tilde_min / c_gauss) * r^3 <= vol_ball`), bilipschitz diffeomorphism
+  metric-perturbation composition and 3D volume cube distortion
+  (`bilipschitz_factor_compose_identity`, `bilipschitz_metric_stability_compose`,
+  `bilipschitz_volume_distortion_cube`), and inductive connected-sum gluing
+  Euler characteristic vanishing (`connected_sum_euler_gluing_identity`,
+  `connected_sum_euler_zero_chain`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

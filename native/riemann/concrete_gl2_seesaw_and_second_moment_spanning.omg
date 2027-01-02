@@ -1,0 +1,535 @@
+// Concrete zero-axiom `grh-lean` GL(2) Seesaw Bilinear Orthogonal Splitting,
+// Second-Moment Gram-Matrix Schur-Complement Coercivity / Spanning Bound,
+// Hecke-Eigenvalue Exchange Spectral-Gap Transfer, and Composite-Lift
+// Multiplicative Height Product Bound over Native Cauchy `Real`.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/nat.omg`,
+// `{omega}/language/core/math/real.omg`, and `mathematics/numbers/real_order.omg`
+// with ZERO axioms and ZERO `sorry`:
+// 1. `seesaw_sum_sq_expand` & `seesaw_orthogonal_pythagoras`:
+//    Over an arbitrary finite `SeesawPairList` (`EmptySeesaw`, `ConsSeesaw(proj, orth, tail)`),
+//    proves exact energy expansion
+//      `sum (proj_k + orth_k)^2 == sum proj_k^2 + sum orth_k^2 + 2 * sum (proj_k * orth_k)`
+//    and under orthogonality (`sum (proj_k * orth_k) == 0`), exact Pythagorean splitting
+//      `sum (proj_k + orth_k)^2 == sum proj_k^2 + sum orth_k^2`
+//    and seesaw projection bound `sum proj_k^2 <= sum (proj_k + orth_k)^2`.
+// 2. `second_moment_gram_schur_identity` & `second_moment_gram_coercivity_lower_bound`:
+//    For any symmetric 2x2 Gram matrix `G = [[g11, g12], [g12, g22]]` with quadratic form
+//    `Q_G(c1, c2) = g11*c1^2 + 2*g12*c1*c2 + g22*c2^2`, proves the exact Schur-complement
+//    completing-the-square identity
+//      `g11 * Q_G(c1, c2) == (g11*c1 + g12*c2)^2 + (g11*g22 - g12^2) * c2^2`,
+//    and for `inv_nat(b11) <= g11`, deduces the explicit second-moment spanning lower bound
+//      `(det(G) * inv_clamped(g11, b11)) * c2^2 <= Q_G(c1, c2)`!
+// 3. `hecke_exchange_eigenvalue_separation`:
+//    If two Hecke eigenvalues satisfy `eps_gap <= |a_f - a_g|` with `inv_nat(b_gap) <= eps_gap`,
+//    coefficients cancel at `p = 1` (`c_f + c_g == 0`), and `|c_f*a_f + c_g*a_g| <= err_bound`,
+//    then `|c_f| <= err_bound * inv_clamped(eps_gap, b_gap)`.
+// 4. `composite_lift_height_product_bound`:
+//    Over an arbitrary finite `HeightFactorList` of local archimedean/finite-place height
+//    factors where each local factor `|local_h|` is bounded above by `|local_h| + |slack_h|`,
+//    proves inductively that the composite global height product satisfies
+//      `0 <= height_prod_actual(factors) <= height_prod_upper(factors)`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Core Cauchy `Real` Ring & Order Helpers
+// ---------------------------------------------------------------------------
+
+machine real_add_four_swap(
+    first: |real|::Real,
+    second: |real|::Real,
+    third: |real|::Real,
+    fourth: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(first, second), |real|::add(third, fourth)), |real|::add(|real|::add(first, third), |real|::add(second, fourth)))
+{
+    |real|::add_assoc(first, second, |real|::add(third, fourth));
+    |real|::add_assoc(second, third, fourth);
+    |real|::add_comm(second, third);
+    |real|::add_assoc(third, second, fourth);
+    |real|::add_assoc(first, third, |real|::add(second, fourth));
+}
+
+machine real_sq_expand(
+    left: |real|::Real,
+    right: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::add(left, right), |real|::add(left, right)), |real|::add(|real|::add(|real|::multiply(left, left), |real|::multiply(right, right)), |real|::add(|real|::multiply(left, right), |real|::multiply(left, right))))
+{
+    |real|::mul_add_right(left, right, |real|::add(left, right));
+    |real|::mul_add_left(left, left, right);
+    |real|::mul_add_left(right, left, right);
+    |real|::mul_comm(right, left);
+    |real|::add_comm(|real|::multiply(left, right), |real|::multiply(right, right));
+    real_add_four_swap(|real|::multiply(left, left), |real|::multiply(left, right), |real|::multiply(right, right), |real|::multiply(left, right));
+}
+
+machine real_zero_le_of_nonneg(
+    value: |real|::Real
+)
+    requires |real|::Nonneg(value)
+    ensures |real|::Le(|real|::zero(), value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_nonneg_of_zero_le(
+    value: |real|::Real
+)
+    requires |real|::Le(|real|::zero(), value)
+    ensures |real|::Nonneg(value)
+{
+    |real|::sub_zero_right(value);
+}
+
+machine real_mul_le_mul_nonneg(
+    a_lo: |real|::Real,
+    a_hi: |real|::Real,
+    b_lo: |real|::Real,
+    b_hi: |real|::Real
+)
+    requires |real|::Nonneg(a_lo), |real|::Nonneg(b_lo), |real|::Le(a_lo, a_hi), |real|::Le(b_lo, b_hi)
+    ensures |real|::Le(|real|::multiply(a_lo, b_lo), |real|::multiply(a_hi, b_hi))
+{
+    real_zero_le_of_nonneg(a_lo);
+    |real|::le_trans(|real|::zero(), a_lo, a_hi);
+    real_nonneg_of_zero_le(a_hi);
+    |real|::mul_le_mul_of_nonneg_right(a_lo, a_hi, b_lo);
+    |real|::mul_le_mul_of_nonneg_left(a_hi, b_lo, b_hi);
+    |real|::le_trans(|real|::multiply(a_lo, b_lo), |real|::multiply(a_hi, b_lo), |real|::multiply(a_hi, b_hi));
+}
+
+// ---------------------------------------------------------------------------
+// 1. Seesaw Bilinear Energy Expansion & Orthogonal Projection Pythagoras
+// ---------------------------------------------------------------------------
+
+public data SeesawPairList {
+    case EmptySeesaw;
+    case ConsSeesaw(proj: |real|::Real, orth: |real|::Real, tail: SeesawPairList);
+}
+
+public machine seesaw_total_energy(
+    pairs: SeesawPairList
+) -> |real|::Real
+    terminates by pairs
+{
+    let out: |real|::Real = match pairs {
+        SeesawPairList::EmptySeesaw -> |real|::zero(),
+        SeesawPairList::ConsSeesaw { proj, orth, tail } ->
+            |real|::add(|real|::multiply(|real|::add(proj, orth), |real|::add(proj, orth)), seesaw_total_energy(tail))
+    };
+    out
+}
+
+public machine seesaw_proj_energy(
+    pairs: SeesawPairList
+) -> |real|::Real
+    terminates by pairs
+{
+    let out: |real|::Real = match pairs {
+        SeesawPairList::EmptySeesaw -> |real|::zero(),
+        SeesawPairList::ConsSeesaw { proj, orth, tail } -> |real|::add(|real|::multiply(proj, proj), seesaw_proj_energy(tail))
+    };
+    out
+}
+
+public machine seesaw_orth_energy(
+    pairs: SeesawPairList
+) -> |real|::Real
+    terminates by pairs
+{
+    let out: |real|::Real = match pairs {
+        SeesawPairList::EmptySeesaw -> |real|::zero(),
+        SeesawPairList::ConsSeesaw { proj, orth, tail } -> |real|::add(|real|::multiply(orth, orth), seesaw_orth_energy(tail))
+    };
+    out
+}
+
+public machine seesaw_cross_inner(
+    pairs: SeesawPairList
+) -> |real|::Real
+    terminates by pairs
+{
+    let out: |real|::Real = match pairs {
+        SeesawPairList::EmptySeesaw -> |real|::zero(),
+        SeesawPairList::ConsSeesaw { proj, orth, tail } -> |real|::add(|real|::multiply(proj, orth), seesaw_cross_inner(tail))
+    };
+    out
+}
+
+public machine seesaw_orth_energy_nonneg(
+    pairs: SeesawPairList
+)
+    terminates by pairs
+    ensures |real|::Nonneg(seesaw_orth_energy(pairs))
+{
+    transition pairs {
+        SeesawPairList::EmptySeesaw -> base(),
+        SeesawPairList::ConsSeesaw { proj, orth, tail } -> step(orth, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_zero();
+    }
+
+    machine step(
+        orth: |real|::Real,
+        tail: SeesawPairList
+    ) {
+        |real_order|::real_nonneg_sq(orth);
+        seesaw_orth_energy_nonneg(tail);
+        |real_order|::real_nonneg_add(|real|::multiply(orth, orth), seesaw_orth_energy(tail));
+    }
+}
+
+machine seesaw_step_combine(
+    pp: |real|::Real,
+    oo: |real|::Real,
+    po: |real|::Real,
+    t_proj: |real|::Real,
+    t_orth: |real|::Real,
+    t_cross: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(|real|::add(pp, oo), |real|::add(po, po)), |real|::add(|real|::add(t_proj, t_orth), |real|::add(t_cross, t_cross))), |real|::add(|real|::add(|real|::add(pp, t_proj), |real|::add(oo, t_orth)), |real|::add(|real|::add(po, t_cross), |real|::add(po, t_cross))))
+{
+    real_add_four_swap(|real|::add(pp, oo), |real|::add(po, po), |real|::add(t_proj, t_orth), |real|::add(t_cross, t_cross));
+    real_add_four_swap(pp, oo, t_proj, t_orth);
+    real_add_four_swap(po, po, t_cross, t_cross);
+}
+
+// 1a. EXACT SEESAW BILINEAR ENERGY EXPANSION:
+public machine seesaw_sum_sq_expand(
+    pairs: SeesawPairList
+)
+    terminates by pairs
+    ensures |proof|::Identity::<|real|::Real>(seesaw_total_energy(pairs), |real|::add(|real|::add(seesaw_proj_energy(pairs), seesaw_orth_energy(pairs)), |real|::add(seesaw_cross_inner(pairs), seesaw_cross_inner(pairs))))
+{
+    transition pairs {
+        SeesawPairList::EmptySeesaw -> base(),
+        SeesawPairList::ConsSeesaw { proj, orth, tail } -> step(proj, orth, tail)
+    }
+
+    machine base() {
+        |real|::add_zero_left(|real|::zero());
+    }
+
+    machine step(
+        proj: |real|::Real,
+        orth: |real|::Real,
+        tail: SeesawPairList
+    ) {
+        real_sq_expand(proj, orth);
+        seesaw_sum_sq_expand(tail);
+        seesaw_step_combine(
+            |real|::multiply(proj, proj),
+            |real|::multiply(orth, orth),
+            |real|::multiply(proj, orth),
+            seesaw_proj_energy(tail),
+            seesaw_orth_energy(tail),
+            seesaw_cross_inner(tail)
+        );
+    }
+}
+
+// 1b. ORTHOGONAL SEESAW PYTHAGORAS & PROJECTION MONOTONICITY:
+public machine seesaw_orthogonal_pythagoras(
+    pairs: SeesawPairList
+)
+    requires |proof|::Identity::<|real|::Real>(seesaw_cross_inner(pairs), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(seesaw_total_energy(pairs), |real|::add(seesaw_proj_energy(pairs), seesaw_orth_energy(pairs))), |real|::Le(seesaw_proj_energy(pairs), seesaw_total_energy(pairs))
+{
+    seesaw_sum_sq_expand(pairs);
+    |real|::add_zero_left(|real|::zero());
+    |real|::add_zero_right(|real|::add(seesaw_proj_energy(pairs), seesaw_orth_energy(pairs)));
+    seesaw_orth_energy_nonneg(pairs);
+    real_zero_le_of_nonneg(seesaw_orth_energy(pairs));
+    |real|::add_le_add_left(|real|::zero(), seesaw_orth_energy(pairs), seesaw_proj_energy(pairs));
+    |real|::add_zero_right(seesaw_proj_energy(pairs));
+}
+
+// ---------------------------------------------------------------------------
+// 2. Second-Moment 2x2 Gram-Matrix Schur-Complement Coercivity / Spanning
+// ---------------------------------------------------------------------------
+
+public machine gram2_quadratic_form(
+    g11: |real|::Real,
+    g12: |real|::Real,
+    g22: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real
+) -> |real|::Real {
+    let diag1: |real|::Real = |real|::multiply(g11, |real|::multiply(c1, c1));
+    let cross: |real|::Real = |real|::multiply(g12, |real|::multiply(c1, c2));
+    let diag2: |real|::Real = |real|::multiply(g22, |real|::multiply(c2, c2));
+    |real|::add(|real|::add(diag1, diag2), |real|::add(cross, cross))
+}
+
+public machine gram2_det(
+    g11: |real|::Real,
+    g12: |real|::Real,
+    g22: |real|::Real
+) -> |real|::Real {
+    |real|::subtract(|real|::multiply(g11, g22), |real|::multiply(g12, g12))
+}
+
+machine gram_schur_term1(
+    g11: |real|::Real,
+    c1: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(g11, |real|::multiply(g11, |real|::multiply(c1, c1))), |real|::multiply(|real|::multiply(g11, c1), |real|::multiply(g11, c1)))
+{
+    |real|::mul_assoc(g11, g11, |real|::multiply(c1, c1));
+    |real|::mul_assoc(|real|::multiply(g11, g11), c1, c1);
+    |real|::mul_assoc(g11, g11, c1);
+    |real|::mul_comm(g11, |real|::multiply(g11, c1));
+    |real|::mul_assoc(|real|::multiply(g11, c1), g11, c1);
+}
+
+machine gram_schur_cross(
+    g11: |real|::Real,
+    g12: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(g11, |real|::multiply(g12, |real|::multiply(c1, c2))), |real|::multiply(|real|::multiply(g11, c1), |real|::multiply(g12, c2)))
+{
+    |real|::mul_assoc(g11, g12, |real|::multiply(c1, c2));
+    |real|::mul_assoc(|real|::multiply(g11, g12), c1, c2);
+    |real|::mul_assoc(g11, g12, c1);
+    |real|::mul_comm(g12, c1);
+    |real|::mul_assoc(g11, c1, g12);
+    |real|::mul_assoc(|real|::multiply(g11, c1), g12, c2);
+}
+
+machine gram_schur_term2_split(
+    g11: |real|::Real,
+    g12: |real|::Real,
+    g22: |real|::Real,
+    c2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(g11, |real|::multiply(g22, |real|::multiply(c2, c2))), |real|::add(|real|::multiply(|real|::multiply(g12, c2), |real|::multiply(g12, c2)), |real|::multiply(gram2_det(g11, g12, g22), |real|::multiply(c2, c2))))
+{
+    let c2sq: |real|::Real = |real|::multiply(c2, c2);
+    let g12sq: |real|::Real = |real|::multiply(g12, g12);
+    let g11g22: |real|::Real = |real|::multiply(g11, g22);
+    gram_schur_term1(g12, c2);
+    |real|::mul_assoc(g12, g12, c2sq);
+    |real|::mul_assoc(g11, g22, c2sq);
+    |real|::mul_add_right(g11g22, |real|::negate(g12sq), c2sq);
+    |real|::negate_mul_left(g12sq, c2sq);
+    |real|::add_comm(|real|::multiply(g11g22, c2sq), |real|::negate(|real|::multiply(g12sq, c2sq)));
+    |real|::add_assoc(|real|::multiply(g12sq, c2sq), |real|::negate(|real|::multiply(g12sq, c2sq)), |real|::multiply(g11g22, c2sq));
+    |real|::add_neg_right(|real|::multiply(g12sq, c2sq));
+    |real|::add_zero_left(|real|::multiply(g11g22, c2sq));
+}
+
+// 2a. EXACT 2x2 GRAM SCHUR-COMPLEMENT IDENTITY:
+//     `g11 * Q_G(c1, c2) == (g11*c1 + g12*c2)^2 + det(G) * c2^2`:
+public machine second_moment_gram_schur_identity(
+    g11: |real|::Real,
+    g12: |real|::Real,
+    g22: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(g11, gram2_quadratic_form(g11, g12, g22, c1, c2)), |real|::add(|real|::multiply(|real|::add(|real|::multiply(g11, c1), |real|::multiply(g12, c2)), |real|::add(|real|::multiply(g11, c1), |real|::multiply(g12, c2))), |real|::multiply(gram2_det(g11, g12, g22), |real|::multiply(c2, c2))))
+{
+    let diag1: |real|::Real = |real|::multiply(g11, |real|::multiply(c1, c1));
+    let cross: |real|::Real = |real|::multiply(g12, |real|::multiply(c1, c2));
+    let diag2: |real|::Real = |real|::multiply(g22, |real|::multiply(c2, c2));
+    let u: |real|::Real = |real|::multiply(g11, c1);
+    let v: |real|::Real = |real|::multiply(g12, c2);
+    let det_c2: |real|::Real = |real|::multiply(gram2_det(g11, g12, g22), |real|::multiply(c2, c2));
+    |real|::mul_add_left(g11, |real|::add(diag1, diag2), |real|::add(cross, cross));
+    |real|::mul_add_left(g11, diag1, diag2);
+    |real|::mul_add_left(g11, cross, cross);
+    gram_schur_term1(g11, c1);
+    gram_schur_cross(g11, g12, c1, c2);
+    gram_schur_term2_split(g11, g12, g22, c2);
+    real_sq_expand(u, v);
+    let uu: |real|::Real = |real|::multiply(u, u);
+    let vv: |real|::Real = |real|::multiply(v, v);
+    let two_uv: |real|::Real = |real|::add(|real|::multiply(u, v), |real|::multiply(u, v));
+    // `(uu + (vv + det_c2)) + two_uv == ((uu + vv) + two_uv) + det_c2`:
+    |real|::add_assoc(uu, vv, det_c2);
+    |real|::add_assoc(|real|::add(uu, vv), det_c2, two_uv);
+    |real|::add_comm(det_c2, two_uv);
+    |real|::add_assoc(|real|::add(uu, vv), two_uv, det_c2);
+}
+
+// 2b. SECOND-MOMENT SPANNING / GRAM COERCIVITY LOWER BOUND:
+//     If `inv_nat(b11) <= g11`, then `(det(G) * inv_clamped(g11, b11)) * c2^2 <= Q_G(c1, c2)`!
+public machine second_moment_gram_coercivity_lower_bound(
+    g11: |real|::Real,
+    g12: |real|::Real,
+    g22: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    b11: |nat|::Nat
+)
+    requires |real|::Le(|real|::inv_nat(b11), g11)
+    ensures |real|::Le(|real|::multiply(|real|::multiply(gram2_det(g11, g12, g22), |real|::inv_clamped(g11, b11)), |real|::multiply(c2, c2)), gram2_quadratic_form(g11, g12, g22, c1, c2))
+{
+    let q_val: |real|::Real = gram2_quadratic_form(g11, g12, g22, c1, c2);
+    let lin: |real|::Real = |real|::add(|real|::multiply(g11, c1), |real|::multiply(g12, c2));
+    let det_c2: |real|::Real = |real|::multiply(gram2_det(g11, g12, g22), |real|::multiply(c2, c2));
+    let inv_g11: |real|::Real = |real|::inv_clamped(g11, b11);
+    second_moment_gram_schur_identity(g11, g12, g22, c1, c2);
+    |real_order|::real_nonneg_sq(lin);
+    real_zero_le_of_nonneg(|real|::multiply(lin, lin));
+    |real|::add_le_add_right(|real|::zero(), |real|::multiply(lin, lin), det_c2);
+    |real|::add_zero_left(det_c2);
+    // `det_c2 <= g11 * q_val`; multiply both sides on the left by `inv_clamped(g11, b11) >= 0`:
+    |real|::inv_clamped_nonneg(g11, b11);
+    |real|::mul_le_mul_of_nonneg_left(inv_g11, det_c2, |real|::multiply(g11, q_val));
+    |real|::mul_assoc(inv_g11, g11, q_val);
+    |real|::mul_comm(inv_g11, g11);
+    |real|::mul_inv_clamped_right(g11, b11);
+    |real|::mul_one_left(q_val);
+    |real|::mul_assoc(inv_g11, gram2_det(g11, g12, g22), |real|::multiply(c2, c2));
+    |real|::mul_comm(inv_g11, gram2_det(g11, g12, g22));
+}
+
+// ---------------------------------------------------------------------------
+// 3. Hecke-Eigenvalue Exchange Spectral-Gap Transfer
+// ---------------------------------------------------------------------------
+
+machine hecke_zero_sum_factor(
+    c_f: |real|::Real,
+    c_g: |real|::Real,
+    a_f: |real|::Real,
+    a_g: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(c_f, c_g), |real|::zero())
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::multiply(c_f, a_f), |real|::multiply(c_g, a_g)), |real|::multiply(c_f, |real|::subtract(a_f, a_g)))
+{
+    // From `c_f + c_g == 0`, deduce `c_g == -c_f`:
+    |real|::add_assoc(|real|::negate(c_f), c_f, c_g);
+    |real|::add_neg_left(c_f);
+    |real|::add_zero_left(c_g);
+    |real|::add_zero_right(|real|::negate(c_f));
+    // Then `c_f*a_f + (-c_f)*a_g == c_f*(a_f + -a_g)`:
+    |real|::negate_mul_left(c_f, a_g);
+    |real|::negate_mul_right(c_f, a_g);
+    |real|::mul_add_left(c_f, a_f, |real|::negate(a_g));
+}
+
+// If `c_f + c_g == 0`, `inv_nat(b_gap) <= eps_gap <= |a_f - a_g|`, and
+// `|c_f*a_f + c_g*a_g| <= err_bound`, then `|c_f| <= err_bound * inv_clamped(eps_gap, b_gap)`:
+public machine hecke_exchange_eigenvalue_separation(
+    c_f: |real|::Real,
+    c_g: |real|::Real,
+    a_f: |real|::Real,
+    a_g: |real|::Real,
+    eps_gap: |real|::Real,
+    err_bound: |real|::Real,
+    b_gap: |nat|::Nat
+)
+    requires |proof|::Identity::<|real|::Real>(|real|::add(c_f, c_g), |real|::zero()), |real|::Le(|real|::inv_nat(b_gap), eps_gap), |real|::Le(eps_gap, |real|::abs(|real|::subtract(a_f, a_g))), |real|::Le(|real|::abs(|real|::add(|real|::multiply(c_f, a_f), |real|::multiply(c_g, a_g))), err_bound)
+    ensures |real|::Le(|real|::abs(c_f), |real|::multiply(err_bound, |real|::inv_clamped(eps_gap, b_gap)))
+{
+    let inv_gap: |real|::Real = |real|::inv_clamped(eps_gap, b_gap);
+    hecke_zero_sum_factor(c_f, c_g, a_f, a_g);
+    |real_order|::real_abs_mul(c_f, |real|::subtract(a_f, a_g));
+    |real_order|::real_nonneg_abs(c_f);
+    |real|::mul_le_mul_of_nonneg_left(|real|::abs(c_f), eps_gap, |real|::abs(|real|::subtract(a_f, a_g)));
+    |real|::le_trans(|real|::multiply(|real|::abs(c_f), eps_gap), |real|::multiply(|real|::abs(c_f), |real|::abs(|real|::subtract(a_f, a_g))), err_bound);
+    |real|::inv_clamped_nonneg(eps_gap, b_gap);
+    |real|::mul_le_mul_of_nonneg_right(|real|::multiply(|real|::abs(c_f), eps_gap), err_bound, inv_gap);
+    |real|::mul_assoc(|real|::abs(c_f), eps_gap, inv_gap);
+    |real|::mul_inv_clamped_right(eps_gap, b_gap);
+    |real|::mul_one_right(|real|::abs(c_f));
+}
+
+// ---------------------------------------------------------------------------
+// 4. Composite-Lift Multiplicative Height Product Bound over Arbitrary Places
+// ---------------------------------------------------------------------------
+
+public data HeightFactorList {
+    case EmptyHeight;
+    case ConsHeight(local_h: |real|::Real, slack_h: |real|::Real, tail: HeightFactorList);
+}
+
+public machine height_prod_actual(
+    factors: HeightFactorList
+) -> |real|::Real
+    terminates by factors
+{
+    let out: |real|::Real = match factors {
+        HeightFactorList::EmptyHeight -> |real|::one(),
+        HeightFactorList::ConsHeight { local_h, slack_h, tail } -> |real|::multiply(|real|::abs(local_h), height_prod_actual(tail))
+    };
+    out
+}
+
+public machine height_prod_upper(
+    factors: HeightFactorList
+) -> |real|::Real
+    terminates by factors
+{
+    let out: |real|::Real = match factors {
+        HeightFactorList::EmptyHeight -> |real|::one(),
+        HeightFactorList::ConsHeight { local_h, slack_h, tail } ->
+            |real|::multiply(|real|::add(|real|::abs(local_h), |real|::abs(slack_h)), height_prod_upper(tail))
+    };
+    out
+}
+
+public machine height_prod_actual_nonneg(
+    factors: HeightFactorList
+)
+    terminates by factors
+    ensures |real|::Nonneg(height_prod_actual(factors))
+{
+    transition factors {
+        HeightFactorList::EmptyHeight -> base(),
+        HeightFactorList::ConsHeight { local_h, slack_h, tail } -> step(local_h, tail)
+    }
+
+    machine base() {
+        |real_order|::real_nonneg_one();
+    }
+
+    machine step(
+        local_h: |real|::Real,
+        tail: HeightFactorList
+    ) {
+        |real_order|::real_nonneg_abs(local_h);
+        height_prod_actual_nonneg(tail);
+        |real_order|::real_nonneg_mul(|real|::abs(local_h), height_prod_actual(tail));
+    }
+}
+
+public machine composite_lift_height_product_bound(
+    factors: HeightFactorList
+)
+    terminates by factors
+    ensures |real|::Le(height_prod_actual(factors), height_prod_upper(factors))
+{
+    transition factors {
+        HeightFactorList::EmptyHeight -> base(),
+        HeightFactorList::ConsHeight { local_h, slack_h, tail } -> step(local_h, slack_h, tail)
+    }
+
+    machine base() {
+        |real|::le_refl(|real|::one());
+    }
+
+    machine step(
+        local_h: |real|::Real,
+        slack_h: |real|::Real,
+        tail: HeightFactorList
+    ) {
+        composite_lift_height_product_bound(tail);
+        height_prod_actual_nonneg(tail);
+        |real_order|::real_nonneg_abs(local_h);
+        |real_order|::real_nonneg_abs(slack_h);
+        real_zero_le_of_nonneg(|real|::abs(slack_h));
+        |real|::add_le_add_left(|real|::zero(), |real|::abs(slack_h), |real|::abs(local_h));
+        |real|::add_zero_right(|real|::abs(local_h));
+        real_mul_le_mul_nonneg(|real|::abs(local_h), |real|::add(|real|::abs(local_h), |real|::abs(slack_h)), height_prod_actual(tail), height_prod_upper(tail));
+    }
+}

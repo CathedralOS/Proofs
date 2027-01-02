@@ -104,6 +104,7 @@
     {"path": "riemann/concrete_dirichlet_class_number_and_regulator.omg", "check_at_root": true},
     {"path": "riemann/concrete_quotient_zmod5_quartic_character.omg", "check_at_root": true},
     {"path": "riemann/concrete_gauss_sums_mod5_quadratic_and_quartic.omg", "check_at_root": true},
+    {"path": "riemann/concrete_gl2_seesaw_and_second_moment_spanning.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -157,6 +158,7 @@
     {"path": "poincare/concrete_perelman_extinction_width_minmax.omg", "check_at_root": true},
     {"path": "poincare/concrete_hamilton_3d_pinching_and_sphere_theorem.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_surgery_collar_and_connected_sum.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_reduced_volume_and_diffeo_stability.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -2041,6 +2043,34 @@
       "name": "concrete_perelman_extinction_missing_handle_ih",
       "source": "poincare/concrete_perelman_surgery_collar_and_connected_sum.omg",
       "old": "        perelman_extinction_recognizes_s3_handles_zero(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_seesaw_pythagoras_missing_expand",
+      "source": "riemann/concrete_gl2_seesaw_and_second_moment_spanning.omg",
+      "old": "    seesaw_sum_sq_expand(pairs);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_second_moment_gram_missing_schur",
+      "source": "riemann/concrete_gl2_seesaw_and_second_moment_spanning.omg",
+      "old": "    second_moment_gram_schur_identity(g11, g12, g22, c1, c2);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_reduced_vol_kappa_missing_r_nonneg",
+      "source": "poincare/concrete_perelman_reduced_volume_and_diffeo_stability.omg",
+      "old": "|real|::Nonneg(radius), ",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_connected_sum_euler_missing_ih",
+      "source": "poincare/concrete_perelman_reduced_volume_and_diffeo_stability.omg",
+      "old": "        connected_sum_euler_zero_chain(tail);\n",
       "new": "",
       "expect": "cannot prove"
     }
