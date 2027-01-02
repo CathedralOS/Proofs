@@ -90,6 +90,7 @@
     {"path": "riemann/concrete_zero_density_and_jensen.omg", "check_at_root": true},
     {"path": "riemann/concrete_euler_maclaurin_and_zeta_continuation.omg", "check_at_root": true},
     {"path": "riemann/concrete_hilbert_polya_and_weil_positivity.omg", "check_at_root": true},
+    {"path": "riemann/concrete_dedekind_zeta_factorization.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -130,6 +131,7 @@
     {"path": "poincare/concrete_sphere_recognition_and_gluing.omg", "check_at_root": true},
     {"path": "poincare/concrete_kneser_milnor_prime_decomp.omg", "check_at_root": true},
     {"path": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg", "check_at_root": true},
+    {"path": "poincare/concrete_spherical_space_forms_and_quaternions.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1637,6 +1639,34 @@
       "source": "poincare/concrete_perelman_l_geometry_and_monotonicity.omg",
       "old": "    requires |real|::Le(|real|::inv_nat(b_norm), |real|::multiply(c_4pi_32, r_cube)), |real|::Le(v_min, |real|::multiply(vol_ball, |real|::inv_clamped(|real|::multiply(c_4pi_32, r_cube), b_norm)))",
       "new": "    requires |real|::Le(|real|::inv_nat(b_norm), |real|::multiply(c_4pi_32, r_cube))",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_dedekind_euler_product_missing_ih",
+      "source": "riemann/concrete_dedekind_zeta_factorization.omg",
+      "old": "        dedekind_finite_euler_product_factorization(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_dedekind_zero_isolation_missing_zeta_nonzero",
+      "source": "riemann/concrete_dedekind_zeta_factorization.omg",
+      "old": "    requires |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::multiply(zeta_val, l_val)), |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::zero()), |real|::Le(|real|::inv_nat(b_z), |complex|::norm_sq(zeta_val))",
+      "new": "    requires |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::multiply(zeta_val, l_val)), |proof|::Identity::<|complex|::Complex>(zeta_k, |complex|::zero())",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_spherical_space_forms_volume_missing_ih",
+      "source": "poincare/concrete_spherical_space_forms_and_quaternions.omg",
+      "old": "        spherical_quotient_volume_identity(v_quot, prev);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_spherical_space_forms_half_gap_missing_nonneg",
+      "source": "poincare/concrete_spherical_space_forms_and_quaternions.omg",
+      "old": "    requires |proof|::Identity::<|real|::Real>(vol_s3, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: order_minus_two } }), vol_quot)), |real|::Nonneg(vol_quot)",
+      "new": "    requires |proof|::Identity::<|real|::Real>(vol_s3, |real|::multiply(|real_embed|::of_nat(|nat|::Nat::Succ { prev: |nat|::Nat::Succ { prev: order_minus_two } }), vol_quot))",
       "expect": "cannot prove"
     }
   ]
