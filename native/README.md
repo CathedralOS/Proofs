@@ -721,6 +721,19 @@ without legacy baggage.
   (`ramanujan_petersson_squarefree_divisor_bound`: `prod |a_k|^2 <= 4^N`), and
   Rankin–Selberg `GL(2) x GL(2)` local coefficient positivity
   (`rankin_selberg_local_dirichlet_coeff_positivity`).
+- `riemann/concrete_quadratic_number_fields_and_galois.omg`: 13 concrete
+  zero-axiom Cauchy `Real` quadratic algebraic number field `Q(sqrt(d))` and
+  Galois automorphism theorems: commutative ring multiplication laws
+  (`quad_mul_comm`, `quad_mul_assoc`), Galois automorphism involution and
+  homomorphism (`quad_galois_involutive`, `quad_galois_add_hom`,
+  `quad_galois_mul_hom`), exact Galois norm identity (`quad_mul_galois_eq_norm`),
+  Brahmagupta–Fibonacci norm multiplicativity (`quad_norm_multiplicative`:
+  `N_d(x * y) == N_d(x) * N_d(y)`), exact Cayley–Hamilton minimal polynomial
+  (`quad_cayley_hamilton_minimal_poly`: `x^2 - Tr(x)*x + N_d(x) == 0`), Pell &
+  negative-Pell unit group invertibility (`quad_pell_unit_inverse`,
+  `quad_negative_pell_unit_inverse`), inductive norm multiplicativity
+  (`quad_norm_product_chain`), and imaginary quadratic norm definiteness
+  (`quad_imaginary_norm_nonneg`, `quad_imaginary_norm_zero_forces_sq_zero`).
 - `riemann/reduction.omg`: Complete 24-theorem GRH/RH reduction spine
   discharging all 6 statement-level and 62 reduction-spine assumptions (0 open
   spine assumptions; 6 deep upstream frontier pillars explicitly audited in
@@ -1081,6 +1094,19 @@ without legacy baggage.
   `canonical_neighborhood_lower_curvature_chain`), and surgery-cap convex-blend
   positive scalar curvature floor preservation
   (`surgery_cap_gluing_positive_scalar_floor`).
+- `poincare/concrete_3manifold_triangulations_and_pachner.omg`: 7 concrete
+  zero-axiom Peano `Nat` closed 3-manifold triangulation and bistellar Pachner
+  move theorems (exercising `Omega #31255` non-recursive `PachnerMove` inside
+  recursive `PachnerSeq`): exact 3-manifold edge-vertex-tetrahedron balance
+  (`closed_3manifold_edge_balance`: `F == 2*T` & `V + F == E + T` ==> `E == V + T`),
+  minimal `S^3 = partial Delta^4` `(5, 10, 10, 5)` verification
+  (`s3_boundary_4simplex_valid_closed_3manifold`), Pachner `1-4` and `2-3` move
+  invariance (`pachner_1_4_preserves_invariants`,
+  `pachner_2_3_preserves_invariants`, `pachner_step_preserves_invariants`),
+  inductive arbitrary Pachner-sequence PL invariance
+  (`pachner_sequence_preserves_closed_3manifold_invariants`), and arbitrary PL
+  triangulation invariants of `S^3`
+  (`s3_arbitrary_pachner_pl_triangulation_invariants`).
 - `poincare/reduction.omg`: Complete 20-theorem 3D Poincaré reduction spine
   discharging all 7 statement-level and 29 reduction-level assumptions
   (including `dne` via `boundary let classical_excluded_middle` and

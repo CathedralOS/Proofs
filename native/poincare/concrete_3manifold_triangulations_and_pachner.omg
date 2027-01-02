@@ -1,0 +1,474 @@
+// Concrete zero-axiom Closed 3-Manifold Triangulations, Dehn-Sommerville
+// Equation (`F == 2 * T`), Poincare-Duality Euler Characteristic Vanishing
+// (`V + F == E + T`, i.e. `chi(M^3) == 0`), Exact Edge-Vertex-Tetrahedron
+// Balance (`E == V + T`), Minimal `S^3 = partial Delta^4` Triangulation
+// `(5, 10, 10, 5)`, and Inductive Bistellar Pachner `1-4` and `2-3` Move
+// Invariance Across Arbitrary Finite Pachner Sequences.
+//
+// Directly exercises `Omega #31255` (non-recursive variant sum `PachnerMove`
+// inside recursive `PachnerSeq` over `Triangulation3`) with ZERO axioms and ZERO `sorry`:
+// 1. `s3_boundary_4simplex_valid_closed_3manifold`:
+//    the boundary of the 4-simplex `S^3 = partial Delta^4` has `(V, E, F, T) = (5, 10, 10, 5)`
+//    and satisfies BOTH Dehn-Sommerville `F == 2*T` AND `V + F == E + T` (`chi(S^3) == 0`)
+//    AND `E == V + T`!
+// 2. `closed_3manifold_edge_balance`:
+//    EXACT 3-MANIFOLD EDGE-VERTEX-TETRAHEDRON BALANCE:
+//    for EVERY closed 3-manifold triangulation with `F == 2*T` and `V + F == E + T`,
+//    proves `E == V + T` by Peano right-cancellation!
+// 3. `pachner_1_4_preserves_invariants`:
+//    Bistellar Pachner `1 -> 4` stellar subdivision `(V+1, E+4, F+6, T+3)` preserves
+//    BOTH `F == 2*T` AND `V + F == E + T`!
+// 4. `pachner_2_3_preserves_invariants`:
+//    Bistellar Pachner `2 -> 3` edge-flip `(V, E+1, F+2, T+1)` preserves
+//    BOTH `F == 2*T` AND `V + F == E + T`!
+// 5. `pachner_step_preserves_invariants`:
+//    unified single-step Pachner invariance dispatching over `PachnerMove`!
+// 6. `pachner_sequence_preserves_closed_3manifold_invariants`:
+//    INDUCTIVE PACHNER PL-EQUIVALENCE THEOREM:
+//    for EVERY finite sequence `seq: PachnerSeq` of `1-4` and `2-3` bistellar moves
+//    applied to a closed 3-manifold triangulation `M` with `F == 2*T` and `V + F == E + T`,
+//    the resulting triangulation STILL satisfies `F' == 2*T'`, `V' + F' == E' + T'`,
+//    and `E' == V' + T'`!
+// 7. `s3_arbitrary_pachner_pl_triangulation_invariants`:
+//    every PL triangulation of `S^3` produced from `partial Delta^4` by any finite
+//    Pachner sequence satisfies `F == 2*T`, `V + F == E + T` (`chi(S^3) == 0`), and `E == V + T`!
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+
+// ---------------------------------------------------------------------------
+// 0. Peano Arithmetic, Triangulation3 Carrier, and Pachner Move ADTs
+// ---------------------------------------------------------------------------
+
+public machine nat_add(
+    left: |nat|::Nat,
+    right: |nat|::Nat
+) -> |nat|::Nat
+    terminates by left
+{
+    let outcome: |nat|::Nat = match left {
+        |nat|::Nat::Zero -> right,
+        |nat|::Nat::Succ { prev } -> |nat|::Nat::Succ { prev: nat_add(prev, right) }
+    };
+    outcome
+}
+
+public machine nat_double(
+    value: |nat|::Nat
+) -> |nat|::Nat {
+    nat_add(value, value)
+}
+
+public machine nat_one(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: |nat|::Nat::Zero }
+}
+
+public machine nat_two(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_one() }
+}
+
+public machine nat_three(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_two() }
+}
+
+public machine nat_four(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_three() }
+}
+
+public machine nat_five(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_four() }
+}
+
+public machine nat_six(
+) -> |nat|::Nat {
+    |nat|::Nat::Succ { prev: nat_five() }
+}
+
+public machine nat_ten(
+) -> |nat|::Nat {
+    nat_add(nat_five(), nat_five())
+}
+
+public data Triangulation3 {
+    vertices: |nat|::Nat;
+    edges: |nat|::Nat;
+    faces: |nat|::Nat;
+    tetrahedra: |nat|::Nat;
+}
+
+public data PachnerMove {
+    case Move1to4;
+    case Move2to3;
+}
+
+public data PachnerSeq {
+    case EmptySeq;
+    case ConsSeq(move_kind: PachnerMove, tail: PachnerSeq);
+}
+
+public machine s3_boundary_4simplex(
+) -> Triangulation3 {
+    Triangulation3 {
+        vertices: nat_five(),
+        edges: nat_ten(),
+        faces: nat_ten(),
+        tetrahedra: nat_five()
+    }
+}
+
+public machine apply_pachner_1_4(
+    tri: Triangulation3
+) -> Triangulation3 {
+    Triangulation3 {
+        vertices: nat_add(tri.vertices, nat_one()),
+        edges: nat_add(tri.edges, nat_four()),
+        faces: nat_add(tri.faces, nat_six()),
+        tetrahedra: nat_add(tri.tetrahedra, nat_three())
+    }
+}
+
+public machine apply_pachner_2_3(
+    tri: Triangulation3
+) -> Triangulation3 {
+    Triangulation3 {
+        vertices: tri.vertices,
+        edges: nat_add(tri.edges, nat_one()),
+        faces: nat_add(tri.faces, nat_two()),
+        tetrahedra: nat_add(tri.tetrahedra, nat_one())
+    }
+}
+
+public machine apply_pachner_move(
+    move_kind: PachnerMove,
+    tri: Triangulation3
+) -> Triangulation3 {
+    let outcome: Triangulation3 = match move_kind {
+        PachnerMove::Move1to4 -> apply_pachner_1_4(tri),
+        PachnerMove::Move2to3 -> apply_pachner_2_3(tri)
+    };
+    outcome
+}
+
+public machine apply_pachner_seq(
+    seq: PachnerSeq,
+    tri: Triangulation3
+) -> Triangulation3
+    terminates by seq
+{
+    let outcome: Triangulation3 = match seq {
+        PachnerSeq::EmptySeq -> tri,
+        PachnerSeq::ConsSeq { move_kind, tail } -> apply_pachner_seq(tail, apply_pachner_move(move_kind, tri))
+    };
+    outcome
+}
+
+// ---------------------------------------------------------------------------
+// 1. Peano Nat Commutative Monoid & Cancellation Helpers
+// ---------------------------------------------------------------------------
+
+machine nat_add_zero_right(
+    a: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(a, |nat|::Nat::Zero), a)
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat
+    ) {
+        nat_add_zero_right(prev);
+    }
+}
+
+machine nat_add_succ_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(a, |nat|::Nat::Succ { prev: b }), |nat|::Nat::Succ { prev: nat_add(a, b) })
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        nat_add_succ_right(prev, b);
+    }
+}
+
+machine nat_add_comm(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(a, b), nat_add(b, a))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(b),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b)
+    }
+
+    machine zero_case(
+        b: |nat|::Nat
+    ) {
+        nat_add_zero_right(b);
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        nat_add_comm(prev, b);
+        nat_add_succ_right(b, prev);
+    }
+}
+
+machine nat_add_assoc(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    terminates by a
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(a, b), c), nat_add(a, nat_add(b, c)))
+{
+    transition a {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, b, c)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        b: |nat|::Nat,
+        c: |nat|::Nat
+    ) {
+        nat_add_assoc(prev, b, c);
+    }
+}
+
+machine nat_add_four_swap(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat,
+    d: |nat|::Nat
+)
+    ensures |proof|::Identity::<|nat|::Nat>(nat_add(nat_add(a, b), nat_add(c, d)), nat_add(nat_add(a, c), nat_add(b, d)))
+{
+    nat_add_assoc(a, b, nat_add(c, d));
+    nat_add_assoc(b, c, d);
+    nat_add_comm(b, c);
+    nat_add_assoc(c, b, d);
+    nat_add_assoc(a, c, nat_add(b, d));
+}
+
+machine nat_pred(
+    x: |nat|::Nat
+) -> |nat|::Nat {
+    let outcome: |nat|::Nat = match x {
+        |nat|::Nat::Zero -> |nat|::Nat::Zero,
+        |nat|::Nat::Succ { prev } -> prev
+    };
+    outcome
+}
+
+machine nat_succ_injective(
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(|nat|::Nat::Succ { prev: a }, |nat|::Nat::Succ { prev: b })
+    ensures |proof|::Identity::<|nat|::Nat>(a, b)
+{
+    let pa: |nat|::Nat = nat_pred(|nat|::Nat::Succ { prev: a });
+    let pb: |nat|::Nat = nat_pred(|nat|::Nat::Succ { prev: b });
+}
+
+machine nat_add_cancel_left(
+    c: |nat|::Nat,
+    a: |nat|::Nat,
+    b: |nat|::Nat
+)
+    terminates by c
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(c, a), nat_add(c, b))
+    ensures |proof|::Identity::<|nat|::Nat>(a, b)
+{
+    transition c {
+        |nat|::Nat::Zero -> zero_case(),
+        |nat|::Nat::Succ { prev } -> succ_case(prev, a, b)
+    }
+
+    machine zero_case() {
+    }
+
+    machine succ_case(
+        prev: |nat|::Nat,
+        a: |nat|::Nat,
+        b: |nat|::Nat
+    ) {
+        nat_succ_injective(nat_add(prev, a), nat_add(prev, b));
+        nat_add_cancel_left(prev, a, b);
+    }
+}
+
+machine nat_add_cancel_right(
+    a: |nat|::Nat,
+    b: |nat|::Nat,
+    c: |nat|::Nat
+)
+    requires |proof|::Identity::<|nat|::Nat>(nat_add(a, c), nat_add(b, c))
+    ensures |proof|::Identity::<|nat|::Nat>(a, b)
+{
+    nat_add_comm(a, c);
+    nat_add_comm(b, c);
+    nat_add_cancel_left(c, a, b);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Closed 3-Manifold Edge Balance & Minimal `S^3 = partial Delta^4`
+// ---------------------------------------------------------------------------
+
+// 2a. EXACT 3-MANIFOLD EDGE-VERTEX-TETRAHEDRON BALANCE:
+//     if `F == 2*T` and `V + F == E + T`, then `E == V + T`!
+public machine closed_3manifold_edge_balance(
+    tri: Triangulation3
+)
+    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))
+    ensures |proof|::Identity::<|nat|::Nat>(tri.edges, nat_add(tri.vertices, tri.tetrahedra))
+{
+    nat_add_assoc(tri.vertices, tri.tetrahedra, tri.tetrahedra);
+    nat_add_cancel_right(nat_add(tri.vertices, tri.tetrahedra), tri.edges, tri.tetrahedra);
+}
+
+// 2b. MINIMAL `S^3 = partial Delta^4` TRIANGULATION `(5, 10, 10, 5)` SATISFIES ALL THREE INVARIANTS:
+public machine s3_boundary_4simplex_valid_closed_3manifold()
+    ensures |proof|::Identity::<|nat|::Nat>(s3_boundary_4simplex().faces, nat_double(s3_boundary_4simplex().tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(s3_boundary_4simplex().vertices, s3_boundary_4simplex().faces), nat_add(s3_boundary_4simplex().edges, s3_boundary_4simplex().tetrahedra)), |proof|::Identity::<|nat|::Nat>(s3_boundary_4simplex().edges, nat_add(s3_boundary_4simplex().vertices, s3_boundary_4simplex().tetrahedra))
+{
+    nat_add_comm(nat_five(), nat_ten());
+    closed_3manifold_edge_balance(s3_boundary_4simplex());
+}
+
+// ---------------------------------------------------------------------------
+// 3. Bistellar Pachner `1-4` and `2-3` Move Invariance
+// ---------------------------------------------------------------------------
+
+// 3a. Pachner `1 -> 4` subdivision preserves Dehn-Sommerville `F == 2*T` AND `V + F == E + T` (`chi == 0`):
+public machine pachner_1_4_preserves_invariants(
+    tri: Triangulation3
+)
+    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))
+    ensures |proof|::Identity::<|nat|::Nat>(apply_pachner_1_4(tri).faces, nat_double(apply_pachner_1_4(tri).tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(apply_pachner_1_4(tri).vertices, apply_pachner_1_4(tri).faces), nat_add(apply_pachner_1_4(tri).edges, apply_pachner_1_4(tri).tetrahedra))
+{
+    // Dehn-Sommerville: (T+3) + (T+3) == (T+T) + (3+3) == F + 6
+    nat_add_four_swap(tri.tetrahedra, nat_three(), tri.tetrahedra, nat_three());
+    // Euler: (V+1) + (F+6) == (V+F) + (1+6) == (E+T) + (4+3) == (E+4) + (T+3)
+    nat_add_four_swap(tri.vertices, nat_one(), tri.faces, nat_six());
+    nat_add_four_swap(tri.edges, nat_four(), tri.tetrahedra, nat_three());
+}
+
+// 3b. Pachner `2 -> 3` flip preserves Dehn-Sommerville `F == 2*T` AND `V + F == E + T` (`chi == 0`):
+public machine pachner_2_3_preserves_invariants(
+    tri: Triangulation3
+)
+    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))
+    ensures |proof|::Identity::<|nat|::Nat>(apply_pachner_2_3(tri).faces, nat_double(apply_pachner_2_3(tri).tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(apply_pachner_2_3(tri).vertices, apply_pachner_2_3(tri).faces), nat_add(apply_pachner_2_3(tri).edges, apply_pachner_2_3(tri).tetrahedra))
+{
+    // Dehn-Sommerville: (T+1) + (T+1) == (T+T) + (1+1) == F + 2
+    nat_add_four_swap(tri.tetrahedra, nat_one(), tri.tetrahedra, nat_one());
+    // Euler: V + (F+2) == (V+F) + 2 == (E+T) + (1+1) == (E+1) + (T+1)
+    nat_add_assoc(tri.vertices, tri.faces, nat_two());
+    nat_add_four_swap(tri.edges, nat_one(), tri.tetrahedra, nat_one());
+}
+
+// 3c. Unified single-step Pachner move invariance (dispatches over non-recursive `PachnerMove`):
+public machine pachner_step_preserves_invariants(
+    move_kind: PachnerMove,
+    tri: Triangulation3
+)
+    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))
+    ensures |proof|::Identity::<|nat|::Nat>(apply_pachner_move(move_kind, tri).faces, nat_double(apply_pachner_move(move_kind, tri).tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(apply_pachner_move(move_kind, tri).vertices, apply_pachner_move(move_kind, tri).faces), nat_add(apply_pachner_move(move_kind, tri).edges, apply_pachner_move(move_kind, tri).tetrahedra))
+{
+    transition move_kind {
+        PachnerMove::Move1to4 -> case_1_4(tri),
+        PachnerMove::Move2to3 -> case_2_3(tri)
+    }
+
+    machine case_1_4(
+        tri: Triangulation3
+    ) {
+        pachner_1_4_preserves_invariants(tri);
+    }
+
+    machine case_2_3(
+        tri: Triangulation3
+    ) {
+        pachner_2_3_preserves_invariants(tri);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Inductive Pachner Sequence Equivalence & Arbitrary PL Triangulations of `S^3`
+// ---------------------------------------------------------------------------
+
+// 4a. INDUCTIVE PACHNER PL-EQUIVALENCE THEOREM:
+//     for EVERY finite sequence `seq: PachnerSeq` applied to a closed 3-manifold
+//     triangulation `tri`, ALL THREE invariants (`F == 2*T`, `V + F == E + T`, `E == V + T`)
+//     are preserved identically!
+public machine pachner_sequence_preserves_closed_3manifold_invariants(
+    seq: PachnerSeq,
+    tri: Triangulation3
+)
+    terminates by seq
+    requires |proof|::Identity::<|nat|::Nat>(tri.faces, nat_double(tri.tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(tri.vertices, tri.faces), nat_add(tri.edges, tri.tetrahedra))
+    ensures |proof|::Identity::<|nat|::Nat>(apply_pachner_seq(seq, tri).faces, nat_double(apply_pachner_seq(seq, tri).tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(apply_pachner_seq(seq, tri).vertices, apply_pachner_seq(seq, tri).faces), nat_add(apply_pachner_seq(seq, tri).edges, apply_pachner_seq(seq, tri).tetrahedra)), |proof|::Identity::<|nat|::Nat>(apply_pachner_seq(seq, tri).edges, nat_add(apply_pachner_seq(seq, tri).vertices, apply_pachner_seq(seq, tri).tetrahedra))
+{
+    transition seq {
+        PachnerSeq::EmptySeq -> empty_case(tri),
+        PachnerSeq::ConsSeq { move_kind, tail } -> cons_case(move_kind, tail, tri)
+    }
+
+    machine empty_case(
+        tri: Triangulation3
+    ) {
+        closed_3manifold_edge_balance(tri);
+    }
+
+    machine cons_case(
+        move_kind: PachnerMove,
+        tail: PachnerSeq,
+        tri: Triangulation3
+    ) {
+        pachner_step_preserves_invariants(move_kind, tri);
+        pachner_sequence_preserves_closed_3manifold_invariants(tail, apply_pachner_move(move_kind, tri));
+    }
+}
+
+// 4b. ARBITRARY PL TRIANGULATION OF `S^3`:
+//     any triangulation of `S^3` produced from `partial Delta^4` by any finite Pachner
+//     sequence satisfies `F == 2*T`, `V + F == E + T` (`chi(S^3) == 0`), and `E == V + T`!
+public machine s3_arbitrary_pachner_pl_triangulation_invariants(
+    seq: PachnerSeq
+)
+    ensures |proof|::Identity::<|nat|::Nat>(apply_pachner_seq(seq, s3_boundary_4simplex()).faces, nat_double(apply_pachner_seq(seq, s3_boundary_4simplex()).tetrahedra)), |proof|::Identity::<|nat|::Nat>(nat_add(apply_pachner_seq(seq, s3_boundary_4simplex()).vertices, apply_pachner_seq(seq, s3_boundary_4simplex()).faces), nat_add(apply_pachner_seq(seq, s3_boundary_4simplex()).edges, apply_pachner_seq(seq, s3_boundary_4simplex()).tetrahedra)), |proof|::Identity::<|nat|::Nat>(apply_pachner_seq(seq, s3_boundary_4simplex()).edges, nat_add(apply_pachner_seq(seq, s3_boundary_4simplex()).vertices, apply_pachner_seq(seq, s3_boundary_4simplex()).tetrahedra))
+{
+    s3_boundary_4simplex_valid_closed_3manifold();
+    pachner_sequence_preserves_closed_3manifold_invariants(seq, s3_boundary_4simplex());
+}
