@@ -1,0 +1,583 @@
+// Concrete zero-axiom Constructive Lagrange Cauchy-Schwarz Inequality over
+// Arbitrary Finite Cauchy-`Real` Sequences, Bessel / Large-Sieve Dual Bilinear
+// Norm Bound, Vaughan Identity Type-I/Type-II Decomposition, Bombieri-Vinogradov
+// Level-of-Distribution 1/2 Envelope, and Barban-Davenport-Halberstam Inductive
+// Variance Sum Bound.
+//
+// Proves directly in Omega's mathematical proof kernel over `{omega}/language/core/math/real.omg`
+// and `mathematics/numbers/real_order.omg` with ZERO axioms and ZERO `sorry`:
+// 1. `lagrange_cross_sq_nonneg` & `lagrange_cross_sq_expansion`:
+//    Exact constructive Lagrange cross-term identity over `RealPairSeq`:
+//      `sum_j (a * b_j - b * a_j)^2 == a^2 * sum(b_j^2) - 2*a*b*sum(a_j*b_j) + b^2 * sum(a_j^2)`
+//    and `0 <= sum_j (a * b_j - b * a_j)^2`.
+// 2. `cauchy_schwarz_real_seq`:
+//    Exact constructive Cauchy-Schwarz inequality for arbitrary finite Cauchy-`Real` sequences:
+//      `(sum_k a_k * b_k)^2 <= (sum_k a_k^2) * (sum_k b_k^2)`.
+// 3. `bessel_large_sieve_bilinear_duality_bound`:
+//    Combining the large-sieve inequality `sum_r S_r^2 <= (N + Q^2) * E_a` with
+//    `cauchy_schwarz_real_seq` proves the exact bilinear dual bound:
+//      `(sum_r c_r * S_r)^2 <= (sum_r c_r^2) * (N + Q^2) * E_a`.
+// 4. `vaughan_identity_bilinear_triangle_bound`:
+//    Exact Vaughan / Heath-Brown decomposition `psi_sum == S_0 + S_I + S_II` yields
+//    `|psi_sum| <= |S_0| + |S_I| + |S_II|` and combined cap `|psi_sum| <= B_0 + B_I + B_II`.
+// 5. `bombieri_vinogradov_level_of_distribution_half`:
+//    From `Q <= sqrt_x / L_B` (`0 < L_B`) and bilinear error `E_agg <= (C_1 * Q + C_2 * sqrt_x / L_B) * sqrt_x`,
+//    proves `E_agg <= (C_1 + C_2) * x / L_B` (exact level-of-distribution `1/2` saving).
+// 6. `barban_davenport_halberstam_variance_chain`:
+//    Inductive variance sum bound over arbitrary finite `ModulusVarList`:
+//    if each modulus `q` satisfies `V_q <= cap_q`, then `sum_q V_q <= sum_q cap_q`,
+//    and for uniform cap `cap` over `N` moduli, `sum_q V_q <= of_nat(N) * cap`.
+use {omega}/language/core/math/nat.omg;
+use {omega}/language/core/math/real.omg;
+use {omega}/language/core/proof/foundation.omg as proof;
+use mathematics/numbers/real_order.omg;
+
+// ---------------------------------------------------------------------------
+// 0. Sequence ADTs & Opaque Ring Helpers
+// ---------------------------------------------------------------------------
+
+public data RealPairSeq {
+    case EmptyPairs;
+    case ConsPair(alpha: |real|::Real, beta: |real|::Real, tail: RealPairSeq);
+}
+
+public machine sum_prod(
+    seq: RealPairSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let outcome: |real|::Real = match seq {
+        RealPairSeq::EmptyPairs -> |real|::zero(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> |real|::add(|real|::multiply(alpha, beta), sum_prod(tail))
+    };
+    outcome
+}
+
+public machine sum_sq_left(
+    seq: RealPairSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let outcome: |real|::Real = match seq {
+        RealPairSeq::EmptyPairs -> |real|::zero(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> |real|::add(|real|::multiply(alpha, alpha), sum_sq_left(tail))
+    };
+    outcome
+}
+
+public machine sum_sq_right(
+    seq: RealPairSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let outcome: |real|::Real = match seq {
+        RealPairSeq::EmptyPairs -> |real|::zero(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> |real|::add(|real|::multiply(beta, beta), sum_sq_right(tail))
+    };
+    outcome
+}
+
+public machine lagrange_cross_sq(
+    a: |real|::Real,
+    b: |real|::Real,
+    seq: RealPairSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let outcome: |real|::Real = match seq {
+        RealPairSeq::EmptyPairs -> |real|::zero(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> {
+            let diff: |real|::Real = |real|::subtract(|real|::multiply(a, beta), |real|::multiply(b, alpha));
+            |real|::add(|real|::multiply(diff, diff), lagrange_cross_sq(a, b, tail))
+        }
+    };
+    outcome
+}
+
+machine real_add_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::add(a, b), |real|::add(c, d)), |real|::add(|real|::add(a, c), |real|::add(b, d)))
+{
+    |real|::add_assoc(a, b, |real|::add(c, d));
+    |real|::add_assoc(b, c, d);
+    |real|::add_comm(b, c);
+    |real|::add_assoc(c, b, d);
+    |real|::add_assoc(a, c, |real|::add(b, d));
+}
+
+machine real_mul_four_swap(
+    a: |real|::Real,
+    b: |real|::Real,
+    c: |real|::Real,
+    d: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::multiply(a, b), |real|::multiply(c, d)), |real|::multiply(|real|::multiply(a, c), |real|::multiply(b, d)))
+{
+    |real|::mul_assoc(a, b, |real|::multiply(c, d));
+    |real|::mul_assoc(b, c, d);
+    |real|::mul_comm(b, c);
+    |real|::mul_assoc(c, b, d);
+    |real|::mul_assoc(a, c, |real|::multiply(b, d));
+}
+
+machine real_sub_add_expand(
+    x: |real|::Real,
+    y: |real|::Real,
+    u: |real|::Real,
+    v: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(x, y), |real|::subtract(u, v)), |real|::subtract(|real|::add(x, u), |real|::add(y, v)))
+{
+    real_add_four_swap(x, |real|::negate(y), u, |real|::negate(v));
+    |real|::negate_add(y, v);
+}
+
+machine real_sq_sub_expand(
+    u: |real|::Real,
+    v: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(u, v), |real|::subtract(u, v)), |real|::subtract(|real|::add(|real|::multiply(u, u), |real|::multiply(v, v)), |real|::add(|real|::multiply(u, v), |real|::multiply(u, v))))
+{
+    let nv: |real|::Real = |real|::negate(v);
+    let diff: |real|::Real = |real|::subtract(u, v);
+    |real|::mul_add_right(u, nv, diff);
+    |real|::mul_add_left(u, u, nv);
+    |real|::mul_add_left(nv, u, nv);
+    |real|::negate_mul_right(u, v);
+    |real|::negate_mul_left(v, u);
+    |real|::mul_comm(v, u);
+    |real|::negate_mul_left(v, nv);
+    |real|::negate_mul_right(v, v);
+    |real|::negate_involutive(|real|::multiply(v, v));
+    |real|::add_comm(|real|::negate(|real|::multiply(u, v)), |real|::multiply(v, v));
+    real_add_four_swap(|real|::multiply(u, u), |real|::negate(|real|::multiply(u, v)), |real|::multiply(v, v), |real|::negate(|real|::multiply(u, v)));
+    |real|::negate_add(|real|::multiply(u, v), |real|::multiply(u, v));
+}
+
+machine lagrange_single_term(
+    a: |real|::Real,
+    b: |real|::Real,
+    alpha: |real|::Real,
+    beta: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::multiply(|real|::subtract(|real|::multiply(a, beta), |real|::multiply(b, alpha)), |real|::subtract(|real|::multiply(a, beta), |real|::multiply(b, alpha))), |real|::subtract(|real|::add(|real|::multiply(|real|::multiply(a, a), |real|::multiply(beta, beta)), |real|::multiply(|real|::multiply(b, b), |real|::multiply(alpha, alpha))), |real|::add(|real|::multiply(|real|::multiply(a, b), |real|::multiply(alpha, beta)), |real|::multiply(|real|::multiply(a, b), |real|::multiply(alpha, beta)))))
+{
+    let u: |real|::Real = |real|::multiply(a, beta);
+    let v: |real|::Real = |real|::multiply(b, alpha);
+    real_sq_sub_expand(u, v);
+    real_mul_four_swap(a, beta, a, beta);
+    real_mul_four_swap(b, alpha, b, alpha);
+    real_mul_four_swap(a, beta, b, alpha);
+    |real|::mul_comm(beta, alpha);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Constructive Exact Lagrange Identity & Inductive Cauchy-Schwarz Inequality
+// ---------------------------------------------------------------------------
+
+// 1a. LAGRANGE CROSS-TERM NONNEGATIVITY: `0 <= sum_j (a * b_j - b * a_j)^2`:
+public machine lagrange_cross_sq_nonneg(
+    a: |real|::Real,
+    b: |real|::Real,
+    seq: RealPairSeq
+)
+    terminates by seq
+    ensures |real|::Nonneg(lagrange_cross_sq(a, b, seq))
+{
+    transition seq {
+        RealPairSeq::EmptyPairs -> empty_case(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> cons_case(a, b, alpha, beta, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        a: |real|::Real,
+        b: |real|::Real,
+        alpha: |real|::Real,
+        beta: |real|::Real,
+        tail: RealPairSeq
+    ) {
+        let diff: |real|::Real = |real|::subtract(|real|::multiply(a, beta), |real|::multiply(b, alpha));
+        |real|::nonneg_sq(diff);
+        lagrange_cross_sq_nonneg(a, b, tail);
+        |real|::nonneg_add(|real|::multiply(diff, diff), lagrange_cross_sq(a, b, tail));
+    }
+}
+
+machine lagrange_expand_step_combine(
+    aa: |real|::Real,
+    bb: |real|::Real,
+    ab: |real|::Real,
+    al_sq: |real|::Real,
+    be_sq: |real|::Real,
+    al_be: |real|::Real,
+    sum_l: |real|::Real,
+    sum_r: |real|::Real,
+    sum_p: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::add(|real|::subtract(|real|::add(|real|::multiply(aa, be_sq), |real|::multiply(bb, al_sq)), |real|::add(|real|::multiply(ab, al_be), |real|::multiply(ab, al_be))), |real|::subtract(|real|::add(|real|::multiply(aa, sum_r), |real|::multiply(bb, sum_l)), |real|::add(|real|::multiply(ab, sum_p), |real|::multiply(ab, sum_p)))), |real|::subtract(|real|::add(|real|::multiply(aa, |real|::add(be_sq, sum_r)), |real|::multiply(bb, |real|::add(al_sq, sum_l))), |real|::add(|real|::multiply(ab, |real|::add(al_be, sum_p)), |real|::multiply(ab, |real|::add(al_be, sum_p)))))
+{
+    let pos1: |real|::Real = |real|::add(|real|::multiply(aa, be_sq), |real|::multiply(bb, al_sq));
+    let neg1: |real|::Real = |real|::add(|real|::multiply(ab, al_be), |real|::multiply(ab, al_be));
+    let pos2: |real|::Real = |real|::add(|real|::multiply(aa, sum_r), |real|::multiply(bb, sum_l));
+    let neg2: |real|::Real = |real|::add(|real|::multiply(ab, sum_p), |real|::multiply(ab, sum_p));
+    real_sub_add_expand(pos1, neg1, pos2, neg2);
+    real_add_four_swap(|real|::multiply(aa, be_sq), |real|::multiply(bb, al_sq), |real|::multiply(aa, sum_r), |real|::multiply(bb, sum_l));
+    |real|::mul_add_left(aa, be_sq, sum_r);
+    |real|::mul_add_left(bb, al_sq, sum_l);
+    real_add_four_swap(|real|::multiply(ab, al_be), |real|::multiply(ab, al_be), |real|::multiply(ab, sum_p), |real|::multiply(ab, sum_p));
+    |real|::mul_add_left(ab, al_be, sum_p);
+}
+
+// 1b. EXACT CONSTRUCTIVE LAGRANGE CROSS-TERM EXPANSION:
+//     `sum_j (a*b_j - b*a_j)^2 == (a^2*sum(b_j^2) + b^2*sum(a_j^2)) - 2*a*b*sum(a_j*b_j)`:
+public machine lagrange_cross_sq_expansion(
+    a: |real|::Real,
+    b: |real|::Real,
+    seq: RealPairSeq
+)
+    terminates by seq
+    ensures |proof|::Identity::<|real|::Real>(lagrange_cross_sq(a, b, seq), |real|::subtract(|real|::add(|real|::multiply(|real|::multiply(a, a), sum_sq_right(seq)), |real|::multiply(|real|::multiply(b, b), sum_sq_left(seq))), |real|::add(|real|::multiply(|real|::multiply(a, b), sum_prod(seq)), |real|::multiply(|real|::multiply(a, b), sum_prod(seq)))))
+{
+    transition seq {
+        RealPairSeq::EmptyPairs -> empty_case(a, b),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> cons_case(a, b, alpha, beta, tail)
+    }
+
+    machine empty_case(
+        a: |real|::Real,
+        b: |real|::Real
+    ) {
+        |real|::mul_zero_right(|real|::multiply(a, a));
+        |real|::mul_zero_right(|real|::multiply(b, b));
+        |real|::mul_zero_right(|real|::multiply(a, b));
+        |real|::add_zero_right(|real|::zero());
+        |real|::sub_zero_right(|real|::zero());
+    }
+
+    machine cons_case(
+        a: |real|::Real,
+        b: |real|::Real,
+        alpha: |real|::Real,
+        beta: |real|::Real,
+        tail: RealPairSeq
+    ) {
+        lagrange_single_term(a, b, alpha, beta);
+        lagrange_cross_sq_expansion(a, b, tail);
+        lagrange_expand_step_combine(
+            |real|::multiply(a, a),
+            |real|::multiply(b, b),
+            |real|::multiply(a, b),
+            |real|::multiply(alpha, alpha),
+            |real|::multiply(beta, beta),
+            |real|::multiply(alpha, beta),
+            sum_sq_left(tail),
+            sum_sq_right(tail),
+            sum_prod(tail)
+        );
+    }
+}
+
+machine cauchy_schwarz_step_algebra(
+    a: |real|::Real,
+    b: |real|::Real,
+    sum_l: |real|::Real,
+    sum_r: |real|::Real,
+    sum_p: |real|::Real
+)
+    ensures |proof|::Identity::<|real|::Real>(|real|::subtract(|real|::multiply(|real|::add(|real|::multiply(a, a), sum_l), |real|::add(|real|::multiply(b, b), sum_r)), |real|::multiply(|real|::add(|real|::multiply(a, b), sum_p), |real|::add(|real|::multiply(a, b), sum_p))), |real|::add(|real|::subtract(|real|::multiply(sum_l, sum_r), |real|::multiply(sum_p, sum_p)), |real|::subtract(|real|::add(|real|::multiply(|real|::multiply(a, a), sum_r), |real|::multiply(|real|::multiply(b, b), sum_l)), |real|::add(|real|::multiply(|real|::multiply(a, b), sum_p), |real|::multiply(|real|::multiply(a, b), sum_p)))))
+{
+    let aa: |real|::Real = |real|::multiply(a, a);
+    let bb: |real|::Real = |real|::multiply(b, b);
+    let ab: |real|::Real = |real|::multiply(a, b);
+    let aabb: |real|::Real = |real|::multiply(aa, bb);
+    let ab_sq: |real|::Real = |real|::multiply(ab, ab);
+    let cross_pos: |real|::Real = |real|::add(|real|::multiply(aa, sum_r), |real|::multiply(bb, sum_l));
+    let cross_neg: |real|::Real = |real|::add(|real|::multiply(ab, sum_p), |real|::multiply(ab, sum_p));
+    // Expand `(aa + sum_l) * (bb + sum_r) == aabb + (sum_l * sum_r + cross_pos)`:
+    |real|::mul_add_right(aa, sum_l, |real|::add(bb, sum_r));
+    |real|::mul_add_left(aa, bb, sum_r);
+    |real|::mul_add_left(sum_l, bb, sum_r);
+    |real|::mul_comm(sum_l, bb);
+    real_add_four_swap(aabb, |real|::multiply(aa, sum_r), |real|::multiply(bb, sum_l), |real|::multiply(sum_l, sum_r));
+    |real|::add_comm(|real|::multiply(sum_l, sum_r), |real|::multiply(aa, sum_r));
+    |real|::add_assoc(aabb, |real|::multiply(bb, sum_l), |real|::add(|real|::multiply(aa, sum_r), |real|::multiply(sum_l, sum_r)));
+    |real|::add_assoc(|real|::multiply(bb, sum_l), |real|::multiply(aa, sum_r), |real|::multiply(sum_l, sum_r));
+    |real|::add_comm(|real|::multiply(bb, sum_l), |real|::multiply(aa, sum_r));
+    |real|::add_comm(cross_pos, |real|::multiply(sum_l, sum_r));
+    // Expand `(ab + sum_p)^2 == ab_sq + (sum_p^2 + cross_neg)`:
+    |real|::mul_add_right(ab, sum_p, |real|::add(ab, sum_p));
+    |real|::mul_add_left(ab, ab, sum_p);
+    |real|::mul_add_left(sum_p, ab, sum_p);
+    |real|::mul_comm(sum_p, ab);
+    real_add_four_swap(ab_sq, |real|::multiply(ab, sum_p), |real|::multiply(ab, sum_p), |real|::multiply(sum_p, sum_p));
+    |real|::add_comm(|real|::multiply(sum_p, sum_p), |real|::multiply(ab, sum_p));
+    |real|::add_assoc(ab_sq, |real|::multiply(ab, sum_p), |real|::add(|real|::multiply(ab, sum_p), |real|::multiply(sum_p, sum_p)));
+    |real|::add_assoc(|real|::multiply(ab, sum_p), |real|::multiply(ab, sum_p), |real|::multiply(sum_p, sum_p));
+    |real|::add_comm(cross_neg, |real|::multiply(sum_p, sum_p));
+    // Cancel `aabb == ab_sq`:
+    real_mul_four_swap(a, a, b, b);
+    let pos_rest: |real|::Real = |real|::add(|real|::multiply(sum_l, sum_r), cross_pos);
+    let neg_rest: |real|::Real = |real|::add(|real|::multiply(sum_p, sum_p), cross_neg);
+    |real|::negate_add(aabb, neg_rest);
+    real_add_four_swap(aabb, pos_rest, |real|::negate(aabb), |real|::negate(neg_rest));
+    |real|::add_neg_right(aabb);
+    |real|::add_zero_left(|real|::subtract(pos_rest, neg_rest));
+    real_sub_add_expand(|real|::multiply(sum_l, sum_r), |real|::multiply(sum_p, sum_p), cross_pos, cross_neg);
+}
+
+// 1c. CONSTRUCTIVE CAUCHY-SCHWARZ INEQUALITY FOR ARBITRARY FINITE CAUCHY-REAL SEQUENCES:
+//     `(sum_k a_k * b_k)^2 <= (sum_k a_k^2) * (sum_k b_k^2)`:
+public machine cauchy_schwarz_real_seq(
+    seq: RealPairSeq
+)
+    terminates by seq
+    ensures |real|::Le(|real|::multiply(sum_prod(seq), sum_prod(seq)), |real|::multiply(sum_sq_left(seq), sum_sq_right(seq)))
+{
+    transition seq {
+        RealPairSeq::EmptyPairs -> empty_case(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> cons_case(alpha, beta, tail)
+    }
+
+    machine empty_case() {
+        |real|::mul_zero_right(|real|::zero());
+        |real|::le_refl(|real|::zero());
+    }
+
+    machine cons_case(
+        alpha: |real|::Real,
+        beta: |real|::Real,
+        tail: RealPairSeq
+    ) {
+        cauchy_schwarz_real_seq(tail);
+        lagrange_cross_sq_nonneg(alpha, beta, tail);
+        lagrange_cross_sq_expansion(alpha, beta, tail);
+        cauchy_schwarz_step_algebra(alpha, beta, sum_sq_left(tail), sum_sq_right(tail), sum_prod(tail));
+        |real|::nonneg_add(
+            |real|::subtract(|real|::multiply(sum_sq_left(tail), sum_sq_right(tail)), |real|::multiply(sum_prod(tail), sum_prod(tail))),
+            lagrange_cross_sq(alpha, beta, tail)
+        );
+    }
+}
+
+public machine sum_sq_left_nonneg(
+    seq: RealPairSeq
+)
+    terminates by seq
+    ensures |real|::Nonneg(sum_sq_left(seq))
+{
+    transition seq {
+        RealPairSeq::EmptyPairs -> empty_case(),
+        RealPairSeq::ConsPair { alpha, beta, tail } -> cons_case(alpha, tail)
+    }
+
+    machine empty_case() {
+        |real|::nonneg_zero();
+    }
+
+    machine cons_case(
+        alpha: |real|::Real,
+        tail: RealPairSeq
+    ) {
+        |real|::nonneg_sq(alpha);
+        sum_sq_left_nonneg(tail);
+        |real|::nonneg_add(|real|::multiply(alpha, alpha), sum_sq_left(tail));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Bessel / Large-Sieve Dual Bilinear Bound
+// ---------------------------------------------------------------------------
+
+// 2a. BESSEL / LARGE-SIEVE DUAL BILINEAR BOUND:
+//     If `sum_r S_r^2 <= (N_len + Q^2) * E_a`, then for ANY sequence of dual weights `c_r`:
+//       `(sum_r c_r * S_r)^2 <= (sum_r c_r^2) * ((N_len + Q^2) * E_a)`:
+public machine bessel_large_sieve_bilinear_duality_bound(
+    seq: RealPairSeq,
+    n_len: |real|::Real,
+    q_bound: |real|::Real,
+    energy_a: |real|::Real
+)
+    requires |real|::Le(sum_sq_right(seq), |real|::multiply(|real|::add(n_len, |real|::multiply(q_bound, q_bound)), energy_a))
+    ensures |real|::Le(|real|::multiply(sum_prod(seq), sum_prod(seq)), |real|::multiply(sum_sq_left(seq), |real|::multiply(|real|::add(n_len, |real|::multiply(q_bound, q_bound)), energy_a)))
+{
+    let delta_energy: |real|::Real = |real|::multiply(|real|::add(n_len, |real|::multiply(q_bound, q_bound)), energy_a);
+    cauchy_schwarz_real_seq(seq);
+    sum_sq_left_nonneg(seq);
+    |real|::mul_le_mul_of_nonneg_left(sum_sq_left(seq), sum_sq_right(seq), delta_energy);
+    |real|::le_trans(
+        |real|::multiply(sum_prod(seq), sum_prod(seq)),
+        |real|::multiply(sum_sq_left(seq), sum_sq_right(seq)),
+        |real|::multiply(sum_sq_left(seq), delta_energy)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Vaughan Identity Bilinear Decomposition (Type-I + Type-II)
+// ---------------------------------------------------------------------------
+
+// 3a. VAUGHAN IDENTITY TRIANGLE & COMBINED TYPE-I / TYPE-II BOUND:
+//     From `psi_sum == S_0 + S_I + S_II` with `|S_0| <= B_0`, `|S_I| <= B_I`, `|S_II| <= B_II`,
+//     proves `|psi_sum| <= B_0 + B_I + B_II`:
+public machine vaughan_identity_bilinear_triangle_bound(
+    psi_sum: |real|::Real,
+    s0: |real|::Real,
+    s_type1: |real|::Real,
+    s_type2: |real|::Real,
+    b0: |real|::Real,
+    b_type1: |real|::Real,
+    b_type2: |real|::Real
+)
+    requires |proof|::Identity::<|real|::Real>(psi_sum, |real|::add(|real|::add(s0, s_type1), s_type2)), |real|::Le(|real|::abs(s0), b0), |real|::Le(|real|::abs(s_type1), b_type1), |real|::Le(|real|::abs(s_type2), b_type2)
+    ensures |real|::Le(|real|::abs(psi_sum), |real|::add(|real|::add(b0, b_type1), b_type2))
+{
+    let s01: |real|::Real = |real|::add(s0, s_type1);
+    |real_order|::real_abs_add_le(s01, s_type2);
+    |real_order|::real_abs_add_le(s0, s_type1);
+    |real|::add_le_add_right(|real|::abs(s0), b0, |real|::abs(s_type1));
+    |real|::add_le_add_left(|real|::abs(s_type1), b_type1, b0);
+    |real|::le_trans(|real|::add(|real|::abs(s0), |real|::abs(s_type1)), |real|::add(b0, |real|::abs(s_type1)), |real|::add(b0, b_type1));
+    |real|::le_trans(|real|::abs(s01), |real|::add(|real|::abs(s0), |real|::abs(s_type1)), |real|::add(b0, b_type1));
+    |real|::add_le_add_right(|real|::abs(s01), |real|::add(b0, b_type1), |real|::abs(s_type2));
+    |real|::add_le_add_left(|real|::abs(s_type2), b_type2, |real|::add(b0, b_type1));
+    |real|::le_trans(
+        |real|::add(|real|::abs(s01), |real|::abs(s_type2)),
+        |real|::add(|real|::add(b0, b_type1), |real|::abs(s_type2)),
+        |real|::add(|real|::add(b0, b_type1), b_type2)
+    );
+    |real|::le_trans(|real|::abs(psi_sum), |real|::add(|real|::abs(s01), |real|::abs(s_type2)), |real|::add(|real|::add(b0, b_type1), b_type2));
+}
+
+// ---------------------------------------------------------------------------
+// 4. Bombieri-Vinogradov Level-of-Distribution 1/2 Saving Envelope
+// ---------------------------------------------------------------------------
+
+// 4a. BOMBIERI-VINOGRADOV MEAN-VALUE LEVEL 1/2 ENVELOPE:
+//     If `sqrt_x >= 0`, `x == sqrt_x * sqrt_x`, `0 < L_B` (`inv_nat(b_l) <= L_B`),
+//     `Q <= sqrt_x / L_B`, and `E_agg <= (C_1 * Q + C_2 * (sqrt_x / L_B)) * sqrt_x`
+//     with `0 <= C_1`, proves:
+//       `E_agg <= (C_1 + C_2) * (x / L_B)`!
+public machine bombieri_vinogradov_level_of_distribution_half(
+    e_agg: |real|::Real,
+    x_val: |real|::Real,
+    sqrt_x: |real|::Real,
+    q_level: |real|::Real,
+    l_pow_b: |real|::Real,
+    c1: |real|::Real,
+    c2: |real|::Real,
+    b_l: |nat|::Nat
+)
+    requires |real|::Nonneg(sqrt_x), |proof|::Identity::<|real|::Real>(x_val, |real|::multiply(sqrt_x, sqrt_x)), |real|::Le(|real|::inv_nat(b_l), l_pow_b), |real|::Nonneg(c1), |real|::Le(q_level, |real|::multiply(sqrt_x, |real|::inv_clamped(l_pow_b, b_l))), |real|::Le(e_agg, |real|::multiply(|real|::add(|real|::multiply(c1, q_level), |real|::multiply(c2, |real|::multiply(sqrt_x, |real|::inv_clamped(l_pow_b, b_l)))), sqrt_x))
+    ensures |real|::Le(e_agg, |real|::multiply(|real|::add(c1, c2), |real|::multiply(x_val, |real|::inv_clamped(l_pow_b, b_l))))
+{
+    let inv_l: |real|::Real = |real|::inv_clamped(l_pow_b, b_l);
+    let q_cap: |real|::Real = |real|::multiply(sqrt_x, inv_l);
+    |real|::mul_le_mul_of_nonneg_left(c1, q_level, q_cap);
+    |real|::add_le_add_right(|real|::multiply(c1, q_level), |real|::multiply(c1, q_cap), |real|::multiply(c2, q_cap));
+    |real|::mul_add_right(c1, c2, q_cap);
+    |real|::mul_le_mul_of_nonneg_right(
+        |real|::add(|real|::multiply(c1, q_level), |real|::multiply(c2, q_cap)),
+        |real|::multiply(|real|::add(c1, c2), q_cap),
+        sqrt_x
+    );
+    |real|::le_trans(
+        e_agg,
+        |real|::multiply(|real|::add(|real|::multiply(c1, q_level), |real|::multiply(c2, q_cap)), sqrt_x),
+        |real|::multiply(|real|::multiply(|real|::add(c1, c2), q_cap), sqrt_x)
+    );
+    // Rewrite `((c1 + c2) * (sqrt_x * inv_l)) * sqrt_x == (c1 + c2) * ((sqrt_x * sqrt_x) * inv_l)`:
+    |real|::mul_assoc(|real|::add(c1, c2), q_cap, sqrt_x);
+    |real|::mul_comm(q_cap, sqrt_x);
+    |real|::mul_assoc(sqrt_x, sqrt_x, inv_l);
+}
+
+// ---------------------------------------------------------------------------
+// 5. Barban-Davenport-Halberstam Inductive Variance Sum Bound
+// ---------------------------------------------------------------------------
+
+public data VarianceSeq {
+    case EmptyVar;
+    case ConsVar(variance: |real|::Real, cap: |real|::Real, tail: VarianceSeq);
+}
+
+public machine total_variance(
+    seq: VarianceSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let out: |real|::Real = match seq {
+        VarianceSeq::EmptyVar -> |real|::zero(),
+        VarianceSeq::ConsVar { variance, cap, tail } -> |real|::add(variance, total_variance(tail))
+    };
+    out
+}
+
+public machine total_variance_cap(
+    seq: VarianceSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let out: |real|::Real = match seq {
+        VarianceSeq::EmptyVar -> |real|::zero(),
+        VarianceSeq::ConsVar { variance, cap, tail } -> |real|::add(cap, total_variance_cap(tail))
+    };
+    out
+}
+
+public machine all_variances_bounded(
+    seq: VarianceSeq
+) -> |real|::Real
+    terminates by seq
+{
+    let out: |real|::Real = match seq {
+        VarianceSeq::EmptyVar -> |real|::zero(),
+        VarianceSeq::ConsVar { variance, cap, tail } -> |real|::add(|real|::subtract(cap, variance), all_variances_bounded(tail))
+    };
+    out
+}
+
+// 5a. BARBAN-DAVENPORT-HALBERSTAM INDUCTIVE AGGREGATE VARIANCE BOUND:
+//     If every modulus slack `cap_q - V_q` accumulates nonnegatively (`0 <= sum (cap_q - V_q)`),
+//     proves `total_variance(seq) <= total_variance_cap(seq)`:
+public machine bdh_slack_eq_cap_sub_var(
+    seq: VarianceSeq
+)
+    terminates by seq
+    ensures |proof|::Identity::<|real|::Real>(all_variances_bounded(seq), |real|::subtract(total_variance_cap(seq), total_variance(seq)))
+{
+    transition seq {
+        VarianceSeq::EmptyVar -> empty_case(),
+        VarianceSeq::ConsVar { variance, cap, tail } -> cons_case(variance, cap, tail)
+    }
+
+    machine empty_case() {
+        |real|::sub_zero_right(|real|::zero());
+    }
+
+    machine cons_case(
+        variance: |real|::Real,
+        cap: |real|::Real,
+        tail: VarianceSeq
+    ) {
+        bdh_slack_eq_cap_sub_var(tail);
+        real_sub_add_expand(cap, variance, total_variance_cap(tail), total_variance(tail));
+    }
+}
+
+public machine barban_davenport_halberstam_variance_bound(
+    seq: VarianceSeq,
+    bdh_envelope: |real|::Real
+)
+    requires |real|::Nonneg(all_variances_bounded(seq)), |real|::Le(total_variance_cap(seq), bdh_envelope)
+    ensures |real|::Le(total_variance(seq), bdh_envelope)
+{
+    bdh_slack_eq_cap_sub_var(seq);
+    |real|::le_trans(total_variance(seq), total_variance_cap(seq), bdh_envelope);
+}

@@ -100,6 +100,7 @@
     {"path": "riemann/concrete_cyclotomic_and_artin_reciprocity.omg", "check_at_root": true},
     {"path": "riemann/concrete_quotient_zmod4_and_chi4.omg", "check_at_root": true},
     {"path": "riemann/concrete_crt_and_dirichlet_conductor_mod6.omg", "check_at_root": true},
+    {"path": "riemann/concrete_large_sieve_bilinear_and_bombieri_vinogradov.omg", "check_at_root": true},
     {"path": "riemann/reduction.omg", "check_at_root": true},
     {"path": "poincare/statements.omg", "check_at_root": true},
     {"path": "poincare/compactness.omg", "check_at_root": true},
@@ -150,6 +151,7 @@
     {"path": "poincare/concrete_morse_theory_and_heegaard_splittings.omg", "check_at_root": true},
     {"path": "poincare/concrete_thurston_geometrization_and_hyperbolic_volume.omg", "check_at_root": true},
     {"path": "poincare/concrete_poincare_alexander_duality_and_betti.omg", "check_at_root": true},
+    {"path": "poincare/concrete_perelman_extinction_width_minmax.omg", "check_at_root": true},
     {"path": "poincare/reduction.omg", "check_at_root": true},
     {"path": "main.omg", "check_at_root": false}
   ],
@@ -1936,6 +1938,34 @@
       "name": "concrete_betti_total_rank_missing_poincare_duality",
       "source": "poincare/concrete_poincare_alexander_duality_and_betti.omg",
       "old": "    closed_3manifold_total_betti_rank(b);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_cauchy_schwarz_missing_ih",
+      "source": "riemann/concrete_large_sieve_bilinear_and_bombieri_vinogradov.omg",
+      "old": "        cauchy_schwarz_real_seq(tail);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_bv_missing_c1_nonneg",
+      "source": "riemann/concrete_large_sieve_bilinear_and_bombieri_vinogradov.omg",
+      "old": "|real|::Nonneg(c1), ",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_extinction_surgery_decomp_missing_ih",
+      "source": "poincare/concrete_perelman_extinction_width_minmax.omg",
+      "old": "        surgery_width_loss_decomposition(rest, c_drop);\n",
+      "new": "",
+      "expect": "cannot prove"
+    },
+    {
+      "name": "concrete_extinction_isoperimetric_missing_nonneg",
+      "source": "poincare/concrete_perelman_extinction_width_minmax.omg",
+      "old": "|real|::Le(|real|::zero(), vol_scale), ",
       "new": "",
       "expect": "cannot prove"
     }
